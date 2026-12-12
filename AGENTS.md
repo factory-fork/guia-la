@@ -113,7 +113,7 @@ once, record it, and proceed.
     test (items 7 and 12), including in `scripts/check.sh`,
     `.pre-commit-config*`, `.claude/settings*` and hooks, `CODEOWNERS` and
     branch protection; dependency or lockfile changes, including Dependabot
-    PRs; edits to `docs/security/APPROVAL-LIST.md`, D-24, ADR-0026 or this
+    PRs, except as D-25 item (b) allows; edits to `docs/security/APPROVAL-LIST.md`, D-24, ADR-0026 or this
     auto-merge section; and changing any decision status in
     `planning/decisions.md` or `docs/adr/`. New decisions may be proposed as
     `proposed`. Say which item applies and why, then wait for the owner.
@@ -126,6 +126,21 @@ once, record it, and proceed.
     feature intents, specs and plans, READMEs, guides and skills. Where they
     conflict, D-24 and this section win. Approvals that are not merge gates
     (for example accepting a new visual baseline) still apply.
+  - **D-25 (approved, owner, 2026-12-12):** senior-agreement decisions are in D-25 and
+    ADR-0027. Two seniors who meet the D-24 conditions
+    above may settle the questions listed there without the owner. D-25
+    applies when all D-24 conditions hold except the single rule each item
+    lifts: (b) lifts only the stop-list entry "dependency or lockfile
+    changes, including Dependabot PRs", and every other D-24 condition and
+    stop-list entry still applies; (c) lifts only the red-first evidence
+    condition, and only for work already merged to main, while any new
+    behavior change still needs a red test first; (d) allows dismissing a
+    code-scanning alert only as a false positive with written evidence
+    that the flagged code cannot be exploited or is not a real secret,
+    and a real secret or real vulnerability is never dismissed, including
+    in test code (a real secret goes to the owner, item 2). Human-only
+    items in D-25 still stop the work, go to `docs/human-todo.md`, and
+    need the owner.
 - Review passes and severity are defined in [REVIEW.md](REVIEW.md).
 
 ## Task tracking
