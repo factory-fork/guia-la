@@ -34,6 +34,7 @@ On any conflict, the register wins.
 | [ADR-0024](ADR-0024-d22-fork-pr-test-report.md) | D-22 | Fork-PR test report artifact | approved (owner, 2026-12-08) |
 | [ADR-0025](ADR-0025-d23-cloudflare-plan-flag.md) | D-23 | Cloudflare plan flag | approved (owner, 2026-12-08) |
 | [ADR-0026](ADR-0026-d24-auto-merge.md) | D-24 | Auto-merge policy | approved (owner, 2026-12-11) |
+| [ADR-0027](ADR-0027-d25-senior-decisions.md) | D-25 | Senior-agreement decisions | approved (owner, 2026-12-12) |
 
 Each register entry has one ADR; D-13a and D-13b are separate records. The
 register wins on any conflict. Phase playbooks live at
