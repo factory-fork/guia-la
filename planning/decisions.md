@@ -197,7 +197,8 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Reversal cost:** low; revert the policy text and the standing exception.
 
 ## D-25 — Senior-agreement decisions
-- **Status:** approved (owner, 2026-12-12)
+- **Status:** approved — owner, 2026-12-12
+- **Approval evidence:** the owner's comment on PR #94 naming head 83a18d7
 - **Decision:** This decision extends D-24. It applies only when all D-24 conditions hold at the exact head, except the single rule each item below lifts: two seniors from different families review in fresh sessions that wrote no commit on the PR, each ends with `VERDICT: MERGE`, CI is green on a run against current `main`, `mergeStateStatus` is CLEAN, and review threads are resolved. When the two seniors agree, they may also settle these questions without the owner:
   - a. Open questions marked "Owner" in a feature `intent.md` or `spec.md`, when the answer does not fall in the human-only list below. Write the answer into the feature docs. If it is a lasting choice, add a new decision as `proposed` and note "settled by senior agreement under D-25".
   - b. Dependency and lockfile changes, including Dependabot PRs. Lifts only the D-24 stop-list entry "dependency or lockfile changes, including Dependabot PRs"; every other D-24 condition and stop-list entry still applies. Both seniors must check that the license is compatible with MIT, that the package is maintained, and that `pnpm audit` shows no new high or critical advisory.
