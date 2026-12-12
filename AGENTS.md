@@ -113,7 +113,7 @@ once, record it, and proceed.
     test (items 7 and 12), including in `scripts/check.sh`,
     `.pre-commit-config*`, `.claude/settings*` and hooks, `CODEOWNERS` and
     branch protection; dependency or lockfile changes, including Dependabot
-    PRs; edits to `docs/security/APPROVAL-LIST.md`, D-24, ADR-0026 or this
+    PRs, except as D-25 item (b) allows; edits to `docs/security/APPROVAL-LIST.md`, D-24, ADR-0026 or this
     auto-merge section; and changing any decision status in
     `planning/decisions.md` or `docs/adr/`. New decisions may be proposed as
     `proposed`. Say which item applies and why, then wait for the owner.

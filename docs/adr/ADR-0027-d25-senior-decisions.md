@@ -3,7 +3,7 @@
 - **Decision register:** D-25
 - **Status:** approved — owner, 2026-12-12 (the recorded approval is the owner's comment on PR #94 naming head 83a18d7)
 - **Date:** 2026-12-12
-- **Deciders:** owner (decision pending)
+- **Deciders:** owner
 - **Phase gate:** 00
 - **Reversal cost:** low; revert the policy text and the standing exception
 - **Related:** [decision register, D-25](../../planning/decisions.md); [ADR-0026](ADR-0026-d24-auto-merge.md) (D-24); [approval list](../security/APPROVAL-LIST.md); [AGENTS.md](../../AGENTS.md)
