@@ -26,6 +26,7 @@
 - Docs/setup non-hard PRs merge with `SKIP_BUGHUNT=1` per AGENTS.md. Never on a hard PR, except under D-24 (auto-merge).
 - **Auto-merge (D-24)**: a PR that meets the auto-merge conditions in AGENTS.md may be merged by an agent, including `SKIP_BUGHUNT=1` for the OhMyBug pre-PR hook on that PR only. This standing yes covers item 9 and item 7 only for `SKIP_BUGHUNT=1` on those PRs, after the hard PR review cycle where applicable. It never covers items 1-6, 8 or 10-13, weakening any check or test, or edits to this file. The D-24 stop list also requires owner approval for dependency changes, policy edits and decision status changes.
 - The owner pre-authorizes OhMyBug lite hunts on the AGENTS.md triggers — they run only after codex review, in the order AGENTS.md fixes.
+- **Senior-agreement decisions (D-25, proposed):** if D-25 is approved, a PR that meets the D-24 conditions may also settle the questions listed in D-25 without a per-PR owner yes. It never covers approval-list items 1-6, 8, 10, 11 and 13, visual judgment, weakening any check or correct test, edits to this file, D-24, D-25, ADR-0026, ADR-0027 or the AGENTS.md auto-merge section, or decision status changes. Unresolved questions go to `docs/human-todo.md`.
 
 ## Secrets policy
 

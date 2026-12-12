@@ -31,6 +31,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-22 | Fork-PR test report: approved (pending #55) that the HTML report uploads on fork PRs too; 7-day retention (set in #55 at `15ea49a`) | approved (owner, 2026-12-08) | 05 |
 | D-23 | Cloudflare plan flag: `CF_PLAN` is `free` (default) or `paid`; paid behavior only when paid and the binding exists; v1 on Free | approved (owner, 2026-12-08) | 07 |
 | D-24 | Auto-merge policy: an agent merges a main-based PR when two seniors from different families say MERGE at the head and CI is green; approval-list actions, weakened gates, dependency changes, the policy itself and decision statuses stay owner-only | approved (owner, 2026-12-11) | 00 |
+| D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner; human-only cases still escalate | proposed | 00 |
 
 ---
 
@@ -191,6 +192,17 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Record:** post the merge record as a PR comment per REVIEW.md, with reviewers, verdicts, head SHA and CI run. Never post an approval or an “Owner approval” comment on the owner's behalf.
 - **Scope:** every open and future `main`-based PR, at a head reviewed after this approval. This replaces the earlier size, file, rate and vision proof limits and the restriction to PRs opened after approval.
 - **Also stops the merge:** when the `pr-cycle` loop runs, any of its hard human-review gates (fit concern, unresolved architecture decision, `Won't fix:`/`Deferred:` trade-off, 5 rounds without converging, failed or skipped RevEngine run, human `CHANGES_REQUESTED`).
-- **Precedence:** D-24 governs every agent merge; D-16's workflow-merge allowance is read through D-24's conditions and stop list. D-24 overrides any older or narrower merge rule in feature docs, READMEs, guides and skills; approvals that are not merge gates (such as accepting a new visual baseline) still apply.
+- **Precedence:** D-24 governs every agent merge; D-16's workflow-merge allowance is read through D-24's conditions and stop list. D-24 overrides any older or narrower merge rule in feature docs, READMEs, guides and skills; approvals that are not merge gates (such as accepting a new visual baseline) still apply. See D-25 (`proposed`) for senior-agreement extensions.
 - **Precedent:** D-16 and the MVP merge practice of 2026-12-10: owner SHA comments after both seniors agreed.
+- **Reversal cost:** low; revert the policy text and the standing exception.
+
+## D-25 — Senior-agreement decisions
+- **Status:** proposed
+- **Decision:** This decision extends D-24. It applies only when all D-24 conditions hold at the exact head: two seniors from different families review in fresh sessions that wrote no commit on the PR, each ends with `VERDICT: MERGE`, CI is green on a run against current `main`, `mergeStateStatus` is CLEAN, and review threads are resolved. When the two seniors agree, they may also settle these questions without the owner:
+  - a. Open questions marked "Owner" in a feature `intent.md` or `spec.md`, when the answer does not fall in the human-only list below. Write the answer into the feature docs. If it is a lasting choice, add a new decision as `proposed` and note "settled by senior agreement under D-25".
+  - b. Dependency and lockfile changes, including Dependabot PRs. Both seniors must check that the license is compatible with MIT, that the package is maintained, and that `pnpm audit` shows no new high or critical advisory.
+  - c. Item 12 test-first exceptions on already merged work, and correcting a test expectation that was wrong. Never weaken a correct test.
+  - d. Dismissing a code-scanning alert as a false positive or test-only. Write the reason in the dismissal and in the PR.
+- **Human-only:** D-25 never covers approval-list items 1-6, 8, 10, 11 and 13 (secrets and tokens, spending or payment methods, accounts and cloud resources, deploys, store publication, DNS, repository visibility, production and legacy production data, tenancy and auth changes, telemetry and personal data); accepting visual baselines or other visual judgment; removing, skipping or weakening any check, gate, hook, required job, review step or correct test; edits to the approval list, D-24, D-25, ADR-0026, ADR-0027 or the AGENTS.md auto-merge section; or changing any decision status.
+- **Escalation:** Escalate to the owner if either senior ends with `NEEDS-HUMAN`, if the two seniors still disagree after two delta rounds, or if a question touches the human-only list. Record the question in [docs/human-todo.md](../docs/human-todo.md) and keep working on other tasks.
 - **Reversal cost:** low; revert the policy text and the standing exception.

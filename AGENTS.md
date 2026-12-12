@@ -126,6 +126,11 @@ once, record it, and proceed.
     feature intents, specs and plans, READMEs, guides and skills. Where they
     conflict, D-24 and this section win. Approvals that are not merge gates
     (for example accepting a new visual baseline) still apply.
+  - **D-25 (`proposed`):** senior-agreement decisions are in D-25 and
+    ADR-0027. If D-25 is approved, two seniors who meet the D-24 conditions
+    above may settle the questions listed there without the owner.
+    Human-only items in D-25 still stop the work, go to
+    `docs/human-todo.md`, and need the owner.
 - Review passes and severity are defined in [REVIEW.md](REVIEW.md).
 
 ## Task tracking
