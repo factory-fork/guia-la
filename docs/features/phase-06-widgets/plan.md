@@ -3,7 +3,8 @@
 Spec: [spec.md](spec.md). PR units follow the phase task table
 (`planning/src/phases/phase-06.md:69-80`). Units 06-2 and 06-4 each
 split into two sequential PRs: 06-2a/06-2b and 06-4a/06-4b. Unit
-06-6b is conditional on the D-07 owner answer. Each unit commits its
+06-6b is in scope. The 12 open questions in intent.md are settled
+under D-25 (2026-12-12). Unit 06-5b is dropped. Each unit commits its
 failing test first and quotes the red and green runs (D-15). Each PR
 targets about 400 changed lines. Generated output and lockfile
 changes go in separate commits. Code units are hard PRs. Gates
@@ -12,8 +13,8 @@ lint merges before the first widget packages (06-2a), and the
 per-profile CI exclusion steps land in 06-4b with the first
 generated app import, not in 06-8. Unit 06-8 keeps the Chromium,
 rendered 404, and switcher CI steps. The workflow steps in 06-4b
-and 06-8, and every dependency change, follow `AGENTS.md`
-and D-24, including its stop list. File paths below name what exists
+and 06-8 follow `AGENTS.md` and D-24, including its stop list.
+Dependency changes settled in intent.md follow D-25 item (b). File paths below name what exists
 today. Files marked (new) do not exist yet.
 
 ## PR units
@@ -26,17 +27,21 @@ today. Files marked (new) do not exist yet.
   `packages/widget-sdk/src/definition.ts` (new),
   `packages/widget-sdk/src/destination.ts` (new),
   `packages/widget-sdk/src/definition.test.ts` (new),
-  `packages/widget-sdk/src/destination.test.ts` (new).
+  `packages/widget-sdk/src/destination.test.ts` (new),
+  `SPEC.md` section 6 (edit, to match the settled v1 contract).
 - **Red test first:** schema tests fail on an empty stub: an unknown
   capability, a bad `id`, a missing `routes` field and a destination
   with an unknown widget id each pass nothing and name no field.
   A type test pins literal `id` inference through `defineWidget`.
-  Contract fields are conditional (intent.md, spec requirement 1).
-  If the owner requires `stories` and `analyticsEvents`, or a
-  different capability set, schema and type tests gain those cases
-  in this unit. Real analytics events also need the approval-list
-  item 13 check. If the owner keeps the phase schema, no such cases
-  are written. This unit implements only the picked branch.
+  The v1 contract is settled (intent.md, spec requirement 1):
+  required `id`, `version`, `capabilities`, `nativeDeps`,
+  `configSchema` (zod), `routes`, `cards`, `stringKeys` and
+  `stories`, with capabilities `location`, `maps` and `offlineMaps`
+  only. `analyticsEvents` is optional and must stay empty until the
+  owner decides analytics (approval-list item 13). Schema and type
+  tests pin those fields, the capability mapping owned in
+  `@guia-la/widget-sdk`, and `nativeDeps` validation against each
+  widget's `package.json` dependencies.
 - **Green proof:** `pnpm --filter @guia-la/widget-sdk typecheck` and
   `pnpm test`. The destination validator is a pure function over
   plain objects, so 06-3 tests it here without importing root files.
@@ -44,8 +49,11 @@ today. Files marked (new) do not exist yet.
   Root-level destination and profile files (06-3) sit outside every
   package tsconfig, so `pnpm typecheck` (`pnpm -r typecheck` in root
   `package.json`) will not reach them. See spec Contradictions.
-- **Governance:** dependency commit (zod pin plus lockfile) is a
-  D-24 stop-list change. It needs the owner, separate from code.
+- **Governance:** the zod dependency commit (pin plus lockfile) is
+  approved under D-25 item (b), subject to its license, maintenance
+  and `pnpm audit` checks in this PR, separate from code. The
+  `SPEC.md` section 6 edit is a governance file change, so this PR
+  needs D-24 review.
 
 ### 06-2a Three placeholder widget packages (depends on 06-1, 06-5)
 
@@ -63,32 +71,26 @@ in the intro.
   has `@guia-la/testing` as a devDependency (`workspace:*`) for its
   tests (spec requirement 7 allows it in test and story files
   only).
-  Package names follow the owner answer in intent.md.
+  Package names are `@guia-la/widgets-<id>`. Each package also ships
+  `locales/{en,pt-BR,es,fr,nl,de}.json` for its declared strings.
 - **Files (exist, edit):** `pnpm-workspace.yaml` (adds
   `packages/widgets/*`; `packages/*` does not match nested widget
   packages), `pnpm-lock.yaml` (from install, separate commit),
   `apps/storybook/.storybook/main.ts` and
   `apps/app/.rnstorybook/main.ts` (story globs gain
   `packages/widgets/*/src/*.stories.tsx`; both today match only
-  `packages/ui/src/**/*.stories.tsx`),
-  `apps/app/src/i18n/locales/en.json`,
-  `apps/app/src/i18n/locales/pt-BR.json`,
-  `apps/app/src/i18n/locales/es.json`,
-  `apps/app/src/i18n/locales/fr.json`,
-  `apps/app/src/i18n/locales/nl.json` and
-  `apps/app/src/i18n/locales/de.json` (conditional: if the owner
-  picks app catalogs in intent.md, this PR adds one `<widgetId>.*`
-  key set for each of its three widgets. If the owner picks
-  widget-owned records, no catalog files change here. The records
-  live in each widget package).
+  `packages/ui/src/**/*.stories.tsx`). No app catalog files change
+  here. Widget strings live in each widget package's
+  `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges them
+  into the app catalogs in 06-4a.
 - **Red test first:** one consumer test per widget imports the
   package by name, asserts the sentinel export and renders loading,
   empty, error and offline states through `packages/testing`
   (`renderWithTheme`). It fails before the packages exist. A second
-  test covers declared string keys. It follows the owner branch: if
-  the owner picks app catalogs, every declared key exists in all six
-  catalogs. If the owner picks widget-owned records, every declared
-  key exists in each widget record for all six locales.
+  test covers declared string keys. Every declared key exists in
+  the widget's own `locales/{en,pt-BR,es,fr,nl,de}.json` records.
+  A missing key fails this test, compose in 06-4a, and
+  `i18n:check`.
 - **Green proof:** `pnpm test`, `pnpm i18n:check`,
   `pnpm lint:bounds`, `pnpm storybook:build`. The 06-5 boundary
   lint is already on the main branch, so the existing lint and
@@ -103,24 +105,22 @@ in the intro.
 - **Risk:** The existing Places journey at
   `apps/app/src/app/[locale]/places/` uses fixture data through
   `apps/app/src/data/destination.ts`. The placeholder `places`
-  route is conditional. If the owner picks replacing that journey,
-  06-2a removes or rewires it in the same PR. If the owner picks
-  sitting beside it, the widget uses a different route pattern and
-  the old journey is untouched. Until that answer, 06-2a lands the
-  package, stories, and tests, and claims neither route.
-- **Governance:** workspace glob plus lockfile in 06-2a is a D-24
-  stop-list change. The 06-2b lockfile update is too. Package names
-  need the owner (intent.md).
+  widget sits beside it under the widget route. The existing journey
+  stays untouched until Phase 08 replaces it. 06-2a does not remove
+  or rewire it.
+- **Governance:** the workspace glob plus lockfile in 06-2a and the
+  06-2b lockfile update are approved under D-25 item (b), subject to
+  its license, maintenance and `pnpm audit` checks in each PR.
+  Package names are settled as `@guia-la/widgets-<id>`.
 
 ### 06-3 Destination manifests and build profiles (depends on 06-1)
 
-- **Files (new, if the owner picks new files as the source of
-  truth):** `destinations/cotijuba/destination.ts`,
+- **Files (new):** `destinations/cotijuba/destination.ts`,
   `destinations/serra/destination.ts`, `profiles/cotijuba-web.ts`,
-  `profiles/serra-web.ts`, `profiles/flagship.ts`. Each is thin data
-  through `defineDestination` and the profile helper from 06-1. If
-  the owner picks a different source of truth, this file list
-  changes to that source before coding starts. See Risk.
+  `profiles/serra-web.ts`, `profiles/flagship.ts`. Each destination
+  file is `destinations/<slug>/destination.ts`, the source of truth
+  for widget selection. Each is thin data through
+  `defineDestination` and the profile helper from 06-1.
 - **Files (exist, read and cross-check):**
   `packages/fixtures/cotijuba/destination.json` and
   `packages/fixtures/serra/destination.json`,
@@ -129,23 +129,22 @@ in the intro.
   `destinationForVariant`).
 - **Red test first:** validator tests from 06-1 gain cases: unknown
   widget id, duplicate route pattern, and undeclared capability.
-  Each fails naming the file and value. The fixture mismatch case
-  is conditional. If the owner picks fixture files as the source of
-  truth with a fail-on-mismatch rule, a destination whose id
-  disagrees with its fixture file fails naming both files. If the
-  owner picks new manifests as the source of truth, the test pins
-  the picked outcome for a mismatch: error, warning, or no check.
-  If the owner picks no cross-check, no mismatch case is written.
+  Each fails naming the file and value. A destination whose slug or
+  locales disagree with its
+  `packages/fixtures/<slug>/destination.json` content file fails
+  compose, naming both files. The fixture file keeps content. It
+  does not decide widget selection.
 - **Green proof:** validator tests plus a union test. The flagship
   set equals the computed union of the two destination sets. Profile
   ids equal the `APP_VARIANT` values in
   `apps/app/src/config/env.ts`.
-- **Risk:** Two sources of destination truth (new manifests and the
-  fixture JSON plus core schema). This unit cannot finish the
-  mismatch test until the owner states which source wins and what a
-  mismatch does (intent.md). The other validator cases can proceed.
-  Do not let `destinationForVariant` and the profile files drift
-  silently once that answer lands.
+- **Risk:** Two files carry destination data. The settled rule is
+  that `destination.ts` decides widget selection and the fixture
+  JSON keeps content, with compose failing on slug or locale
+  disagreement. `apps/app/app.config.ts` and
+  `apps/app/src/config/env.ts` only read the selected profile, so
+  `destinationForVariant` cannot drift from widget selection
+  silently.
 
 ### 06-4a Generator core `tools/compose` (depends on 06-2a, 06-2b, 06-3)
 
@@ -155,18 +154,20 @@ and assertion units (06-5 and 06-7).
 
 - **Files (new):** `tools/compose/compose.mjs`,
   `tools/compose/compose.test.ts`. The tool writes outputs under
-  `apps/app/src/generated/` (registry, per-profile manifest JSON,
-  composed config fragment) and route stubs under the app router
-  tree (path per intent.md). Tests write outputs to a temporary
-  directory.
+  `apps/app/src/generated/` (registry, per-profile manifest JSON)
+  and `apps/app/app.config.generated.js` (plain JavaScript composed
+  config, beside `app.config.ts`). Route stubs go under
+  `apps/app/src/app/[locale]/(widgets)/<id>/`. Tests write outputs
+  to a temporary directory.
 - **Files (exist, edit):** root `package.json` (scripts `compose`
   and `compose:check` only). The `check` chain change is in 06-4b.
 - **Red test first:** generator unit tests over plain-object inputs:
   unknown widget id fails naming id and file; a missing widget
   package fails naming the package; a duplicate route pattern
   fails; a widget string missing one locale fails naming widget,
-  key and locale. The missing locale case uses the source the owner
-  picks in intent.md: app catalogs, or widget-owned records. The
+  key and locale. The missing locale case uses each widget's own
+  `locales/{en,pt-BR,es,fr,nl,de}.json`, merged by the generator
+  into the app catalogs. A missing key also fails `i18n:check`. The
   serra-web registry text contains no `tides` import. The flagship
   registry contains all six imports. Those expected sets are literal
   in the tests. They are not read from compose manifest JSON. The
@@ -191,12 +192,14 @@ and assertion units (06-5 and 06-7).
   as `pnpm api:generate` does for `packages/contracts`. The red
   integration test pins whichever mechanism is chosen. No new loader
   dependency without the owner (D-24 stop list).
-- **Risk:** Composed config fragments collide with the
-  self-contained rule in `apps/app/app.config.ts` (spec
-  Contradictions). The fragment mechanism is conditional on the
-  owner answer in intent.md. 06-4b implements only the picked
-  branch. One output directory serves all three profiles. The
-  transition test above pins stale output removal.
+- **Risk:** Composed config would collide with the self-contained
+  rule in `apps/app/app.config.ts` (spec Contradictions) if it were
+  TypeScript or inlined. The settled mechanism avoids both: plain
+  JavaScript in `app.config.generated.js` beside `app.config.ts`,
+  required from it, with nothing generated inlined into the
+  hand-written file. 06-4b wires that file in. One output directory
+  serves all three profiles. The transition test above pins stale
+  output removal.
 
 ### 06-4b App wiring of generated output (depends on 06-4a, 06-5, 06-7)
 
@@ -223,9 +226,9 @@ rendered 404 spec, and the switcher smoke on top of those steps.
   `apps/app/package.json` (six widget workspace dependencies,
   following the existing `@guia-la/*` deps. All six exist after
   06-2a and 06-2b), `apps/app/app.config.ts`
-  (consumes the composed fragment by the mechanism the owner picks
-  in intent.md: plain JavaScript fragment beside the file, or
-  inlined output), `.gitignore` (generated output, only if the
+  (requires the plain JavaScript `app.config.generated.js` beside
+  it. Nothing generated is inlined into this hand-written file),
+  `.gitignore` (generated output, only if the
   git-ignored branch is picked), `.github/workflows/ci.yml` (in
   both branches: the per-profile steps in the workspace job, in
   the branch order above. Per profile: compose, post-compose
@@ -268,9 +271,9 @@ rendered 404 spec, and the switcher smoke on top of those steps.
     `pnpm install` there and generate the baseline with
     `pnpm compose --profile cotijuba-web`, before adding
     the red test and separate from the final pre-write
-    drift check. That commit is a D-24 stop-list change
-    that needs the owner at that point (see Governance
-    below). The install links the six widget workspace
+    drift check. That commit is approved under D-25 item (b),
+    subject to its license, maintenance and `pnpm audit` checks
+    (see Governance below). The install links the six widget workspace
     packages into `apps/app/node_modules/@guia-la`, so
     imports in the generated registry resolve under lint
     and typecheck. Then capture the
@@ -354,8 +357,9 @@ rendered 404 spec, and the switcher smoke on top of those steps.
   directory serves all profiles. Unit 06-8 retains those steps
   and adds its Playwright invocations on top of them.
 - **Governance:** `apps/app/package.json` widget dependencies change
-  the lockfile. That commit is separate and is a D-24 stop-list
-  change. The workflow edit in this unit (both branches) is a
+  the lockfile. That commit is separate and is approved under D-25
+  item (b), subject to its license, maintenance and `pnpm audit`
+  checks. The workflow edit in this unit (both branches) is a
   governance file change, with the same approval rule as 06-8.
 
 ### 06-5 Boundary enforcement (depends on 06-1)
@@ -393,59 +397,52 @@ rendered 404 spec, and the switcher smoke on top of those steps.
 - **Risk:** `@guia-la/map` in the allowlist does not exist yet
   (spec Contradictions). The rule must not fail on a package that
   is absent, and must not quietly allow `@guia-la/fixtures` unless
-  the owner amends the allowlist. Dependency-cruiser is conditional.
-  It runs only as 06-5b, if the owner approves the new dependency:
-  new dependency, new `.dependency-cruiser.json` (new), D-24 stop
-  list. If the owner declines, record the deviation from
+  the owner amends the allowlist. Dependency-cruiser is not added.
+  Boundary enforcement is ESLint only for v1. Unit 06-5b is dropped
+  unless a gap is found. Record the deviation from
   `planning/src/phases/phase-06.md:75` in the PR.
 
 ### 06-6 Runtime flags client (depends on 06-4b)
 
 This unit filters and reorders cards only. It does not build
 destination selection, theme changes, or reload persistence. Those
-belong to conditional unit 06-6b.
+belong to unit 06-6b.
 
-- **Files (new, both branches):**
+- **Files (new):**
   `apps/app/src/lib/widget-flags.ts`,
   `apps/app/src/lib/widget-flags.test.ts`. The provider interface
   sits beside the existing fixture seam in `apps/app/src/data/`.
-- **Files (new, fixture branch only):**
-  `apps/app/src/data/flag-fixture.ts`. This file lands only if the
-  owner picks a fixture provider for Phase 06.
-- **Files (new, contract branch only):** if the owner picks defining
-  the endpoint contract now, this unit adds that contract in
-  `packages/contracts`, following its existing patterns, plus client
-  tests. File names follow that branch. No endpoint is assigned to
-  a later phase here.
+- **Files (new, fixture provider):**
+  `apps/app/src/data/flag-fixture.ts`. Phase 06 uses this fixture
+  provider. It defines no endpoint contract. Phase 07 adds
+  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
 - **Files (exist, edit):** `apps/app/src/app/index.tsx` (applies
   flags to the card list from 06-4b).
 - **Red test first:** `applyWidgetFlags` over the generated registry
   shape: a flag hides an included widget; a flag reorders included
   widgets; `{"tides": true}` against the serra registry logs the
   unknown id once and returns the registry unchanged; an unknown id
-  never throws. Provider tests use a fixture double in either
-  branch. A shipped provider test lands only in its picked branch.
+  never throws. Provider tests use the shipped fixture provider
+  and a fixture double.
 - **Green proof:** `pnpm test`. The hostile-fixture screenshot is
   gate evidence collected in 06-8, not a unit test here.
 - **Risk:** Scope creep into a real API client. Phase 07 code
   already ships `packages/api-client`
   (`packages/api-client/src/client.ts`) in this tree, but no flag
-  endpoint exists in `packages/contracts`. Whether 06-6 defines
-  that contract now is an owner question (intent.md). This unit
-  picks no branch. It implements only the branch the owner picks.
-  The other branch files and tests are not written.
+  endpoint exists in `packages/contracts`. Settled: 06-6 ships the
+  fixture provider only. Phase 07 adds
+  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
 
-### 06-6b Flagship destination switcher (conditional)
+### 06-6b Flagship destination switcher
 
-- **Condition:** This unit lands only if the owner picks a web-only
-  switcher for this phase and names how the choice persists
-  (intent.md). D-07 stays `proposed`. If the owner defers the
-  switcher, this unit does not land. The exit matrix then marks the
-  switcher row blocked pending the D-07 answer. It is not claimed
-  as done. The native picker is not built or decided here.
+- **Scope:** A web-only switcher demo is in scope in this phase.
+  The choice persists in `localStorage`. A `?d=<slug>` URL parameter
+  wins over `localStorage`. D-07 stays `proposed` and is not
+  upgraded here. The native picker waits for Phase 10. It is not
+  built or decided here.
 - **Files (new):** `apps/app/src/lib/destination-switcher.ts`
-  (selection and persistence interface. The storage adapter follows
-  the mechanism the owner names),
+  (selection and persistence interface. The storage adapter uses
+  `localStorage`, and a `?d=<slug>` URL parameter wins over it),
   `apps/app/src/lib/destination-switcher.test.ts`,
   `apps/app/e2e/destination-switcher.spec.ts`. Picker labels are
   app strings: keys are added to all six catalogs in
@@ -469,10 +466,11 @@ belong to conditional unit 06-6b.
   landing it again).
 - **Red test first:** unit tests fail before the module exists:
   selecting Serra from the flagship union returns only the Serra
-  set and the Serra theme choice; a persisted Serra value is read
-  back on a fresh init, as after a reload; a missing or unknown
-  persisted value falls back to the current flagship default in
-  `apps/app/src/config/env.ts`. The Playwright spec fails before
+  set and the Serra theme choice; a Serra value in `localStorage`
+  is read back on a fresh init, as after a reload; a `?d=serra`
+  parameter wins over a `localStorage` cotijuba value; a missing or
+  unknown persisted value falls back to the current flagship
+  default in `apps/app/src/config/env.ts`. The Playwright spec fails before
   the picker exists: on the flagship scratch export it switches
   Cotijuba to Serra, checks cards and a theme token change, reloads
   the page, and checks Serra persists. The reload is a direct load
@@ -488,9 +486,8 @@ belong to conditional unit 06-6b.
   Chromium provisioning in the workspace job. This unit does not
   claim CI proof for the switcher.
 - **Risk:** A static web export has no locale or destination segment
-  today. The persistence mechanism the owner names must work in
-  that export. If it needs a new dependency, that is a separate
-  D-24 stop-list approval.
+  today. `localStorage` persistence and the `?d=<slug>` parameter
+  must work in that export. Neither needs a new dependency.
 - **Governance:** D-07 status is copied as `proposed`. No status
   change lands in this unit.
 
@@ -550,12 +547,10 @@ proof runs on the stacked 06-4b branch and is quoted in the PR body.
 
 The demonstration in this unit needs 06-5 (boundary lint), 06-6
 (hostile flag evidence), and 06-7 (assertion script).
-It also needs the 06-6b outcome if the owner picked that unit: the
-switcher smoke runs in CI only if 06-6b landed. If 06-6b was
-deferred, the switcher exit row stays blocked pending D-07. The
-per-profile exclusion steps already landed in 06-4b. This unit
-retains them and adds Chromium provisioning, the rendered 404
-invocations, the switcher invocation if 06-6b landed, and the
+It also needs 06-6b, which is in scope: the switcher smoke runs in
+CI in this unit. The per-profile exclusion steps already landed in
+06-4b. This unit retains them and adds Chromium provisioning, the
+rendered 404 invocations, the switcher invocation, and the
 DEMO-06-1 runs.
 
 - **Files (exist, extend):** `tools/ci-widgets/workflow.test.ts`
@@ -575,8 +570,8 @@ DEMO-06-1 runs.
   `needs` entry), `playwright.e2e.config.ts`
   (the excluded-route spec is excluded from the default e2e
   projects, which serve `apps/app/dist`. Dedicated invocations
-  serve one scratch export at a time for this spec and, if it
-  landed, the 06-6b switcher spec. Each dedicated invocation
+  serve one scratch export at a time for this spec and the 06-6b
+  switcher spec. Each dedicated invocation
   names its scratch root and enables the fallback serving below.
   If 06-6b already added that exclusion and invocation, this unit
   reuses and extends them),
@@ -660,7 +655,7 @@ DEMO-06-1 runs.
   run this unit's rendered 404 Playwright spec, in its dedicated
   scratch invocation with the fallback enabled, against their
   scratch exports. The flagship profile runs the 06-6b switcher
-  smoke in its dedicated scratch invocation only if 06-6b landed.
+  smoke in its dedicated scratch invocation.
   The existing S1, bundle scan, and credentials steps stay
   separate, unchanged, and before these new steps in the
   workspace job, so they keep reading the default export and
@@ -684,7 +679,7 @@ DEMO-06-1 runs.
   evidence (`planning/src/phases/phase-06.md:203,218`). The
   planted import is `import "@guia-la/widgets-tides"` in the
   Serra app shell (`apps/app/src/app/_layout.tsx`). The package
-  name follows the owner answer in intent.md. Scratch branches
+  name is `@guia-la/widgets-<id>`, settled in intent.md. Scratch branches
   off this unit's head, never merge, and never touch this PR
   branch, so the PR head CI run stays valid. CI runs only on
   pull requests and pushes to main
@@ -759,8 +754,8 @@ DEMO-06-1 runs.
   unit (the story-server fallback test above is committed before
   its server edit, in whichever order the two edits land, and
   each red run is quoted separately). It parses `ci.yml` and
-  pins, for the branch the
-  owner picked in 06-4b: Chromium version resolution, browser
+  pins, for the branch picked
+  in 06-4b: Chromium version resolution, browser
   cache, and install steps in the chosen gate job, placed before
   the first Playwright step and with no Playwright step before
   them; a compose step per profile (already pinned in 06-4b);
@@ -775,7 +770,7 @@ DEMO-06-1 runs.
   scratch export step with `-s external` outside
   `apps/app/dist` per profile; the assertion run per profile;
   the 404 spec runs in dedicated scratch invocations with the
-  fallback enabled; the switcher smoke run if 06-6b landed;
+  fallback enabled; the switcher smoke run;
   the assertion report and per-profile manifest JSON uploading
   on every run for files produced (not only on failure) and the
   export logs uploading only on failure; the unchanged S1 step
@@ -800,7 +795,7 @@ DEMO-06-1 runs.
   deleted follows the revert, all quoted by run identifier. The rendered 404 spec
   passes against both scratch destination exports, in its
   dedicated invocations, at the original requested URLs. The
-  switcher smoke passes in CI only if 06-6b landed.
+  switcher smoke passes in CI.
 - **Risk:** The workspace job timeout is 15 minutes
   (`.github/workflows/ci.yml:42-45`). Three composes, three web
   exports, two Playwright invocations, and a Chromium install
@@ -814,35 +809,37 @@ DEMO-06-1 runs.
   Recorded owner approval before merge, or the D-24 conditions with
   two senior `VERDICT: MERGE` verdicts at the exact head.
 
-### 06-9 Native one-module spike S5 (depends on 06-4a; optional)
+### 06-9 Native one-module spike S5 (depends on 06-4a; blocked)
 
-- **Files (new):** `docs/spikes/S5-native-exclusion.md`.
-- **Files (exist, scratch branch only):** `apps/app/package.json`
-  (generated `expo.autolinking.exclude` for one module). Prebuild
-  output folders are not committed.
-- **Red test first:** Before the change, `npx
+- **Status:** Recorded as blocked in this phase. Run it later. It
+  needs a native build route: EAS with the now-set `EXPO_TOKEN`, or
+  a runner build. No cloud spend without the owner under D-08.
+- **Files (new):** `docs/spikes/S5-native-exclusion.md`. The note
+  records the blocker, what unblocks it, and the later run steps.
+- **Files (exist, scratch branch only, when it runs):**
+  `apps/app/package.json` (generated `expo.autolinking.exclude` for
+  one module). Prebuild output folders are not committed.
+- **Red test first (when it runs):** Before the change, `npx
   expo-modules-autolinking resolve` output contains the spiked
   module. That recorded output is the failing baseline the spike
   must flip.
-- **Green proof:** After the generated exclusion, the resolve output
-  no longer contains the module. Diffs of `settings.gradle`,
-  `Podfile.lock` and `AndroidManifest.xml` (or their absence) are
-  quoted in the spike note. No general mechanism, no shipped config.
+- **Green proof (when it runs):** After the generated exclusion, the
+  resolve output no longer contains the module. Diffs of
+  `settings.gradle`, `Podfile.lock` and `AndroidManifest.xml` (or
+  their absence) are quoted in the spike note. No general mechanism,
+  no shipped config.
 - **Risk:** No placeholder widget has a real native dependency. The
   spike branch declares one existing Expo package already in
   `apps/app/package.json` as the spiked widget dependency, on the
-  scratch branch only. Local resolve and prebuild need no cloud
-  build. Any EAS build needs owner approval first (D-08, free tier
-  quota). If blocked, the note says so and names the input needed.
-  The gate accepts a recorded blocker
+  scratch branch only. The gate accepts a recorded blocker
   (`planning/src/phases/phase-06.md:220`).
 
 ### 06-10 Documentation and evidence (depends on 06-8 and the 06-9 outcome)
 
 - **Files (new):** `docs/widget-authoring.md`.
 - **Files (exist, edit):** `planning/decisions.md` (D-06 evidence
-  entry only, status unchanged), `docs/human-todo.md` (only if the
-  spike lands as blocked).
+  entry only, status unchanged, recording the blocked S5 spike),
+  `docs/human-todo.md` (the blocked spike, to run later).
 - **Red test first:** No behaviour test. The red step is running the
   guide commands as written before they are documented, in the
   branch order from 06-4b: committed branch, check from a clean
@@ -873,7 +870,7 @@ merged.
    steps then run them in CI for every later widget PR.
 3. 06-2a, then 06-2b after 06-2a merges (glob and lockfile base).
    06-3 can run beside them. It needs only the 06-1 validators. Its
-   mismatch test waits for the owner answer.
+   mismatch test fails compose on slug or locale disagreement.
 4. 06-4a after 06-2a, 06-2b, and 06-3. It lands the generator with
    no app import.
 5. 06-7 after the 06-4a output format. It merges before 06-4b. Its
@@ -884,16 +881,13 @@ merged.
    lands the per-profile CI exclusion steps in the same PR, with
    its workflow contract test committed red first, so the first
    generated destination builds are gated in CI from this PR on.
-7. 06-6 after 06-4b. Conditional 06-6b after 06-6, only if the
-   owner picks it.
-8. 06-8 after 06-4b, 06-5, 06-6, and 06-7. It also needs the 06-6b
-   outcome if that unit was picked. It retains the 06-4b
-   per-profile steps and adds Chromium provisioning, the rendered
-   404 invocations, the switcher invocation if 06-6b landed, and
+7. 06-6 after 06-4b. 06-6b after 06-6. It is in scope.
+8. 06-8 after 06-4b, 06-5, 06-6, 06-7, and 06-6b. It retains the
+   06-4b per-profile steps and adds Chromium provisioning, the
+   rendered 404 invocations, the switcher invocation, and
    DEMO-06-1. It is last of the code units.
-9. 06-9 can run any time after 06-4a. It does not block the gate if
-   recorded as blocked. 06-10 after 06-8 and after the 06-9 outcome
-   is known.
+9. 06-9 is recorded as blocked and runs later. It does not block
+   the gate. 06-10 after 06-8 and after the 06-9 blocked record.
 
 06-4b touches `.github/workflows/` for the per-profile exclusion
 steps in both branches (and, only in its git-ignored branch, for
@@ -903,10 +897,10 @@ for its Chromium and Playwright steps. No other code unit needs a
 workflow edit to activate its gate: 06-5 runs in the existing
 lint and check steps. Dependency commits sit in
 06-1 (zod in `packages/widget-sdk`), 06-2a (workspace glob,
-lockfile), 06-2b (lockfile for its three packages), 06-4b (app
-widget dependencies, lockfile), and the optional conditional 06-5b.
-Each is a D-24 stop-list change and needs the owner at that point,
-not at phase start.
+lockfile), 06-2b (lockfile for its three packages), and 06-4b (app
+widget dependencies, lockfile). Unit 06-5b is dropped. Each settled
+dependency commit is approved under D-25 item (b), subject to its
+license, maintenance and `pnpm audit` checks in that PR.
 
 ## Tests that prove each exit criterion
 
@@ -917,13 +911,13 @@ not at phase start.
 | Excluded sentinels, package paths and route HTML absent | 06-7, 06-4b | Assertion report per profile, uploaded on every run for files produced with that profile's manifest JSON, against independent pinned sets. Includes the Cotijuba to Serra transition export in CI, with no manual cleanup between profiles, from 06-4b on |
 | Excluded route deep link renders the branded 404 | 06-8 | Opt-in server fallback red test, then Playwright spec loading the original URL directly in dedicated scratch invocations, one per destination export, in the workspace job with its Chromium steps. File checks alone do not count |
 | Flagship registry is exactly the union | 06-3, 06-4a | Union test, registry golden test with literal expected sets |
-| Flagship destination switcher works in preview | 06-6b, conditional | Unit tests for selection, theme, persistence. Playwright smoke with a direct reload at the post-switch URL, served as that unit specifies. Blocked pending the D-07 owner answer if 06-6b was deferred. Not claimed by 06-6 |
+| Flagship destination switcher works in preview | 06-6b | Unit tests for selection, theme, `localStorage` persistence and `?d=<slug>` precedence. Playwright smoke with a direct reload at the post-switch URL, served as that unit specifies. Not claimed by 06-6 |
 | Runtime flags cannot surface an excluded widget | 06-6, 06-8 | Hostile fixture unit test in 06-6, run in CI. Screenshot collected from the Serra scratch export as gate evidence in 06-8 |
 | Boundary lint fails on widget-to-widget and app imports | 06-5 | Rule tests, quoted red runs. Lands before 06-2a, so CI gates widget packages from their first PR |
 | Deliberate excluded import turns the fast gate red | 06-8 | DEMO-06-1 CI run A on a throwaway pull request (workspace job, check step, no check suppressed), then a green rerun on the unmodified head after the throwaway pull request is closed and its scratch branch deleted. Assertion failure proved without suppression by the local direct run (lint rule intact) and the committed 06-7 tests in CI. Every run quoted by identifier. Local and contract runs are supporting only |
-| Compose fails on a string missing any of six locales | 06-4a | Generator test naming widget, key, locale, in the source branch the owner picks |
-| S5 spike evidence recorded against D-06, or blocked | 06-9 | `docs/spikes/S5-native-exclusion.md` |
-| Authoring doc and policy note merged; D-06 evidence updated | 06-10 | `docs/widget-authoring.md`, register entry after the 06-9 outcome |
+| Compose fails on a string missing any of six locales | 06-4a | Generator test naming widget, key, locale, using each widget's own `locales/*.json` merged into the app catalogs |
+| S5 spike recorded as blocked against D-06 | 06-9 | `docs/spikes/S5-native-exclusion.md` stating the blocker and what unblocks it |
+| Authoring doc and policy note merged; D-06 evidence updated | 06-10 | `docs/widget-authoring.md`, register entry recording the blocked 06-9 spike |
 | Human sign-off on side-by-side previews | Owner. 06-8 only collects previews | Owner sign-off itself. Blocked until the owner records it. Not an automated test. No unit claims it |
 
 Local commands: `pnpm compose --profile <id>`, `pnpm compose --check`,

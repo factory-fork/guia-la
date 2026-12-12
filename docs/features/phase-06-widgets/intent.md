@@ -64,62 +64,73 @@
     in `planning/decisions.md`. This phase does not upgrade them.
   - D-24 (`approved`): merges follow `AGENTS.md`. Dependency and
     lockfile changes, weakened gates, and decision status changes
-    stay on the stop list and need the owner.
+    stay on the stop list and need the owner, except the settled
+    items in D-25 (`approved`, owner, 2026-12-12).
   - Approval-list items 5 (spend), 7 (weakening a check), 9
     (governance and workflow files), 11 (deploys) and 12 (failing
     tests) still apply (`docs/security/APPROVAL-LIST.md`).
 - **Open questions:**
-  - **Owner:** Does the placeholder `places` widget replace the
-    existing journey in `apps/app/src/app/[locale]/places/`, or sit
-    beside it under a different route? `places` is included in both
-    destinations, so it has no negative exclusion case either way.
-  - **Owner:** What shape do generated widget routes take? The phase
-    page proposes `apps/app/src/app/(widgets)/`. D-14 requires
-    locale-prefixed routes such as `/pt-BR/places/...`. Confirm the
-    stub path that satisfies both.
-  - **Owner:** Which file is the source of truth for destinations and
-    profiles? The phase page proposes new `destination.ts` and
-    profile files. The repo already selects variants in
-    `apps/app/app.config.ts` and `apps/app/src/config/env.ts`, and
-    fixture destinations in `packages/fixtures/cotijuba/destination.json`
-    and `packages/fixtures/serra/destination.json`. State which one
-    wins on disagreement, and whether compose must fail on a mismatch.
-  - **Owner:** How does composed config reach `apps/app/app.config.ts`?
-    That file is self-contained because the Expo config loader
-    transpiles only that file. A generated fragment imported from it
-    breaks that rule unless the fragment is plain JavaScript beside
-    it, or the composed output is inlined.
-  - **Owner:** Approve the widget package names
-    (`@guia-la/widgets-<id>` in the phase illustration), the
-    `packages/widgets/*` workspace glob in `pnpm-workspace.yaml`, and
-    the resulting lockfile change. `packages/*` does not cover nested
-    widget packages today.
-  - **Owner:** Who owns the capability to permission and config-plugin
-    mapping for `location`, `maps`, `offlineMaps` and `camera`? The
-    phase schema lists `camera`. The `SPEC.md` example does not.
-    Also confirm how `nativeDeps` entries are validated.
-  - **Owner:** Which fields does the v1 contract require? `SPEC.md`
-    section 6 requires `stories` and `analyticsEvents`. The phase
-    schema in `planning/src/phases/phase-06.md:94-101` has neither,
-    and types `configSchema` as a plain record. Real analytics events
-    also touch approval-list item 13.
-  - **Owner:** Where do widget string keys and translations live?
-    Options are keys in the existing app catalogs, checked by compose
-    against declared keys, or widget-owned records merged by the
-    generator. The phase schema declares no `stringKeys` field.
-  - **Owner:** Confirm D-07 scope for this phase. The flagship gets a
-    destination switcher in the phase QA journeys, but D-07 is
-    `proposed`. Is a web-only switcher demo in scope here, with the
-    native picker left to Phase 10? Also state how the choice
-    persists across reloads.
-  - **Owner:** Phase 07 code already exists in this tree, and no flag
-    endpoint exists in `packages/contracts`. Does the runtime flags
-    client still take a fixture provider in Phase 06, with the API
-    endpoint handed to Phase 07, or does Phase 06 define the endpoint
-    contract now?
-  - **Owner:** Approve adding dependency-cruiser as a new dependency,
-    or run boundary enforcement in ESLint only for v1? The phase page
-    names both. A new dependency is a D-24 stop-list change.
-  - **Owner:** Run the S5 native spike in this phase, or record it as
-    explicitly blocked? The gate accepts either, but the record must
-    say what is needed. Any cloud build spend needs a yes under D-08.
+  - **Settled under D-25 (2026-12-12):** Does the placeholder `places`
+    widget replace the existing journey, or sit beside it? It sits
+    beside the existing `apps/app/src/app/[locale]/places/` journey
+    under the widget route. The existing journey stays untouched
+    until Phase 08 replaces it.
+  - **Settled under D-25 (2026-12-12):** What shape do generated
+    widget routes take? `apps/app/src/app/[locale]/(widgets)/<id>/`.
+    The locale prefix follows D-14. The `(widgets)` group does not
+    appear in URLs.
+  - **Settled under D-25 (2026-12-12):** Which file is the source of
+    truth for destinations and profiles?
+    `destinations/<slug>/destination.ts` decides widget selection.
+    `packages/fixtures/<slug>/destination.json` keeps content.
+    Compose fails when slug or locales disagree.
+    `apps/app/app.config.ts` and `apps/app/src/config/env.ts` only
+    read the selected profile.
+  - **Settled under D-25 (2026-12-12):** How does composed config
+    reach `apps/app/app.config.ts`? The generator writes plain
+    JavaScript beside `app.config.ts` as `app.config.generated.js`,
+    required from it. Nothing generated is inlined into the
+    hand-written file.
+  - **Settled under D-25 (2026-12-12):** Approve the widget package
+    names, workspace glob and lockfile change? Package names are
+    `@guia-la/widgets-<id>`. The `packages/widgets/*` glob goes in
+    `pnpm-workspace.yaml`, with the lockfile change, and zod for
+    `@guia-la/widget-sdk`. Approved under D-25 item (b), subject to
+    its license, maintenance and `pnpm audit` checks in each PR.
+  - **Settled under D-25 (2026-12-12):** Who owns the capability
+    mapping, and how are `nativeDeps` validated? The mapping is
+    owned in `@guia-la/widget-sdk` and reviewed by seniors. V1
+    capabilities are `location`, `maps` and `offlineMaps`. `camera`
+    is dropped until a widget needs it. `nativeDeps` entries are
+    validated against each widget's `package.json` dependencies.
+  - **Settled under D-25 (2026-12-12):** Which fields does the v1
+    contract require? Required fields are `id`, `version`,
+    `capabilities`, `nativeDeps`, `configSchema` (zod), `routes`,
+    `cards`, `stringKeys` and `stories`. `analyticsEvents` is
+    optional and must stay empty until the owner decides analytics
+    (approval-list item 13). `SPEC.md` section 6 is updated to match
+    in 06-1. That is a governance file, so that PR needs D-24
+    review.
+  - **Settled under D-25 (2026-12-12):** Where do widget strings
+    live? Each widget package ships
+    `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges them
+    into the app catalogs. A missing key fails compose and
+    `i18n:check`.
+  - **Settled under D-25 (2026-12-12):** Confirm D-07 scope for this
+    phase. A web-only switcher demo is in scope as 06-6b. The choice
+    persists in `localStorage`. A `?d=<slug>` URL parameter wins over
+    it. The native picker waits for Phase 10. D-07 itself stays
+    `proposed`.
+  - **Settled under D-25 (2026-12-12):** Does Phase 06 use a fixture
+    flag provider, or define the endpoint now? Phase 06 uses a
+    fixture provider. Phase 07 adds
+    `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+  - **Settled under D-25 (2026-12-12):** Add dependency-cruiser, or
+    use ESLint only for v1? Dependency-cruiser is not added. Boundary
+    enforcement is ESLint only for v1. Unit 06-5b is dropped unless a
+    gap is found.
+  - **Settled under D-25 (2026-12-12):** Run the S5 native spike in
+    this phase, or record it as blocked? It is recorded as blocked.
+    It needs a native build route: EAS with the now-set `EXPO_TOKEN`,
+    or a runner build. No cloud spend without the owner under D-08.
+    Run it later.

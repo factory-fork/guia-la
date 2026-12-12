@@ -3,10 +3,11 @@
 - **Intent:** [intent.md](intent.md)
 - **Scope:** PR units 06-1 to 06-10 from
   `planning/src/phases/phase-06.md:69-80`. Sub-units 06-2a/06-2b and
-  06-4a/06-4b split their parent units. Unit 06-6b is conditional on
-  an owner answer (requirement 8a). Each requirement below is
-  observable by a test or a command. Proposed paths may change with
-  the implementation, except where the phase page or an approved
+  06-4a/06-4b split their parent units. Unit 06-6b is in scope
+  (requirement 8a). The 12 open questions in intent.md are settled
+  under D-25 (2026-12-12). Each requirement below is observable by a
+  test or a command. Proposed paths may change with the
+  implementation, except where the phase page or an approved
   decision fixes them.
 
 ## Requirements
@@ -16,34 +17,38 @@
    `defineWidget` and `defineDestination` helpers with literal-type
    inference for `id` (`planning/src/phases/phase-06.md:71,90-103`).
    The manifest carries `id`, `version`, `capabilities`, `nativeDeps`,
-   `configSchema`, `routes` (pattern and title key) and `cards`. The
+   `configSchema`, `routes` (pattern and title key), `cards`,
+   `stringKeys` and `stories`. The
    `id` matches `^[a-z][a-z0-9-]*$`. The closed widget id set is
    `places`, `transport`, `tides`, `local-services`, `trails`,
    `guides` (`docs/glossary.md`). Capability values come from the
-   closed set `location`, `maps`, `offlineMaps`, `camera`, subject to
-   the open question in intent.md. The field set is also conditional.
-   If the owner requires `stories` and `analyticsEvents`, they become
-   required fields, and the `configSchema` type follows that answer.
-   Schema and type tests then pin those fields too. If the owner
-   keeps the phase schema, the list above stands. This spec does not
-   pick a branch. Type tests pin that a misspelled
+   closed set `location`, `maps`, `offlineMaps`. `camera` is dropped
+   until a widget needs it. The capability to permission and
+   config-plugin mapping is owned in `@guia-la/widget-sdk` and
+   reviewed by seniors. `nativeDeps` entries are validated against
+   each widget's `package.json` dependencies. Required fields are
+   `id`, `version`, `capabilities`, `nativeDeps`, `configSchema`
+   (zod), `routes`, `cards`, `stringKeys` and `stories`.
+   `analyticsEvents` is optional and must stay empty until the owner
+   decides analytics (approval-list item 13). `SPEC.md` section 6 is
+   updated to match in 06-1. That PR needs D-24 review because
+   `SPEC.md` is a governance file. Type tests pin that a misspelled
    `id` or an unknown capability fails `tsc`. Schema tests pin that
    an invalid manifest fails with the field named.
 2. **Placeholder widgets (06-2a, 06-2b).** Six packages exist under
    `packages/widgets/` (new): `places`, `transport`, `tides`,
-   `local-services`, `trails`, `guides`. Package names follow the
-   owner answer in intent.md. This spec pins ids and paths, not final
-   package names. Each package has one screen,
+   `local-services`, `trails`, `guides`. Package names are
+   `@guia-la/widgets-<id>`, under the `packages/widgets/*` workspace
+   glob. Each package has one screen,
    four states (loading, empty, error, offline), one Storybook story,
    and one sentinel export of the form
    `export const __GUIA_WIDGET_<ID>__ = true`
    (`planning/src/phases/phase-06.md:72,120-122`). Placeholder screens
    make no network call and hold no business logic. Each screen
-   renders through `@guia-la/ui` primitives only. The `places` route
-   is conditional (intent.md). If the owner picks replacing the
-   existing journey, that journey is removed or rewired in 06-2a. If
-   the owner picks sitting beside it, the widget uses a different
-   route pattern. No route is shared either way. A test per widget
+   renders through `@guia-la/ui` primitives only. The placeholder
+   `places` widget sits beside the existing journey in
+   `apps/app/src/app/[locale]/places/` under the widget route. The
+   existing journey stays untouched until Phase 08 replaces it. A test per widget
    asserts the four states and the sentinel value. Stories join the
    existing Storybook globs in `apps/storybook/.storybook/main.ts`
    and `apps/app/.rnstorybook/main.ts`, which today match only
@@ -56,12 +61,12 @@
    the value, on an unknown widget id, a duplicate route pattern or
    an undeclared capability. A manifest that names a widget package
    missing from the workspace fails compose with the package name.
-   Agreement with fixture destination files is conditional
-   (intent.md). If the owner picks fixture files as the source of
-   truth and a fail-on-mismatch rule, a disagreeing manifest id fails
-   compose, naming both files. If the owner picks new manifests as
-   the source of truth, the mismatch outcome follows that answer:
-   error, warning, or no check. Tests pin only the picked branch.
+   `destinations/<slug>/destination.ts` is the source of truth for
+   widget selection. `packages/fixtures/<slug>/destination.json`
+   keeps content. Compose fails when slug or locales disagree
+   between them, naming both files. `apps/app/app.config.ts` and
+   `apps/app/src/config/env.ts` only read the selected profile.
+   Tests pin this fail-on-disagreement case.
 4. **Build profiles (06-3).** Three profiles exist:
    `cotijuba-web`, `serra-web` and `flagship`. A web profile serves
    one destination. Its widget set is that destination set. The
@@ -76,19 +81,18 @@
    - `registry.ts` with explicit static imports of selected widgets
      only, exported as one `as const` record keyed by widget id. No
      wildcard re-export. No dynamic `require` or `import()`.
-   - Route stubs for included widgets only, under the app router
-     tree. Excluded widgets get no stub. The exact stub path is the
-     open question in intent.md; the observable rule is that Expo
-     Router discovers a route only when the widget is included.
-   - Composed `app.config.ts` fragments: permissions and config
-     plugins derived from selected widgets, from their declared
-     `capabilities` and `nativeDeps` only. An undeclared permission
-     or plugin fails compose. How a fragment reaches
-     `apps/app/app.config.ts` is conditional (intent.md). If the
-     owner picks a plain JavaScript fragment beside that file, the
-     loader reads that. If the owner picks inlined output, the
-     generated values are inlined. Importing generated TypeScript
-     from `app.config.ts` is not assumed in either branch.
+   - Route stubs for included widgets only, under
+     `apps/app/src/app/[locale]/(widgets)/<id>/`. The locale prefix
+     follows D-14. The `(widgets)` group does not appear in URLs.
+     Excluded widgets get no stub. Expo Router discovers a route
+     only when the widget is included.
+   - Composed config: permissions and config plugins derived from
+     selected widgets, from their declared `capabilities` and
+     `nativeDeps` only. An undeclared permission or plugin fails
+     compose. The generator writes plain JavaScript beside
+     `apps/app/app.config.ts` as `app.config.generated.js`, required
+     from it. Nothing generated is inlined into the hand-written
+     file.
    - One human-readable manifest JSON per profile, listing profile,
      destinations, included widgets with versions, excluded widgets,
      capabilities, native dependencies and routes.
@@ -118,12 +122,10 @@
    widget screen hardcodes a user-facing literal (D-14). Compose
    fails, naming the widget, the key and the missing locale, when a
    declared widget string lacks a translation in any of `en`,
-   `pt-BR`, `es`, `fr`, `nl`, `de`. Where widget translations live
-   is conditional (intent.md). If the owner picks the six app
-   catalogs in `apps/app/src/i18n/locales/`, compose checks declared
-   keys against those catalogs. If the owner picks widget-owned
-   records, compose checks the merged records. Either branch fails
-   on a missing locale in the picked source. The fail-fast rule here
+   `pt-BR`, `es`, `fr`, `nl`, `de`. Each widget package ships its
+   own `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges
+   them into the app catalogs. A missing key fails compose and
+   `i18n:check`, naming the widget, key and locale. The fail-fast rule here
    covers UI strings. Content fallback semantics in `SPEC.md`
    section 10a are not changed by this phase.
 7. **Boundary enforcement (06-5).** Widget-to-widget imports fail
@@ -148,8 +150,8 @@
    fail the same lint. The base mechanism is ESLint
    `no-restricted-imports` in `eslint.config.js`, following the
    existing blocks for `packages/contracts` and `packages/api-client`.
-   Whether dependency-cruiser also runs is an owner decision (see
-   intent.md). This gate lands before or with the first widget
+   Boundary enforcement is ESLint only for v1. Dependency-cruiser is
+   not added. Unit 06-5b is dropped unless a gap is found. This gate lands before or with the first widget
    package (06-2a in plan.md), following guardrails first in
    `AGENTS.md`. Red tests plant one widget-to-widget import and one
    app import outside `generated/`; each fails with file and line.
@@ -160,13 +162,10 @@
    of `@guia-la/testing` fails.
 8. **Runtime flags (06-6).** The app fetches a per-destination flag
    set through a provider interface
-   (`planning/src/phases/phase-06.md:76`). The provider source is
-   conditional (intent.md). If the owner picks a fixture provider
-   for Phase 06, 06-6 ships that provider and defines no endpoint
-   contract. If the owner picks defining the endpoint contract now,
-   06-6 adds that contract and its tests. A fixture may still serve
-   as a test double in either branch. This spec assigns the endpoint
-   to no later phase. The generated registry is the closed set. A
+   (`planning/src/phases/phase-06.md:76`). Phase 06 uses a fixture
+   provider. It defines no endpoint contract. Phase 07 adds
+   `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+   The generated registry is the closed set. A
    flag for an excluded or unknown widget id is logged and ignored.
    A flag can only hide or reorder widgets already in the registry.
    A hostile fixture such as `{"tides": true}` served to the
@@ -174,15 +173,17 @@
    This is tested in a unit test and shown in the gate PR. This
    requirement covers filtering and ordering only. It does not build
    destination selection, theme changes, or reload persistence.
-8a. **Flagship destination switcher (conditional, 06-6b).** If the
-   owner picks a web-only switcher for this phase and names how the
-   choice persists (intent.md), the flagship web build lets a user
-   switch between Cotijuba and Serra. The switch shows only the
+8a. **Flagship destination switcher (06-6b).** A web-only switcher
+   demo is in scope in this phase. The flagship web build lets a
+   user switch between Cotijuba and Serra. The switch shows only the
    selected destination's widgets from the union registry. It
-   applies the selected destination theme. The choice survives a
-   reload by the mechanism the owner names. Unit tests pin
-   selection, theme choice, persistence read-back, and fallback when
-   a persisted value is missing or unknown. A Playwright smoke on
+   applies the selected destination theme. The choice persists in
+   `localStorage`, and survives a reload. A `?d=<slug>` URL parameter
+   wins over `localStorage`. The native picker waits for Phase 10.
+   D-07 itself stays `proposed`. Unit tests pin
+   selection, theme choice, `localStorage` read-back, fallback when
+   a persisted value is missing or unknown, and `?d=<slug>` winning
+   over `localStorage`. A Playwright smoke on
    the flagship web export switches destination, checks cards and a
    theme token, reloads, and checks the same selection persists. The
    smoke runs in a dedicated invocation that serves the flagship
@@ -196,10 +197,6 @@
    that unit, with a red test at that URL, and enables it in its
    dedicated invocation. In that case the serving change lands in
    06-6b, not in 06-8. In-app navigation alone is not reload proof.
-   If the owner defers the switcher,
-   06-6b does not land. The native
-   picker decision stays open. The plan exit row for the switcher
-   is blocked pending the D-07 owner answer in that branch.
 9. **Exclusion assertions (06-7).** `tools/assert-exclusion.mjs`
    (new) runs per profile against a clean export in a separate
    scratch directory for that profile. It emits a markdown report
@@ -304,17 +301,19 @@
    disabled or never reached. No other journey in this phase
    loads a URL with no exported HTML file, except the 06-6b
    reload case in requirement 8a.
-10. **Native exclusion spike (06-9).** One widget with one native
-    dependency is the whole spike. The generator writes
-    `expo.autolinking.exclude` for that one module into a generated
-    `package.json`. Evidence is a before and after diff of
-    `npx expo-modules-autolinking resolve` output and of prebuild
-    files (`settings.gradle`, `Podfile.lock`, `AndroidManifest.xml`),
-    recorded in the PR or in `docs/spikes/S5-native-exclusion.md`
-    (new), plus an evidence entry against D-06. No general native
-    exclusion mechanism lands. No cloud build runs without owner
-    approval under D-08. If the spike does not run, the record states
-    the blocker and what unblocks it.
+10. **Native exclusion spike (06-9).** The S5 spike is recorded as
+    blocked in this phase and run later. It needs a native build
+    route: EAS with the now-set `EXPO_TOKEN`, or a runner build. No
+    cloud spend without the owner under D-08. The record in
+    `docs/spikes/S5-native-exclusion.md` (new) states the blocker and
+    what unblocks it, plus an evidence entry against D-06. When it
+    runs, one widget with one native dependency is the whole spike:
+    the generator writes `expo.autolinking.exclude` for that one
+    module into a generated `package.json`, with before and after
+    diffs of `npx expo-modules-autolinking resolve` output and of
+    prebuild files (`settings.gradle`, `Podfile.lock`,
+    `AndroidManifest.xml`). No general native exclusion mechanism
+    lands in this phase.
 11. **CI wiring (06-4b for the exclusion steps, 06-8 for the
    rest).** The workspace job is the chosen gate job for the new
    steps. It is already in the Fast gate `needs` list. The a11y job
@@ -354,7 +353,7 @@
    `compose --check` pass for all three profiles
    (`planning/src/phases/phase-06.md:212`). The job runs the rendered 404 spec (9a)
    against the scratch destination exports in its dedicated
-   invocations. If 06-6b landed, it also runs the switcher smoke
+   invocations. It also runs the 06-6b switcher smoke
    (8a) against the flagship scratch export, under the same
    Chromium provisioning. The existing S1 step is unchanged:
    `export:web` without external source maps to `apps/app/dist`,
@@ -481,55 +480,47 @@ secret artifact. It is never uploaded
 
 ## Contradictions
 
-Flagged for the owner. None of these is resolved by this spec.
+The first five items below are settled under D-25 (2026-12-12) in
+intent.md. The rest are not settled by this spec.
 
-- **Contract fields.** `SPEC.md` section 6 shows `stories` (required,
-  including error and offline states) and `analyticsEvents` on
-  `WidgetDefinition<C>`, with `configSchema: ZodSchema<C>` and no
-  `camera` capability. The phase schema at
-  `planning/src/phases/phase-06.md:94-101` has `nativeDeps` and
-  `camera`, types `configSchema` as a plain record, and has neither
-  `stories` nor `analyticsEvents`.
-- **Route shape.** The phase page puts stubs under
-  `apps/app/src/app/(widgets)/` (`planning/src/phases/phase-06.md:74`).
-  D-14 and `SPEC.md` section 10a require locale-prefixed web routes,
-  and the app today routes through `apps/app/src/app/[locale]/`.
-  A `(widgets)` group at the top level carries no locale segment.
-- **Destination and profile truth.** New `destination.ts` and profile
-  files would duplicate the variant mapping in
-  `apps/app/app.config.ts` (`flagship` to `cotijuba` today) and
-  `apps/app/src/config/env.ts`, and the fixture destinations in
-  `packages/fixtures/cotijuba/destination.json` and
-  `packages/fixtures/serra/destination.json`, whose schema in
-  `packages/core/src/domain.ts` allows only `cotijuba` and `serra`.
-  The phase QA journeys also require a flagship destination switcher
-  that the current single-destination `flagship` mapping cannot
-  express. Requirement 3 tests only the mismatch branch the owner
-  picks. Requirement 8a stays conditional and blocked pending the
-  D-07 answer if the owner defers it.
-- **Composed app config.** Requirement 5 composes fragments into app
-  config. `apps/app/app.config.ts` states it is self-contained
-  because the Expo config loader transpiles only that file, and
-  `apps/app/src/config/app-config.test.ts` pins that behaviour
-  through the real `expo config` command.
-- **Two `places` screens.** Requirement 2 adds a placeholder `places`
-  widget. The app already ships a fixture-backed Places journey in
-  `apps/app/src/app/[locale]/places/index.tsx` and
-  `apps/app/src/app/[locale]/places/[slug].tsx`. Both cannot own the
-  same route pattern.
+- **Contract fields (settled under D-25).** The v1 contract requires
+  `id`, `version`, `capabilities`, `nativeDeps`, `configSchema`
+  (zod), `routes`, `cards`, `stringKeys` and `stories`.
+  `analyticsEvents` is optional and must stay empty until the owner
+  decides analytics (approval-list item 13). Capabilities are
+  `location`, `maps` and `offlineMaps`. `camera` is dropped until a
+  widget needs it. `SPEC.md` section 6 is updated to match in 06-1,
+  under D-24 review.
+- **Route shape (settled under D-25).** Stubs go under
+  `apps/app/src/app/[locale]/(widgets)/<id>/`. The locale prefix
+  follows D-14. The `(widgets)` group does not appear in URLs.
+- **Destination and profile truth (settled under D-25).**
+  `destinations/<slug>/destination.ts` decides widget selection.
+  `packages/fixtures/<slug>/destination.json` keeps content. Compose
+  fails when slug or locales disagree. `apps/app/app.config.ts` and
+  `apps/app/src/config/env.ts` only read the selected profile.
+  Requirement 8a is in scope as 06-6b. D-07 stays `proposed`.
+- **Composed app config (settled under D-25).** The generator writes
+  plain JavaScript beside `apps/app/app.config.ts` as
+  `app.config.generated.js`, required from it. Nothing generated is
+  inlined into the hand-written file. This keeps the self-contained
+  rule that `apps/app/app.config.ts` states and
+  `apps/app/src/config/app-config.test.ts` pins.
+- **Two `places` screens (settled under D-25).** The placeholder
+  `places` widget sits beside the existing journey in
+  `apps/app/src/app/[locale]/places/` under the widget route. The
+  existing journey stays untouched until Phase 08 replaces it.
 - **Missing `@guia-la/map`.** Requirement 7 allows widgets to import
   `@guia-la/map`. No such package exists in this repo. The map
   contract is Phase 08 work (`SPEC.md` section 8, D-05). The allowlist
   also omits `@guia-la/fixtures`, which the app data seam in
   `apps/app/src/data/destination.ts` uses today.
-- **Phase 07 sequencing.** Task 6 (`planning/src/phases/phase-06.md:76`)
-  assumes a fixture flag provider until Phase 07. Phase 07 code
-  (`apps/api`, `packages/contracts`, `packages/api-client`) already
-  exists in this tree, and no flag endpoint exists in
-  `packages/contracts`. The handoff at
-  `planning/src/phases/phase-06.md:253` to Phase 07 does not match
-  the tree. Requirement 8 is conditional on the owner answer in
-  intent.md. It assigns the endpoint to no phase.
+- **Phase 07 sequencing (settled under D-25).** Phase 06 uses a
+  fixture flag provider. Phase 07 adds
+  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+  Phase 07 code (`apps/api`, `packages/contracts`,
+  `packages/api-client`) already exists in this tree, and no flag
+  endpoint exists in `packages/contracts` yet.
 - **Export mechanics.** The phase assertions assume per-profile
   source-mapped exports (`planning/src/phases/phase-06.md:190-191`).
   The current root scripts export without `-s external` and share
@@ -549,11 +540,11 @@ Flagged for the owner. None of these is resolved by this spec.
   (`planning/src/phases/phase-06.md:18`). D-02 and D-07 are
   `proposed` in `planning/decisions.md`. Statuses are copied, not
   upgraded, here.
-- **Workspace shape.** `pnpm-workspace.yaml` lists `packages/*`.
-  Nested packages under `packages/widgets/` need a new glob. The
-  phase illustration imports `@guia-la/widgets-places`
-  (`planning/src/phases/phase-06.md:108`), which fixes a package
-  naming scheme the task table does not state.
+- **Workspace shape (settled under D-25).** Package names are
+  `@guia-la/widgets-<id>`. The `packages/widgets/*` glob goes in
+  `pnpm-workspace.yaml`, with the lockfile change. Zod for
+  `@guia-la/widget-sdk` is approved under D-25 item (b), subject to
+  its license, maintenance and `pnpm audit` checks in each PR.
 - **Generated output.** The phase page puts generator output in a
   git-ignored directory regenerated in CI
   (`planning/src/phases/phase-06.md:50`). `compose --check` then has
@@ -581,6 +572,6 @@ Flagged for the owner. None of these is resolved by this spec.
 - New destinations beyond Cotijuba and Serra. Store builds, deploys
   and cloud resources. Any paid tier (D-08).
 - A native destination picker. Requirement 8a covers a web switcher
-  only if the owner picks it. The native picker decision stays open.
-- Picking an owner question from intent.md. Conditional requirements
-  implement only the branch the owner picks.
+  only. The native picker waits for Phase 10.
+- Real analytics events. `analyticsEvents` must stay empty until the
+  owner decides analytics (approval-list item 13).
