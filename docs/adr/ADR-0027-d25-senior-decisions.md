@@ -1,7 +1,7 @@
 # ADR-0027. Senior-agreement decisions
 
 - **Decision register:** D-25
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-12 (the recorded approval is the owner's comment on PR #94 naming head 83a18d7)
 - **Date:** 2026-12-12
 - **Deciders:** owner (decision pending)
 - **Phase gate:** 00
@@ -19,7 +19,7 @@ The owner asked in chat to settle such questions by senior agreement and to esca
 | Option | Pros | Cons | Evidence needed |
 |---|---|---|---|
 | Owner decides every listed question | Maximum owner control over every listed question | Owner round trip on routine questions | Owner decision |
-| Seniors settle listed questions under D-24 conditions (proposed) | Qualifying questions move without an owner round trip | D-24 conditions and the human-only list must hold | Owner decision on this ADR |
+| Seniors settle listed questions under D-24 conditions | Qualifying questions move without an owner round trip | D-24 conditions and the human-only list must hold | Approved by the owner on 2026-12-12 (PR #94) |
 
 ## Decision
 

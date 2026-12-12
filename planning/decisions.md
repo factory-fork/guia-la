@@ -31,7 +31,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-22 | Fork-PR test report: approved (pending #55) that the HTML report uploads on fork PRs too; 7-day retention (set in #55 at `15ea49a`) | approved (owner, 2026-12-08) | 05 |
 | D-23 | Cloudflare plan flag: `CF_PLAN` is `free` (default) or `paid`; paid behavior only when paid and the binding exists; v1 on Free | approved (owner, 2026-12-08) | 07 |
 | D-24 | Auto-merge policy: an agent merges a main-based PR when two seniors from different families say MERGE at the head and CI is green; approval-list actions, weakened gates, dependency changes, the policy itself and decision statuses stay owner-only | approved (owner, 2026-12-11) | 00 |
-| D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner, lifting only the single D-24 rule each item names; human-only cases still escalate | proposed | 00 |
+| D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner, lifting only the single D-24 rule each item names; human-only cases still escalate | approved (owner, 2026-12-12) | 00 |
 
 ---
 
@@ -192,12 +192,12 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Record:** post the merge record as a PR comment per REVIEW.md, with reviewers, verdicts, head SHA and CI run. Never post an approval or an “Owner approval” comment on the owner's behalf.
 - **Scope:** every open and future `main`-based PR, at a head reviewed after this approval. This replaces the earlier size, file, rate and vision proof limits and the restriction to PRs opened after approval.
 - **Also stops the merge:** when the `pr-cycle` loop runs, any of its hard human-review gates (fit concern, unresolved architecture decision, `Won't fix:`/`Deferred:` trade-off, 5 rounds without converging, failed or skipped RevEngine run, human `CHANGES_REQUESTED`).
-- **Precedence:** D-24 governs every agent merge; D-16's workflow-merge allowance is read through D-24's conditions and stop list. D-24 overrides any older or narrower merge rule in feature docs, READMEs, guides and skills; approvals that are not merge gates (such as accepting a new visual baseline) still apply. See D-25 (`proposed`) for senior-agreement extensions.
+- **Precedence:** D-24 governs every agent merge; D-16's workflow-merge allowance is read through D-24's conditions and stop list. D-24 overrides any older or narrower merge rule in feature docs, READMEs, guides and skills; approvals that are not merge gates (such as accepting a new visual baseline) still apply. See D-25 for senior-agreement extensions.
 - **Precedent:** D-16 and the MVP merge practice of 2026-12-10: owner SHA comments after both seniors agreed.
 - **Reversal cost:** low; revert the policy text and the standing exception.
 
 ## D-25 — Senior-agreement decisions
-- **Status:** proposed
+- **Status:** approved (owner, 2026-12-12)
 - **Decision:** This decision extends D-24. It applies only when all D-24 conditions hold at the exact head, except the single rule each item below lifts: two seniors from different families review in fresh sessions that wrote no commit on the PR, each ends with `VERDICT: MERGE`, CI is green on a run against current `main`, `mergeStateStatus` is CLEAN, and review threads are resolved. When the two seniors agree, they may also settle these questions without the owner:
   - a. Open questions marked "Owner" in a feature `intent.md` or `spec.md`, when the answer does not fall in the human-only list below. Write the answer into the feature docs. If it is a lasting choice, add a new decision as `proposed` and note "settled by senior agreement under D-25".
   - b. Dependency and lockfile changes, including Dependabot PRs. Lifts only the D-24 stop-list entry "dependency or lockfile changes, including Dependabot PRs"; every other D-24 condition and stop-list entry still applies. Both seniors must check that the license is compatible with MIT, that the package is maintained, and that `pnpm audit` shows no new high or critical advisory.

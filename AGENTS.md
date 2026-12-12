@@ -126,8 +126,8 @@ once, record it, and proceed.
     feature intents, specs and plans, READMEs, guides and skills. Where they
     conflict, D-24 and this section win. Approvals that are not merge gates
     (for example accepting a new visual baseline) still apply.
-  - **D-25 (`proposed`):** senior-agreement decisions are in D-25 and
-    ADR-0027. If D-25 is approved, two seniors who meet the D-24 conditions
+  - **D-25 (approved, owner, 2026-12-12):** senior-agreement decisions are in D-25 and
+    ADR-0027. Two seniors who meet the D-24 conditions
     above may settle the questions listed there without the owner. D-25
     applies when all D-24 conditions hold except the single rule each item
     lifts: (b) lifts only the stop-list entry "dependency or lockfile
