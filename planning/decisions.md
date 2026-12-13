@@ -33,6 +33,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-24 | Auto-merge policy: an agent merges a main-based PR when two seniors from different families say MERGE at the head and CI is green; approval-list actions, weakened gates, dependency changes, the policy itself and decision statuses stay owner-only | approved (owner, 2026-12-11) | 00 |
 | D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner, lifting only the single D-24 rule each item names; human-only cases still escalate | approved (owner, 2026-12-12) | 00 |
 | D-26 | Phase 06 widget architecture: settled answers 1 to 12 for the widget contract, generator, routes, strings, flags and S5 spike | proposed (settled by senior agreement under D-25 (PR #92)) | 06 |
+| D-27 | Phase 07 API choices settled by senior agreement | proposed (settled by senior agreement under D-25) | 07 |
 
 ---
 
@@ -218,3 +219,12 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
   - The v1 contract requires `id`, `version`, `capabilities`, `nativeDeps`, `configSchema` (zod), `routes`, `cards`, `stringKeys` and `stories`. `analyticsEvents` is optional and must stay empty until the owner decides analytics. Each widget ships `locales/{en,pt-BR,es,fr,nl,de}.json` with keys namespaced by widget id; the generator emits merged catalogs under `apps/app/src/generated/` (wired into `apps/app/src/i18n/index.ts` in 06-4b, never writing the hand-authored catalogs), and 06-2a extends `i18n-check` to validate `packages/widgets/*/locales/*.json`.
   - A web-only flagship switcher demo is in scope as 06-6b: the choice persists in `localStorage`, a `?d=<slug>` parameter wins, the native picker waits for Phase 10, and D-07 stays `proposed`. Phase 06 uses a fixture flag provider with the same shape as `destinationDataSchema.flags` served by `GET /v1/destinations/:slug`; no new endpoint, and Phases 07 and 08 reconcile. Boundary enforcement is ESLint only for v1 (including the existing `no-restricted-syntax` rules for dynamic imports); dependency-cruiser is not added and 06-5b is dropped unless a gap is found. S5 stays blocked until `extra.eas.projectId` is set and a native build route exists, with no cloud spend without the owner under D-08.
 - **Reversal cost:** low before Phase 06 implementation; medium after route and catalog shapes ship.
+
+## D-27: Phase 07 API choices settled by senior agreement
+- **Status:** proposed
+- **Note:** settled by senior agreement under D-25
+- **Decision:** the lasting Phase 07 API choices are:
+  - Wrangler's `d1_migrations` is the remote migration record; the local test runner owns `migrations_log`. Remote execution remains human-only (item 11).
+  - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3).
+  - Key tide fetch status by destination, source and station, and read the matching station's status, so one station's success cannot hide another's failure. Add a migration and red-first multi-station and parity tests before relying on it.
+- **Reversal cost:** low before implementation; medium after migration or write-path changes ship.
