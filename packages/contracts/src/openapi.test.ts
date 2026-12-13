@@ -136,6 +136,36 @@ function digitStrings(maxDigits: number): string[] {
 }
 
 describe("OpenAPI document", () => {
+  it("constrains locale translation flags to match the field flags", () => {
+    const content = parse().components.schemas.AdminPlaceContent as {
+      additionalProperties?: { oneOf?: unknown[] };
+    };
+    expect(content.additionalProperties?.oneOf).toEqual([
+      { not: { required: ["machineTranslatedFields"] } },
+      {
+        required: ["machineTranslatedFields"],
+        properties: {
+          machineTranslated: { const: false },
+          machineTranslatedFields: {
+            properties: { name: { const: false }, summary: { const: false } },
+          },
+        },
+      },
+      {
+        required: ["machineTranslatedFields"],
+        properties: {
+          machineTranslated: { const: true },
+          machineTranslatedFields: {
+            anyOf: [
+              { properties: { name: { const: true } } },
+              { properties: { summary: { const: true } } },
+            ],
+          },
+        },
+      },
+    ]);
+  });
+
   it("matches the committed openapi.json", async () => {
     // -u creates the file on a clean generation run.
     if (process.env.API_GENERATE !== "1") {
