@@ -5,8 +5,7 @@ export interface WidgetFlagProvider {
 }
 
 export const fixtureFlagProvider: WidgetFlagProvider = {
-  async getFlags(destinationId) {
-    void [destinationId];
-    return {};
+  async getFlags(destinationId): Promise<WidgetFlags> {
+    return destinationId === "serra" ? { tides: true } : {};
   },
 };
