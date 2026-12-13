@@ -2,9 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdtempDisposableSync,
   mkdtempSync,
   mkdirSync,
+  readdirSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -53,3 +56,54 @@ it("typechecks the app in a fresh checkout without generated output", () => {
     `${result.error ?? ""}\n${result.stdout}\n${result.stderr}`,
   ).toBe(0);
 }, 60_000);
+
+it.each(["success", "failure"] as const)(
+  "leaves no fresh checkout in the temp directory after typecheck %s",
+  (outcome) => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "guia-leak-test-"));
+    const childEnv: NodeJS.ProcessEnv = { ...env, TMPDIR: temp.path };
+    const failureMessage = "injected app typecheck failure";
+
+    // The checkout lifecycle is independent of pnpm's dependency state.
+    const bin = join(temp.path, "bin");
+    mkdirSync(bin);
+    const status = outcome === "success" ? 0 : 42;
+    writeFileSync(
+      join(bin, "pnpm"),
+      `#!/bin/sh\n[ "$*" = '--dir apps/app typecheck' ] || exit 2\necho '${failureMessage}' >&2\nexit ${status}\n`,
+      { mode: 0o700 },
+    );
+    childEnv.PATH = `${bin}:${env.PATH}`;
+
+    const checkoutEntries = () =>
+      readdirSync(temp.path).filter((entry) =>
+        entry.startsWith("guia-fresh-typecheck-"),
+      );
+    const before = new Set(checkoutEntries());
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(root, "node_modules/vitest/vitest.mjs"),
+        "run",
+        "--project",
+        "tools",
+        fileURLToPath(import.meta.url),
+        "--testNamePattern",
+        "^typechecks the app in a fresh checkout without generated output$",
+      ],
+      { cwd: root, env: childEnv, encoding: "utf8", timeout: 70_000 },
+    );
+    const added = checkoutEntries().filter((entry) => !before.has(entry));
+    const output = `${result.stdout}\n${result.stderr}`;
+
+    expect(result.error).toBeUndefined();
+    if (outcome === "failure") {
+      expect(result.status, output).toBe(1);
+      expect(output).toContain(failureMessage);
+    } else {
+      expect(result.status, output).toBe(0);
+    }
+    expect(added).toEqual([]);
+  },
+  75_000,
+);
