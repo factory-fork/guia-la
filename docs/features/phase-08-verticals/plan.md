@@ -12,38 +12,101 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 
 | ID | Depends on | Files or surfaces | Red tests first | Main risk | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/`, CI workflows, phase evidence harness | Missing locale and forbidden import fail; broken journey fails with a named assertion | False-green jobs | HARD |
-| 08-1a S6 and map contract | 08-0, authorized native route or fallback decision | `packages/map/`, proposed `docs/spikes/S6.md` | Contract rejects invalid geometry; fallback exposes map actions | Native support, tile rights | HARD |
-| 08-1b Web map | 08-1a outcome | `packages/map/` web adapter and stories | Marker selection; tile failure retains usable controls | Attribution and export | HARD |
-| 08-1c Native map | 08-1a outcome | `packages/map/` native adapter, SDK/manifest config where needed, S6 evidence | Offline region or recorded fallback renders with network disabled | Native build and offline pack behavior | HARD |
-| 08-2a Places list | 08-0 | W places, generated client adapter usage, place fixtures | Correct slug, search, typed category, empty and partial results | Scope and paging | HARD |
-| 08-2b Places detail | 08-2a | W places detail/actions and existing localized places routes | Missing photo, source, safe public share URL, legacy route cutover and OG | Broken deep links | HARD |
-| 08-2c Places map | 08-2b, 08-1b/c | W places map and manifest | List survives unavailable basemap; marker opens detail | Permission and bundle drift | HARD |
-| 08-3a Boat schedule reads | 08-0 | C, API boats, generated client, schedule fixtures | Published-only tenant isolation, route bounds, validity and source shape | Cross-tenant or false completeness | HARD |
-| 08-3b Transport screens | 08-3a | W transport | Next departure at local day boundary, no service today, invalid and expired answers, route detail | Wrong travel advice | HARD |
-| 08-4a Tides | 08-0 | W tides, tide fixtures | Series ending mid-month, expiry after midnight, failed-fetch status, source/validity | Reviving expired predictions | HARD |
-| 08-4b Weather card | 08-4a | W tides weather card, stories and catalogs | Missing feed gives localized unavailable state with no values | Implying live coverage | HARD |
-| 08-5a Services reads | 08-0 | C, API service reads, generated client, service fixtures | Draft, wrong tenant, missing consent and unpublished contact excluded as applicable | Contact disclosure | HARD |
-| 08-5b Services screen | 08-5a | W local-services | No call action without public contact; safe synthetic intent; source shown | Unintended calls | HARD |
-| 08-6a Snapshot core | 08-2a, 08-3b, 08-4a | Proposed shared snapshot module in `packages/core/` or app adapter as existing boundaries permit | Version, tenant/locale isolation, invalid and partial writes, boat/tide expiry | Stale answers reused | HARD |
-| 08-6b Web offline | 08-6a | App shell, Workbox registration and web storage adapter | Warm load offline, cold load bounded, no admin cache entries | Shell and snapshot versions diverge | HARD |
-| 08-6c Native offline | 08-6a | App native storage adapter and emulator flows | Airplane mode after restart; malformed cache isolated | Device persistence | HARD |
-| 08-7a Trails read | 08-0 | C, API trail reads, client, Serra geometry fixtures | Tenant scope, malformed geometry and unpublished rows | Invalid geometry or scope leak | HARD |
-| 08-7b Trails screen | 08-7a, 08-1b/c, 08-6b/c | W trails, Serra manifest and stories | Elevation and geometry offline with missing tiles | Coupling geometry to tile availability | HARD |
-| 08-7c Guides read | 08-0 | C, API guide reads, client, Serra guide fixtures | Published-only Serra scope and public field allowlist | Personal details leaked | HARD |
-| 08-7d Guides screen | 08-7c, 08-6b/c | W guides and Serra manifest | Synthetic label, provenance and cache/empty states | Demo mistaken for real directory | HARD |
-| 08-8a Shared state gate | 08-0 | `packages/ui/` AsyncState and journey harness | Hung read leaves loading under five seconds; retry can recover | Untested failure path | HARD |
-| 08-8b State matrix | 08-8a, 08-6b/c, all screens | Widget stories, web/Android journey tests and deliberate-failure CI | Each screen fails if error/retry or empty state is missing; one 5xx leaves others usable | Incomplete route coverage | HARD |
-| 08-9 Freshness | 08-6b/c, 08-7b/d, 08-8b | W, destination config and shared display helper | Dataset and record provenance, threshold edges, cached time retained | False freshness | HARD |
+| 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/` and existing CI gates | Missing locale and forbidden import fail | False-green jobs | HARD |
+| 08-1a S6 experiment | 08-0 | Scratch dev build, `docs/spikes/S6.md`, D-05 evidence pointer (100–250 lines). Record Phase 06's pending EAS project linkage and native build route. Use authorized local dev builds where available. | Record offline-region, restart and attribution results on Android/iOS, or exact build, licensing or offline-pack blocker. Verify the D-05 link resolves to the pilot cost worksheet with traffic assumptions, quota and measured or bounded cost. | Native support and tile rights | HARD |
+| 08-1d Map decision and contract | 08-1a report, including a blocked report | S6 disposition and `packages/map/src/contract.ts` | Reject malformed geometry. Choose MapLibre only with qualifying evidence, otherwise choose licensed static map plus external maps links. | Premature dependency choice | HARD |
+| 08-1b Web adapter | 08-1d | `packages/map/src/map.web.tsx` and adapter tests | Marker/link actions in selected mode; unavailable tiles retain usable controls | Attribution and export | HARD |
+| 08-1c Native adapter | 08-1d | `packages/map/src/map.native.tsx`, adapter tests and selected-mode SDK/manifest declarations | Offline region or local static asset with network disabled, plus external map intent. Fallback requires no MapLibre native dependency. Record device evidence when a build is available. | Native boot | HARD |
+| 08-2p Places inventory paging | 08-0 | New public inventory cursor operation using the contract/client and handler PR boundaries below, `packages/db/src/repository.ts` and its paging test in a separate PR if needed | Enumerate published eligible slugs past the existing list limit, enforce destination-scoped stable order and explicit exhaustion | Silent inventory truncation | HARD |
+| 08-2i Places export inventory | 08-2p | `tools/export-place-inventory.ts`, generated per-destination public inventory and tool test | Follow inventory cursors to exhaustion and validate each slug's public detail in all six locales; fail export on incomplete reads, mismatches or duplicate slugs | Missing pages or cross-tenant inventory | HARD |
+| 08-2a Places list | 08-2i | `W/places/src/directory.tsx` and directory test | Search, typed category, partial reads and web inventory membership | Unexported slugs exposed | HARD |
+| 08-2b Places detail | 08-2a | `W/places/src/detail.tsx`, actions and detail test | Missing photos, provenance and safe localized share link | Broken deep links | HARD |
+| 08-2e Places route cutover | 08-2b | Existing localized Places routes and `apps/app/e2e/no-js.spec.ts`; split metadata/export proof from route ownership if needed | One route owner; API-only slug linked by directory and exported in all six locales with JS disabled, six hreflang links plus x-default, localized OG fields and correct alternate locales | Metadata drift | HARD |
+| 08-2c Places map | 08-2e, 08-1b and 08-1c in selected mode | W places map and manifest | Markers or fallback place actions open detail; list survives unavailable basemap | Permission and bundle drift | HARD |
+| 08-3a Boat provenance and reads | 08-0 | Three read PRs below, plus separate `C/boats.ts` and `API/routes/v1/boats.ts` next-departure provenance change with contract and `apps/api/test/boats-route.test.ts` coverage | Each departure carries source and checked-at from its matching published schedule; validate scope and bounds. Default wire shape still parses with the existing strict schema. Opt-in provenance parses with the new schema. | Wrong schedule provenance | HARD |
+| 08-3b Transport screens | 08-3a | Separate next card and schedule list/detail PRs in W transport with component tests | Local day boundary, no service, invalid/expired result and correct provenance independently on next card and route detail | Wrong travel advice | HARD |
+| 08-4p Tide status prerequisite | 08-0 | Schema/repository and HTTP PRs below | Station A success cannot mask station B failure or supply its last-good fetch | Cross-station status | HARD |
+| 08-4a Tides | 08-4p | W tides, tide fixtures and curve tests | Series ends mid-month, expires after midnight, matching-station failed fetch, source and checked-at | Reviving expired predictions | HARD |
+| 08-4b Weather card | 08-4a | W tides weather card, component test and catalogs | Missing feed gives localized unavailable state with no values | Implying live coverage | HARD |
+| 08-5a Services read | 08-0 | Three read PRs below | Published/tenant scope and consent-safe projection | Contact disclosure | HARD |
+| 08-5b Services screen | 08-5a | W local-services and component test | No call action without public contact; intercepted synthetic intent; provenance | Unintended calls | HARD |
+| 08-6a Snapshot core | 08-0 | `packages/core/src/public-snapshot.ts` and unit tests | Version, tenant/locale/query isolation, atomic writes, boat/tide expiry | Stale answers reused | HARD |
+| 08-6b Web offline | 08-6a | App shell, Workbox and web storage adapter test | Warm load offline, cold load bounded and no editor cache | Shell/storage mismatch | HARD |
+| 08-6c Native offline | 08-6a | App native storage adapter and emulator persistence test | Airplane mode after restart; malformed cache isolated | Device persistence | HARD |
+| 08-6p Places snapshots | 08-2c, 08-6b/c | W places list/map and detail loaders in separate PRs with loader tests | Cache current search inventory and visited details; cached detail opens after restart and map works without tiles | Offline dead ends | HARD |
+| 08-6t Transport snapshots | 08-3b, 08-6b/c | W transport next loader and schedule list/detail loaders in separate PRs with loader tests | Expired next suppressed; cached schedule retains provenance and validity | Stale departures | HARD |
+| 08-6w Tides/weather snapshots | 08-4b, 08-6b/c | W tides loaders and offline tests | Expired curve suppressed, weather unavailable offline | False current data | HARD |
+| 08-6s Services snapshots | 08-5b, 08-6b/c | W local-services loader and offline test | Directory remains navigable with cached synthetic records and original timestamps | Missing offline directory | HARD |
+| 08-7p Trail storage | 08-0 | `packages/db/src/schema/local.ts`, next `packages/db/drizzle/` migration and DB migration tests | Upgrade existing rows, round-trip geometry/elevation, reject invalid shapes at the appropriate validation boundary | Invalid geometry or destructive upgrade | HARD |
+| 08-7a Trails read | 08-7p | Three read PRs below | Tenant scope, malformed geometry and unpublished rows | Invalid public payload | HARD |
+| 08-7b Trails screen and snapshots | 08-7a, 08-1b and 08-1c in selected mode, 08-6b/c | W trails list/detail, Serra manifest and a separate W trails snapshot loader PR with its own test | Cached geometry and elevation remain available with missing tiles | Coupling geometry to tiles | HARD |
+| 08-7c Guides read | 08-0 | Three read PRs below | Published-only Serra scope and public field allowlist | Personal details leaked | HARD |
+| 08-7d Guides screen and snapshots | 08-7c, 08-6b/c | W guides directory, Serra manifest and a separate W guides snapshot loader PR with its own test | Synthetic label, provenance and cached/empty states | Demo mistaken for real directory | HARD |
+| 08-8a Shared state | 08-0 | `packages/ui/src/async-state.tsx` and unit tests | Hung read settles under five seconds and retry recovers | Unbounded loading | HARD |
+| 08-8ci Shared CI | 08-0, 08-8a | Shared Playwright/Maestro launch and report tooling plus existing workflow wiring | A planted missing retry assertion or timeout fails CI and publishes the report. Run against the first available flow, then consume the per-widget suites as they land. | False-green evidence | HARD |
+| 08-8b State matrix | 08-8ci, 08-6p/t/w/s, 08-7b/d, 08-9 | Evidence index and cross-widget isolation test only | Reject missing screen/platform evidence. Inject one endpoint 5xx and show adjacent widgets work. | Partial route coverage | HARD |
+| 08-9 Freshness | 08-6p/t/w/s, 08-7b/d | Shared display helper and threshold tests first, then one widget PR each for rendering and record-level assertions | Source and checked-at, threshold edges and retained cached timestamps | False freshness | HARD |
 | 08-10 Exclusion | 08-2c, 08-3b, 08-4b, 08-5b, 08-7b/d | `tools/` compose/exclusion harness, three export profiles and deep-link smoke | Inject excluded sentinel; reject omitted routes and runtime attempts to surface them | Exclusions pass on wrong export | HARD |
-| 08-11 Docs and handoff | 08-9, 08-10 | W READMEs, widget/onboarding docs and evidence index | Existing docs verifier and evidence audit | Missing rollout evidence | Non-hard |
+| 08-11 Docs and handoff | 08-8b, 08-10 | W READMEs, widget/onboarding docs and evidence index | Existing docs verifier and evidence audit | Missing rollout evidence | Non-hard |
+
+### Read boundaries
+
+For 08-3a, 08-5a, 08-7a and 08-7c use these three PRs **per resource**. For 08-2p use the contract/client and handler boundaries with `C/place.ts`, `API/routes/v1/places.ts` and the existing Places fixtures. New paths below are proposed. Budget includes tests and generated changes.
+
+| PR | Files | Test boundary | Budget |
+| --- | --- | --- | --- |
+| Contract and client | `C/{boat-schedules,local-services,trails,guides}.ts` (one resource), `C/operations.ts`, contract exports, `packages/api-client/src/operations.gen.ts` | `C/public-reads.test.ts` and client codegen/type tests for one resource. No public operation mounted until its handler lands. | 120–280 lines |
+| Synthetic seed | One resource JSON under `packages/fixtures/<destination>/` and its validator/seed test | Cotijuba boat schedules/services, Serra trails/guides. Validate fixture shape, rights/labels and known provenance. Trail seed tests include geometry and ordered elevation round-trip. | 60–200 lines |
+| Read handler | `API/routes/v1/<resource>.ts`, route mounting, one `apps/api/test/<resource>-route.test.ts` | HTTP list/detail as applicable. Assert bounds, published visibility, other tenant exclusion, resource allowlist and malformed records. If both list and detail exceed budget, land as separate operation/handler slices. | 140–290 lines |
+
+08-4p consists of two PRs. The storage PR targets 200–300 lines in
+`packages/db/drizzle/`, `packages/db/src/schema/transport.ts` and
+`packages/db/src/repository.ts` plus repository and shared
+`parity-cases.test-helper.ts` tests. Migrate to destination/source/station,
+update success and failure writes together, and discard legacy derived status
+whose station is ambiguous. Keep observation history. Replay the red-first
+two-station case in node:sqlite and workerd D1, including tenant isolation and
+a writer retry. The HTTP PR targets 120–250 lines in `API/routes/v1/tides.ts`,
+`API/tides.ts` and `apps/api/test/tides-route.test.ts`. Match source and
+station for the selected observation and diagnostics. Without a known station,
+show generic unavailability without borrowing another station's status or
+last-good timestamp. Review storage and HTTP as bounded stacked changes and land them together in one compatible revision. Deploy the matching schema and API in an owner-controlled rollout before enabling the tide widget against that environment. The owner applies remote tide and trail migrations after local upgrade
+and parity evidence and recorded authorization under approval-list items 1
+and 11 and D-27.
+
+### Screen evidence units
+
+Each row below owns three PRs before 08-8b, after its snapshot and 08-9
+rendering units. Add only that widget's stories (`W/<id>/src/*.stories.tsx`,
+80–180 lines), web journeys (`apps/app/e2e/phase08-<id>.spec.ts`, 100–250
+lines), and Android flows (`.maestro/phase08-<id>*.yaml`, 80–240 lines).
+Split list/detail flows if they exceed budget. Use the shared 08-8ci
+harness and fixtures. Stories cover loading, success, empty, unavailable,
+error/retry, offline and stale as applicable. Each platform flow seeds and
+reopens each listed screen offline, checks usable cached content plus stale
+label and original fetched/checked timestamps, and proves cold offline or
+expired states where applicable. For each data screen prove slow/unreachable
+error and retry under five seconds and successful recovery. Surfaces with
+no feed or tiles use their explicit unavailable state.
+
+| Unit | Widget | Screen assertions on web and Android |
+| --- | --- | --- |
+| 08-8p | Places | Directory, detail and map/fallback actions; cached API-only place detail retains provenance |
+| 08-8t | Transport | Next card, schedule list and route detail; stale schedules labeled, expired next suppressed |
+| 08-8w | Tides | Curve and weather card; expired curve suppressed, unavailable weather preserved |
+| 08-8s | Local services | Directory; cached provenance and safe synthetic call intent |
+| 08-8r | Trails | List and detail; cached line and elevation survive tile loss |
+| 08-8g | Guides | Directory; cached synthetic label and record provenance |
+
+08-8b requires all six evidence units and their reports. Reuse shared launch
+and assertion helpers from 08-8ci and cap the aggregation PR at 150 lines.
 
 ## Order of work
 
 1. Confirm Phase 06's merged SDK, composition, list of dependencies and exclusion harness, plus the Phase 02–05 build and test prerequisites. Verify native and preview availability separately. Use the Phase 07 client and current tenant contracts as baseline.
-2. Land 08-0 and 08-8a before the screens they protect. Start S6 before committing to map dependencies. Split its evidence from platform adapters. Close the spike only with a demonstrated offline region on the required dev builds or a recorded and applied fallback.
-3. After the map contract lands, advance independent widget series in parallel where safe. Use synthetic contract fixtures from the first PR. Complete shared offline adapters once places, transport and tides exercise store semantics. Carry the store into services and both Serra widgets in their own units or bounded follow-ups before 08-8b.
-4. Run the cross-widget state and freshness pass, then final exclusion/evidence pass. Where a screen already landed, use a bounded snapshot integration follow-up with its own red test before collecting the state matrix. Reuse Phase 06 isolated compose/export runs, manifest and source-map evidence. A deployed destination preview requires recorded authorization. Attach local evidence and mark the preview gate pending until the authorized run.
+2. Land 08-0 and 08-8a before the screens they protect. Run 08-1a before the decision and contract in 08-1d, then implement the chosen mode in 08-1b and 08-1c. Either mode satisfies the Places and Trails adapter dependencies when implemented and tested. A recorded fallback can unblock implementation while native build access is pending. Android acceptance still needs a running build.
+3. Use synthetic contract fixtures from the first read PRs. Land both tide status prerequisite PRs before 08-4a and trail storage before 08-7a. Complete the named snapshot and freshness units before their screen evidence PRs.
+4. Collect all screen reports in 08-8b, then finish exclusion and handoff. Reuse Phase 06 isolated compose/export runs, manifest and source-map evidence. A deployed destination preview requires recorded authorization. Attach local evidence and mark the preview gate pending until the authorized run.
 5. On each implementation PR supply the story matrix, red and green output, contract/config/offline README updates and applicable profile evidence. D-24 requires fresh independent senior approvals at the exact head, green CI against current main, CLEAN merge state and no unresolved threads. HARD PRs run the required review cycle. D-25 lifts only the named condition for an eligible item. No test or gate is weakened to obtain a green result.
 
 ## Tests that prove each exit criterion
@@ -54,13 +117,13 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | S6 closed | Android and iOS dev-build offline-region evidence, or decision record and static-map/deep-link fallback journeys. |
 | No fabricated or misleading data | Truncated/expired tide series shows unavailable with no curve. No service today shows explicit empty state, with any next-service date separately labeled. Corrupt or missing source stays unavailable. |
 | Next departure correct | Server property/edge tests at 21:00 local and destination date rollover, weekday masks, inclusive validity and exception boundaries. Widget tests assert the supplied local date/time and expiry display. |
-| Offline after first visit | Chromium context offline and Android airplane mode after successful seed; assert navigation, cached public content, fetched-at, stale marker and expired-answer suppression. Cold offline and interrupted/refused reads get usable states. |
+| Offline after first visit | Run 08-8p/t/w/s/r/g in Chromium offline and Android airplane mode after successful seed. Require evidence per listed screen, including stale labels, original timestamps, expiry suppression and usable cold-offline states. |
 | Deliberate failure under five seconds | Force unreachable/slow API per widget screen, assert visible error and retry before deadline and recovery after retry. Inject one endpoint 5xx and prove adjacent widgets work. Record red gate run and normal green run IDs and logs. |
 | Three-profile exclusion | Compose/export per profile with manifests, routes, sentinels and source-map checks. Direct excluded URLs show branded 404 in destination builds. Test active destination in flagship and defeat a runtime flag for unavailable widgets. Prove deliberate sentinel sabotage fails. |
-| Provenance visible | UI assertions for source and checked-at per record and dataset, or upstream fetch time/validity where that is the actual contract. Assert no timestamp is manufactured when provenance is missing. |
+| Provenance visible | 08-9 asserts source and checked-at on every record-bearing card, list row and detail, including separate next-departure and route-detail checks against distinct fixture timestamps. Assert validity and cache time separately. Missing or corrupt provenance yields an honest unavailable state. |
 | No third-party client key | Scan exported bundles/source maps with existing secret guardrails and verify provider access stays server-side. Quote redacted artifact evidence. |
 | Six locales | Existing key parity plus compose tests, plural and interpolation checks, and stories showing visible editorial fallback markers. |
-| D-05 evidence | Attach S6 artifact and tile terms, attribution, permitted offline use, measured or bounded cost to the evidence record. Leave unquoted prices unknown and decision status unchanged. |
+| D-05 evidence | 08-1a links the S6 artifact from D-05 and verifies the linked worksheet covers pilot requests/bytes, free quota and measured or bounded tile cost, including the selected fallback cost when used. Unknown prices stay unknown. Preserve the decision status. |
 
 ## Risks and the riskiest step
 
