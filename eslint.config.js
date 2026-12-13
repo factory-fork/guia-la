@@ -1,5 +1,6 @@
 // Flat ESLint config: eslint-config-expo for apps/app, typescript-eslint for
 // packages and root scripts (Phase 02, task 02-5).
+import { builtinModules } from "node:module";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -53,6 +54,14 @@ const RESTRICTED_SYNTAX = [
 const SOURCE_EXTENSIONS = "{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const SOURCE_FILES = `*.${SOURCE_EXTENSIONS}`;
 const FIXTURE_FILES = `*.{test,stories}.${SOURCE_EXTENSIONS}`;
+const TEST_FILES = `*.test.${SOURCE_EXTENSIONS}`;
+const STORY_FILES = `*.stories.${SOURCE_EXTENSIONS}`;
+const TEST_MODULES = [
+  "vitest",
+  ...builtinModules.map((name) =>
+    name.startsWith("node:") ? name : `(?:node:)?${name}`,
+  ),
+].join("|");
 const WIDGETS = "packages/widgets";
 const WIDGET_IDS = [
   "places",
@@ -98,13 +107,14 @@ const restrictModules = (regex, message) => ({
   ],
 });
 
-const widgetImportPattern = (id, isFixture) => {
+const widgetImportPattern = (id, files) => {
   const allowed = [
     ...WIDGET_DEPENDENCIES,
     ...(id ? [`widgets-${id}`] : []),
-    ...(isFixture ? ["testing"] : []),
+    ...(files !== SOURCE_FILES ? ["testing"] : []),
   ].join("|");
-  return `^(?!(?:\\.{1,2})(?:/|$)|@guia-la/(?:${allowed})(?:/|$))`;
+  const testModules = files === TEST_FILES ? `|(?:${TEST_MODULES})$` : "";
+  return `^(?!(?:\\.{1,2})(?:/|$)|@guia-la/(?:${allowed})(?:/|$)${testModules})`;
 };
 
 // The standard rule handles the direct cross-widget spelling from src/.
@@ -292,25 +302,25 @@ export default defineConfig(
   {
     files: [`${WIDGETS}/**/${SOURCE_FILES}`],
     rules: restrictModules(
-      widgetImportPattern(null, false),
+      widgetImportPattern(null, SOURCE_FILES),
       WIDGET_IMPORT_MESSAGE,
     ),
   },
   ...WIDGET_IDS.flatMap((id) =>
-    [false, true].flatMap((isFixture) => {
-      const filenames = isFixture ? FIXTURE_FILES : SOURCE_FILES;
+    [SOURCE_FILES, TEST_FILES, STORY_FILES].flatMap((filenames) => {
       const root = `${WIDGETS}/${id}`;
-      const fixtureFiles = `${root}/**/${FIXTURE_FILES}`;
-      const pattern = widgetImportPattern(id, isFixture);
+      const ignores =
+        filenames === SOURCE_FILES ? [`${root}/**/${FIXTURE_FILES}`] : [];
+      const pattern = widgetImportPattern(id, filenames);
       return [
         {
           files: [`${root}/**/${filenames}`],
-          ignores: isFixture ? [] : [fixtureFiles],
+          ignores,
           rules: restrictModules(pattern, WIDGET_IMPORT_MESSAGE),
         },
         {
           files: [`${root}/src/${filenames}`],
-          ignores: isFixture ? [] : [fixtureFiles],
+          ignores,
           rules: restrictModules(
             `${pattern}|${directCrossWidget(id)}`,
             WIDGET_IMPORT_MESSAGE,
