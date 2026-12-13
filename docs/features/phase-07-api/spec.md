@@ -24,7 +24,8 @@
    cannot reference a parent of another destination even if code is wrong. Every content
    table has a non-null `destination_id` with an index that leads with it.
    Text-bearing tables store per-locale values and a `machine_translated`
-   flag per locale entry (D-14,
+   flag per locale entry today; field-level review is required as described in
+   [translation review](#translation-review). (D-14,
    [decisions.md:112-123](../../../planning/decisions.md#L112)). Places and
    media carry `source`, `source_url`, `checked_at`, `license` and a
    `status` of `draft` or `published`; provenance fields are required, so
@@ -127,13 +128,17 @@
      an OpenAPI operation. A response that fails its schema fails the
      contract test.
 
+   <a id="translation-review"></a>
    Fallback is per field, not per place: each localized field reports the
    locale actually served and its own `fallback` and `machineTranslated`
    flags, and a cached response never serves one locale's text under
    another's key. Two destinations may use the same slug; every lookup is by
    destination first. The translation-review queue is not built here: only
-   the API that clears `machineTranslated` per locale entry exists (07-6b), and the
-   queue UI is 07-8. Protected draft reads exist only under `/v1/admin`,
+   the current API clears `machineTranslated` per locale entry (07-6b). It
+   must support per-field review: reviewing a name must leave an unreviewed
+   machine-translated summary marked, and vice versa. Until that exists, an
+   entry may be cleared only after all its machine-translated fields are reviewed.
+   The queue UI is 07-8. Protected draft reads exist only under `/v1/admin`,
    require a role for that destination, and are never reachable publicly.
 
 5. **Contracts and client.** `packages/contracts` exports the zod schemas
@@ -174,8 +179,9 @@
    place is `draft`. Publish is refused (422) unless `source`,
    `checked_at` and `license` are present and the default-locale entry
    exists. Media registration without license and attribution is 422. Editing
-   a translated field sets that locale's `machine_translated` to false only
-   when the request says the editor reviewed it; editing the default locale
+   a translated field clears its review flag only when the editor reviewed it;
+   the current entry-level limitation is described in [translation review](#translation-review).
+   Editing the default locale
    leaves other locales flagged until reviewed. Every write runs in one
    `batch` with its `content_audit` row (redacted editor marker, route, before and
    after summary, source), so a write without an audit row cannot commit and

@@ -22,8 +22,8 @@ Worker will send. Three options were checked on 2026-12-06 with `npm view`.
 | **B. `better-sqlite3` 13.x** | Mature, synchronous, fast | Native addon: needs an `allowBuilds` entry and a compile or prebuilt download per CI image ([pnpm-workspace.yaml:7-9](../../../pnpm-workspace.yaml#L7)); one more lifecycle script to trust |
 | **C. `node:sqlite`** (built in; repo requires Node 24.3 to 25, [package.json](../../../package.json)) | No dependency, no release-age question, no native build; same SQLite family D1 uses | Experimental status and a possible warning on Node 24 (inferred; confirm on the pinned Node); its SQLite version and compile options differ from D1's |
 
-**Recommendation: C as the gating stand-in, plus A as a non-gating parity
-job in its own workspace package.** The stand-in is a small
+**Recommendation: C as the gating stand-in, plus A as a parity
+job in its own workspace package; see [workflow and governance](#workflow-and-governance) for its gates.** The stand-in is a small
 `packages/testing/src/d1.ts` class implementing the `D1Database` surface
 that `drizzle-orm/d1` calls (`prepare`, `bind`, `first`, `all`, `raw`, `run`,
 `batch`, `exec`), so the production Drizzle driver and the exact SQL text
@@ -44,9 +44,8 @@ run unchanged. Fidelity is checked three ways, none needing an account:
 2. **Parity run, required evidence.** `tools/d1-parity` is its own
    workspace package (own `package.json`, own Vitest 4 pin, or a standalone
    workerd harness if the pool still conflicts), outside the root
-   `vitest.config.ts` projects. Scheduling it would need a workflow, which is
-   deferred, so it is not scheduled. Instead the manual command
-   `pnpm test:parity`, run offline, is **required PR evidence**: its passing
+   `vitest.config.ts` projects. The offline command
+   `pnpm test:parity` supplies **required PR evidence**: its passing
    output is quoted in 07-0b, 07-1a, 07-1b, 07-2, 07-4b and 07-4c, and in any
    later PR that changes migrations, isolation or write paths. It runs the
    generated migrations, real Worker routes through workerd, the rollback and
@@ -56,20 +55,18 @@ run unchanged. Fidelity is checked three ways, none needing an account:
    D1-shaped handle and a fixture set and return values or throw, with no
    `vitest` import. The root Vitest 5 project wraps each in `it()`, and the
    parity package (Vitest 4 or the standalone harness) wraps the same
-   functions, so the two runs cannot drift. This deviates from the phase page,
-   which wants a Miniflare-backed D1 on every API PR
-   ([phase-07.md:160](../../../planning/src/phases/phase-07.md#L160)); the
-   deviation is recorded here; D-19 subsequently approved the parity gates.
+   functions, so the two runs cannot drift. The approved cadence is in
+   [workflow and governance](#workflow-and-governance).
 3. **Remote smoke, human-gated.** One run against a staging D1 after the owner
    creates it (human-todo). Until then no claim of D1 fidelity beyond 1 and 2
    is made.
 
-Why not A as the gate: a peer conflict with the repo's Vitest, and an alpha
-Miniflare dependency, make the main gate flaky for a reason unrelated to the
-API. Why not B: a native build for a test double buys nothing over C. The
+Why C as the main stand-in: a peer conflict with the repo's Vitest and an alpha
+Miniflare dependency motivated a separate parity package. A native build for
+a test double buys nothing over C. The
 cost of C is that SQLite version drift between Node and D1 can hide a
 syntax difference, which check 2 exists to catch. **If the parity job finds a
-divergence the stand-in cannot model, escalate: promote A to gating.** This
+divergence the stand-in cannot model, escalate for a gate change.** This
 decision is flagged for senior review before 07-0a merges, because every later
 unit stands on it.
 
@@ -194,6 +191,21 @@ exported from `packages/db`, the only module that reads `env.DB`. `apps/api`
 receives the repository context and never the binding, so the lint rule has
 nothing to allow in app code. Tests build the context from the stand-in
 through the same function.
+
+## Pending follow-up units
+
+- **Published-place PATCH eligibility (07-6 follow-up; pending D-27).** Update
+  the admin PATCH route and repository write path to enforce
+  [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
+  Red-first regression tests must reject edits that make a published place
+  ineligible or violate consent, with no mutation or audit row; valid edits
+  still succeed for same-destination editors. Concurrency tests must race an
+  eligibility-changing write against PATCH and prove the versioned mutation
+  cannot commit an invalid resulting row; run the shared case on workerd parity.
+- **Field-level translation review (07-6b follow-up).** Update storage,
+  contracts and editor writes to meet [translation review](spec.md#translation-review).
+  Red-first tests review only the name and then only the summary, asserting
+  the other machine-translated field remains marked in each case.
 
 ## Workflow and governance
 
