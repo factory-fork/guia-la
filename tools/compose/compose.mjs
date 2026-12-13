@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  mkdtempDisposableSync,
   readFileSync,
   readdirSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { Buffer } from "node:buffer";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -369,23 +368,16 @@ export function compose({ inputs, outputRoot, check = false }) {
   const files = generate(inputs);
   const existing = existingOutputs(outputRoot);
   if (check) {
-    const temp = mkdtempDisposableSync(join(tmpdir(), "guia-compose-check-"));
-    try {
-      writeOutputs(temp.path, files);
-      const onDisk = new Set(existing);
-      for (const file of sortedUnique([...files.keys(), ...existing])) {
-        if (
-          !files.has(file) ||
-          !onDisk.has(file) ||
-          !readFileSync(join(temp.path, file)).equals(
-            readFileSync(join(outputRoot, file)),
-          )
-        ) {
-          throw new Error(`Compose output differs: ${file}`);
-        }
+    const onDisk = new Set(existing);
+    for (const file of sortedUnique([...files.keys(), ...existing])) {
+      const expected = files.get(file);
+      if (
+        expected === undefined ||
+        !onDisk.has(file) ||
+        !readFileSync(join(outputRoot, file)).equals(Buffer.from(expected))
+      ) {
+        throw new Error(`Compose output differs: ${file}`);
       }
-    } finally {
-      temp.remove();
     }
     return;
   }
