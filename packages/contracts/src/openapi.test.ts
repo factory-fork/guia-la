@@ -45,6 +45,24 @@ interface Document {
 
 const parse = () => JSON.parse(stableJson(buildOpenApi())) as Document;
 
+it("documents nonempty reviewed_fields with unique field arrays", () => {
+  const schemas = parse().components.schemas as Record<
+    string,
+    {
+      properties?: Record<
+        string,
+        {
+          minProperties?: number;
+          additionalProperties?: { uniqueItems?: boolean };
+        }
+      >;
+    }
+  >;
+  const reviewed = schemas.AdminPlaceUpdateBody?.properties?.reviewed_fields;
+  expect.soft(reviewed?.minProperties).toBe(1);
+  expect.soft(reviewed?.additionalProperties?.uniqueItems).toBe(true);
+});
+
 /** The parameters of one operation, by path template and method. */
 function parameters(doc: Document, path: string): Parameter[] {
   return doc.paths[path]?.get?.parameters ?? [];
