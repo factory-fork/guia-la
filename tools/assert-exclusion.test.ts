@@ -1,7 +1,13 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempDisposableSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import cotijuba from "../profiles/cotijuba-web.js";
 import serra from "../profiles/serra-web.js";
@@ -184,5 +190,46 @@ describe("exclusion assertions", () => {
       run({ checkedMaps: ["_expo/static/js/web/main.js.map"] }),
       "second.js",
     );
+  });
+});
+
+describe("exclusion temporary directories", () => {
+  function tempEntries() {
+    return readdirSync(tmpdir(), { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() && entry.name.startsWith("guia-exclusion-"),
+      )
+      .map((entry) => entry.name)
+      .sort();
+  }
+
+  aroundEach(async (runTest) => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "guia-test-tmp-"));
+    vi.stubEnv("TMPDIR", temp.path);
+    try {
+      const before = tempEntries();
+      await runTest();
+      expect(
+        tempEntries(),
+        "exclusion test lifecycle left temporary directories",
+      ).toEqual(before);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("cleans up after accepting a clean export", () => {
+    expect(run().status).toBe(0);
+  });
+
+  it("cleans up after rejecting an excluded widget", () => {
+    put("_expo/static/js/web/main.js.map", map([...selected, "trails"]));
+    rejected(run(), "main.js.map", "trails");
+  });
+
+  it("cleans up after rejecting an empty export", () => {
+    dist = mkdtempSync(join(tmpdir(), "guia-exclusion-empty-"));
+    expect(run().status).toBe(2);
   });
 });
