@@ -95,6 +95,7 @@ export const parityCaseNames: string[] = [
   "repository: a stale, missing or identical update writes nothing",
   "repository: of two updates with the same version exactly one wins",
   "repository: a published-place PATCH cannot win a race with future provenance",
+  "repository: a locale change after the place read prevents a published-place PATCH",
   "repository: drafts page in id order and never skip or repeat a row",
   "repository: a non-audited writer's advance is stale, never a fault",
   "repository: a historical audit row naming the new version does not stand in",
@@ -425,6 +426,56 @@ export const repositoryParityCases: {
           id,
         )) === 1,
         "expected exactly one audit row for the eligible edit",
+      );
+    },
+  },
+  {
+    name: "repository: a locale change after the place read prevents a published-place PATCH",
+    async run(db) {
+      const { a } = await setup(db);
+      const id = abIds("a").place;
+      const owner = unwrapDestinationId(
+        (await resolveDestination(db, "cotijuba"))!,
+        db,
+      );
+      const before = await a.places.byId(id);
+      check(
+        before !== null &&
+          before.status === "published" &&
+          before.version === 1 &&
+          before.content.en?.machineTranslated === false &&
+          before.checkedAt.getTime() <= AB_NOW,
+        "the starting place is not eligible for the PATCH",
+      );
+      const auditBefore = await count(
+        db,
+        "content_audit WHERE entity_id = ?",
+        id,
+      );
+      let injected = false;
+      const writes = placeWrites(orm(db), owner, async (placeId) => {
+        const row = await a.places.byId(placeId);
+        await reads(db)
+          .prepare(
+            "UPDATE destinations SET locales = ?, default_locale = ? WHERE id = ?",
+          )
+          .bind(JSON.stringify(["en", "fr"]), "fr", owner)
+          .run();
+        injected = true;
+        return row;
+      });
+      const result = await writes.update(id, 1, { lat: 5 }, ACTOR);
+      const after = await a.places.byId(id);
+      check(injected, "the locale change did not run after the place read");
+      check(!result.ok && result.reason === "ineligible", "PATCH was accepted");
+      check(
+        JSON.stringify(after) === JSON.stringify(before),
+        "the ineligible PATCH changed the place",
+      );
+      check(
+        (await count(db, "content_audit WHERE entity_id = ?", id)) ===
+          auditBefore,
+        "the ineligible PATCH changed the audit log",
       );
     },
   },
