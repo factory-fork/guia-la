@@ -169,15 +169,13 @@ function contentAfter(
     const wholeLocale = reviewed.has(locale);
     if (!wholeLocale && fields === undefined) continue;
 
-    // For an existing locale, a field review preserves the other stored flag
-    // even if the patch also supplies replacement text and a locale flag.
-    const previous = before[locale] ?? entry;
-    const name =
-      !wholeLocale && !fields?.includes("name") && fieldFlag(previous, "name");
+    // Unchanged text retains its stored flag; replacement text uses its new flag.
+    const previous = before[locale];
+    const flagFor = (field: "name" | "summary") =>
+      fieldFlag(previous?.[field] === entry[field] ? previous : entry, field);
+    const name = !wholeLocale && !fields?.includes("name") && flagFor("name");
     const summary =
-      !wholeLocale &&
-      !fields?.includes("summary") &&
-      fieldFlag(previous, "summary");
+      !wholeLocale && !fields?.includes("summary") && flagFor("summary");
 
     if (
       name === fieldFlag(entry, "name") &&

@@ -629,8 +629,10 @@
               },
               "maxItems": 2,
               "minItems": 1,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
+            "minProperties": 1,
             "propertyNames": {
               "enum": [
                 "en",
