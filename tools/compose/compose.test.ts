@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -111,7 +112,9 @@ const childEnv = Object.fromEntries(
 
 let outputRoot: string;
 beforeEach(() => {
-  outputRoot = mkdtempSync(join(tmpdir(), "guia-compose-"));
+  const directory = mkdtempSync(join(tmpdir(), "guia-compose-"));
+  outputRoot = directory;
+  return () => rmSync(directory, { recursive: true, force: true });
 });
 
 function read(file: string, root = outputRoot) {
