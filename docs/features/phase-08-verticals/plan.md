@@ -175,7 +175,7 @@ revisions that emit their URLs.
 | 08-2m metadata helpers | Existing localized Places metadata and focused helper tests | Extract helpers with the existing route and fixture inputs. Assert localized canonicals, Open Graph and all alternates. | 80–200 lines |
 | 08-2e verifier preparation | `scripts/s1-assert.sh`, `scripts/s1-cluster-check.mjs` and focused verifier tests | Add explicit inventory-input support to both verifiers and exercise it on a test export. Keep the existing checks on their current route source until cutover. | About 300 lines |
 | 08-2e browser preparation | `apps/app/e2e/no-js.spec.ts` and focused test helpers | Factor shared metadata and gallery assertions while keeping the existing route coverage active. | About 300 lines |
-| 08-2e route cutover | Localized Places routes, static params, metadata helper integration, S1 callers, exclusion expectations and activation of the API-only no-JS cases | Switch route ownership and both S1 inputs together. Activate the API-only slug, gallery and empty-gallery checks in the same PR. | About 300 lines |
+| 08-2e route cutover | Localized Places routes, static params, metadata helper integration, S1 callers, exclusion expectations and activation of the API-only no-JS cases | Switch route ownership and both S1 inputs together. Activate the API-only slug, gallery and empty-gallery checks in the same PR. Exercise the owner-authorized takedown sequence in a fixture test target. Prime the cache, unpublish the API-only slug, rebuild and deploy the export, purge the affected URLs, and verify all six direct URLs stop serving the place with JavaScript disabled. | About 300 lines |
 
 08-2j stages inventory production without changing S1's legacy route expectations.
 08-2e switches static params, initial HTML and both verifiers together. Pass the
@@ -271,10 +271,10 @@ check to any iOS candidate produced under 04b.
 | 08-9 unit | Files | Red tests first | Budget |
 | --- | --- | --- | --- |
 | Config | `packages/widget-sdk/src/destination.ts` and config tests, `destinations/{cotijuba,serra}/destination.ts`, `tools/compose/{compose.mjs,compose.test.ts}`, profile goldens and active-destination config wiring | Reject missing, zero, negative and fractional thresholds for enabled widgets. Compose distinct values for two widgets in one profile and different values for Places in Cotijuba and Serra. Verify flagship preserves both Places values when switching destinations. | 100–280 lines |
-| Dataset metadata and snapshots | Producer-owned, versioned `packages/fixtures/<destination>/dataset-publications.json` manifests keyed by dataset, shared schema in `C/`, Worker build and lookup, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
+| Dataset metadata and snapshots | Producer-owned, versioned `packages/fixtures/<destination>/dataset-publications.json` manifests keyed by dataset, shared schema in `C/`, Worker build and lookup for fixture-published datasets, Tide route lookup of successful ingest metadata scoped to the destination and station, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. On the same Worker revision, assert a successful Tide ingest advances dataset checked-at, a failed or superseded attempt leaves it unchanged, and a day without a usable curve retains dataset provenance without changing observation timestamps or expiry rules. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
 | Display and widget integration | Shared freshness helper in `packages/ui/src/` with tests, then one widget PR each in `W/<id>/` with component tests and catalogs | At the same dataset age, two configured thresholds produce different indicators. Test just below and at threshold, and assert dataset source and checked-at separately from record source and checked-at, cache age and validity. | 80–250 lines each |
 
-Phase 08 stores dataset source and checked-at in versioned, producer-owned manifests under `packages/fixtures/<destination>/dataset-publications.json`, keyed by dataset within each destination. Producers update the entry when publishing or rechecking the fixture dataset and serve it even for empty results. 08-9 owns the build step that validates the manifests and bundles them as a
+For fixture-published datasets, Phase 08 stores dataset source and checked-at in versioned, producer-owned manifests under `packages/fixtures/<destination>/dataset-publications.json`, keyed by dataset within each destination. Producers update the entry when publishing or rechecking the fixture dataset and serve it even for empty results. 08-9 owns the build step that validates the manifests and bundles them as a
 static import into the serving Worker, keyed by destination and dataset. Build
 from a clean checkout and boot the resulting Worker bundle in local workerd.
 Query seeded and empty datasets, verify destination isolation and assert the
@@ -284,7 +284,9 @@ For remote publication, the owner deploys the Worker artifact containing the
 updated manifests with recorded item 11 authorization and verifies its response
 against the source revision. First deployment follows the bootstrap below and
 includes this bundle once 08-9 lands. Each later manifest update ships through
-the same approved Worker deployment path.
+the same approved Worker deployment path. Tide dataset provenance is read at
+request time from the latest successful ingest for the configured destination
+and station, including on unavailable days.
 
 ### Tide status prerequisite
 
@@ -315,8 +317,10 @@ pair. For remote bootstrap, the owner records approval for Wrangler
 configuration, target D1 and Worker provisioning and deployment (item 11),
 credentials if needed (item 2) and any production writes (item 1). The owner
 applies the chain to the verified empty binding, verifies the schema and
-migration ledger, and deploys the matching Worker with public Tide reads and
-scheduled ingest gated. Run the same smoke checks before enabling either.
+migration ledger, and seeds the required destination row and approved public
+smoke fixtures on that binding under recorded owner authorization. The owner
+deploys the matching Worker with public Tide reads and scheduled ingest gated.
+Run the same smoke checks before enabling either.
 On failure, keep Tide gated and repair or redeploy a compatible revision
 against the verified schema. There is no legacy rollback target.
 
@@ -372,7 +376,7 @@ no feed or tiles use their explicit unavailable state.
 
 | Unit | Widget | Additional dependencies | Screen assertions on web and Android |
 | --- | --- | --- | --- |
-| 08-8p | Places | 08-6p | Directory, detail and map/fallback actions; swipe gallery, share localized public URL, open device maps and select marker; cached API-only place detail retains provenance |
+| 08-8p | Places | 08-6p | Directory, detail and map/fallback actions; swipe gallery, share localized public URL, open device maps; verify marker selection in interactive mode or fallback place actions in static-image mode, according to S6; cached API-only place detail retains provenance |
 | 08-8t | Transport | 08-6t | Next card, schedule list and route detail; correct destination weekday, no Sunday service, stale schedules labeled, expired next suppressed |
 | 08-8w | Tides | 08-6w | Curve and weather card; source and validity visible, device-date/fixture-clock expiry shows unavailable-after date, unavailable weather preserved |
 | 08-8s | Local services | 08-6s | Directory; moto-taxi list, no login prompt, cached provenance and intercepted synthetic call intent |
