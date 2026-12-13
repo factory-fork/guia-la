@@ -213,6 +213,33 @@ export function buildOpenApi(): OpenApiDocument {
   const schemas: Record<string, unknown> = { ...converted.schemas };
 
   // Zod refinements are not emitted by its JSON Schema converter.
+  const content = schemas.AdminPlaceContent as {
+    additionalProperties: { oneOf?: unknown[] };
+  };
+  content.additionalProperties.oneOf = [
+    { not: { required: ["machineTranslatedFields"] } },
+    {
+      required: ["machineTranslatedFields"],
+      properties: {
+        machineTranslated: { const: false },
+        machineTranslatedFields: {
+          properties: { name: { const: false }, summary: { const: false } },
+        },
+      },
+    },
+    {
+      required: ["machineTranslatedFields"],
+      properties: {
+        machineTranslated: { const: true },
+        machineTranslatedFields: {
+          anyOf: [
+            { properties: { name: { const: true } } },
+            { properties: { summary: { const: true } } },
+          ],
+        },
+      },
+    },
+  ];
   const update = schemas.AdminPlaceUpdateBody as {
     properties: {
       reviewed_fields: {

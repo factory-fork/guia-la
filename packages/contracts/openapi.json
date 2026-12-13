@@ -345,6 +345,63 @@
       "AdminPlaceContent": {
         "additionalProperties": {
           "additionalProperties": false,
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "machineTranslatedFields"
+                ]
+              }
+            },
+            {
+              "properties": {
+                "machineTranslated": {
+                  "const": false
+                },
+                "machineTranslatedFields": {
+                  "properties": {
+                    "name": {
+                      "const": false
+                    },
+                    "summary": {
+                      "const": false
+                    }
+                  }
+                }
+              },
+              "required": [
+                "machineTranslatedFields"
+              ]
+            },
+            {
+              "properties": {
+                "machineTranslated": {
+                  "const": true
+                },
+                "machineTranslatedFields": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "name": {
+                          "const": true
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "summary": {
+                          "const": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "machineTranslatedFields"
+              ]
+            }
+          ],
           "properties": {
             "machineTranslated": {
               "type": "boolean"
