@@ -3,11 +3,20 @@ import {
   mkdtempDisposableSync,
   mkdtempSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { aroundEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  aroundEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import cotijuba from "../profiles/cotijuba-web.js";
 import serra from "../profiles/serra-web.js";
@@ -27,6 +36,7 @@ const sentinel = (id: string) =>
   `__GUIA_WIDGET_${id.toUpperCase().replaceAll("-", "_")}__`;
 const selected = ["local-services", "places", "tides", "transport"];
 let dist: string;
+let fixtureDist: string | undefined;
 
 function put(path: string, contents: string) {
   const file = join(dist, path);
@@ -77,8 +87,19 @@ function rejected(
 }
 
 beforeEach(() => {
-  dist = mkdtempSync(join(tmpdir(), "guia-exclusion-"));
+  fixtureDist = mkdtempSync(join(tmpdir(), "guia-exclusion-"));
+  dist = fixtureDist;
   fixture();
+});
+
+afterEach(() => {
+  if (!fixtureDist) return;
+  try {
+    if (dist !== fixtureDist) rmSync(dist, { recursive: true, force: true });
+  } finally {
+    rmSync(fixtureDist, { recursive: true, force: true });
+    fixtureDist = undefined;
+  }
 });
 
 describe("independent profile expectations", () => {
