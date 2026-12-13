@@ -30,53 +30,37 @@
    `owner confirmation: PENDING (no export has run)` with the confirmation
    date and method. That line must predate every export artifact.
 
-## Step 2 — Read-only connection (owner-held)
+## Step 2 — Prepare one owner-held read-only capture
 
-Preferred: a dedicated read-only role. Owner runs this once in the
-Supabase SQL editor (unverified — owner validates against the live
-project):
+Use an existing authorized PostgreSQL login in one `psql` session. The
+session login must be able to read the full inventoried tables without
+row-level security (RLS) filtering and switch to the actual legacy
+anonymous role. Confirm the anonymous role, grants, policies and public
+request context from the legacy setup; use the same anonymous request
+settings that affect policies, with no authenticated user claims. A
+SELECT grant alone does not establish full visibility, and an admin
+query with a guessed visibility filter is not an anonymous count.
 
-```sql
--- unverified until the owner runs it
-create role cotiju_export login;
-alter role cotiju_export set default_transaction_read_only = on;
-grant usage on schema public to cotiju_export;
-grant select on all tables in schema public to cotiju_export;
-```
+Work from an empty owner-controlled directory on an encrypted volume,
+outside every repository. Keep credentials with the owner and never use
+the legacy service key. If you cannot establish both read contexts in
+one session, stop; separate dashboard counts and CSV sessions do not
+satisfy this gate.
 
-`login` is required for the role to connect (the connection below uses
-it); `default_transaction_read_only = on` makes its sessions read-only
-even if a write statement is ever pasted in. Before connecting, set the
-role's
-password in psql — never in this file, a shell history or a shared
-command: the owner runs `\password cotiju_export` in a psql session, which
-prompts for it and transmits only the hash. Then connect with a
-session-pooler connection string bound to that role (the owner obtains it
-from the dashboard; agents never see it):
+## Step 3 — Count admin and anonymous rows on one snapshot
 
-```bash
-export COTIJU_RO='postgresql://cotiju_export:<password>@<pooler-host>:5432/postgres'
-```
-
-The role password is created and held by the owner, stored in the owner's
-password manager. After the export, revoke the grants before dropping the
-role — PostgreSQL refuses `drop role` while the role still holds
-privileges:
+In that session, enable `\set ON_ERROR_STOP on` and start the capture:
 
 ```sql
--- unverified until the owner runs it
-revoke select on all tables in schema public from cotiju_export;
-revoke usage on schema public from cotiju_export;
-drop role cotiju_export;
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL row_security = off;
+SELECT transaction_timestamp(), pg_current_snapshot();
 ```
 
-If creating a role is not possible, the owner may run step 3's counts in
-the dashboard SQL editor instead; the file export (step 4) still needs a
-psql connection. Never use the service key to export.
-
-## Step 3 — Row counts, all 23 tables (read-only)
-
-One query, run by the owner (unverified until the owner runs it):
+Record the timestamp and snapshot in the restricted manifest. With
+`row_security = off`, PostgreSQL errors rather than silently applying an
+RLS policy to the admin counts. Run the full inventory count (unverified
+until the owner runs it):
 
 ```sql
 select 'admin_audit_log' as table, count(*) from admin_audit_log
@@ -105,59 +89,42 @@ union all select 'weather_data', count(*) from weather_data
 order by 1;
 ```
 
-Service-role counts are expected to exceed the anon-visible counts from
-legacy PR #52 (which saw 0 rows for `boat_schedules` and
-`beach_locations`). The delta is a recorded output, not an error.
+Also count each approved candidate query in the admin context, using
+exactly the same table and row filters that will feed its CSV in step 4.
+Record the final filter and explicit column allowlist for each query.
 
-## Step 4 — File export, allowlist tables only (read-only)
+Without leaving the transaction, enable `SET LOCAL row_security = on`
+and switch with `SET LOCAL ROLE anon` if `anon` is the verified legacy
+anonymous role. Apply the verified anonymous request context with
+transaction-local settings. Check SELECT access in that context and
+count each accessible table individually so a denied table does not
+invalidate the whole count query. Count the candidate-filtered subset
+under the same policies where accessible. Record denied access as
+**inaccessible**, not zero. Historical anonymous counts in the
+extraction matrix are context only, not reconciliation evidence.
 
-Export **only** the extraction matrix's `data`-verdict tables. At the
-time of writing that allowlist is `places` and `boat_schedules`; if the
-matrix's verdicts change, this allowlist changes with them and nothing
-else. The owner runs, from an empty working directory
-`~/cotiju-export-2026-11/` (owner-chosen; must be outside every
-repository) on an encrypted volume (unverified until the owner runs it):
+## Step 4 — Export the approved candidate queries on that snapshot
 
-```bash
-mkdir -p ~/cotiju-export-2026-11 && cd ~/cotiju-export-2026-11
-set -euo pipefail
+In the same session and transaction, restore the original login with
+`RESET ROLE`, restore any request settings changed for the anonymous
+counts and set `SET LOCAL row_security = off` again. Export only the
+approved subset of the extraction matrix's `data` tables (currently
+`places` and `boat_schedules`). Review explicit column allowlists for
+both tables against the live schema and the
+[privacy classification](../legacy/privacy-classification.md). Never
+select `business_phone`, `business_email`, `owner_id`, `created_by`, or
+other personal or uncleared fields; do not use `SELECT *` or include new
+columns automatically.
 
-# Column list for places: every live column except the personal-data ones,
-# built from information_schema so a column the audit never catalogued
-# cannot leak into the export either.
-PLACES_COLS=$(psql "$COTIJU_RO" -Atc "
-  select string_agg(quote_ident(column_name), ', ' order by ordinal_position)
-  from information_schema.columns
-  where table_schema = 'public' and table_name = 'places'
-    and column_name not in ('business_phone', 'business_email', 'owner_id', 'created_by')")
-
-psql "$COTIJU_RO" -v ON_ERROR_STOP=1 -c "\copy (select $PLACES_COLS from places) to 'places.csv' with (format csv, header true)"
-psql "$COTIJU_RO" -v ON_ERROR_STOP=1 -c "\copy (select * from boat_schedules) to 'boat_schedules.csv' with (format csv, header true)"
-
-# Both files must exist and be non-empty before step 5 touches them.
-test -s places.csv && test -s boat_schedules.csv
-```
-
-`set -euo pipefail` stops the run at the first failed command — the export
-never continues past a failed copy — and the final `test` refuses to hand
-a missing or empty file to the checksum step.
-
-`COPY ... TO STDOUT` is the equivalent one-liner form if the owner
-prefers stdout redirection:
-
-```bash
-psql "$COTIJU_RO" -c "copy (select $PLACES_COLS from places) to stdout with (format csv, header true)" > places.csv
-```
-
-Personal-data columns inside `places` (`business_phone`, `business_email`,
-`owner_id`, `created_by`) are **never selected into any export file**; they
-stay in the legacy database
-([privacy-classification.md](../legacy/privacy-classification.md)).
-`boat_schedules` carries no personal-data column per the extraction
-matrix, so its full row set exports. If the live `places` schema shows
-further personal columns beyond the four excluded above, the owner adds
-them to the exclusion list and records the final exported column list in
-the manifest (step 6).
+For each approved table, run `\copy` in that session with the exact
+candidate query counted in step 3, writing a named local CSV with
+`WITH (FORMAT csv, HEADER true)`. Record the reported `COPY` row counts,
+then `COMMIT` after the last copy. Do not reconnect between counts and
+copies. If a query, copy or transaction fails, stop and discard the
+incomplete capture as evidence (local CSVs can survive a rollback).
+Restart all counts and copies together on a new snapshot after the
+owner resolves the failure. A header-only CSV is valid only for an
+explained zero-row candidate set.
 
 ## Step 5 — Record counts and checksums (owner-run, unverified)
 
@@ -178,30 +145,35 @@ done
 sha256sum places.csv boat_schedules.csv | tee sha256sums.txt
 ```
 
-The CSV record count is the manifest's row count for that table. Each
-must equal its step 3 database count; any mismatch trips the stop rule
-below. Deriving manifest counts from the exported files themselves (not
-from a second database session) is what keeps the manifest and the files
-beside it consistent even if the data moved between sessions.
+The example assumes both currently allowlisted tables were approved.
+If scope is narrower, count and hash only the exact approved filenames.
+Require each CSV record count to equal the same-snapshot admin candidate
+count and the `COPY` row count; a missing file or mismatch stops the run.
 
-## Step 6 — Manifest (owner-held)
+## Step 6 — Reconcile and record the manifest (owner-held)
 
-Write `manifest.txt` in the same directory: date, Supabase project ref,
-baseline commit `c0c99077593a870ba4295798f0471a66288a6c4c`, table list,
-the exported `places` column list (step 4's `PLACES_COLS`), row counts
-from step 5's CSV records (each equal to its step 3 count), checksums
-from step 5, tool versions (`psql --version`, `python3 --version`).
-Keep the manifest with the export.
+Keep `manifest.txt` with the export. Record capture time and snapshot,
+Supabase project ref, baseline commit
+`c0c99077593a870ba4295798f0471a66288a6c4c` and tool versions. For each
+inventoried table record the admin and anonymous counts (or anonymous
+access status) and explain any visibility delta by grant or policy. For
+each exported table also record the approved columns and filters, admin
+candidate count, anonymous candidate count or access status, `COPY`
+count, CSV record count and checksum. Explain any admin-to-candidate
+delta by the approved export scope. The manifest's exported row count
+must equal the admin candidate count and CSV record count. Stop before
+dry-run if any delta is unexplained or if counts or checksums do not
+reconcile. Record the owner resolution or repeat the entire capture;
+never substitute counts from a different snapshot.
 
 ## Step 7 — Storage and cleanup
 
 - Move the export directory to its permanent owner-chosen encrypted
   location. It is never committed, attached to a PR, uploaded or pasted
   into any chat or agent session.
-- Drop the `cotiju_export` role (step 2).
 - Agents receive only: the counts (steps 3 and 5) and checksums (step 5).
-  The owner records the counts into the extraction matrix's "row count"
-  column, replacing `owner export: pending`.
+  The owner records aggregate counts, access status and delta explanations
+  in the extraction matrix, replacing `owner export: pending`.
 
 ## Static-file counts (owner-run; no database, no export files)
 
@@ -244,6 +216,5 @@ commands until a nicer number appears.
   record what happened in the manifest, escalate to the owner's own notes.
   Never retry with elevated
   credentials (service key) — that is the one forbidden fix.
-- Counts disagree — step 3 database counts vs step 5 CSV record counts,
-  or counts vs what the manifest records: stop; a delta is recorded and
-  explained, never silently accepted.
+- Unexplained deltas or mismatched candidate, copy, CSV or manifest
+  evidence stop the handoff (step 6).
