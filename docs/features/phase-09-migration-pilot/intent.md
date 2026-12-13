@@ -6,7 +6,7 @@ Fixtures prove the flows, but they cannot show that visitors can rely on real Co
 
 ## Outcome
 
-Anonymous visitors can use a staging Cotijuba catalogue with verified, rights-recorded content. Local editors can publish, verify, correct and respond to freshness alerts unaided. A consented island pilot demonstrates the core journeys, including 3G and a ferry offline leg, and leaves a redacted readout, a proven staging rollback and a go/no-go recommendation for Phase 10. [Roadmap](../../roadmap.md#L22) · [Phase 09 acceptance gate](../../../planning/src/phases/phase-09.md#L197)
+Anonymous visitors can use a staging Cotijuba catalogue with verified, rights-recorded content, including localized static Places pages built from that catalogue rather than fixtures. Local editors can publish, verify, correct and respond to freshness alerts unaided. A consented island pilot demonstrates the core journeys, including 3G and a ferry offline leg, and leaves a redacted readout, a proven staging rollback and a go/no-go recommendation for Phase 10. [Roadmap](../../roadmap.md#L22) · [Phase 09 acceptance gate](../../../planning/src/phases/phase-09.md#L197)
 
 ## Affected users and systems
 
