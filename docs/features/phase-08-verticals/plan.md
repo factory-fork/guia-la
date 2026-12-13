@@ -12,8 +12,9 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 
 | ID | Depends on | Files or surfaces | Red tests first | Main risk | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/` and existing CI gates | Missing locale and forbidden import fail | False-green jobs | HARD |
+| 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/` and existing CI gates | Missing locale, forbidden import and web key leak fail | False-green jobs | HARD |
 | 08-1a S6 experiment | 08-0 | Scratch dev build, `docs/spikes/S6.md`, D-05 evidence pointer (100–250 lines). Record Phase 06's pending EAS project linkage and native build route. Use authorized local dev builds where available. | Record offline-region, restart and attribution results on Android/iOS, or exact build, licensing or offline-pack blocker. Verify the D-05 link resolves to the pilot cost worksheet with traffic assumptions, quota and measured or bounded cost. | Native support and tile rights | HARD |
+| 08-1e Upstream comparison | Phase 07 source inventory | `docs/spikes/08-upstream-providers.md` (80–150 lines) | Provider worksheet audit described below | Unlicensed or unbounded upstream use | Non-hard |
 | 08-1d Map decision and contract | 08-1a report, including a blocked report, 08-8ci | S6 disposition and `packages/map/src/contract.ts` | Reject malformed geometry. Choose MapLibre only with qualifying evidence, otherwise choose licensed static map plus external maps links. | Premature dependency choice | HARD |
 | 08-1b Web adapter | 08-1d | `packages/map/src/map.web.tsx` and adapter tests | Marker/link actions in selected mode; unavailable tiles retain usable controls | Attribution and export | HARD |
 | 08-1c Native adapter | 08-1d | `packages/map/src/map.native.tsx`, adapter tests and selected-mode SDK/manifest declarations | Offline region or local static asset with network disabled, plus external map intent. Fallback requires no MapLibre native dependency. Record device evidence when a build is available. | Native boot | HARD |
@@ -48,11 +49,11 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | 08-8a Shared state | 08-0 | `packages/ui/src/async-state.tsx` and unit tests | Hung read settles under five seconds and retry recovers | Unbounded loading | HARD |
 | 08-8ci Web CI gate | 08-0, 08-8a | Playwright launch and reporting, existing workflow wiring and a Phase 06 placeholder proof. Use the failure gate boundaries below. | A planted timeout or missing retry control on the placeholder fails CI and still publishes the report. A working error/retry path passes. | False-green evidence | HARD |
 | 08-8n Android runner and S13 | Phase 06, recorded owner authorization | Runner builds, emulator install and S13 smoke. Use the Android activation boundaries below. | Evidence of a clean-runner APK boot and measured S13, with a recorded activation decision | Missing binary or flaky runner | HARD |
-| 08-8m Maestro proof | 08-8ci, accepted 08-8n and recorded activation | Native placeholder flow and reports on the approved cadence. Use the Android activation boundaries below. | Red and green native failure/retry proof | False-green native evidence | HARD |
-| 08-8b State matrix | 08-8ci, 08-8m, 08-6p/t/w/s, 08-7b/d, 08-9 | Evidence index and cross-widget isolation test only | Reject missing screen/platform evidence. Inject one endpoint 5xx and show adjacent widgets work. | Partial route coverage | HARD |
+| 08-8m Maestro proof | 08-8ci, accepted 08-8n and recorded activation | Dedicated test-only native screen, Maestro flow and reports on the approved cadence. Use the Android activation boundaries below. | Red and green native failure/retry proof | False-green native evidence | HARD |
+| 08-8b State matrix | 08-8ci, 08-8m, 08-8k, 08-6p/t/w/s, 08-7b/d, 08-9 | Evidence index and cross-widget isolation test only | Reject missing screen/platform evidence. Inject one endpoint 5xx and show adjacent widgets work. | Partial route coverage | HARD |
 | 08-9 Freshness | 08-6p/t/w/s, 08-7b/d | Config, dataset payload/snapshot and rendering units below | Distinct thresholds in composed profiles, dataset and record provenance, threshold edges and retained cached timestamps | False freshness | HARD |
 | 08-10 Exclusion | 08-2c, 08-3b, 08-4b, 08-5b, 08-7b/d | `tools/` compose/exclusion harness, three export profiles and deep-link smoke | Inject excluded sentinel; reject omitted routes and runtime attempts to surface them | Exclusions pass on wrong export | HARD |
-| 08-11 Docs and handoff | 08-8b, 08-10 | W READMEs, widget/onboarding docs and evidence index | Existing docs verifier and evidence audit | Missing rollout evidence | Non-hard |
+| 08-11 Docs and handoff | 08-1e, 08-8b, 08-10 | W READMEs, widget/onboarding docs and evidence index | Existing docs verifier and evidence audit | Missing rollout evidence | Non-hard |
 
 ### Read boundaries
 
@@ -81,6 +82,13 @@ record any remaining generator-driven overage in the plan.
 | Fixture preparation | One resource fixture under `packages/fixtures/<destination>/` and its validator/seed tests. Reuse Places fixtures for cursor coverage. | Cotijuba schedules/services, Serra trails/guides. Validate shapes, rights/labels and known provenance. Trail seed tests round-trip geometry and ordered elevation. | 60–200 lines |
 | Repository or projection preparation where needed | `packages/db/src/repository.ts` or unmounted API helper and focused tests, in separate PRs if needed | Cursor stable destination-scoped order and exhaustion beyond the list limit, or resource projection and malformed-row checks. | 80–250 lines |
 | One endpoint | `C/operations.ts`, `API/routes/v1/<resource>.ts`, `API/app.ts` mount wiring as needed and `API/route-table.ts`, `packages/api-client/src/operations.gen.ts` and `packages/contracts/openapi.json` via `pnpm api:generate` | Extend `apps/api/test/operations.test.ts` with success/error probes for the operation and keep registry, route table and mounted routes in parity. Add a focused route test for bounds, published visibility, tenant isolation and allowlist as applicable. Run route parity, client codegen and OpenAPI snapshot gates together. | About 300 lines |
+
+### Additional focused checks
+
+- **08-1d/b/c map adapter tests:** Use the shared typed contract outside the Expo route tree. Check attribution, native offline region or static asset, marker and external maps actions, and usable controls on tile failure. Record D-05 and D-10 evidence without changing decision status.
+- **08-2g/i, 08-3a, 08-4a, 08-5a and 08-7a/c fixture conformance:** Validate fixture/schema parity, explicit public rights or synthetic classification, dataset `generated_at` and labeled fixture source. Include no photos, singleton category, no Sunday service, mid-month tide cutoff and no public contact. Verify Serra data is visually distinct and tenant scoped.
+- **08-3a and 08-4a destination time checks:** Confirm America/Belem against IANA data and document UTC cron handling. Freeze server time around 21:00 local, weekday rollover, validity and exception edges. For expiry QA advance the fixture clock and change device date beyond validity. Assert the explicit unavailable-after date and unchanged provenance.
+- **08-6b/c cache policy tests:** Assert network-first HTML, stale-while-revalidate static chunks and precached shell/public snapshots, with isolation headers preserved. Reject editor data and web SQLite. On native verify warm content after restart in airplane mode and keep navigation available.
 
 ### Places cutover boundaries
 
@@ -122,10 +130,10 @@ failure. The Playwright PR owns `apps/app/e2e/`, `tools/` and
 checks. Target about 300 lines and split shared setup with its tests first
 if needed. The Android track has its own prerequisites and cadence below.
 
-Every screen PR adds that screen's focused Playwright assertion and
+Every screen uses AsyncState. Each screen PR adds a focused Playwright assertion and
 records its run at the PR head. For a data screen inject a slow or
 unreachable API response and assert visible error and retry in under five
-seconds, then restore the fixture response and prove recovery. Exercise
+seconds, then restore the fixture response and prove recovery. Use route interception or a rebuild with the unreachable Expo public base. Check empty data shows a localized editor hint and leaves navigation usable. Exercise
 unavailability for surfaces without a feed or with missing tiles. Keep the
 screen, its component test and focused CI case together. Split schedule list
 from route detail and trail list from trail detail as needed. Put shared
@@ -149,7 +157,21 @@ still needs clean-runner install and S13 evidence before 08-8m.
 | --- | --- | --- | --- |
 | 08-8n runner binary | Proposed `tools/android-ci-build.*`, its tests and a dedicated manually dispatched workflow in `.github/workflows/` | On clean Linux, compose flagship, run Expo prebuild and Gradle, and produce an installable APK with its commit SHA. Prove missing or failed output stops the job. | 100–300 lines |
 | 08-8n emulator and S13 | Same workflow, emulator/install tooling in `tools/` and `.maestro/android-launch.yaml` | Install the APK on the KVM emulator, boot the composed app and run the launch smoke about 20 times. Capture passes, failures and minutes per run. Fail on a missing APK or unusable emulator. Record S13 against the agreed criterion. | 100–300 lines |
-| 08-8m Maestro proof | `.maestro/`, `tools/` and the Android workflow | Reuse the proven binary and emulator path for the 08-8a placeholder. Demonstrate the planted failure and normal recovery, with reports on failure and missing/skipped assertions failing the job. Record the proof SHAs and run IDs. | About 300 lines |
+| 08-8m test screen | Composed Android app, fixture-only build entry and route tests | Open a dedicated AsyncState fixture screen in the CI build even after replacing all six placeholders. Test stalled read, visible retry and recovery. Assert the route and fixture controls are absent in production composition. | 80–220 lines |
+| 08-8m Maestro proof | `.maestro/`, `tools/` and the Android workflow | Build the fixture-enabled app from the candidate SHA using the proven binary path. Drive the dedicated screen through planted failure and normal recovery. Upload reports even on failure. Missing or skipped assertions fail the job. Record proof SHAs and run IDs. | About 300 lines |
+| 08-8k Android artifact scan | `tools/bundle-scan/`, scan tests and Android artifact workflow after 08-8n | Scan the actual APK from the approved cadence and every Android candidate handed to QA or release, including the production-shaped APK. Bind results to commit and APK checksum. Use the packaged-key proof below. Split scanner tests and workflow integration if needed. | About 300 lines per PR |
+
+**Packaged-key proof (08-8k).** Inspect the unpacked APK inventory, including the
+embedded JS or Hermes bytecode and packaged assets. Reuse existing secret
+rules and redaction. Extract compiled bundle strings and inspect packaged
+resource formats that can carry strings. Fail on a missing bundle, extraction
+failure or unhandled bundle/asset encoding. Record what was inspected and
+explicitly account for non-string binary assets. A CI-only build that inlines
+a synthetic provider key into a reachable module must fail after packaging,
+including in the configured Hermes build. A clean counterpart must pass.
+Exercise a synthetic hit in a packaged asset as well. Require redacted red/green
+reports with the inspected artifact checksums. Apply the same packaged-bundle
+check to any iOS candidate produced under 04b.
 
 ### Freshness boundaries
 
@@ -200,20 +222,50 @@ no feed or tiles use their explicit unavailable state.
 
 | Unit | Widget | Screen assertions on web and Android |
 | --- | --- | --- |
-| 08-8p | Places | Directory, detail and map/fallback actions; cached API-only place detail retains provenance |
-| 08-8t | Transport | Next card, schedule list and route detail; stale schedules labeled, expired next suppressed |
-| 08-8w | Tides | Curve and weather card; expired curve suppressed, unavailable weather preserved |
-| 08-8s | Local services | Directory; cached provenance and safe synthetic call intent |
-| 08-8r | Trails | List and detail; cached line and elevation survive tile loss |
+| 08-8p | Places | Directory, detail and map/fallback actions; swipe gallery, share localized public URL, open device maps and select marker; cached API-only place detail retains provenance |
+| 08-8t | Transport | Next card, schedule list and route detail; correct destination weekday, no Sunday service, stale schedules labeled, expired next suppressed |
+| 08-8w | Tides | Curve and weather card; source and validity visible, device-date/fixture-clock expiry shows unavailable-after date, unavailable weather preserved |
+| 08-8s | Local services | Directory; moto-taxi list, no login prompt, cached provenance and intercepted synthetic call intent |
+| 08-8r | Trails | List and detail; synthetic GPX-derived geometry and elevation survive tile loss, Serra transport/tides URLs return branded 404 with 08-10 |
 | 08-8g | Guides | Directory; cached synthetic label and record provenance |
 
 08-8b requires all six evidence units and their reports. Reuse shared launch
 and assertion helpers from 08-8ci and 08-8m and cap the aggregation PR at 150 lines.
 
+### Provider and handoff evidence
+
+08-1e compares tide and weather candidates separately. The worksheet audit
+requires primary-source terms and pricing links with access dates, coverage,
+attribution, redistribution and caching terms, quota and rate limits. State
+expected ingest cadence, destinations and calls per month. Calculate a bounded
+pilot call cost where terms and prices permit. For missing quotes or unclear
+terms, record the explicit unknown, what is missing and who follows up.
+Include the OCA license disposition and the manual provenance-stamped
+alternative. Attach the worksheet even when the shipping decision is unavailable.
+08-1a separately prices hosted tiles and PMTiles on R2 against the D-08 ceiling.
+
+08-11 owns the **Phase 09 handoff checklist** after 08-1e, 08-8b and 08-10.
+Require the provider worksheet, source/manual/unavailable disposition,
+D-05 tile disposition and D-05/D-10 evidence links while preserving their
+recorded statuses. Link the fixture/schema parity runs, editorial-field
+checks, composed thresholds, all six exclusion sentinels, and each vertical's
+stories, traces and failure output. Record pending iOS evidence and preview
+or owner sign-off with the exact blocker. Include the phase prompt, last merged
+PR per widget series and restart commands for compose and the fast gate.
+For each widget index its README (contract, config, stories and offline policy),
+`docs/widgets/` page and destination onboarding. Include the trails precedent.
+
+### Checks shared across units
+
+- **08-0 prerequisite and fast-gate audit:** Link evidence for each Phase 02–07 prerequisite. Run types, lint, unit and contract tests, boundary rules and six-locale key parity. Prove forbidden imports, arbitrary URL reads, visitor write operations and missing locale keys fail. Use the Phase 05 quarantine protocol for flaky stories or visual checks.
+- **08-8b route and platform ledger:** Inventory routes from composed manifests, record both destination previews and manual QA results, and match each route to its component and platform reports. Include positive and negative cases for every widget. Link Playwright traces/screenshots, Maestro recordings, story exports and no-JS metadata evidence. If 04b provides iOS, collect the same required surface checks there. For unavailable builds or previews, record pending status with the blocker. Prove missing required evidence or a skipped case fails aggregation.
+- **08-9 editorial projection check:** In per-resource producer and rendering PRs, validate and render public source, checked-at, license and correction contact wherever supplied. Test allowed fields through API, UI and cached snapshots, including static Places HTML, and verify private contact fields stay out. Use approved public or synthetic correction contacts for this phase.
+- **08-10 compose and rollback check:** Update both destination manifests and regenerate route stubs and registry through compose. Capture isolated source-mapped exports, sentinel/route checks and red sabotage output for tides in Serra. Retain Atlas module evidence under existing secret-artifact handling. Recompose after removing a widget and check its route and sentinel disappear. Exercise visibility-only rollback and strict older-client API compatibility.
+
 ## Order of work
 
 1. Confirm Phase 06's merged SDK, composition, list of dependencies and exclusion harness, plus the Phase 02–05 build and test prerequisites. Verify native and preview availability separately. Use the Phase 07 client and current tenant contracts as baseline.
-2. Land 08-0, 08-8a and the 08-8ci Playwright placeholder proof before the first feature PR. Schedule 08-8n and then 08-8m when the owner authorizes Android activation. Run 08-1a before the decision and contract in 08-1d, then implement the chosen mode in 08-1b and 08-1c. Either mode satisfies the Places and Trails adapter dependencies when implemented and tested. A recorded fallback can unblock implementation while native build access is pending. Android acceptance still needs a running build.
+2. Land 08-0, 08-8a and the 08-8ci Playwright placeholder proof before the first feature PR. Schedule 08-8n and then 08-8m and 08-8k when the owner authorizes Android activation. Run 08-1a and 08-1e in the 08-1 series before parallel widget implementation. Finish 08-1a before the decision and contract in 08-1d, then implement the chosen mode in 08-1b and 08-1c. Either mode satisfies the Places and Trails adapter dependencies when implemented and tested. A recorded fallback can unblock implementation while native build access is pending. Android acceptance still needs a running build.
 3. Use synthetic contract fixtures from the first read PRs. Land both tide status prerequisite PRs before 08-4a and trail storage before 08-7a. Complete the named snapshot and freshness units before their screen evidence PRs.
 4. Collect all screen reports in 08-8b, then finish exclusion and handoff. Reuse Phase 06 isolated compose/export runs, manifest and source-map evidence. A deployed destination preview requires recorded authorization. Attach local evidence and mark the preview gate pending until the authorized run.
 5. On each implementation PR supply the story matrix, red and green output, contract/config/offline README updates and applicable profile evidence. D-24 requires fresh independent senior approvals at the exact head, green CI against current main, CLEAN merge state and no unresolved threads. HARD PRs run the required review cycle. D-25 lifts only the named condition for an eligible item. No test or gate is weakened to obtain a green result.
@@ -227,10 +279,10 @@ and assertion helpers from 08-8ci and 08-8m and cap the aggregation PR at 150 li
 | No fabricated or misleading data | Truncated/expired tide series shows unavailable with no curve. No service today shows explicit empty state, with any next-service date separately labeled. Corrupt or missing source stays unavailable. |
 | Next departure correct | Server property/edge tests at 21:00 local and destination date rollover, weekday masks, inclusive validity and exception boundaries. Widget tests assert the supplied local date/time and expiry display. |
 | Offline after first visit | Run 08-8p/t/w/s/r/g in Chromium offline and Android airplane mode after successful seed. Require evidence per listed screen, including stale labels, original timestamps, expiry suppression and usable cold-offline states. |
-| Deliberate failure under five seconds | Record the 08-8ci and 08-8m placeholder proofs, each screen PR’s focused web assertion and each screen’s Android assertion from an approved cadence run. Force unreachable/slow API on data screens, assert visible error and retry before the deadline and recovery after retry. Inject one endpoint 5xx and prove adjacent widgets work. Record red gate run and normal green run IDs and logs. |
+| Deliberate failure under five seconds | Record the 08-8ci web placeholder proof and the 08-8m dedicated Android fixture-screen proof, each screen PR’s focused web assertion and each screen’s Android assertion from an approved cadence run. Force unreachable/slow API on data screens, assert visible error and retry before the deadline and recovery after retry. Inject one endpoint 5xx and prove adjacent widgets work. Record red gate run and normal green run IDs and logs. |
 | Three-profile exclusion | Compose/export per profile with manifests, routes, sentinels and source-map checks. Direct excluded URLs show branded 404 in destination builds. Test active destination in flagship and defeat a runtime flag for unavailable widgets. Prove deliberate sentinel sabotage fails. |
 | Provenance visible | 08-9 asserts dataset and record source and checked-at separately, including an empty dataset and distinct next-departure and route-detail fixture timestamps. Assert validity and cache time separately. Verify composed thresholds drive different stale outcomes. Missing or corrupt provenance yields an explicit unavailable state. |
-| No third-party client key | Scan exported bundles/source maps with existing secret guardrails and verify provider access stays server-side. Quote redacted artifact evidence. |
+| No third-party client key | 08-0 scans web exports and source maps. 08-8k scans packaged Android bundles and assets and any applicable iOS candidate. Require red synthetic inlining and green clean artifact evidence. Audit server-side provider access and quote redacted reports. |
 | Six locales | Existing key parity plus compose tests, plural and interpolation checks, and stories showing visible editorial fallback markers. |
 | D-05 evidence | 08-1a links the S6 artifact from D-05 and verifies the linked worksheet covers pilot requests/bytes, free quota and measured or bounded tile cost, including the selected fallback cost when used. Unknown prices stay unknown. Preserve the decision status. |
 
@@ -264,3 +316,44 @@ and assertion helpers from 08-8ci and 08-8m and cap the aggregation PR at 150 li
 ## Source record
 
 Phase scope and demo use `planning/src/phases/phase-08.md`, `docs/roadmap.md` and `SPEC.md`. Governance uses `planning/decisions.md`, `AGENTS.md` and `docs/security/APPROVAL-LIST.md`. Packet shape follows `docs/features/_template/` and `docs/features/phase-07-api/{intent,spec,plan}.md`. The branch-only and merged implementation baselines are identified in [spec.md](spec.md).
+
+## phase-08.md line → unit → evidence
+
+Line numbers refer to [the phase requirements](../../../planning/src/phases/phase-08.md).
+Ranges group adjacent requirements with shared evidence. The 08-8b ledger
+checks the individual surfaces within each group.
+
+| phase-08.md line | Unit | Named test or evidence check |
+| --- | --- | --- |
+| 4, 8–10, 15–30, 34 | 08-0, 08-8b, 08-11 | Prerequisite and fast-gate audit, reviewer route and platform ledger, vertical README/story/preview/run index |
+| 40–46 | 08-3a, 08-4a, 08-6a/b/c, 08-7a–d, 08-8a/b, 08-9 | Destination time check, tide cutoff, offline navigation, Serra isolation, five-second AsyncState and provenance checks |
+| 52–59 | 08-0, 08-1a/e, 08-2 through 08-7, 08-8k, 08-10 | Mounted operation parity, S6 and tile worksheet, provider terms audit, packaged-key proof, profile compose |
+| 65 | 08-1a/d/b/c/e | S6 offline region or fallback, map adapter tests, D-05 tile worksheet and upstream comparison |
+| 66, 83 | 08-2p/g/h/i/a/b/j/e/c, 08-8p | Inventory exhaustion, gallery opt-in, clean fixture export, six-locale no-JS metadata and Places journey |
+| 67, 84, 115 | 08-3a/b, 08-8t | Schedule contract, server weekday/validity/exception tests, next/list/detail journey |
+| 68, 85, 89, 116 | 08-4p/a/b, 08-8w | Two-station ingest parity and cutoff/expiry tests, weather unavailable journey |
+| 69, 86, 117 | 08-5a/b, 08-8s | Consent-safe projection, no contact action when unpublished, intercepted intent and no login |
+| 70, 107 | 08-6a/b/c/p/t/w/s, 08-7b/d | Snapshot isolation/expiry, cache policy, warm/cold offline and process restart |
+| 71, 87, 118 | 08-7p/a/b/c/d, 08-8r/g | Migration round-trip, Serra publication allowlist, synthetic GPX/elevation and offline guides/trails |
+| 72 | 08-8a/ci/n/m/b | Shared state tests, web red-first gate, Android S13 and dedicated screen red/green reports |
+| 73 | 08-9 | Dataset/record provenance, manifest threshold compose and stale edge checks |
+| 74 | 08-10 | Six sentinels across three isolated exports, source maps and route checks |
+| 75, 77 | 08-1a/d, 08-10, 08-11 | Recorded S6 fallback, compose rollback drill and widget/onboarding doc audit |
+| 93–110, 120–122 | 08-0, 08-1a/d/b/c, 08-3a, 08-4a/b, 08-6b/c, 08-8b/k, 08-11 | Boundary/operation tests, platform adapters, IANA/UTC check, public cache and intent evidence, packaged-key proof, decision link/status audit |
+| 126–129 | 08-1a/d/b/c, widget read and screen units above, 08-8p/t/w/s/r/g, 08-10/11 | S6 report, six widget packages with stories, Vitest and READMEs, fixture conformance, manifests and regenerated stubs |
+| 130 | 08-8p/t/w/s/r/g, 08-8b, 08-10 | Playwright offline/error and Places/Transport Maestro flow reports, six sentinels |
+| 131–133 | 08-0, 08-1a/e, 08-8b, 08-11 | Docs verifier, locale parity and visible editorial flags, tile and provider worksheets |
+| 137–141 | 08-2g/i, 08-3a, 08-4a, 08-5a, 08-7a/c | Fixture conformance including rights, API shape, edge cases, provenance and distinct Serra fixtures |
+| 145–150 | Every widget PR, 08-0, 08-8ci, 08-10 | Fast-gate output, stories, three profile checks, touched-screen failure run, README updates and six locale catalogs/flags |
+| 154–156 | 08-8p/b, 08-2e | Preview and QA ledger, Places search/filter/gallery/share/maps journey, no-JS OG metadata |
+| 157–159 | 08-8t/w/s | Weekday/no-service journey, tide validity and device-date expiry, intercepted call and login-free directory |
+| 160–162 | 08-8p/t/w/s/r/g, 08-8b, 08-10 | Warm offline and bounded failure/retry, Serra GPX/guides and excluded-route 404 |
+| 166–173 | 08-8p/t/w/s/r/g, 08-8b, 08-2e | Platform ledger including conditional iOS, traces/screenshots, recordings, story exports and no-JS OG |
+| 179–184 | 08-8a/ci/m/b, 08-8p/t/w/s/r/g, 08-9 | Retry deadline, isolated 5xx, editor-hint empty state, stale fetched-at, offline banner and expired tide |
+| 192–199 | 08-10, 08-3a, 08-2e, 08-8ci/m/p/t | Compose, source-mapped exports and restricted Atlas evidence, schedule properties, no-JS/offline browser and Android journeys |
+| 201, 205–208 | 08-8ci/m, 08-8p/t/w/s/r/g, 08-8b, 08-10 | Positive/negative report pairs, unreachable API, truncated tide, offline browser and red Serra sabotage |
+| 212, 214–218 | 08-8b, 08-1a/d/b/c, 08-3a/b, 08-4a/b, 08-6a/b/c, 08-8p/t/w/s/r/g | Linked acceptance ledger, S6 closure, no fabricated tide or boat results, 21:00 local properties and warm offline |
+| 219–224 | 08-8b, 08-10, 08-9, 08-0, 08-8k, 08-1a | Complete failure reports, three-profile isolation, provenance, web and packaged client key checks, six locales and D-05 tile cost |
+| 226, 232–242 | 08-1a/d/e, 08-4b, 08-8n/b/k, 08-9/10/11 | Progression gate audit, budget and terms worksheets, S13 minutes, approval records, fixture scope and S9/freshness checks |
+| 243–245 | 08-10, 08-11 | Compose and rollback check, strict-client compatibility and restart checklist |
+| 251–257 | 08-11 with 08-1a/e, 08-8b, 08-9/10 | Phase 09 checklist covering fixture/API parity, editorial fields, tuned thresholds, tile and upstream dispositions, deferred iOS, six sentinels, decision links and vertical PR evidence |
