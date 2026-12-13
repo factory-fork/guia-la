@@ -9,7 +9,9 @@ export {
   contentEntrySchema,
   destinationSchema,
   localeSchema,
+  machineTranslatedFieldsSchema,
   placeSchema,
+  reviewedFieldsSchema,
 } from "./domain";
 export type {
   Category,
@@ -20,6 +22,7 @@ export type {
   Locale,
   Place,
   Result,
+  ReviewedFields,
 } from "./domain";
 export { resolveContent } from "./content";
 export type { ResolvedContent } from "./content";

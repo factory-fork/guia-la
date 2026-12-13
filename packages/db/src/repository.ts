@@ -1,3 +1,4 @@
+import type { ReviewedFields } from "@guia-la/core";
 import { and, asc, desc, eq, gt, lt, lte, gte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
@@ -167,9 +168,8 @@ export interface Repository {
      * patch that changes nothing is a no-op: the row, its version and the
      * audit table stay as they are.
      *
-     * `reviewed` names locales whose translation the editor checked: only
-     * those may clear a stored machine_translated flag (07-6b). A locale not
-     * in the patch's content is invalid.
+     * `reviewed` clears whole locales and `reviewedFields` clears selected
+     * fields. A reviewed locale must exist in stored or supplied content.
      */
     update(
       id: string,
@@ -177,6 +177,7 @@ export interface Repository {
       patch: PlacePatch,
       actor: WriteActor,
       reviewed?: readonly string[],
+      reviewedFields?: ReviewedFields,
     ): Promise<PlaceWriteResult>;
     /**
      * Publishes a draft at expectedVersion (status published, version + 1)

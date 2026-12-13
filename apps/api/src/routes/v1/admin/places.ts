@@ -12,6 +12,7 @@ import type {
   AdminPlaceData,
   AdminPlaceUpdateInput,
 } from "@guia-la/contracts";
+import { UI_LOCALES } from "@guia-la/core";
 import type { PlaceCreateInput, PlacePatch } from "@guia-la/db";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -255,10 +256,15 @@ export function adminPlaceRoutes() {
       }
       // A reviewed locale is one the editor can see: it is stored or sent.
       // Anything else would be a silent no-op (07-6b round 2).
-      const reviewed = parsed.data.reviewed;
+      const { reviewed, reviewed_fields: reviewedFields } = parsed.data;
+      const reviewedLocales = [
+        ...(reviewed ?? []),
+        ...UI_LOCALES.filter(
+          (locale) => reviewedFields?.[locale] !== undefined,
+        ),
+      ];
       if (
-        reviewed !== undefined &&
-        reviewed.some(
+        reviewedLocales.some(
           (locale) =>
             stored.content[locale] === undefined &&
             parsed.data.content?.[locale] === undefined,
@@ -271,7 +277,8 @@ export function adminPlaceRoutes() {
         parsed.data.version,
         toPatch(parsed.data),
         actorOf(c),
-        parsed.data.reviewed,
+        reviewed,
+        reviewedFields,
       );
       return answerPlace(c, result, metaOf(scope));
     },

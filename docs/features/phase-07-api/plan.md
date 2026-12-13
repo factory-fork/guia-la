@@ -202,10 +202,14 @@ through the same function.
   still succeed for same-destination editors. Concurrency tests must race an
   eligibility-changing write against PATCH and prove the versioned mutation
   cannot commit an invalid resulting row; run the shared case on workerd parity.
-- **Field-level translation review (07-6b follow-up).** Update storage,
-  contracts and editor writes to meet [translation review](spec.md#translation-review).
-  Red-first tests review only the name and then only the summary, asserting
-  the other machine-translated field remains marked in each case.
+
+## Built follow-up units
+
+- **Field-level translation review (07-6b follow-up).** As built, admin PATCH
+  accepts `reviewed_fields` by locale and keeps `reviewed` for whole locales.
+  Place content JSON stores field flags for mixed reviews, and public reads
+  use the flag for each field. Legacy entries use the locale flag for both
+  fields. The existing JSON column requires no migration.
 
 ## Workflow and governance
 
