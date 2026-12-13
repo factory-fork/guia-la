@@ -349,6 +349,22 @@
             "machineTranslated": {
               "type": "boolean"
             },
+            "machineTranslatedFields": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "boolean"
+                },
+                "summary": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "summary"
+              ],
+              "type": "object"
+            },
             "name": {
               "minLength": 1,
               "type": "string"
@@ -601,6 +617,32 @@
             },
             "maxItems": 6,
             "type": "array"
+          },
+          "reviewed_fields": {
+            "additionalProperties": {
+              "items": {
+                "enum": [
+                  "name",
+                  "summary"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "en",
+                "pt-BR",
+                "es",
+                "fr",
+                "nl",
+                "de"
+              ],
+              "type": "string"
+            },
+            "type": "object"
           },
           "slug": {
             "maxLength": 100,

@@ -466,9 +466,14 @@ describe("OpenAPI document", () => {
     expect(update?.required).toEqual(["version"]);
     expect(update?.additionalProperties).toBe(false);
     // Every field a create takes, a patch may send - plus the version it
-    // guards and the locales it reviewed (07-6b).
+    // guard and the whole-locale and field-level review options.
     expect(Object.keys(update?.properties ?? {}).sort()).toEqual(
-      [...(create?.required ?? []), "version", "reviewed"].sort(),
+      [
+        ...(create?.required ?? []),
+        "version",
+        "reviewed",
+        "reviewed_fields",
+      ].sort(),
     );
   });
 });
