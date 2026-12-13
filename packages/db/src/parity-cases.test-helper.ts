@@ -94,6 +94,7 @@ export const parityCaseNames: string[] = [
   "repository: a write whose audit row is not written is rolled back",
   "repository: a stale, missing or identical update writes nothing",
   "repository: of two updates with the same version exactly one wins",
+  "repository: a published-place PATCH cannot win a race with future provenance",
   "repository: drafts page in id order and never skip or repeat a row",
   "repository: a non-audited writer's advance is stale, never a fault",
   "repository: a historical audit row naming the new version does not stand in",
@@ -366,6 +367,64 @@ export const repositoryParityCases: {
           id,
         )) === 1,
         "expected exactly one audit row for the race",
+      );
+    },
+  },
+  {
+    name: "repository: a published-place PATCH cannot win a race with future provenance",
+    async run(db) {
+      const { a } = await setup(db);
+      const id = abIds("a").place;
+      const owner = unwrapDestinationId(
+        (await resolveDestination(db, "cotijuba"))!,
+        db,
+      );
+      const earlier = new Date(AB_NOW - 1000);
+      const future = new Date(AB_NOW + 1000);
+      // Promise.withResolvers is ES2024; the parity tsconfig targets an older lib.
+      const deferred = () => {
+        let resolve!: () => void;
+        const promise = new Promise<void>((r) => (resolve = r));
+        return { promise, resolve };
+      };
+      const competingRead = deferred();
+      const patchFinished = deferred();
+      const competitor = placeWrites(orm(db), owner, async (placeId) => {
+        const row = await a.places.byId(placeId);
+        competingRead.resolve();
+        await patchFinished.promise;
+        return row;
+      });
+
+      // Both edits use version 1. Let the ineligible PATCH attempt its
+      // mutation first while the competing provenance edit holds its read.
+      const competing = competitor.update(id, 1, { checkedAt: earlier }, ACTOR);
+      const patch = competingRead.promise
+        .then(() => a.places.update(id, 1, { checkedAt: future }, ACTOR))
+        .finally(() => patchFinished.resolve());
+      const [patched, winner] = await Promise.all([patch, competing]);
+
+      const stored = await a.places.byId(id);
+      check(
+        stored !== null &&
+          stored.status === "published" &&
+          stored.checkedAt.getTime() <= AB_NOW,
+        "the PATCH race committed future provenance on a published place",
+      );
+      check(!patched.ok, "the ineligible PATCH was accepted");
+      check(winner.ok, "the eligible edit lost the race");
+      check(
+        stored.version === 2 &&
+          stored.checkedAt.getTime() === earlier.getTime(),
+        "the stored row does not match the sole eligible edit",
+      );
+      check(
+        (await count(
+          db,
+          "content_audit WHERE entity_id = ? AND action = 'update'",
+          id,
+        )) === 1,
+        "expected exactly one audit row for the eligible edit",
       );
     },
   },
