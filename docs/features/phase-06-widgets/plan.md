@@ -216,6 +216,12 @@ and assertion units (06-5 and 06-7).
   as `pnpm api:generate` does for `packages/contracts`. The red
   integration test pins whichever mechanism is chosen. No new loader
   dependency without the owner (D-24 stop list).
+- **Node entry points:** Each widget keeps its manifest in
+  `src/manifest.ts` and re-exports it from `src/index.ts`. Compose
+  loads the manifest directly so Node does not load the screen or its
+  Expo dependencies. The existing `ts-resolve.mjs` hook also resolves
+  the relative `.js` specifiers in the profile and SDK sources to
+  their `.ts` files.
 - **Risk:** Composed config would collide with the self-contained
   rule in `apps/app/app.config.ts` (spec Contradictions) if it were
   TypeScript or inlined. The settled mechanism avoids both: plain
