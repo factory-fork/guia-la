@@ -13,7 +13,7 @@
     "lint:db-boundary": "eslint -c eslint.db-boundary.config.mjs .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "(test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck",
     "test": "vitest run",
     "test:parity": "pnpm --filter @guia-la/d1-parity test:parity",
     "test:workerd": "pnpm --filter @guia-la/d1-parity test:workerd",
