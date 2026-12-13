@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -22,39 +23,43 @@ const env = Object.fromEntries(
 
 it("typechecks the app in a fresh checkout without generated output", () => {
   const checkout = mkdtempSync(join(tmpdir(), "guia-fresh-typecheck-"));
-  const tracked = execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    env,
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter(Boolean);
+  try {
+    const tracked = execFileSync("git", ["ls-files", "-z"], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+    })
+      .split("\0")
+      .filter(Boolean);
 
-  for (const file of tracked) {
-    const destination = join(checkout, file);
-    mkdirSync(dirname(destination), { recursive: true });
-    cpSync(join(root, file), destination);
-  }
-
-  const directories = new Set([".", ...tracked.map((file) => dirname(file))]);
-  for (const directory of directories) {
-    const modules = resolve(root, directory, "node_modules");
-    if (existsSync(modules)) {
-      symlinkSync(modules, join(checkout, directory, "node_modules"), "dir");
+    for (const file of tracked) {
+      const destination = join(checkout, file);
+      mkdirSync(dirname(destination), { recursive: true });
+      cpSync(join(root, file), destination);
     }
-  }
 
-  expect(existsSync(join(checkout, "apps/app/src/generated"))).toBe(false);
-  const result = spawnSync("pnpm", ["--dir", "apps/app", "typecheck"], {
-    cwd: checkout,
-    env,
-    encoding: "utf8",
-    timeout: 55_000,
-  });
-  expect(
-    result.status,
-    `${result.error ?? ""}\n${result.stdout}\n${result.stderr}`,
-  ).toBe(0);
+    const directories = new Set([".", ...tracked.map((file) => dirname(file))]);
+    for (const directory of directories) {
+      const modules = resolve(root, directory, "node_modules");
+      if (existsSync(modules)) {
+        symlinkSync(modules, join(checkout, directory, "node_modules"), "dir");
+      }
+    }
+
+    expect(existsSync(join(checkout, "apps/app/src/generated"))).toBe(false);
+    const result = spawnSync("pnpm", ["--dir", "apps/app", "typecheck"], {
+      cwd: checkout,
+      env,
+      encoding: "utf8",
+      timeout: 55_000,
+    });
+    expect(
+      result.status,
+      `${result.error ?? ""}\n${result.stdout}\n${result.stderr}`,
+    ).toBe(0);
+  } finally {
+    rmSync(checkout, { recursive: true, force: true });
+  }
 }, 60_000);
 
 it.each(["success", "failure"] as const)(
