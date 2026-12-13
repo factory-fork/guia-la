@@ -35,6 +35,7 @@ On any conflict, the register wins.
 | [ADR-0025](ADR-0025-d23-cloudflare-plan-flag.md) | D-23 | Cloudflare plan flag | approved (owner, 2026-12-08) |
 | [ADR-0026](ADR-0026-d24-auto-merge.md) | D-24 | Auto-merge policy | approved (owner, 2026-12-11) |
 | [ADR-0027](ADR-0027-d25-senior-decisions.md) | D-25 | Senior-agreement decisions | approved (owner, 2026-12-12) |
+| [ADR-0028](ADR-0028-d26-phase-06-widget-architecture.md) | D-26 | Phase 06 widget architecture | proposed |
 
 Each register entry has one ADR; D-13a and D-13b are separate records. The
 register wins on any conflict. Phase playbooks live at
