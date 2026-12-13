@@ -233,6 +233,8 @@ and assertion units (06-5 and 06-7).
 
 ### 06-4b App wiring of generated output (depends on 06-4a, 06-5, 06-7)
 
+App typecheck composes cotijuba-web only when the generated registry is absent, covering recursive hooks while preserving an existing profile.
+
 This unit may be developed on a stacked branch earlier. It merges
 only after 06-4a, 06-5, and 06-7 have merged. The boundary lint and
 the assertion script are then on the main branch before any app
