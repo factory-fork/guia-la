@@ -2,16 +2,18 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  mkdtempDisposableSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { compose } from "./compose.mjs";
 import golden from "./golden/fixture.json";
@@ -110,7 +112,9 @@ const childEnv = Object.fromEntries(
 
 let outputRoot: string;
 beforeEach(() => {
-  outputRoot = mkdtempSync(join(tmpdir(), "guia-compose-"));
+  const directory = mkdtempSync(join(tmpdir(), "guia-compose-"));
+  outputRoot = directory;
+  return () => rmSync(directory, { recursive: true, force: true });
 });
 
 function read(file: string, root = outputRoot) {
@@ -139,7 +143,7 @@ function cli(...args: string[]) {
       outputRoot,
       ...args,
     ],
-    { cwd: repo, encoding: "utf8", env: childEnv },
+    { cwd: repo, encoding: "utf8", env: { ...childEnv, TMPDIR: tmpdir() } },
   );
   if (result.error) throw result.error;
   return result;
@@ -354,5 +358,65 @@ describe("compose CLI with authored manifests", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr + result.stdout).toContain(registry);
     expect(read(registry)).toBe(edited);
+  });
+});
+
+describe("compose temporary directories", () => {
+  function tempEntries() {
+    return readdirSync(tmpdir(), { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() && entry.name.startsWith("guia-compose-"),
+      )
+      .map((entry) => entry.name)
+      .sort();
+  }
+
+  aroundEach(async (runTest) => {
+    const temp = mkdtempDisposableSync(join(tmpdir(), "guia-test-tmp-"));
+    vi.stubEnv("TMPDIR", temp.path);
+    try {
+      const before = tempEntries();
+      await runTest();
+      expect(
+        tempEntries(),
+        "compose test lifecycle left temporary directories",
+      ).toEqual(before);
+    } finally {
+      vi.unstubAllEnvs();
+      temp.remove();
+    }
+  });
+
+  it("cleans up after composing to an output root", () => {
+    const before = tempEntries();
+    expect(cli("--profile", "serra-web").status).toBe(0);
+    read(registry);
+    expect(tempEntries()).toEqual(before);
+  });
+
+  it("cleans up after a passing --check", () => {
+    expect(cli("--profile", "serra-web").status).toBe(0);
+    const before = tempEntries();
+    expect(cli("--check").status).toBe(0);
+    expect(tempEntries()).toEqual(before);
+  });
+
+  it("cleans up after a failing --check", () => {
+    expect(cli("--profile", "serra-web").status).toBe(0);
+    writeFileSync(join(outputRoot, registry), read(registry) + "\n// drift\n");
+    const before = tempEntries();
+    const result = cli("--check");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Compose output differs: ${registry}`);
+    expect(tempEntries()).toEqual(before);
+  });
+
+  it("cleans up when compose throws on invalid input", () => {
+    const inputs = fixtureInputs();
+    inputs.destinations[0].manifest.widgets.push("unknown-widget");
+    const before = tempEntries();
+    expect(() => compose({ inputs, outputRoot })).toThrow("unknown-widget");
+    expect(tempEntries()).toEqual(before);
   });
 });
