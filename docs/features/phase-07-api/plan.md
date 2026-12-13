@@ -59,7 +59,7 @@ run unchanged. Fidelity is checked three ways, none needing an account:
    functions, so the two runs cannot drift. This deviates from the phase page,
    which wants a Miniflare-backed D1 on every API PR
    ([phase-07.md:160](../../../planning/src/phases/phase-07.md#L160)); the
-   deviation is recorded here and needs the owner's confirmation.
+   deviation is recorded here; D-19 subsequently approved the parity gates.
 3. **Remote smoke, human-gated.** One run against a staging D1 after the owner
    creates it (human-todo). Until then no claim of D1 fidelity beyond 1 and 2
    is made.
@@ -644,7 +644,7 @@ WebCrypto only, no new dependency, injected clock and fetch.
   role-lookup case to extend.
 - **Open.** The spec (requirement 6, Security) says the denial log carries an
   email hash. As decided for this unit it carries none. The spec text is
-  unchanged and awaits the owner's word.
+  now follows the proposal in [spec.md](spec.md#phase-07-question-proposals).
 
 **07-5 round 2 (2026-12-07).** The senior security review's four decisions,
 as built.
@@ -905,7 +905,7 @@ migration, no schema change, no `wrangler.toml`, no provider URL or key, and no
   zone (Europe/Lisbon); `dailyFireTimes` proves the mapping over
   2026-01-01..2030-12-31. `TIDE_INGEST_CRON` is the hardcoded `"0 3 * * *"` so a
   cold start pays no `Intl` cost, and a test asserts
-  `dailyUtcCron(TIDE_INGEST_LOCAL, 2026, 2030)` equals it. The owner confirms
+  `dailyUtcCron(TIDE_INGEST_LOCAL, 2026, 2030)` equals it. The proposal in spec.md retains
   the local time (human-todo).
 - **Window.** The local day, in the destination row's zone, of
   `event.scheduledTime` - not of `now()` - so a delayed dispatch or retry
@@ -990,12 +990,9 @@ Deviations from the earlier plan:
   wrote points outside its own first window, which the repository rightly
   rejected. The fixture input was fixed; the assertion was kept.
 
-Owner items (also in human-todo): the local run time; the cron trigger entry
-and any deploy; the fixture adapter must not run in production as-is;
-`"superseded"` is not a `tide_fetch_status` value, so it lives only in the job
-result and log; "retries at most three times" is read as 4 attempts; and the
-status row is per source, not per station (one station's success hides another's
-failure under the same source).
+Open follow-ups: see [spec.md](spec.md#phase-07-question-proposals) for
+the pending design proposals and [human-todo.md](../../human-todo.md#phase-07-api)
+for cloud actions.
 
 ## 07-12 as built: tenant A/B finalization, deliberate failure, cost per destination
 

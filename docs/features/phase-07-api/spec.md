@@ -17,15 +17,15 @@
    `trails`, `content_audit` and `migrations_log`
    ([phase-07.md:73](../../../planning/src/phases/phase-07.md#L73)). PR 07-1a adds `editor_roles`
    (email, `destination_id`, role) because Access authenticates but does not
-   carry destination scope (see intent.md, Open questions); no later unit adds
-   a table. Tenant-owned relationships use composite keys:
+   carry destination scope (see intent.md, Open questions); later schema additions require their own reviewed migration; see the
+   cost-store proposal below. Tenant-owned relationships use composite keys:
    `UNIQUE(destination_id, id)` on each parent, `UNIQUE(destination_id, slug)`
    on places and other slugged rows, and foreign keys on
    `(destination_id, place_id)` for `media` and `local_services`, so a row
    cannot reference a parent of another destination even if code is wrong. Every content
    table has a non-null `destination_id` with an index that leads with it.
    Text-bearing tables store per-locale values and a `machine_translated`
-   flag per value (D-14,
+   flag per locale entry (D-14,
    [decisions.md:112-123](../../../planning/decisions.md#L112)). Places and
    media carry `source`, `source_url`, `checked_at`, `license` and a
    `status` of `draft` or `published`; provenance fields are required, so
@@ -133,7 +133,7 @@
    flags, and a cached response never serves one locale's text under
    another's key. Two destinations may use the same slug; every lookup is by
    destination first. The translation-review queue is not built here: only
-   the API that clears `machineTranslated` per field exists (07-6b), and the
+   the API that clears `machineTranslated` per locale entry exists (07-6b), and the
    queue UI is 07-8. Protected draft reads exist only under `/v1/admin`,
    require a role for that destination, and are never reachable publicly.
 
@@ -155,7 +155,7 @@
    detail on which check failed. A verified email with no `editor_roles`
    row gives 403. A role for destination A on a route of destination B gives
    403, and the denial is written to the log as a structured entry (request
-   id, email hash, route, destination), never the raw token. Roles are
+   id, route, destination), never an email or raw token. Adding an identity to logs is human-only (item 13). Roles are
    `editor` and `admin`; only `admin` may change publish state of another
    editor's place in this feature (editor may publish their own). Missing
    Access configuration fails closed: the middleware denies, it never skips
@@ -178,7 +178,7 @@
    a translated field sets that locale's `machine_translated` to false only
    when the request says the editor reviewed it; editing the default locale
    leaves other locales flagged until reviewed. Every write runs in one
-   `batch` with its `content_audit` row (editor email, route, before and
+   `batch` with its `content_audit` row (redacted editor marker, route, before and
    after summary, source), so a write without an audit row cannot commit and
    an audit row without its write cannot exist. Contact fields on
    `local_services` publish only when `contact_consent` and
@@ -197,9 +197,9 @@
    the workerd parity run both prove it). Atomicity uses `batch` only; D1 has
    no interactive transaction, and the stand-in rejects one. Media registered
    in destination A against a place id of destination B is refused. Audit
-   rows hold the editor identity as an email hash plus a role, and a stated
-   retention period (proposed 24 months, inferred; the owner confirms, with
-   the telemetry approval that approval-list item 13 requires).
+   rows hold the fixed `redacted` editor marker and role. D-17 approves a
+   24-month retention policy; pruning remains unbuilt. Adding identity is
+   human-only (item 13), as recorded in [human-todo.md](../../human-todo.md#phase-07-api).
 
 8. **Ingestion (07-9).** `TideProvider` is an interface
    (`fetch(station, window) -> Result`) in the API package, with a
@@ -294,8 +294,7 @@
 
 - Authorization is server-side on every protected route. Role plus
   destination is checked per request; there is no session to forge.
-- Logs contain a hash of the editor email, not the email, and never a token,
-  secret or visitor data ([APPROVAL-LIST.md:36](../../security/APPROVAL-LIST.md#L36)).
+- Logs contain no editor email or hash, token, secret or visitor data ([APPROVAL-LIST.md:36](../../security/APPROVAL-LIST.md#L36)).
 - Error envelopes do not distinguish "exists in another destination" from
   "does not exist".
 - Fixtures stay synthetic; Serra and Cotijuba rows carry `source: "synthetic"`
@@ -309,3 +308,96 @@ output with matching counts, and the unavailability tests
 ([phase-07.md:196-206](../../../planning/src/phases/phase-07.md#L196)). Items that need staging (live denial
 screenshots, CPU p95, the R2 backup object) stay unchecked and are listed as
 human-gated in plan.md.
+
+## Phase 07 question proposals
+
+These proposals need the D-24 exact-head senior reviews and other D-25
+conditions before they take effect. Implementation follow-up remains subject
+to the existing TDD and review gates. See [plan.md](plan.md) for the detailed
+implementation and [human-todo.md](../../human-todo.md#phase-07-api) for
+human-only actions.
+
+- Categories route: **Settled under D-25 (pending senior review):** do not add
+  one for the MVP — the public contract defines place reads, not a categories
+  route ([operations.ts](../../../packages/contracts/src/operations.ts)).
+- Unsupported locale: **Settled under D-25 (pending senior review):** retain
+  HTTP 400 `unsupported_locale` — it is already an envelope code
+  ([envelope.ts](../../../packages/contracts/src/envelope.ts)).
+- Tide failure and validation: **Settled under D-25 (pending senior review):**
+  retain `provider_failed`, the seven-day threshold and `series_invalid` —
+  unavailable data must not be presented as fresh, and the contract already
+  includes these reasons ([tides.ts](../../../packages/contracts/src/tides.ts)).
+- Migration tracking: **Settled under D-25 (pending senior review):** use
+  Wrangler's `d1_migrations` for remote deployments and keep `migrations_log`
+  for the local test runner — see [plan.md](plan.md). Remote execution still
+  requires item 11 approval.
+- Unknown destination: **Settled under D-25 (pending senior review):** retain
+  `null` for an unknown slug — the repository already tests that contract
+  ([repository.test.ts](../../../packages/db/src/repository.test.ts)).
+- Media registration: **Settled under D-25 (pending senior review):** keep
+  media in draft until an upload path exists — the current insert writes draft
+  metadata ([media-writes.ts](../../../packages/db/src/media-writes.ts)).
+- Translation review: **Settled under D-25 (pending senior review):** describe
+  review at locale-entry level, clearing the flag for name and summary together
+  — the stored contract has one flag per locale
+  ([place.ts](../../../packages/contracts/src/place.ts)).
+- Ingest scheduling: **Settled under D-25 (pending senior review):** retain
+  midnight America/Belem and `0 3 * * *` locally — the plan records the tested
+  conversion; configuring a cloud trigger remains human-only (item 11).
+- Ingest retries: **Settled under D-25 (pending senior review):** retain one
+  initial attempt plus at most three retries — the existing plan and D-23
+  bound the invocation budget.
+- Superseded ingest: **Settled under D-25 (pending senior review):** keep
+  `superseded` in the job result only — no persisted status is needed for a
+  job that lost its race; see [plan.md](plan.md).
+- Cost route: **Settled under D-25 (pending senior review):** retain the
+  destination-admin route in the contract — it uses the existing destination
+  role and avoids introducing a platform role
+  ([admin-cost.ts](../../../packages/contracts/src/admin-cost.ts)).
+- Fixture provider: **Settled under D-25 (pending senior review):** replace
+  the fixture provider or disable targets before deployment — synthetic tide
+  observations must not be represented as real data (SPEC.md).
+
+- Published-place edits: **Settled under D-25 (pending senior review):** allow
+  direct PATCH under the existing role rules, but reapply all publish
+  preconditions to the resulting published row atomically with its version check;
+  reject invalid edits — published content must satisfy the existing publish
+  eligibility and consent checks. Add red-first regression and concurrency tests.
+- Durable costs: **Settled under D-25 (pending senior review):** propose an
+  indexed destination-scoped daily aggregate table in local D1, with bounded
+  retention, and label reports honestly until it is implemented — the existing
+  isolate ledger is incomplete across isolates and D-08 keeps the MVP free.
+  This proposes a schema addition, not permission to deploy or add telemetry;
+  review the existing recorded fields for item 13 before implementation.
+- Tide status: **Settled under D-25 (pending senior review):** key fetch status
+  by destination, source and station and read the matching station's status —
+  a success at one station must not hide another station's failure. Add a
+  migration and red-first multi-station and parity tests before relying on it.
+- Admin reads: **Settled under D-25 (pending senior review):** retain 404 for
+  rows the existing response contract cannot represent and investigate corrupt
+  rows rather than returning invalid envelopes — the contract validates output.
+- Migration 0002: **Settled under D-25 (pending senior review):** retain the
+  hand-written migration and generated journal and snapshot — the migration
+  guard rejects the rebuild that the generator would produce; test parity stays
+  required. Remote migration execution remains human-only (items 1 and 11).
+- Workerd installation: **Settled under D-25 (pending senior review):** retain
+  `workerd: false` while the existing parity gate succeeds; reconsider only
+  when an install requires the script — this avoids running an unneeded script.
+- Boundary scope: **Settled under D-25 (pending senior review):** retain the
+  current `apps/` and `packages/` coverage and `apps/app` env exception; assess
+  adding `tools/` separately without weakening existing checks — the app's env
+  is not a Worker binding and tools pass process env.
+- Worker entry: **Settled under D-25 (pending senior review):** keep passing
+  only the narrow configuration and repository context to `app.fetch`, not
+  the Worker `env` — the db-boundary rule enforces the existing isolation.
+- Denial log: **Settled under D-25 (pending senior review):** retain the current
+  log without email or hash — D-17 approves no audit identity form and item 13
+  reserves new personal-data collection to the owner.
+- Free-tier limits: **Settled under D-25 (pending senior review):** keep the
+  present free-tier behavior and show no quota comparison until current limits
+  are verified; evaluate cache or rate limiting after measurement — D-08
+  requires free tiers and the present report does not claim a quota.
+
+Human-only questions about identity, tenancy or auth, telemetry, cloud
+resources, spending and deploys remain in
+[human-todo.md](../../human-todo.md#phase-07-api).
