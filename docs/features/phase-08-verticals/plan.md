@@ -20,17 +20,18 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | 08-1c Native adapter | 08-1d | `packages/map/src/map.native.tsx`, adapter tests and selected-mode SDK/manifest declarations | Offline region or local static asset with network disabled, plus external map intent. Fallback requires no MapLibre native dependency. Record device evidence when a build is available. | Native boot | HARD |
 | 08-2p Places inventory paging | 08-0, 08-8ci | Places cursor using the read boundaries below, with `packages/db/src/repository.ts` and paging tests in preparation | Enumerate published eligible slugs past the existing list limit, enforce destination-scoped stable order and explicit exhaustion | Silent inventory truncation | HARD |
 | 08-2g Places gallery preparation | 08-0, 08-8ci | Proposed `C/place-gallery.ts`, versioned `packages/fixtures/<destination>/place-galleries.json`, fixture assets and validator tests. Split contract tests from fixture validation if needed. | Reject missing assets, absolute references, references escaping the destination gallery directory, and invalid localization or rights metadata. Verify stable HTTPS resolution from the configured public media origin and include an API-only place with cleared photos and one with no photos. Run and attach output from `bash ./scripts/check-legacy.sh` with the actual catalog and checked-in assets. | Unlicensed or inaccessible photos | HARD |
-| 08-2h Places gallery read | 08-2g | `C/place.ts`, `C/operations.ts`, `API/routes/v1/places.ts`, API gallery catalog loader, Places route/operation tests and generated artifacts. Land loader and catalog tests ahead of the wire change if needed. | Default response still parses under the existing strict schema. Opt-in exposes localized ordered photos and credits for a published API-only place, an empty array for no photos and no gallery from another tenant or unpublished place. | Media disclosure or client breakage | HARD |
+| 08-2s Places gallery asset serving | 08-2g | Worker static asset packaging, destination-scoped gallery paths, local HTTPS fixture serving and target publication evidence. Follow the Places cutover boundaries below. | Build the allowlisted asset tree from a clean checkout, reject missing inputs and prove unauthenticated fetch and decode on the fixture origin. | Valid catalog pointing to unavailable assets | HARD |
+| 08-2h Places gallery read | 08-2s | `C/place.ts`, `C/operations.ts`, `API/routes/v1/places.ts`, API gallery catalog loader, Places route/operation tests and generated artifacts. Land loader and catalog tests ahead of the wire change if needed. | Default response still parses under the existing strict schema. Opt-in exposes localized ordered photos and credits for a published API-only place, an empty array for no photos and no gallery from another tenant or unpublished place. | Media disclosure or client breakage | HARD |
 | 08-2i Places export inventory | 08-2p, 08-2h | `tools/export-place-inventory.ts`, generated per-destination public inventory and tool test | Follow inventory cursors to exhaustion and validate and freeze each slug's gallery-bearing public detail in all six locales; fail export on incomplete reads, mismatches or duplicate slugs | Missing pages or cross-tenant inventory | HARD |
 | 08-2a Places list | 08-2i, 08-8ci | `W/places/src/directory.tsx` and directory test | Search, typed category, partial reads and web inventory membership. Record snapshot size and device search timings as described below. | Unexported slugs exposed | HARD |
 | 08-2b Places detail | 08-2a, 08-8ci | `W/places/src/detail.tsx`, actions and detail test | Native detail requests opt-in gallery and renders the API-only fixture photos, alt text and credit. Verify empty gallery, failed image load, provenance and safe localized share link. | Broken deep links | HARD |
 | 08-2j Places export bootstrap | 08-2i | Local API startup and existing export job wiring. Use the cutover boundaries below. | Fresh fixture API and profile inventory available to every CI export path | CI relies on a deployed API | HARD |
 | 08-2m Places metadata preparation | 08-2i | Extract and test reusable localized Places metadata helpers with the existing route and fixture inputs | Preserve localized canonicals, Open Graph and six alternates plus x-default | Metadata drift | HARD |
-| 08-2e Places route cutover | 08-2b, 08-2j, 08-2m, 08-8ci | Existing localized Places routes, S1 and cluster checker inputs, and `apps/app/e2e/no-js.spec.ts`; use the cutover boundaries below | One route owner; deleting an API-only exported detail fails S1; API-only slug linked by directory and exported in all six locales with JS disabled, six hreflang links plus x-default, localized OG fields and correct alternate locales. Raw HTML includes the populated gallery with public HTTPS image URLs, localized alt text and credit. Attach D-14 page counts and export timings. A second API-only slug with an empty gallery keeps a usable detail. | Metadata drift | HARD |
+| 08-2e Places route cutover | 08-2b, 08-2j, 08-2m, 08-8ci | Existing localized Places routes, S1 and cluster checker inputs, and `apps/app/e2e/no-js.spec.ts`; use the cutover boundaries below | One route owner; deleting an API-only exported detail fails S1; API-only slug linked by directory and exported in all six locales with JS disabled, six hreflang links plus x-default, localized OG fields and correct alternate locales. Raw HTML includes the populated gallery with HTTPS image URLs, localized alt text and credit. On a clean fixture run, fetch and decode the image at its emitted URL. Attach D-14 page counts and export timings. A second API-only slug with an empty gallery keeps a usable detail. | Metadata drift | HARD |
 | 08-2c Places map | 08-2e, 08-8ci, 08-1b and 08-1c in selected mode | W places map and manifest | Markers or fallback place actions open detail; list survives unavailable basemap | Permission and bundle drift | HARD |
 | 08-3a Boat provenance and reads | 08-0, 08-8ci | Read units below, plus separate `C/boats.ts` and `API/routes/v1/boats.ts` next-departure provenance change with contract and `apps/api/test/boats-route.test.ts` coverage | Each departure carries source and checked-at from its matching published schedule; validate scope and bounds. Default wire shape still parses with the existing strict schema. Opt-in provenance parses with the new schema. | Wrong schedule provenance | HARD |
 | 08-3b Transport screens | 08-3a, 08-8ci | Separate next card and schedule list/detail PRs in W transport with component tests | Local day boundary, no service, invalid/expired result and correct provenance independently on next card and route detail | Wrong travel advice | HARD |
-| 08-4p Tide status prerequisite | 08-0, 08-8ci | Preparation, storage/ingest, HTTP and cutover rehearsal below | Station A success cannot mask station B failure or supply its last-good fetch. Rehearse owner-controlled upgrade and rollback with Tide reads and ingest paused across mismatched versions. | Cross-station status | HARD |
+| 08-4p Tide status prerequisite | 08-0, 08-8ci | Preparation, storage/ingest, HTTP and cutover rehearsal below | Station A success cannot mask station B failure or supply its last-good fetch. Rehearse fresh-schema bootstrap and, separately, a legacy upgrade and rollback with Tide reads and ingest paused across mismatched versions. | Cross-station status | HARD |
 | 08-4a Tides | 08-4p, 08-8ci | W tides, tide fixtures and curve tests | Series ends mid-month, expires after midnight, matching-station failed fetch, source and checked-at | Reviving expired predictions | HARD |
 | 08-4b Weather card | 08-4a, 08-8ci | W tides weather card, component test and catalogs | Missing feed gives localized unavailable state with no values | Implying live coverage | HARD |
 | 08-5a Services read | 08-0, 08-8ci | Read units below | Published/tenant scope and consent-safe projection | Contact disclosure | HARD |
@@ -147,6 +148,25 @@ exit. Resolve enabled destinations from the composed profile. Cotijuba-web
 gets Cotijuba, Serra-web gets Serra, and flagship gets both in isolated output.
 Keep the fixture API base build-only so it cannot become a deployed runtime URL.
 
+08-2s builds the Worker static asset directory from the validated gallery
+allowlist, with stable paths scoped by destination. Serve the same directory
+layout over local HTTPS in clean fixture jobs with a test trust root and the
+fixture origin configured as the trusted media origin. In 08-2e, read the
+image URL from the API-only place’s exported HTML and fetch it anonymously
+with cache disabled. Require a successful image response and decoded nonzero
+dimensions. Removing the served asset or substituting corrupt bytes must fail
+the gate. Keep fixture-origin output for CI only.
+
+For each remote target, 08-2s owns the asset publication gate. Obtain a recorded
+owner yes for the Worker configuration and deployment under item 11, and for
+credentials under item 2 or DNS under item 6 if needed. The owner deploys the
+asset-serving revision with gallery exposure disabled, verifies the allowlisted
+asset inventory at the configured public HTTPS origin, and records anonymous
+fetch-and-decode evidence before enabling 08-2h and publishing gallery-bearing
+exports. Local integration can proceed with the fixture origin while remote
+publication is pending. Keep gallery assets available across the serving
+revisions that emit their URLs.
+
 | PR | Files or surfaces | Test boundary | Budget |
 | --- | --- | --- | --- |
 | 08-2j API bootstrap | Proposed `tools/places-export-api.*`, its tests and existing API fixture/seed helpers | Start an empty local instance and prove both tenants expose fixture inventory and gallery data. Fail on seed/start/readiness errors and exercise teardown. | 100–250 lines |
@@ -251,16 +271,26 @@ check to any iOS candidate produced under 04b.
 | 08-9 unit | Files | Red tests first | Budget |
 | --- | --- | --- | --- |
 | Config | `packages/widget-sdk/src/destination.ts` and config tests, `destinations/{cotijuba,serra}/destination.ts`, `tools/compose/{compose.mjs,compose.test.ts}`, profile goldens and active-destination config wiring | Reject missing, zero, negative and fractional thresholds for enabled widgets. Compose distinct values for two widgets in one profile and different values for Places in Cotijuba and Serra. Verify flagship preserves both Places values when switching destinations. | 100–280 lines |
-| Dataset metadata and snapshots | Producer-owned, versioned `packages/fixtures/<destination>/dataset-publications.json` manifests keyed by dataset, shared schema in `C/`, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
+| Dataset metadata and snapshots | Producer-owned, versioned `packages/fixtures/<destination>/dataset-publications.json` manifests keyed by dataset, shared schema in `C/`, Worker build and lookup, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
 | Display and widget integration | Shared freshness helper in `packages/ui/src/` with tests, then one widget PR each in `W/<id>/` with component tests and catalogs | At the same dataset age, two configured thresholds produce different indicators. Test just below and at threshold, and assert dataset source and checked-at separately from record source and checked-at, cache age and validity. | 80–250 lines each |
 
-Phase 08 stores dataset source and checked-at in versioned, producer-owned manifests under `packages/fixtures/<destination>/dataset-publications.json`, keyed by dataset within each destination. Producers update the entry when publishing or rechecking the fixture dataset and serve it even for empty results. This uses the existing fixture deployment path and requires no database migration. Validate the manifest and its destination scope in each producer PR.
+Phase 08 stores dataset source and checked-at in versioned, producer-owned manifests under `packages/fixtures/<destination>/dataset-publications.json`, keyed by dataset within each destination. Producers update the entry when publishing or rechecking the fixture dataset and serve it even for empty results. 08-9 owns the build step that validates the manifests and bundles them as a
+static import into the serving Worker, keyed by destination and dataset. Build
+from a clean checkout and boot the resulting Worker bundle in local workerd.
+Query seeded and empty datasets, verify destination isolation and assert the
+response values against the checked-in manifests. Fail the build on missing
+or invalid required entries. No database migration is needed for the manifests.
+For remote publication, the owner deploys the Worker artifact containing the
+updated manifests with recorded item 11 authorization and verifies its response
+against the source revision. First deployment follows the bootstrap below and
+includes this bundle once 08-9 lands. Each later manifest update ships through
+the same approved Worker deployment path.
 
 ### Tide status prerequisite
 
 | PR | Files or surfaces | Test boundary |
 | --- | --- | --- |
-| 08-4p preparation | Unmounted station-aware query and ingest helpers with focused tests, plus separately reviewable cutover controls and runbook | Keep the legacy schema and live paths active. Test the maintenance controls against the legacy Worker before any migration. Keep an independently deployable legacy Worker revision with these controls for rollback. |
+| 08-4p preparation | Unmounted station-aware query and ingest helpers with focused tests, plus separately reviewable cutover controls and runbook | Test maintenance controls against the legacy Worker in the local upgrade rehearsal. For a verified legacy target, prepare an independently deployable legacy Worker revision with these controls before migration. |
 | 08-4p storage and ingest | `packages/db/drizzle/`, `packages/db/src/schema/transport.ts`, `packages/db/src/repository.ts`, `API/ingest/job.ts`, `apps/api/test/ingest-job.test.ts` and repository/shared parity tests | Migrate the status key, wire station-keyed reads and both writers together, and require the dispatched `stationId` at both failure call sites. Run red-first two-station replay on node:sqlite and workerd D1 with tenant isolation and a writer retry. Drive invalid provider output and a failed request through the job and check the other station is untouched. Run job tests and workspace typecheck. |
 | 08-4p HTTP | `API/routes/v1/tides.ts`, `API/tides.ts` and `apps/api/test/tides-route.test.ts` | Match the selected observation’s source and station in diagnostics. With no known station, report generic unavailability. Verify that status and last-good time cannot cross stations. Target 120–250 lines. |
 
@@ -270,9 +300,31 @@ a bounded stack and land the active changes together in one compatible
 revision. Preserve tide observations and discard legacy derived status whose
 station is ambiguous.
 
-The deployed Worker currently reads status by source and both writers target the
-legacy unique key (`packages/db/src/repository.ts:609`,
-`packages/db/src/repository.ts:694`, `packages/db/src/repository.ts:728`).
+**Choose the rollout path from the target inventory.** Phase 07 excluded
+Wrangler configuration, deploys and cloud resources ([Phase 07 intent](../phase-07-api/intent.md#L87)).
+Staging resources and deployment are pending in [human-todo.md](../../human-todo.md#L120).
+Record the target Worker revision and D1 binding, migration ledger and actual
+Tide status key before selecting a path. Stop if the target state is unknown
+or a deployed revision and schema do not match.
+
+**First deployment on fresh D1.** 08-4p owns the bootstrap runbook and local
+rehearsal. With an empty local workerd D1, apply the complete migration chain,
+verify the station-aware schema, seed approved public fixtures and boot the
+matching Worker. Prove the Tide route and both ingest write paths work on that
+pair. For remote bootstrap, the owner records approval for Wrangler
+configuration, target D1 and Worker provisioning and deployment (item 11),
+credentials if needed (item 2) and any production writes (item 1). The owner
+applies the chain to the verified empty binding, verifies the schema and
+migration ledger, and deploys the matching Worker with public Tide reads and
+scheduled ingest gated. Run the same smoke checks before enabling either.
+On failure, keep Tide gated and repair or redeploy a compatible revision
+against the verified schema. There is no legacy rollback target.
+
+**Upgrade of a verified legacy deployment.** Use the following pause, drain
+and rollback sequence only after confirming the serving Worker uses the
+source-keyed status reader and writers and its bound D1 has the legacy unique
+key (`packages/db/src/repository.ts:609`, `packages/db/src/repository.ts:694`,
+`packages/db/src/repository.ts:728`).
 Before a remote change, the owner activates maintenance controls that return a
 retryable 503 on the existing Tide route and stop scheduled or manually
 triggered Tide ingest before it touches D1. Confirm the pause and drain
@@ -441,10 +493,10 @@ checks the individual surfaces within each group.
 | 40–46 | 08-3a, 08-4a, 08-6a/b/c, 08-7a–d, 08-8a/b, 08-9 | Destination time check, tide cutoff, offline navigation, Serra isolation, five-second AsyncState and provenance checks |
 | 52–59 | 08-0, 08-1a/e, 08-2 through 08-7, 08-8k, 08-10 | Mounted operation parity, S6 and tile worksheet, provider terms audit, packaged-key proof, profile compose |
 | 65 | 08-1a/d/b/c/e | S6 offline region or fallback, map adapter tests, tile endpoint and privacy notice evidence, D-05 tile worksheet and upstream comparison |
-| 66, 83 | 08-2p/g/h/i/a/b/j/m/e/c, 08-8p | Inventory exhaustion, gallery opt-in, clean fixture export, both inventory-fed S1 verifiers reject a missing API-only detail, D-14 S1 page counts and pre-cutover/cutover export timings, six-locale no-JS metadata and Places journey |
+| 66, 83 | 08-2p/g/s/h/i/a/b/j/m/e/c, 08-8p | Inventory exhaustion, gallery asset serving and opt-in, clean fixture export with emitted-image fetch and decode, both inventory-fed S1 verifiers reject a missing API-only detail, D-14 S1 page counts and pre-cutover/cutover export timings, six-locale no-JS metadata and Places journey |
 | 114 | 08-2a | Typed category and on-device search tests, two-destination snapshot sizes and device timing record before any server-side search proposal |
 | 67, 84, 115 | 08-3a/b, 08-8t | Schedule contract, server weekday/validity/exception tests, next/list/detail journey |
-| 68, 85, 89, 116 | 08-4p/a/b, 08-8w | Two-station ingest parity, paused Tide cutover and rollback rehearsal, cutoff/expiry tests, unavailable weather journey and explicit owner acceptance |
+| 68, 85, 89, 116 | 08-4p/a/b, 08-8w | Two-station ingest parity, fresh-schema bootstrap rehearsal and verified legacy cutover and rollback rehearsal, cutoff/expiry tests, unavailable weather journey and explicit owner acceptance |
 | 69, 86, 117 | 08-5a/b, 08-8s | Consent-safe projection, no contact action when unpublished, intercepted intent and no login |
 | 70, 107 | 08-6a/b/c/p/t/w/s, 08-7b/d | Snapshot isolation/expiry, cache policy, warm/cold offline and process restart |
 | 71, 87, 118 | 08-7p/a/b/c/d, 08-8r/g | Migration round-trip, Serra publication allowlist, synthetic GPX/elevation and offline guides/trails |
