@@ -121,8 +121,8 @@
     review.
   - **Settled under D-25 (2026-12-12):** Where do widget strings
     live? Each widget package ships
-    `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys namespaced by
-    widget id. The generator emits merged catalogs under
+    `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys under
+    `widgets.<id>.`. The generator emits merged catalogs under
     `apps/app/src/generated/`, wired into `apps/app/src/i18n/index.ts`
     in 06-4b. It never writes the hand-authored catalogs in
     `apps/app/src/i18n/locales/`. Unit 06-2a extends

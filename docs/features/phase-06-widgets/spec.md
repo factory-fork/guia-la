@@ -98,8 +98,8 @@
      hand-written route. Phase 08 cuts `/<locale>/places` over.
    - Merged widget catalogs per locale under
      `apps/app/src/generated/`, built from each included widget's
-     `locales/{en,pt-BR,es,fr,nl,de}.json` with keys namespaced by
-     widget id. The generator never writes the hand-authored catalogs
+     `locales/{en,pt-BR,es,fr,nl,de}.json` with keys under
+     `widgets.<id>.`. The generator never writes the hand-authored catalogs
      in `apps/app/src/i18n/locales/`. Unit 06-4b wires the generated
      catalogs into `apps/app/src/i18n/index.ts`.
    - Composed config: permissions and config plugins derived from
@@ -139,8 +139,10 @@
    fails, naming the widget, the key and the missing locale, when a
    declared widget string lacks a translation in any of `en`,
    `pt-BR`, `es`, `fr`, `nl`, `de`. Each widget package ships its
-   own `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys namespaced by
-   widget id. The generator emits merged catalogs under
+   own `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys under
+   `widgets.<id>.`. At compose time, the generator
+   fails if any widget key already exists in any app catalog under
+   `apps/app/src/i18n/locales/`. The generator emits merged catalogs under
    `apps/app/src/generated/` and never writes the hand-authored
    catalogs in `apps/app/src/i18n/locales/`. Unit 06-4b wires the
    generated catalogs into `apps/app/src/i18n/index.ts`. Today

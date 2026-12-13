@@ -73,7 +73,7 @@ in the intro.
   only).
   Package names are `@guia-la/widgets-<id>`. Each package also ships
   `locales/{en,pt-BR,es,fr,nl,de}.json` for its declared strings,
-  with keys namespaced by widget id.
+  with keys under `widgets.<id>.`.
 - **Files (exist, edit):** `pnpm-workspace.yaml` (adds
   `packages/widgets/*`; `packages/*` does not match nested widget
   packages), `pnpm-lock.yaml` (from install, separate commit),
@@ -97,9 +97,10 @@ in the intro.
   A missing key fails this test, compose in 06-4a, and
   `i18n:check`. The `i18n-check` extension is red first: commit a
   failing test showing a widget locale file missing a declared key
-  (namespaced by widget id) passes `i18n:check` today, quoting that
+  (under `widgets.<id>.`) passes `i18n:check` today, quoting that
   red run, then extend `tools/i18n-check/i18n-check.mjs` so the same
   missing key fails `i18n:check` naming the widget, key and locale.
+  Compose implements the collision check in [spec requirement 6](spec.md).
 - **Green proof:** `pnpm test`, `pnpm i18n:check`,
   `pnpm lint:bounds`, `pnpm storybook:build`. The 06-5 boundary
   lint is already on the main branch, so the existing lint and
@@ -166,7 +167,7 @@ and assertion units (06-5 and 06-7).
   `tools/compose/compose.test.ts`. The tool writes outputs under
   `apps/app/src/generated/` (registry, per-profile manifest JSON, and
   merged catalogs per locale built from widget `locales/*.json` with
-  keys namespaced by widget id; it never writes the hand-authored
+  keys under `widgets.<id>.`; it never writes the hand-authored
   catalogs in `apps/app/src/i18n/locales/`) and
   `apps/app/app.config.generated.js` (plain JavaScript composed
   config, beside `app.config.ts`). Route stubs go under
