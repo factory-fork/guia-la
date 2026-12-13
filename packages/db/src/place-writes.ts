@@ -7,7 +7,7 @@
 // version are made here, and every later version comes from the row.
 import { isBlank, UI_LOCALES } from "@guia-la/core";
 import type { Locale } from "@guia-la/core";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 
 import { errorText, int, str } from "./d1";
 import type { Orm } from "./d1";
@@ -499,6 +499,46 @@ export function placeWrites(
         // locale the patch does not send loses its machine-translated flag.
         content: contentAfter(before.content, fields.content, review),
       };
+      const content = placeContentSchema.safeParse(next.content);
+      const eligibleLocales = content.success
+        ? UI_LOCALES.filter((locale) => {
+            const entry = content.data[locale];
+            return (
+              entry !== undefined &&
+              !entry.machineTranslated &&
+              !isBlank(entry.name) &&
+              !isBlank(entry.summary)
+            );
+          })
+        : [];
+      const hasProvenance =
+        !isBlank(next.source) &&
+        !isBlank(next.license) &&
+        next.checkedAt.getTime() <= who.at;
+      // The version pins the merged values. The UPDATE itself checks the
+      // live status and destination locale, which need not come from that read.
+      const eligible = or(
+        eq(s.places.status, "draft"),
+        and(
+          sql`${hasProvenance ? 1 : 0}`,
+          exists(
+            o
+              .select({ id: s.destinations.id })
+              .from(s.destinations)
+              .where(
+                and(
+                  eq(s.destinations.id, owner),
+                  inArray(s.destinations.defaultLocale, eligibleLocales),
+                ),
+              ),
+          ),
+        ),
+      );
+      const identity = and(
+        eq(s.places.destinationId, owner),
+        eq(s.places.id, placeId),
+      );
+      const differs = differsFrom(next);
       const changed = WRITABLE.filter(
         ([key]) => !same(key, before[key], next[key]),
       ).map(([, column]) => column.name);
@@ -526,12 +566,7 @@ export function placeWrites(
               writeToken: token,
             })
             .where(
-              and(
-                eq(s.places.destinationId, owner),
-                eq(s.places.id, placeId),
-                eq(s.places.version, version),
-                differsFrom(next),
-              ),
+              and(identity, eq(s.places.version, version), eligible, differs),
             )
             .returning(),
           placeAudit(
@@ -556,13 +591,23 @@ export function placeWrites(
         assertAudited(audit);
         return { ok: true, row, changed };
       }
-      // Nothing changed. One read tells a missing row, a moved version and a
-      // no-op apart; none of them has an audit row.
-      const current = await find(placeId);
-      if (current === null) return { ok: false, reason: "not_found" };
-      return current.version === version
-        ? { ok: true, row: current, changed: [] }
-        : { ok: false, reason: "stale" };
+      // Distinguish a no-op from a refusal without reporting an unapplied
+      // change as a success if the destination's default locale moved again.
+      const [current] = await o
+        .select({
+          row: s.places,
+          eligible: sql<boolean>`${eligible}`.mapWith(Boolean).as("eligible"),
+          differs: sql<boolean>`${differs}`.mapWith(Boolean).as("differs"),
+        })
+        .from(s.places)
+        .where(identity);
+      if (current === undefined) return { ok: false, reason: "not_found" };
+      if (current.row.version !== version)
+        return { ok: false, reason: "stale" };
+      if (!current.eligible || current.differs) {
+        return { ok: false, reason: "ineligible" };
+      }
+      return { ok: true, row: current.row, changed: [] };
     },
 
     publish: (id: string, expectedVersion: number, actor: WriteActor) =>

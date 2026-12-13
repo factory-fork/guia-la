@@ -91,6 +91,7 @@ export type PlaceWriteFailure =
   | "stale"
   | "slug_taken"
   | "unknown_category"
+  | "ineligible"
   /** The place is not in the state the write needs (already published, still a draft). */
   | "wrong_status"
   /** An editor may change only a place they created; an admin any. */
