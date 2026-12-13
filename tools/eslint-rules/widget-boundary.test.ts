@@ -53,6 +53,7 @@ describe("widget boundary lint", () => {
       'import "../../tides/src/screen";',
     ],
     ["testing import from production", WIDGET, 'import "@guia-la/testing";'],
+    ["node:fs import from production", WIDGET, 'import "node:fs";'],
   ])(
     "flags %s",
     async (_name, file, source) => {
@@ -73,6 +74,13 @@ describe("widget boundary lint", () => {
   }, 120_000);
 
   it.each([
+    [
+      "Vitest and Node built-in imports from a widget TSX test",
+      "packages/widgets/places/src/screen.test.tsx",
+      ['import "vitest";', 'import "node:fs";', 'import "node:path";'].join(
+        "\n",
+      ),
+    ],
     [
       "same-widget relative import from a test",
       WIDGET_TEST,
