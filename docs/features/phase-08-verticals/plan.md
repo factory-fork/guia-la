@@ -46,8 +46,10 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | 08-7c Guides read | 08-0, 08-8ci | Read units below | Published-only Serra scope and public field allowlist | Personal details leaked | HARD |
 | 08-7d Guides screen and snapshots | 08-7c, 08-8ci, 08-6b/c | W guides directory, Serra manifest and a separate W guides snapshot loader PR with its own test | Synthetic label, provenance and cached/empty states | Demo mistaken for real directory | HARD |
 | 08-8a Shared state | 08-0 | `packages/ui/src/async-state.tsx` and unit tests | Hung read settles under five seconds and retry recovers | Unbounded loading | HARD |
-| 08-8ci Shared CI | 08-0, 08-8a | Shared Playwright/Maestro launch and reporting, existing workflow wiring and a Phase 06 placeholder proof. Use the failure gate boundaries below. | A planted timeout or missing retry control on the placeholder fails CI and still publishes the report. A working error/retry path passes. | False-green evidence | HARD |
-| 08-8b State matrix | 08-8ci, 08-6p/t/w/s, 08-7b/d, 08-9 | Evidence index and cross-widget isolation test only | Reject missing screen/platform evidence. Inject one endpoint 5xx and show adjacent widgets work. | Partial route coverage | HARD |
+| 08-8ci Web CI gate | 08-0, 08-8a | Playwright launch and reporting, existing workflow wiring and a Phase 06 placeholder proof. Use the failure gate boundaries below. | A planted timeout or missing retry control on the placeholder fails CI and still publishes the report. A working error/retry path passes. | False-green evidence | HARD |
+| 08-8n Android runner and S13 | Phase 06, recorded owner authorization | Runner builds, emulator install and S13 smoke. Use the Android activation boundaries below. | Evidence of a clean-runner APK boot and measured S13, with a recorded activation decision | Missing binary or flaky runner | HARD |
+| 08-8m Maestro proof | 08-8ci, accepted 08-8n and recorded activation | Native placeholder flow and reports on the approved cadence. Use the Android activation boundaries below. | Red and green native failure/retry proof | False-green native evidence | HARD |
+| 08-8b State matrix | 08-8ci, 08-8m, 08-6p/t/w/s, 08-7b/d, 08-9 | Evidence index and cross-widget isolation test only | Reject missing screen/platform evidence. Inject one endpoint 5xx and show adjacent widgets work. | Partial route coverage | HARD |
 | 08-9 Freshness | 08-6p/t/w/s, 08-7b/d | Config, dataset payload/snapshot and rendering units below | Distinct thresholds in composed profiles, dataset and record provenance, threshold edges and retained cached timestamps | False freshness | HARD |
 | 08-10 Exclusion | 08-2c, 08-3b, 08-4b, 08-5b, 08-7b/d | `tools/` compose/exclusion harness, three export profiles and deep-link smoke | Inject excluded sentinel; reject omitted routes and runtime attempts to surface them | Exclusions pass on wrong export | HARD |
 | 08-11 Docs and handoff | 08-8b, 08-10 | W READMEs, widget/onboarding docs and evidence index | Existing docs verifier and evidence audit | Missing rollout evidence | Non-hard |
@@ -95,36 +97,59 @@ Keep the fixture API base build-only so it cannot become a deployed runtime URL.
 | --- | --- | --- | --- |
 | 08-2j API bootstrap | Proposed `tools/places-export-api.*`, its tests and existing API fixture/seed helpers | Start an empty local instance and prove both tenants expose fixture inventory and gallery data. Fail on seed/start/readiness errors and exercise teardown. | 100–250 lines |
 | 08-2j export wiring | `.github/workflows/ci.yml`, shared export entry point in `tools/` and its tests. Land the shared entry point first and split workflow consumers by job if needed. | Use the bootstrap and 08-2i inventory generator for the S1/scan path, three source-mapped exclusion exports, Playwright and app axe exports. Preserve each job's dist path and profile isolation. Fail on missing or mismatched inventory. | 100–300 lines per PR |
+| 08-2j visual export wiring | `scripts/visual.sh` and shared entry-point integration tests in `tools/` | Invoke the same fixture-backed entry point inside the pinned visual container for the clean Cotijuba export. Assert seeded inventory is present before Expo and fixture failures stop the run before Playwright. Preserve `apps/app/dist` and compare mode. | 80–250 lines |
 | 08-2e route ownership | Localized Places routes, static params and metadata, `apps/app/e2e/no-js.spec.ts` | Generate routes and metadata from the validated inventory. Prove single ownership and the API-only slug, gallery and empty-gallery assertions above. Extract independently testable metadata helpers first if needed. | About 300 lines |
 
 At the 08-2e head attach clean-runner logs for `cotijuba-web`, `serra-web`
 and `flagship` showing seed/readiness, inventory generation, export and the
 existing exclusion and browser smoke results, plus green S1, Playwright and
-app axe export paths. Run the no-JS assertions against the cutover output.
+app axe export paths. Attach the visual job run at the exact 08-2e head
+showing fixture startup, inventory validation, the clean Cotijuba export
+and Playwright reaching screenshot comparison. Record the comparison result
+and obtain owner acceptance for any changed baselines. Run the no-JS
+assertions against the cutover output.
 CI obtains all required data from the local fixture API without deploy access.
 
 ### Deliberate-failure gate boundaries
 
-Land 08-8ci before the first Phase 08 feature PR. Use a Phase 06 placeholder through the
+Land the 08-8ci Playwright proof before the first Phase 08 feature PR. Use a Phase 06 placeholder through the
 composed app, with a test-only fixture loader using 08-8a. Exercise a stalled
 request and recovery. Capture a red CI run with a planted timeout or missing
 retry control and a green run with the working flow. A missing assertion
 result, skipped case or failed deadline fails the job, and reports upload on
-failure. Split setup into a Playwright PR (`apps/app/e2e/`, `tools/`,
-`.github/workflows/ci.yml`) and a Maestro PR (`.maestro/`, `tools/`, existing
-workflow wiring), each with its placeholder probe and report checks. Target
-about 300 lines per PR. 08-8ci is complete after both proofs.
+failure. The Playwright PR owns `apps/app/e2e/`, `tools/` and
+`.github/workflows/ci.yml`, including the placeholder probe and report
+checks. Target about 300 lines and split shared setup with its tests first
+if needed. The Android track has its own prerequisites and cadence below.
 
-Every screen PR adds that screen's focused assertion to the shared CI suite
-and records its run at the PR head. For a data screen inject a slow or
+Every screen PR adds that screen's focused Playwright assertion and
+records its run at the PR head. For a data screen inject a slow or
 unreachable API response and assert visible error and retry in under five
 seconds, then restore the fixture response and prove recovery. Exercise
 unavailability for surfaces without a feed or with missing tiles. Keep the
 screen, its component test and focused CI case together. Split schedule list
 from route detail and trail list from trail detail as needed. Put shared
 helpers with their own tests in earlier units to stay near 300 lines.
-Run applicable focused checks on composed web and Android. The later evidence
-units add complete offline, stale and expiry journeys.
+Record each screen's Android assertions as pending until they run on the
+approved cadence. The later evidence units add complete offline, stale and
+expiry journeys.
+
+### Android activation boundaries
+
+Activation is pending owner decision under the [Phase 05 deferral](../../pipeline/simulators.md#phase-05-outcome-deferred).
+Recommend Option B with a runner-built Android app. Agree the S13 acceptance
+criterion before measurement and record the decision, evidence and approved
+cadence with the prototype results. Use release-candidate runs for Phase 08
+acceptance and nightly runs if the owner selects that cadence. Scheduled
+Android runs are outside the per-PR gate. The owner may instead select the
+EAS binary route, which requires `EXPO_TOKEN` and `eas init`. That route
+still needs clean-runner install and S13 evidence before 08-8m.
+
+| Unit | Files or surfaces | Test boundary | Budget |
+| --- | --- | --- | --- |
+| 08-8n runner binary | Proposed `tools/android-ci-build.*`, its tests and a dedicated manually dispatched workflow in `.github/workflows/` | On clean Linux, compose flagship, run Expo prebuild and Gradle, and produce an installable APK with its commit SHA. Prove missing or failed output stops the job. | 100–300 lines |
+| 08-8n emulator and S13 | Same workflow, emulator/install tooling in `tools/` and `.maestro/android-launch.yaml` | Install the APK on the KVM emulator, boot the composed app and run the launch smoke about 20 times. Capture passes, failures and minutes per run. Fail on a missing APK or unusable emulator. Record S13 against the agreed criterion. | 100–300 lines |
+| 08-8m Maestro proof | `.maestro/`, `tools/` and the Android workflow | Reuse the proven binary and emulator path for the 08-8a placeholder. Demonstrate the planted failure and normal recovery, with reports on failure and missing/skipped assertions failing the job. Record the proof SHAs and run IDs. | About 300 lines |
 
 ### Freshness boundaries
 
@@ -163,8 +188,9 @@ Each row below owns three evidence PRs before 08-8b, after its snapshot and
 present from the screen PRs. Add only that widget's remaining stories (`W/<id>/src/*.stories.tsx`,
 80–180 lines), web journeys (`apps/app/e2e/phase08-<id>.spec.ts`, 100–250
 lines), and Android flows (`.maestro/phase08-<id>*.yaml`, 80–240 lines).
-Split list/detail flows if they exceed budget. Use the shared 08-8ci
-harness and fixtures. Stories cover loading, success, empty, unavailable,
+Split list/detail flows if they exceed budget. Use 08-8ci on web and 08-8m on Android with shared fixtures.
+Android flows depend on 08-8m and carry pending status until an approved
+nightly or release-candidate run covers the screen. Stories cover loading, success, empty, unavailable,
 error/retry, offline and stale as applicable. Each platform flow seeds and
 reopens each listed screen offline, checks usable cached content plus stale
 label and original fetched/checked timestamps, and proves cold offline or
@@ -182,12 +208,12 @@ no feed or tiles use their explicit unavailable state.
 | 08-8g | Guides | Directory; cached synthetic label and record provenance |
 
 08-8b requires all six evidence units and their reports. Reuse shared launch
-and assertion helpers from 08-8ci and cap the aggregation PR at 150 lines.
+and assertion helpers from 08-8ci and 08-8m and cap the aggregation PR at 150 lines.
 
 ## Order of work
 
 1. Confirm Phase 06's merged SDK, composition, list of dependencies and exclusion harness, plus the Phase 02–05 build and test prerequisites. Verify native and preview availability separately. Use the Phase 07 client and current tenant contracts as baseline.
-2. Land 08-0, 08-8a and the 08-8ci placeholder proof before the first feature PR. Run 08-1a before the decision and contract in 08-1d, then implement the chosen mode in 08-1b and 08-1c. Either mode satisfies the Places and Trails adapter dependencies when implemented and tested. A recorded fallback can unblock implementation while native build access is pending. Android acceptance still needs a running build.
+2. Land 08-0, 08-8a and the 08-8ci Playwright placeholder proof before the first feature PR. Schedule 08-8n and then 08-8m when the owner authorizes Android activation. Run 08-1a before the decision and contract in 08-1d, then implement the chosen mode in 08-1b and 08-1c. Either mode satisfies the Places and Trails adapter dependencies when implemented and tested. A recorded fallback can unblock implementation while native build access is pending. Android acceptance still needs a running build.
 3. Use synthetic contract fixtures from the first read PRs. Land both tide status prerequisite PRs before 08-4a and trail storage before 08-7a. Complete the named snapshot and freshness units before their screen evidence PRs.
 4. Collect all screen reports in 08-8b, then finish exclusion and handoff. Reuse Phase 06 isolated compose/export runs, manifest and source-map evidence. A deployed destination preview requires recorded authorization. Attach local evidence and mark the preview gate pending until the authorized run.
 5. On each implementation PR supply the story matrix, red and green output, contract/config/offline README updates and applicable profile evidence. D-24 requires fresh independent senior approvals at the exact head, green CI against current main, CLEAN merge state and no unresolved threads. HARD PRs run the required review cycle. D-25 lifts only the named condition for an eligible item. No test or gate is weakened to obtain a green result.
@@ -201,7 +227,7 @@ and assertion helpers from 08-8ci and cap the aggregation PR at 150 lines.
 | No fabricated or misleading data | Truncated/expired tide series shows unavailable with no curve. No service today shows explicit empty state, with any next-service date separately labeled. Corrupt or missing source stays unavailable. |
 | Next departure correct | Server property/edge tests at 21:00 local and destination date rollover, weekday masks, inclusive validity and exception boundaries. Widget tests assert the supplied local date/time and expiry display. |
 | Offline after first visit | Run 08-8p/t/w/s/r/g in Chromium offline and Android airplane mode after successful seed. Require evidence per listed screen, including stale labels, original timestamps, expiry suppression and usable cold-offline states. |
-| Deliberate failure under five seconds | Record the 08-8ci placeholder proof and each screen PR’s focused failure assertion. Force unreachable/slow API on data screens, assert visible error and retry before the deadline and recovery after retry. Inject one endpoint 5xx and prove adjacent widgets work. Record red gate run and normal green run IDs and logs. |
+| Deliberate failure under five seconds | Record the 08-8ci and 08-8m placeholder proofs, each screen PR’s focused web assertion and each screen’s Android assertion from an approved cadence run. Force unreachable/slow API on data screens, assert visible error and retry before the deadline and recovery after retry. Inject one endpoint 5xx and prove adjacent widgets work. Record red gate run and normal green run IDs and logs. |
 | Three-profile exclusion | Compose/export per profile with manifests, routes, sentinels and source-map checks. Direct excluded URLs show branded 404 in destination builds. Test active destination in flagship and defeat a runtime flag for unavailable widgets. Prove deliberate sentinel sabotage fails. |
 | Provenance visible | 08-9 asserts dataset and record source and checked-at separately, including an empty dataset and distinct next-departure and route-detail fixture timestamps. Assert validity and cache time separately. Verify composed thresholds drive different stale outcomes. Missing or corrupt provenance yields an explicit unavailable state. |
 | No third-party client key | Scan exported bundles/source maps with existing secret guardrails and verify provider access stays server-side. Quote redacted artifact evidence. |
@@ -223,6 +249,12 @@ and assertion helpers from 08-8ci and cap the aggregation PR at 150 lines.
 - Caching editor responses, storing visitor location or telemetry, web SQLite, copying legacy contacts/media and bundling unapproved tile or tide datasets.
 
 ## Human items
+
+- Record the Android prototype-or-defer decision. Authorize the recommended
+  $0 runner build, or provision `EXPO_TOKEN` and run `eas init` for the EAS
+  binary route. Agree the S13 acceptance criterion and cadence, record
+  activation after reviewing the measurement, and approve the RC real-device
+  smoke list. Until activation and a covering run, Android stays pending.
 
 - Obtain recorded owner authorization for staging or production deploys and cloud resources, including Workers, D1, R2, Access, backups or provider account linkage (items 2, 3, 5 and 11 as applicable). Production writes/migrations, tenant/auth changes, store publication, DNS, legacy production actions and repository visibility changes remain owner actions under items 1, 3, 4, 6, 8 and 10.
 - Owner approval is required for real provider keys, paid APIs or tiles, payment-method services and native build spend beyond free-tier limits (items 2 and 5). Keep key values server-side in environment variables.
