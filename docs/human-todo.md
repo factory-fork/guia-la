@@ -141,10 +141,11 @@ Source: [plan.md](features/phase-07-api/plan.md). Agents keep building locally w
       is recorded in this repo. `.github/workflows/ci.yml` now runs parity on
       Node 24 from `.nvmrc` (#81).
 - [ ] **Human-only (item 13):** 07-6b: approve storing `places.created_by` as `editor_roles.id` (a pseudonymous id, linkable to the email in that table) for the ownership rule (approval-list item 13 territory). The audit row still stores no identity.
+- [ ] **Human-only (item 3):** 07-6b: decide whether published-place PATCH should adopt publish's creator-or-admin rule instead of the current same-destination editor scope. This would change authorization scope.
 - [ ] 07-6b: re-run `pnpm test:parity` on Node 24.13.0. #75 merged 2026-12-11 (UTC). The
       recorded run was on Node v22.22.3 (30 passed). No run on Node 24.13.0 is
       recorded in this repo. `.github/workflows/ci.yml` now runs parity on Node 24
       from `.nvmrc` (#81).
-- [ ] **Human-only (item 13):** 07-12 O2: approve a per-request cost log line for Workers Logs (telemetry, approval-list item 13). Not built.
+- [ ] **Human-only (item 13):** 07-12: decide live persistence of cost counters, recorded fields and retention, and whether to approve O2's per-request cost log line for Workers Logs. Not built. Local prototyping may use synthetic counters; the current contract reports `scope: "isolate"`.
 - [ ] **Human-only (item 3):** 07-12 O3: a platform-wide cost view needs a separate platform role (roles are per destination). Not built.
 - [ ] 07-14: set `CF_PLAN = "paid"` and add the `RATE_LIMITER` binding only after the account moves to Workers Paid (both need a recorded owner yes; until then the var is absent and the code reads Free, and the rate limit is a no-op).

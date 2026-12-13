@@ -17,8 +17,7 @@
    `trails`, `content_audit` and `migrations_log`
    ([phase-07.md:73](../../../planning/src/phases/phase-07.md#L73)). PR 07-1a adds `editor_roles`
    (email, `destination_id`, role) because Access authenticates but does not
-   carry destination scope (see intent.md, Open questions); later schema additions require their own reviewed migration; see the
-   cost-store proposal below. Tenant-owned relationships use composite keys:
+   carry destination scope (see intent.md, Open questions); later schema additions require their own reviewed migration. Tenant-owned relationships use composite keys:
    `UNIQUE(destination_id, id)` on each parent, `UNIQUE(destination_id, slug)`
    on places and other slugged rows, and foreign keys on
    `(destination_id, place_id)` for `media` and `local_services`, so a row
@@ -189,8 +188,12 @@
    **Mutation integrity.** A place's `destination_id` never changes after
    insert, and a body that carries it is rejected. Update and publish carry
    the row `version`; the `UPDATE` includes `WHERE destination_id = ? AND
-   id = ? AND version = ?`, so role, ownership and version are part of the
-   mutation itself, not a prior read. A stale version gives 409; a zero-row
+   id = ? AND version = ?`. Authorization follows the operation's role and
+   ownership rules; PATCH keeps the same-destination editor scope, while publish
+   applies its creator-or-admin rule. Published-place PATCH must validate the
+   resulting row's publish eligibility atomically with the versioned mutation;
+   see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
+   A stale version gives 409; a zero-row
    result gives 404; neither writes an audit row. The audit insert runs in
    the same `batch` and is conditional on the mutation having changed a row
    (for example `INSERT ... SELECT ... WHERE changes() > 0`; the stand-in and
@@ -261,7 +264,8 @@
     another's traffic; a row's day is the bucket's day (a cron event's
     scheduled time), so a delayed run can report a row for a day earlier than
     `collecting_since`, and retention runs on the collection clock, never the
-    bucket. A durable store is an owner item and no table was added for it. A request
+    bucket. Durable cost storage is human-only under item 13; no table was added.
+    Local prototyping may use synthetic counters. A request
     whose final answer is a refusal (401 or 403) or an unmatched path counts
     nothing, even when scoped reads ran to produce the refusal; the cost route
     itself is not counted (a HEAD of it is the GET route's work), and the slug
@@ -327,10 +331,7 @@ human-only actions.
   retain `provider_failed`, the seven-day threshold and `series_invalid` —
   unavailable data must not be presented as fresh, and the contract already
   includes these reasons ([tides.ts](../../../packages/contracts/src/tides.ts)).
-- Migration tracking: **Settled under D-25 (pending senior review):** use
-  Wrangler's `d1_migrations` for remote deployments and keep `migrations_log`
-  for the local test runner — see [plan.md](plan.md). Remote execution still
-  requires item 11 approval.
+- Migration tracking: see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement). Remote execution still requires item 11 approval.
 - Unknown destination: **Settled under D-25 (pending senior review):** retain
   `null` for an unknown slug — the repository already tests that contract
   ([repository.test.ts](../../../packages/db/src/repository.test.ts)).
@@ -358,21 +359,12 @@ human-only actions.
   the fixture provider or disable targets before deployment — synthetic tide
   observations must not be represented as real data (SPEC.md).
 
-- Published-place edits: **Settled under D-25 (pending senior review):** allow
-  direct PATCH under the existing role rules, but reapply all publish
-  preconditions to the resulting published row atomically with its version check;
-  reject invalid edits — published content must satisfy the existing publish
-  eligibility and consent checks. Add red-first regression and concurrency tests.
-- Durable costs: **Settled under D-25 (pending senior review):** propose an
-  indexed destination-scoped daily aggregate table in local D1, with bounded
-  retention, and label reports honestly until it is implemented — the existing
-  isolate ledger is incomplete across isolates and D-08 keeps the MVP free.
-  This proposes a schema addition, not permission to deploy or add telemetry;
-  review the existing recorded fields for item 13 before implementation.
-- Tide status: **Settled under D-25 (pending senior review):** key fetch status
-  by destination, source and station and read the matching station's status —
-  a success at one station must not hide another station's failure. Add a
-  migration and red-first multi-station and parity tests before relying on it.
+- Published-place edits: see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
+- Durable costs: **Human-only (item 13):** live persistence, recorded fields
+  and retention require owner approval; see [human-todo.md](../../human-todo.md#phase-07-api).
+  Local prototyping may use synthetic counters; the current contract reports
+  `scope: "isolate"`.
+- Tide status: see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
 - Admin reads: **Settled under D-25 (pending senior review):** retain 404 for
   rows the existing response contract cannot represent and investigate corrupt
   rows rather than returning invalid envelopes — the contract validates output.
