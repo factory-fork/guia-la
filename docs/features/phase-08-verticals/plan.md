@@ -15,7 +15,7 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/` and existing CI gates | Missing locale, forbidden import and web key leak fail | False-green jobs | HARD |
 | 08-1a S6 experiment | 08-0 | Scratch dev build, `docs/spikes/S6.md`, D-05 evidence pointer (100–250 lines). Record Phase 06's pending EAS project linkage and native build route. Use authorized local dev builds where available. | Record offline-region, restart and attribution results on Android/iOS, or exact build, licensing or offline-pack blocker. Verify the D-05 link resolves to the pilot cost worksheet with traffic assumptions, quota and measured or bounded cost. | Native support and tile rights | HARD |
 | 08-1e Upstream comparison | Phase 07 source inventory | `docs/spikes/08-upstream-providers.md` (80–150 lines) | Provider worksheet audit described below | Unlicensed or unbounded upstream use | Non-hard |
-| 08-1d Map decision and contract | 08-1a report, including a blocked report, 08-1e, 08-8ci | S6 disposition and `packages/map/src/contract.ts` | Reject malformed geometry. Choose MapLibre only with qualifying evidence, otherwise choose licensed static map plus external maps links. | Premature dependency choice | HARD |
+| 08-1d Map decision and contract | 08-1a report, including a blocked report, 08-1e, 08-8ci | S6 disposition and `packages/map/src/contract.ts` | Reject malformed geometry. Apply the tile-provider decision checks below. Choose MapLibre only with qualifying evidence, otherwise choose licensed static map plus external maps links. | Premature dependency or provider choice | HARD |
 | 08-1b Web adapter | 08-1d | `packages/map/src/map.web.tsx` and adapter tests | Marker/link actions in selected mode; unavailable tiles retain usable controls | Attribution and export | HARD |
 | 08-1c Native adapter | 08-1d | `packages/map/src/map.native.tsx`, adapter tests and selected-mode SDK/manifest declarations | Offline region or local static asset with network disabled, plus external map intent. Fallback requires no MapLibre native dependency. Record device evidence when a build is available. | Native boot | HARD |
 | 08-2p Places inventory paging | 08-0, 08-8ci | Places cursor using the read boundaries below, with `packages/db/src/repository.ts` and paging tests in preparation | Enumerate published eligible slugs past the existing list limit, enforce destination-scoped stable order and explicit exhaustion | Silent inventory truncation | HARD |
@@ -308,6 +308,12 @@ terms, record the explicit unknown, what is missing and who follows up.
 Include the OCA license disposition and the manual provenance-stamped
 alternative. Attach the worksheet even when the shipping decision is unavailable.
 08-1a separately prices hosted tiles and PMTiles on R2 against the D-08 ceiling.
+08-1d records the chosen provider and the tile endpoints for production web,
+production native and supported offline packs. Reject any path that uses
+`tile.openstreetmap.org` directly, per [SPEC.md](../../../SPEC.md#8-api-principles).
+For hosted tiles, record the provider’s terms for the intended use and link
+the privacy notice text disclosing that tile requests reveal the visitor’s IP
+address to the tile host, per the [approval list](../../security/APPROVAL-LIST.md#privacy-baseline-lgpd).
 
 08-11 owns the **Phase 09 handoff checklist** after 08-1e, 08-8b and 08-10.
 Require the provider worksheet, source/manual/unavailable disposition,
@@ -343,6 +349,7 @@ For each widget index its README (contract, config, stories and offline policy),
 | All five verticals across six widgets usable on web and Android with stories, tests and docs | Two web profiles and flagship Android Playwright/Maestro journeys, Storybook state matrix, README links, and fixture provenance. Exercise search/detail/photos/share/maps, next boat and route detail, tide curve and unavailable weather, intercepted call intent, Serra trail/elevation and guides. iOS journeys when 04b provides the route. |
 | Local-services real-device call | In the owner-approved RC smoke, complete a controlled `tel:` call from the directory on a physical Android device to the approved test destination. Record the connected call in the 08-8b ledger. |
 | S6 closed | Android and iOS dev-build offline-region evidence, or decision record and static-map/deep-link fallback journeys. |
+| Map provider and privacy | Link the 08-1d decision. For 08-1b/c, record the effective tile endpoints from production styles and adapter configuration for web and native and from supported offline-pack configuration. Attach request host evidence from production-mode map loads and supported offline-pack downloads to verify that none uses `tile.openstreetmap.org` directly. For hosted tiles, link and quote the deployed privacy notice disclosing that tile requests reveal the visitor’s IP address to the tile host. If the static fallback is selected, document which tile request checks are inapplicable. |
 | No fabricated or misleading data | Truncated/expired tide series shows unavailable with no curve. No service today shows explicit empty state, with any next-service date separately labeled. Corrupt or missing source stays unavailable. |
 | Next departure correct | Server property/edge tests at 21:00 local and destination date rollover, weekday masks, inclusive validity and exception boundaries. Widget tests assert the supplied local date/time and expiry display. |
 | Offline after first visit | Run 08-8p/t/w/s/r/g in Chromium offline and Android airplane mode after successful seed. Require evidence per listed screen, including stale labels, original timestamps, expiry suppression and usable cold-offline states. |
@@ -355,7 +362,7 @@ For each widget index its README (contract, config, stories and offline policy),
 
 ## Risks and the riskiest step
 
-- S6 may fail on native New Architecture or with permitted offline tiles. Use the approved pilot map constraints and record the static fallback before map-dependent acceptance. No bulk offline downloads from the public OSM tile server.
+- S6 may fail on native New Architecture or with permitted offline tiles. Use the approved pilot map constraints and record the static fallback before map-dependent acceptance. Production and offline packs must never use `tile.openstreetmap.org` directly.
 - Cache isolation and expiry are visitor-facing correctness issues. Test tenant switches, version rollover and stale time-sensitive responses. HTML/shell caching must preserve existing isolation headers. Web SQLite stays out of this phase.
 - Weather ingestion and some public reads are absent from the merged operations. Use labeled fixture evidence and an explicit weather disposition. If live weather is accepted into scope, plan separate bounded schema/ingestion, read-contract and rendering units with red-first tests and approvals.
 - Approval or build blockers may leave Android, previews or visual sign-off pending. Keep the evidence requirements visible and record the blocker rather than interpreting a local check as phase acceptance.
@@ -399,7 +406,7 @@ checks the individual surfaces within each group.
 | 4, 8–10, 15–30, 34 | 08-0, 08-8b, 08-11 | Prerequisite and fast-gate audit, reviewer route and platform ledger, vertical README/story/preview/run index |
 | 40–46 | 08-3a, 08-4a, 08-6a/b/c, 08-7a–d, 08-8a/b, 08-9 | Destination time check, tide cutoff, offline navigation, Serra isolation, five-second AsyncState and provenance checks |
 | 52–59 | 08-0, 08-1a/e, 08-2 through 08-7, 08-8k, 08-10 | Mounted operation parity, S6 and tile worksheet, provider terms audit, packaged-key proof, profile compose |
-| 65 | 08-1a/d/b/c/e | S6 offline region or fallback, map adapter tests, D-05 tile worksheet and upstream comparison |
+| 65 | 08-1a/d/b/c/e | S6 offline region or fallback, map adapter tests, tile endpoint and privacy notice evidence, D-05 tile worksheet and upstream comparison |
 | 66, 83 | 08-2p/g/h/i/a/b/j/m/e/c, 08-8p | Inventory exhaustion, gallery opt-in, clean fixture export, both inventory-fed S1 verifiers reject a missing API-only detail, six-locale no-JS metadata and Places journey |
 | 114 | 08-2a | Typed category and on-device search tests, two-destination snapshot sizes and device timing record before any server-side search proposal |
 | 67, 84, 115 | 08-3a/b, 08-8t | Schedule contract, server weekday/validity/exception tests, next/list/detail journey |
@@ -411,7 +418,7 @@ checks the individual surfaces within each group.
 | 73 | 08-9 | Dataset/record provenance, manifest threshold compose and stale edge checks |
 | 74 | Widget cutover units, 08-10f, 08-10 | Same-unit sentinel and route inputs, three-profile source maps, API-driven flagship visibility and Serra branded 404 |
 | 75, 77 | 08-1a/d, 08-10, 08-11 | Recorded S6 fallback, compose rollback drill and widget/onboarding doc audit |
-| 93–110, 120–122 | 08-0, 08-1a/d/b/c, 08-3a, 08-4a/b, 08-6b/c, 08-8b/k, 08-11 | Boundary/operation tests, platform adapters, IANA/UTC check, public cache and intent evidence, packaged-key proof, decision link/status audit |
+| 93–110, 120–122 | 08-0, 08-1a/d/b/c, 08-3a, 08-4a/b, 08-6b/c, 08-8b/k, 08-11 | Boundary/operation tests, platform adapters, tile-provider decision and acceptance evidence for the direct OSM host prohibition and visitor IP disclosure, IANA/UTC check, public cache and intent evidence, packaged-key proof, decision link/status audit |
 | 126–129 | 08-1a/d/b/c, widget read and screen units above, 08-8p/t/w/s/r/g, 08-10/11 | S6 report, six widget packages with stories, Vitest and READMEs, fixture conformance, manifests and regenerated stubs |
 | 130 | 08-8p/t/w/s/r/g, 08-8b, 08-10 | Playwright offline/error and renamed Places/Transport Maestro flow reports, six sentinels |
 | 131–133 | 08-0, 08-1a/e, 08-8b, 08-11 | Docs verifier, locale parity and visible editorial flags, tile and provider worksheets |
