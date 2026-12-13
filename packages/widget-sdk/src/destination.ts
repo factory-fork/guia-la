@@ -1,13 +1,17 @@
 export function defineDestination<
   const T extends { id: string; widgets: string[] },
->(_destination: T): T {
-  void [_destination];
-  throw new Error("not implemented");
+>(destination: T): T {
+  return destination;
 }
 export function validateDestination(
-  _destination: { id: string; widgets: string[] },
-  _widgets: Record<string, unknown>,
+  destination: { id: string; widgets: string[] },
+  widgets: Record<string, unknown>,
 ): void {
-  void [_destination, _widgets];
-  throw new Error("not implemented");
+  for (const id of destination.widgets) {
+    if (!Object.hasOwn(widgets, id)) {
+      throw new Error(
+        `Destination ${destination.id} references unknown widget ${id}`,
+      );
+    }
+  }
 }

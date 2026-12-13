@@ -1,35 +1,58 @@
 import { z } from "zod";
 
-type WidgetId =
-  "places" | "transport" | "tides" | "local-services" | "trails" | "guides";
-type Capability = "location" | "maps" | "offlineMaps";
-export type WidgetManifest = {
-  id: WidgetId;
-  version: string;
-  capabilities: Capability[];
-  nativeDeps: string[];
-  configSchema: z.ZodType;
-  routes: { pattern: string; titleKey: string }[];
-  cards: { titleKey: string; route: string }[];
-  stringKeys: string[];
-  stories: string[];
-  analyticsEvents?: string[];
+const widgetId = z.enum([
+  "places",
+  "transport",
+  "tides",
+  "local-services",
+  "trails",
+  "guides",
+]);
+const capability = z.enum(["location", "maps", "offlineMaps"]);
+
+export const WidgetManifest = z.object({
+  id: widgetId,
+  version: z.string(),
+  capabilities: z.array(capability),
+  nativeDeps: z.array(z.string()),
+  configSchema: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
+  routes: z.array(z.object({ pattern: z.string(), titleKey: z.string() })),
+  cards: z.array(z.object({ titleKey: z.string(), route: z.string() })),
+  stringKeys: z.array(z.string()),
+  stories: z.array(z.string()),
+  analyticsEvents: z.array(z.string()).max(0).optional(),
+});
+export type WidgetManifest = z.infer<typeof WidgetManifest>;
+
+export const capabilityMapping: Record<
+  z.infer<typeof capability>,
+  { permissions: string[]; plugins: string[] }
+> = {
+  location: {
+    permissions: [
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+    ],
+    plugins: ["expo-location"],
+  },
+  maps: { permissions: [], plugins: [] },
+  offlineMaps: { permissions: [], plugins: [] },
 };
 
-export const WidgetManifest: z.ZodType<WidgetManifest> =
-  z.never() as unknown as z.ZodType<WidgetManifest>;
-export const capabilityMapping: Record<
-  Capability,
-  { permissions: string[]; plugins: string[] }
-> = {} as Record<Capability, { permissions: string[]; plugins: string[] }>;
-export function defineWidget<const T extends WidgetManifest>(_manifest: T): T {
-  void [_manifest];
-  throw new Error("not implemented");
+export function defineWidget<const T extends WidgetManifest>(manifest: T): T {
+  WidgetManifest.parse(manifest);
+  return manifest;
 }
+
 export function validateNativeDeps(
-  _manifest: WidgetManifest,
-  _dependencies: Record<string, string>,
+  manifest: WidgetManifest,
+  dependencies: Record<string, string>,
 ): void {
-  void [_manifest, _dependencies];
-  throw new Error("not implemented");
+  for (const dependency of manifest.nativeDeps) {
+    if (!Object.hasOwn(dependencies, dependency)) {
+      throw new Error(
+        `Widget ${manifest.id} is missing dependency ${dependency}`,
+      );
+    }
+  }
 }
