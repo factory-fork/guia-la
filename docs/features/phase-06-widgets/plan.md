@@ -107,6 +107,9 @@ in the intro.
   check steps in CI gate these packages in this PR. Screens use
   `EmptyState`, `ErrorState`,
   `Skeleton` and `OfflineBanner` from `packages/ui/src/index.ts`.
+- **Visual baselines (06-2a and 06-2b):** generate and commit the new
+  story baselines and obtain owner approval before merge, following
+  the [visual baseline procedure](../../../tools/visual-check/README.md#updating-baselines).
 - **06-2b (depends on 06-1 and merged 06-2a):** the same file set and
   tests for `packages/widgets/local-services/`,
   `packages/widgets/trails/` and `packages/widgets/guides/` only.
@@ -140,11 +143,9 @@ in the intro.
   `destinationForVariant`).
 - **Red test first:** validator tests from 06-1 gain cases: unknown
   widget id, duplicate route pattern, and undeclared capability.
-  Each fails naming the file and value. A destination whose slug or
-  locales disagree with its
-  `packages/fixtures/<slug>/destination.json` content file fails
-  compose, naming both files. The fixture file keeps content. It
-  does not decide widget selection.
+  Each fails naming the file and value. Test the validator directly
+  with destination slug and locale mismatches against
+  `packages/fixtures/<slug>/destination.json`, naming both files.
 - **Green proof:** validator tests plus a union test. The flagship
   set equals the computed union of the two destination sets. Profile
   ids equal the `APP_VARIANT` values in
@@ -183,8 +184,10 @@ and assertion units (06-5 and 06-7).
   hand-written route (including `/<locale>/places`) fails naming the
   pattern and the hand-written route, so generated patterns never
   collide with hand-written routes; a widget string missing one
-  locale fails naming widget, key and locale. The missing locale
-  case uses each widget's own
+  locale fails naming widget, key and locale. Compose also fails on
+  destination slug or locale mismatches against fixture content,
+  naming both files (the validator is tested directly in 06-3).
+  The missing locale case uses each widget's own
   `locales/{en,pt-BR,es,fr,nl,de}.json`, merged by the generator into
   merged catalogs under `apps/app/src/generated/`. A missing key also
   fails `i18n:check` after the 06-2a extension. The
