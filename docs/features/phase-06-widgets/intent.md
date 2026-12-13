@@ -72,13 +72,20 @@
 - **Open questions:**
   - **Settled under D-25 (2026-12-12):** Does the placeholder `places`
     widget replace the existing journey, or sit beside it? It sits
-    beside the existing `apps/app/src/app/[locale]/places/` journey
-    under the widget route. The existing journey stays untouched
-    until Phase 08 replaces it.
+    beside the existing `apps/app/src/app/[locale]/places/` journey,
+    under the visible widget namespace at `/<locale>/widgets/places`.
+    The existing journey at `/<locale>/places` stays untouched until
+    Phase 08 cuts `/<locale>/places` over to the real widget.
   - **Settled under D-25 (2026-12-12):** What shape do generated
-    widget routes take? `apps/app/src/app/[locale]/(widgets)/<id>/`.
-    The locale prefix follows D-14. The `(widgets)` group does not
-    appear in URLs.
+    widget routes take?
+    `apps/app/src/app/[locale]/(widgets)/widgets/<id>/`, so the URL is
+    `/<locale>/widgets/<id>`. The locale prefix follows D-14. The
+    `(widgets)` group does not appear in URLs, but the visible
+    `widgets` segment does, so a generated stub cannot collide with a
+    hand-written route such as `/<locale>/places`. Stubs are keyed off
+    each widget's `routes[].pattern`. A planned test asserts that
+    generated route patterns never collide with hand-written routes.
+    Phase 08 cuts `/<locale>/places` over.
   - **Settled under D-25 (2026-12-12):** Which file is the source of
     truth for destinations and profiles?
     `destinations/<slug>/destination.ts` decides widget selection.
@@ -95,8 +102,9 @@
     names, workspace glob and lockfile change? Package names are
     `@guia-la/widgets-<id>`. The `packages/widgets/*` glob goes in
     `pnpm-workspace.yaml`, with the lockfile change, and zod for
-    `@guia-la/widget-sdk`. Approved under D-25 item (b), subject to
-    its license, maintenance and `pnpm audit` checks in each PR.
+    `@guia-la/widget-sdk`. Future dependency changes of this kind are
+    eligible under D-25(b), settled in each implementation PR when its
+    license, maintenance and `pnpm audit` checks pass.
   - **Settled under D-25 (2026-12-12):** Who owns the capability
     mapping, and how are `nativeDeps` validated? The mapping is
     owned in `@guia-la/widget-sdk` and reviewed by seniors. V1
@@ -113,9 +121,14 @@
     review.
   - **Settled under D-25 (2026-12-12):** Where do widget strings
     live? Each widget package ships
-    `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges them
-    into the app catalogs. A missing key fails compose and
-    `i18n:check`.
+    `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys namespaced by
+    widget id. The generator emits merged catalogs under
+    `apps/app/src/generated/`, wired into `apps/app/src/i18n/index.ts`
+    in 06-4b. It never writes the hand-authored catalogs in
+    `apps/app/src/i18n/locales/`. Unit 06-2a extends
+    `tools/i18n-check/i18n-check.mjs` to validate
+    `packages/widgets/*/locales/*.json`. A missing widget key fails
+    compose and `i18n:check`.
   - **Settled under D-25 (2026-12-12):** Confirm D-07 scope for this
     phase. A web-only switcher demo is in scope as 06-6b. The choice
     persists in `localStorage`. A `?d=<slug>` URL parameter wins over
@@ -123,14 +136,21 @@
     `proposed`.
   - **Settled under D-25 (2026-12-12):** Does Phase 06 use a fixture
     flag provider, or define the endpoint now? Phase 06 uses a
-    fixture provider. Phase 07 adds
-    `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+    fixture provider with the same shape as the existing flag surface:
+    `destinationDataSchema.flags` in `packages/contracts/src/destination.ts`
+    is a record of booleans, served by `GET /v1/destinations/:slug` in
+    `apps/api/src/routes/v1/destinations.ts`. No new endpoint is defined
+    in Phase 06. Phases 07 and 08 reconcile the fixture provider with
+    that served shape.
   - **Settled under D-25 (2026-12-12):** Add dependency-cruiser, or
     use ESLint only for v1? Dependency-cruiser is not added. Boundary
     enforcement is ESLint only for v1. Unit 06-5b is dropped unless a
     gap is found.
   - **Settled under D-25 (2026-12-12):** Run the S5 native spike in
     this phase, or record it as blocked? It is recorded as blocked.
-    It needs a native build route: EAS with the now-set `EXPO_TOKEN`,
-    or a runner build. No cloud spend without the owner under D-08.
+    It stays blocked until `extra.eas.projectId` is set in
+    `apps/app/app.config.ts` (`eas init` is pending) and a native build
+    route is available. `EXPO_TOKEN` exists as a GitHub secret
+    (created 2026-12-12), but that alone is not a build route and does
+    not mean S5 is ready. No cloud spend without the owner under D-08.
     Run it later.

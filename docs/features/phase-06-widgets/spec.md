@@ -47,8 +47,10 @@
    make no network call and hold no business logic. Each screen
    renders through `@guia-la/ui` primitives only. The placeholder
    `places` widget sits beside the existing journey in
-   `apps/app/src/app/[locale]/places/` under the widget route. The
-   existing journey stays untouched until Phase 08 replaces it. A test per widget
+   `apps/app/src/app/[locale]/places/`, under the visible widget
+   namespace at `/<locale>/widgets/places`. The existing journey at
+   `/<locale>/places` stays untouched until Phase 08 cuts
+   `/<locale>/places` over. A test per widget
    asserts the four states and the sentinel value. Stories join the
    existing Storybook globs in `apps/storybook/.storybook/main.ts`
    and `apps/app/.rnstorybook/main.ts`, which today match only
@@ -82,10 +84,24 @@
      only, exported as one `as const` record keyed by widget id. No
      wildcard re-export. No dynamic `require` or `import()`.
    - Route stubs for included widgets only, under
-     `apps/app/src/app/[locale]/(widgets)/<id>/`. The locale prefix
-     follows D-14. The `(widgets)` group does not appear in URLs.
-     Excluded widgets get no stub. Expo Router discovers a route
-     only when the widget is included.
+     `apps/app/src/app/[locale]/(widgets)/widgets/<id>/`, so the URL is
+     `/<locale>/widgets/<id>`. Stubs are keyed off each widget's
+     `routes[].pattern`. The locale prefix follows D-14. The
+     `(widgets)` group does not appear in URLs, but the visible
+     `widgets` segment does, so a stub cannot collide with the
+     hand-written `/<locale>/places` route or overwrite its exported
+     HTML. Excluded widgets get no stub. Expo Router discovers a route
+     only when the widget is included. A planned generator test (06-4a,
+     red first) asserts that generated route patterns never collide
+     with hand-written routes, including `/<locale>/places`; a
+     colliding pattern fails compose naming the pattern and the
+     hand-written route. Phase 08 cuts `/<locale>/places` over.
+   - Merged widget catalogs per locale under
+     `apps/app/src/generated/`, built from each included widget's
+     `locales/{en,pt-BR,es,fr,nl,de}.json` with keys namespaced by
+     widget id. The generator never writes the hand-authored catalogs
+     in `apps/app/src/i18n/locales/`. Unit 06-4b wires the generated
+     catalogs into `apps/app/src/i18n/index.ts`.
    - Composed config: permissions and config plugins derived from
      selected widgets, from their declared `capabilities` and
      `nativeDeps` only. An undeclared permission or plugin fails
@@ -123,9 +139,16 @@
    fails, naming the widget, the key and the missing locale, when a
    declared widget string lacks a translation in any of `en`,
    `pt-BR`, `es`, `fr`, `nl`, `de`. Each widget package ships its
-   own `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges
-   them into the app catalogs. A missing key fails compose and
-   `i18n:check`, naming the widget, key and locale. The fail-fast rule here
+   own `locales/{en,pt-BR,es,fr,nl,de}.json`, with keys namespaced by
+   widget id. The generator emits merged catalogs under
+   `apps/app/src/generated/` and never writes the hand-authored
+   catalogs in `apps/app/src/i18n/locales/`. Unit 06-4b wires the
+   generated catalogs into `apps/app/src/i18n/index.ts`. Today
+   `tools/i18n-check/i18n-check.mjs` reads only
+   `apps/app/src/i18n/locales/*.json`, so unit 06-2a extends it (red
+   test first) to also validate `packages/widgets/*/locales/*.json`.
+   A missing widget key then fails `i18n:check` as well as compose,
+   naming the widget, key and locale. The fail-fast rule here
    covers UI strings. Content fallback semantics in `SPEC.md`
    section 10a are not changed by this phase.
 7. **Boundary enforcement (06-5).** Widget-to-widget imports fail
@@ -149,7 +172,11 @@
    path into that package. Wildcard re-exports of a widget package
    fail the same lint. The base mechanism is ESLint
    `no-restricted-imports` in `eslint.config.js`, following the
-   existing blocks for `packages/contracts` and `packages/api-client`.
+   existing blocks for `packages/contracts` and `packages/api-client`,
+   plus the existing `no-restricted-syntax` selectors in
+   `eslint.config.js` (the `RESTRICTED_SYNTAX` forms for `require()`,
+   `import()` and `import()` types), extended for widget packages so
+   the planned dynamic-import test case is caught by lint.
    Boundary enforcement is ESLint only for v1. Dependency-cruiser is
    not added. Unit 06-5b is dropped unless a gap is found. This gate lands before or with the first widget
    package (06-2a in plan.md), following guardrails first in
@@ -163,8 +190,13 @@
 8. **Runtime flags (06-6).** The app fetches a per-destination flag
    set through a provider interface
    (`planning/src/phases/phase-06.md:76`). Phase 06 uses a fixture
-   provider. It defines no endpoint contract. Phase 07 adds
-   `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+   provider with the same shape as the existing flag surface:
+   `destinationDataSchema.flags` in
+   `packages/contracts/src/destination.ts` is a record of booleans,
+   served by `GET /v1/destinations/:slug` in
+   `apps/api/src/routes/v1/destinations.ts`. Phase 06 defines no new
+   endpoint. Phases 07 and 08 reconcile the fixture provider with
+   that served shape.
    The generated registry is the closed set. A
    flag for an excluded or unknown widget id is logged and ignored.
    A flag can only hide or reorder widgets already in the registry.
@@ -302,9 +334,12 @@
    loads a URL with no exported HTML file, except the 06-6b
    reload case in requirement 8a.
 10. **Native exclusion spike (06-9).** The S5 spike is recorded as
-    blocked in this phase and run later. It needs a native build
-    route: EAS with the now-set `EXPO_TOKEN`, or a runner build. No
-    cloud spend without the owner under D-08. The record in
+    blocked in this phase and run later. It stays blocked until
+    `extra.eas.projectId` is set in `apps/app/app.config.ts`
+    (`eas init` is pending) and a native build route is available.
+    `EXPO_TOKEN` exists as a GitHub secret (created 2026-12-12), but
+    that alone is not a build route and does not mean S5 is ready.
+    No cloud spend without the owner under D-08. The record in
     `docs/spikes/S5-native-exclusion.md` (new) states the blocker and
     what unblocks it, plus an evidence entry against D-06. When it
     runs, one widget with one native dependency is the whole spike:
@@ -480,8 +515,8 @@ secret artifact. It is never uploaded
 
 ## Contradictions
 
-The first five items below are settled under D-25 (2026-12-12) in
-intent.md. The rest are not settled by this spec.
+The items below marked settled under D-25 (2026-12-12) in intent.md
+are settled. Items not marked settled are not settled by this spec.
 
 - **Contract fields (settled under D-25).** The v1 contract requires
   `id`, `version`, `capabilities`, `nativeDeps`, `configSchema`
@@ -492,8 +527,13 @@ intent.md. The rest are not settled by this spec.
   widget needs it. `SPEC.md` section 6 is updated to match in 06-1,
   under D-24 review.
 - **Route shape (settled under D-25).** Stubs go under
-  `apps/app/src/app/[locale]/(widgets)/<id>/`. The locale prefix
-  follows D-14. The `(widgets)` group does not appear in URLs.
+  `apps/app/src/app/[locale]/(widgets)/widgets/<id>/`, so the URL is
+  `/<locale>/widgets/<id>`, keyed off each widget's `routes[].pattern`.
+  The locale prefix follows D-14. The `(widgets)` group does not
+  appear in URLs, but the visible `widgets` segment does, so a stub
+  cannot collide with the hand-written `/<locale>/places` route. A
+  planned generator test asserts generated patterns never collide
+  with hand-written routes. Phase 08 cuts `/<locale>/places` over.
 - **Destination and profile truth (settled under D-25).**
   `destinations/<slug>/destination.ts` decides widget selection.
   `packages/fixtures/<slug>/destination.json` keeps content. Compose
@@ -508,19 +548,24 @@ intent.md. The rest are not settled by this spec.
   `apps/app/src/config/app-config.test.ts` pins.
 - **Two `places` screens (settled under D-25).** The placeholder
   `places` widget sits beside the existing journey in
-  `apps/app/src/app/[locale]/places/` under the widget route. The
-  existing journey stays untouched until Phase 08 replaces it.
+  `apps/app/src/app/[locale]/places/`, under the visible widget
+  namespace at `/<locale>/widgets/places`. The existing journey at
+  `/<locale>/places` stays untouched until Phase 08 cuts
+  `/<locale>/places` over.
 - **Missing `@guia-la/map`.** Requirement 7 allows widgets to import
   `@guia-la/map`. No such package exists in this repo. The map
   contract is Phase 08 work (`SPEC.md` section 8, D-05). The allowlist
   also omits `@guia-la/fixtures`, which the app data seam in
   `apps/app/src/data/destination.ts` uses today.
 - **Phase 07 sequencing (settled under D-25).** Phase 06 uses a
-  fixture flag provider. Phase 07 adds
-  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
-  Phase 07 code (`apps/api`, `packages/contracts`,
-  `packages/api-client`) already exists in this tree, and no flag
-  endpoint exists in `packages/contracts` yet.
+  fixture flag provider with the same shape as the existing flag
+  surface: `destinationDataSchema.flags` in
+  `packages/contracts/src/destination.ts` is a record of booleans,
+  served by `GET /v1/destinations/:slug` in
+  `apps/api/src/routes/v1/destinations.ts`. Phase 06 defines no new
+  endpoint. Phases 07 and 08 reconcile the fixture provider with
+  that served shape. Phase 07 code (`apps/api`, `packages/contracts`,
+  `packages/api-client`) already exists in this tree.
 - **Export mechanics.** The phase assertions assume per-profile
   source-mapped exports (`planning/src/phases/phase-06.md:190-191`).
   The current root scripts export without `-s external` and share
@@ -542,9 +587,10 @@ intent.md. The rest are not settled by this spec.
   upgraded, here.
 - **Workspace shape (settled under D-25).** Package names are
   `@guia-la/widgets-<id>`. The `packages/widgets/*` glob goes in
-  `pnpm-workspace.yaml`, with the lockfile change. Zod for
-  `@guia-la/widget-sdk` is approved under D-25 item (b), subject to
-  its license, maintenance and `pnpm audit` checks in each PR.
+  `pnpm-workspace.yaml`, with the lockfile change. Future dependency
+  changes of this kind, including zod for `@guia-la/widget-sdk`, are
+  eligible under D-25(b), settled in each implementation PR when its
+  license, maintenance and `pnpm audit` checks pass.
 - **Generated output.** The phase page puts generator output in a
   git-ignored directory regenerated in CI
   (`planning/src/phases/phase-06.md:50`). `compose --check` then has

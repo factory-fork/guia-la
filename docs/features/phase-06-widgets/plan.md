@@ -50,8 +50,8 @@ today. Files marked (new) do not exist yet.
   package tsconfig, so `pnpm typecheck` (`pnpm -r typecheck` in root
   `package.json`) will not reach them. See spec Contradictions.
 - **Governance:** the zod dependency commit (pin plus lockfile) is
-  approved under D-25 item (b), subject to its license, maintenance
-  and `pnpm audit` checks in this PR, separate from code. The
+  eligible under D-25(b), settled in this PR when its license,
+  maintenance and `pnpm audit` checks pass, separate from code. The
   `SPEC.md` section 6 edit is a governance file change, so this PR
   needs D-24 review.
 
@@ -72,17 +72,22 @@ in the intro.
   tests (spec requirement 7 allows it in test and story files
   only).
   Package names are `@guia-la/widgets-<id>`. Each package also ships
-  `locales/{en,pt-BR,es,fr,nl,de}.json` for its declared strings.
+  `locales/{en,pt-BR,es,fr,nl,de}.json` for its declared strings,
+  with keys namespaced by widget id.
 - **Files (exist, edit):** `pnpm-workspace.yaml` (adds
   `packages/widgets/*`; `packages/*` does not match nested widget
   packages), `pnpm-lock.yaml` (from install, separate commit),
   `apps/storybook/.storybook/main.ts` and
   `apps/app/.rnstorybook/main.ts` (story globs gain
   `packages/widgets/*/src/*.stories.tsx`; both today match only
-  `packages/ui/src/**/*.stories.tsx`). No app catalog files change
-  here. Widget strings live in each widget package's
-  `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator merges them
-  into the app catalogs in 06-4a.
+  `packages/ui/src/**/*.stories.tsx`),
+  `tools/i18n-check/i18n-check.mjs` and its test (today it reads only
+  `apps/app/src/i18n/locales/*.json`; this unit extends it to also
+  validate `packages/widgets/*/locales/*.json`). No hand-authored app
+  catalog files change here. Widget strings live in each widget
+  package's `locales/{en,pt-BR,es,fr,nl,de}.json`. The generator emits
+  merged catalogs under `apps/app/src/generated/` in 06-4a, never into
+  the hand-authored catalogs.
 - **Red test first:** one consumer test per widget imports the
   package by name, asserts the sentinel export and renders loading,
   empty, error and offline states through `packages/testing`
@@ -90,7 +95,11 @@ in the intro.
   test covers declared string keys. Every declared key exists in
   the widget's own `locales/{en,pt-BR,es,fr,nl,de}.json` records.
   A missing key fails this test, compose in 06-4a, and
-  `i18n:check`.
+  `i18n:check`. The `i18n-check` extension is red first: commit a
+  failing test showing a widget locale file missing a declared key
+  (namespaced by widget id) passes `i18n:check` today, quoting that
+  red run, then extend `tools/i18n-check/i18n-check.mjs` so the same
+  missing key fails `i18n:check` naming the widget, key and locale.
 - **Green proof:** `pnpm test`, `pnpm i18n:check`,
   `pnpm lint:bounds`, `pnpm storybook:build`. The 06-5 boundary
   lint is already on the main branch, so the existing lint and
@@ -105,13 +114,14 @@ in the intro.
 - **Risk:** The existing Places journey at
   `apps/app/src/app/[locale]/places/` uses fixture data through
   `apps/app/src/data/destination.ts`. The placeholder `places`
-  widget sits beside it under the widget route. The existing journey
-  stays untouched until Phase 08 replaces it. 06-2a does not remove
-  or rewire it.
+  widget sits beside it under the visible widget namespace at
+  `/<locale>/widgets/places`. The existing journey at
+  `/<locale>/places` stays untouched until Phase 08 cuts
+  `/<locale>/places` over. 06-2a does not remove or rewire it.
 - **Governance:** the workspace glob plus lockfile in 06-2a and the
-  06-2b lockfile update are approved under D-25 item (b), subject to
-  its license, maintenance and `pnpm audit` checks in each PR.
-  Package names are settled as `@guia-la/widgets-<id>`.
+  06-2b lockfile update are eligible under D-25(b), settled in each
+  implementation PR when its license, maintenance and `pnpm audit`
+  checks pass. Package names are settled as `@guia-la/widgets-<id>`.
 
 ### 06-3 Destination manifests and build profiles (depends on 06-1)
 
@@ -154,20 +164,29 @@ and assertion units (06-5 and 06-7).
 
 - **Files (new):** `tools/compose/compose.mjs`,
   `tools/compose/compose.test.ts`. The tool writes outputs under
-  `apps/app/src/generated/` (registry, per-profile manifest JSON)
-  and `apps/app/app.config.generated.js` (plain JavaScript composed
+  `apps/app/src/generated/` (registry, per-profile manifest JSON, and
+  merged catalogs per locale built from widget `locales/*.json` with
+  keys namespaced by widget id; it never writes the hand-authored
+  catalogs in `apps/app/src/i18n/locales/`) and
+  `apps/app/app.config.generated.js` (plain JavaScript composed
   config, beside `app.config.ts`). Route stubs go under
-  `apps/app/src/app/[locale]/(widgets)/<id>/`. Tests write outputs
-  to a temporary directory.
+  `apps/app/src/app/[locale]/(widgets)/widgets/<id>/`, so the URL is
+  `/<locale>/widgets/<id>`, keyed off each widget's
+  `routes[].pattern`. Tests write outputs to a temporary directory.
 - **Files (exist, edit):** root `package.json` (scripts `compose`
   and `compose:check` only). The `check` chain change is in 06-4b.
 - **Red test first:** generator unit tests over plain-object inputs:
   unknown widget id fails naming id and file; a missing widget
   package fails naming the package; a duplicate route pattern
-  fails; a widget string missing one locale fails naming widget,
-  key and locale. The missing locale case uses each widget's own
-  `locales/{en,pt-BR,es,fr,nl,de}.json`, merged by the generator
-  into the app catalogs. A missing key also fails `i18n:check`. The
+  fails; a generated route pattern that would collide with a
+  hand-written route (including `/<locale>/places`) fails naming the
+  pattern and the hand-written route, so generated patterns never
+  collide with hand-written routes; a widget string missing one
+  locale fails naming widget, key and locale. The missing locale
+  case uses each widget's own
+  `locales/{en,pt-BR,es,fr,nl,de}.json`, merged by the generator into
+  merged catalogs under `apps/app/src/generated/`. A missing key also
+  fails `i18n:check` after the 06-2a extension. The
   serra-web registry text contains no `tides` import. The flagship
   registry contains all six imports. Those expected sets are literal
   in the tests. They are not read from compose manifest JSON. The
@@ -255,7 +274,11 @@ rendered 404 spec, and the switcher smoke on top of those steps.
   cover it),
   `apps/app/src/app/index.tsx`
   (home lists included widget cards from the registry, below the
-  existing locale picker. Flags filter these cards in 06-6).
+  existing locale picker. Flags filter these cards in 06-6),
+  `apps/app/src/i18n/index.ts` (wires the merged catalogs generated
+  under `apps/app/src/generated/` into the app catalogs at runtime.
+  The hand-authored catalogs in `apps/app/src/i18n/locales/` are not
+  rewritten by the generator).
 - **Red test first (branch-picked, never both cases in one
   branch):** add a test that imports the generated registry, then
   use the red case for the picked branch only. Clean tree means a
@@ -271,9 +294,9 @@ rendered 404 spec, and the switcher smoke on top of those steps.
     `pnpm install` there and generate the baseline with
     `pnpm compose --profile cotijuba-web`, before adding
     the red test and separate from the final pre-write
-    drift check. That commit is approved under D-25 item (b),
-    subject to its license, maintenance and `pnpm audit` checks
-    (see Governance below). The install links the six widget workspace
+    drift check. That commit is eligible under D-25(b), settled in
+    this PR when its license, maintenance and `pnpm audit` checks
+    pass (see Governance below). The install links the six widget workspace
     packages into `apps/app/node_modules/@guia-la`, so
     imports in the generated registry resolve under lint
     and typecheck. Then capture the
@@ -357,16 +380,20 @@ rendered 404 spec, and the switcher smoke on top of those steps.
   directory serves all profiles. Unit 06-8 retains those steps
   and adds its Playwright invocations on top of them.
 - **Governance:** `apps/app/package.json` widget dependencies change
-  the lockfile. That commit is separate and is approved under D-25
-  item (b), subject to its license, maintenance and `pnpm audit`
-  checks. The workflow edit in this unit (both branches) is a
+  the lockfile. That commit is separate and is eligible under
+  D-25(b), settled in this PR when its license, maintenance and
+  `pnpm audit` checks pass. The workflow edit in this unit (both branches) is a
   governance file change, with the same approval rule as 06-8.
 
 ### 06-5 Boundary enforcement (depends on 06-1)
 
 - **Files (exist, edit):** `eslint.config.js` (new blocks for
   `packages/widgets/**` and for app-to-widget imports, following the
-  existing `packages/contracts` and `packages/api-client` blocks),
+  existing `packages/contracts` and `packages/api-client` blocks,
+  plus the existing `no-restricted-syntax` selectors in
+  `eslint.config.js` for `require()`, `import()` and `import()`
+  types, extended for widget packages so the dynamic-import test
+  case fails lint),
   root `package.json` (script `lint:bounds`). The existing
   `i18n/no-user-facing-literal` block in `eslint.config.js` gains
   `packages/widgets/*/src/**/*.{tsx,jsx}` files, matching its
@@ -414,8 +441,13 @@ belong to unit 06-6b.
   sits beside the existing fixture seam in `apps/app/src/data/`.
 - **Files (new, fixture provider):**
   `apps/app/src/data/flag-fixture.ts`. Phase 06 uses this fixture
-  provider. It defines no endpoint contract. Phase 07 adds
-  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+  provider with the same shape as the existing flag surface:
+  `destinationDataSchema.flags` in
+  `packages/contracts/src/destination.ts` is a record of booleans,
+  served by `GET /v1/destinations/:slug` in
+  `apps/api/src/routes/v1/destinations.ts`. Phase 06 defines no new
+  endpoint. Phases 07 and 08 reconcile the fixture provider with
+  that served shape.
 - **Files (exist, edit):** `apps/app/src/app/index.tsx` (applies
   flags to the card list from 06-4b).
 - **Red test first:** `applyWidgetFlags` over the generated registry
@@ -428,10 +460,11 @@ belong to unit 06-6b.
   gate evidence collected in 06-8, not a unit test here.
 - **Risk:** Scope creep into a real API client. Phase 07 code
   already ships `packages/api-client`
-  (`packages/api-client/src/client.ts`) in this tree, but no flag
-  endpoint exists in `packages/contracts`. Settled: 06-6 ships the
-  fixture provider only. Phase 07 adds
-  `GET /v1/destinations/:slug/flags` to `packages/contracts` later.
+  (`packages/api-client/src/client.ts`) in this tree, and the flag
+  surface already exists as `destinationDataSchema.flags` served by
+  `GET /v1/destinations/:slug`. Settled: 06-6 ships the fixture
+  provider only, in that same shape, with no new endpoint. Phases 07
+  and 08 reconcile the fixture provider with the served shape.
 
 ### 06-6b Flagship destination switcher
 
@@ -812,8 +845,11 @@ DEMO-06-1 runs.
 ### 06-9 Native one-module spike S5 (depends on 06-4a; blocked)
 
 - **Status:** Recorded as blocked in this phase. Run it later. It
-  needs a native build route: EAS with the now-set `EXPO_TOKEN`, or
-  a runner build. No cloud spend without the owner under D-08.
+  stays blocked until `extra.eas.projectId` is set in
+  `apps/app/app.config.ts` (`eas init` is pending) and a native build
+  route is available. `EXPO_TOKEN` exists as a GitHub secret (created
+  2026-12-12), but that alone is not a build route and does not mean
+  S5 is ready. No cloud spend without the owner under D-08.
 - **Files (new):** `docs/spikes/S5-native-exclusion.md`. The note
   records the blocker, what unblocks it, and the later run steps.
 - **Files (exist, scratch branch only, when it runs):**
@@ -898,9 +934,10 @@ workflow edit to activate its gate: 06-5 runs in the existing
 lint and check steps. Dependency commits sit in
 06-1 (zod in `packages/widget-sdk`), 06-2a (workspace glob,
 lockfile), 06-2b (lockfile for its three packages), and 06-4b (app
-widget dependencies, lockfile). Unit 06-5b is dropped. Each settled
-dependency commit is approved under D-25 item (b), subject to its
-license, maintenance and `pnpm audit` checks in that PR.
+widget dependencies, lockfile). Unit 06-5b is dropped. Each future
+dependency commit is eligible under D-25(b), settled in its
+implementation PR when its license, maintenance and `pnpm audit`
+checks pass.
 
 ## Tests that prove each exit criterion
 
@@ -915,7 +952,7 @@ license, maintenance and `pnpm audit` checks in that PR.
 | Runtime flags cannot surface an excluded widget | 06-6, 06-8 | Hostile fixture unit test in 06-6, run in CI. Screenshot collected from the Serra scratch export as gate evidence in 06-8 |
 | Boundary lint fails on widget-to-widget and app imports | 06-5 | Rule tests, quoted red runs. Lands before 06-2a, so CI gates widget packages from their first PR |
 | Deliberate excluded import turns the fast gate red | 06-8 | DEMO-06-1 CI run A on a throwaway pull request (workspace job, check step, no check suppressed), then a green rerun on the unmodified head after the throwaway pull request is closed and its scratch branch deleted. Assertion failure proved without suppression by the local direct run (lint rule intact) and the committed 06-7 tests in CI. Every run quoted by identifier. Local and contract runs are supporting only |
-| Compose fails on a string missing any of six locales | 06-4a | Generator test naming widget, key, locale, using each widget's own `locales/*.json` merged into the app catalogs |
+| Compose fails on a string missing any of six locales | 06-4a | Generator test naming widget, key, locale, using each widget's own `locales/*.json` merged into generated catalogs under `apps/app/src/generated/`, never the hand-authored catalogs; the 06-2a `i18n:check` extension fails the same missing key |
 | S5 spike recorded as blocked against D-06 | 06-9 | `docs/spikes/S5-native-exclusion.md` stating the blocker and what unblocks it |
 | Authoring doc and policy note merged; D-06 evidence updated | 06-10 | `docs/widget-authoring.md`, register entry recording the blocked 06-9 spike |
 | Human sign-off on side-by-side previews | Owner. 06-8 only collects previews | Owner sign-off itself. Blocked until the owner records it. Not an automated test. No unit claims it |
