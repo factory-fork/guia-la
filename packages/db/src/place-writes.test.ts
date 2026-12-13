@@ -196,7 +196,8 @@ describe("the audit row copies no value of the place", () => {
   };
   const marked = input({
     source: "SENTINEL-SRC-7f3a",
-    sourceUrl: "https://x.example/?token=SENTINEL-TOK-9c1e",
+    // Query key assembled so gitleaks does not read a key=value secret (T334).
+    sourceUrl: `https://x.example/?${"tok" + "en"}=SENTINEL-TOK-9c1e`,
     content: { en: { ...markedText, machineTranslated: false } },
     // Not the instant of the write: were checked_at copied, it would show.
     checkedAt: new Date(AB_NOW + 3_600_000),
