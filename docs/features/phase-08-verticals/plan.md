@@ -25,7 +25,8 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | 08-2a Places list | 08-2i, 08-8ci | `W/places/src/directory.tsx` and directory test | Search, typed category, partial reads and web inventory membership. Record snapshot size and device search timings as described below. | Unexported slugs exposed | HARD |
 | 08-2b Places detail | 08-2a, 08-8ci | `W/places/src/detail.tsx`, actions and detail test | Native detail requests opt-in gallery and renders the API-only fixture photos, alt text and credit. Verify empty gallery, failed image load, provenance and safe localized share link. | Broken deep links | HARD |
 | 08-2j Places export bootstrap | 08-2i | Local API startup and existing export job wiring. Use the cutover boundaries below. | Fresh fixture API and profile inventory available to every CI export path | CI relies on a deployed API | HARD |
-| 08-2e Places route cutover | 08-2b, 08-2j, 08-8ci | Existing localized Places routes, S1 and cluster checker inputs, and `apps/app/e2e/no-js.spec.ts`; use the cutover boundaries below | One route owner; deleting an API-only exported detail fails S1; API-only slug linked by directory and exported in all six locales with JS disabled, six hreflang links plus x-default, localized OG fields and correct alternate locales. Raw HTML includes the populated gallery with localized alt text and credit. A second API-only slug with an empty gallery keeps a usable detail. | Metadata drift | HARD |
+| 08-2m Places metadata preparation | 08-2i | Extract and test reusable localized Places metadata helpers with the existing route and fixture inputs | Preserve localized canonicals, Open Graph and six alternates plus x-default | Metadata drift | HARD |
+| 08-2e Places route cutover | 08-2b, 08-2j, 08-2m, 08-8ci | Existing localized Places routes, S1 and cluster checker inputs, and `apps/app/e2e/no-js.spec.ts`; use the cutover boundaries below | One route owner; deleting an API-only exported detail fails S1; API-only slug linked by directory and exported in all six locales with JS disabled, six hreflang links plus x-default, localized OG fields and correct alternate locales. Raw HTML includes the populated gallery with localized alt text and credit. A second API-only slug with an empty gallery keeps a usable detail. | Metadata drift | HARD |
 | 08-2c Places map | 08-2e, 08-8ci, 08-1b and 08-1c in selected mode | W places map and manifest | Markers or fallback place actions open detail; list survives unavailable basemap | Permission and bundle drift | HARD |
 | 08-3a Boat provenance and reads | 08-0, 08-8ci | Read units below, plus separate `C/boats.ts` and `API/routes/v1/boats.ts` next-departure provenance change with contract and `apps/api/test/boats-route.test.ts` coverage | Each departure carries source and checked-at from its matching published schedule; validate scope and bounds. Default wire shape still parses with the existing strict schema. Opt-in provenance parses with the new schema. | Wrong schedule provenance | HARD |
 | 08-3b Transport screens | 08-3a, 08-8ci | Separate next card and schedule list/detail PRs in W transport with component tests | Local day boundary, no service, invalid/expired result and correct provenance independently on next card and route detail | Wrong travel advice | HARD |
@@ -126,6 +127,8 @@ Phase 07 prerequisites retain their existing scope and authorization.
 | D-27 published-place PATCH | 08-0 Phase 07 prerequisite audit | Link and replay red-first published-place PATCH regression evidence. Check same-destination non-creator editor access and cross-destination denial, rejected ineligible/consent-invalid resulting rows with unchanged version and audit, and concurrent same-version edits to a published row with one valid winner. Existing generic draft CAS evidence alone cannot satisfy the published-row test. |
 | D-27 station-scoped tides | 08-4p | Run the two-station migration/write parity cases on node:sqlite and workerd D1 plus HTTP selected-station and last-good isolation tests before 08-4a. |
 
+PR #101 commit `d7baf5f` already supplies published-row concurrency evidence: `packages/db/src/parity-cases.test-helper.ts:375` interleaves version-1 edits and verifies the eligible winner, version 2 and one audit row at `packages/db/src/parity-cases.test-helper.ts:400–429`.
+
 ### Additional focused checks
 
 - **08-1d/b/c map adapter tests:** Use the shared typed contract outside the Expo route tree. Check attribution, native offline region or static asset, marker and external maps actions, and usable controls on tile failure. Record D-05 and D-10 evidence without changing decision status.
@@ -149,7 +152,8 @@ Keep the fixture API base build-only so it cannot become a deployed runtime URL.
 | 08-2j API bootstrap | Proposed `tools/places-export-api.*`, its tests and existing API fixture/seed helpers | Start an empty local instance and prove both tenants expose fixture inventory and gallery data. Fail on seed/start/readiness errors and exercise teardown. | 100–250 lines |
 | 08-2j export wiring | `.github/workflows/ci.yml`, shared export entry point in `tools/` and its tests. Land the shared entry point first and split workflow consumers by job if needed. | Use the bootstrap and 08-2i inventory generator for the S1/scan path, three source-mapped exclusion exports, Playwright and app axe exports. Preserve each job's dist path and profile isolation. Fail on missing or mismatched inventory. | 100–300 lines per PR |
 | 08-2j visual export wiring | `scripts/visual.sh` and shared entry-point integration tests in `tools/` | Invoke the same fixture-backed entry point inside the pinned visual container for the clean Cotijuba export. Assert seeded inventory is present before Expo and fixture failures stop the run before Playwright. Preserve `apps/app/dist` and compare mode. | 80–250 lines |
-| 08-2e route ownership and verification | Localized Places routes, static params and metadata, both S1 scripts, exclusion expectations and `apps/app/e2e/no-js.spec.ts` | Generate routes and metadata from the validated inventory. In the same PR, update `scripts/s1-assert.sh`, `scripts/s1-cluster-check.mjs` and their callers to verify that exact inventory. Prove single ownership and the API-only slug, gallery and empty-gallery assertions above. Extract independently testable metadata helpers first if needed. | About 300 lines |
+| 08-2m metadata helpers | Existing localized Places metadata and focused helper tests | Extract helpers with the existing route and fixture inputs. Assert localized canonicals, Open Graph and all alternates. | 80–200 lines |
+| 08-2e route ownership and verification | Localized Places routes, static params and metadata helper integration, both S1 scripts, exclusion expectations and `apps/app/e2e/no-js.spec.ts` | Generate routes and metadata from the validated inventory. In the same PR, update `scripts/s1-assert.sh`, `scripts/s1-cluster-check.mjs` and their callers to verify that exact inventory. Prove single ownership and the API-only slug, gallery and empty-gallery assertions above. | About 300 lines |
 
 08-2j stages inventory production without changing S1's legacy route expectations.
 08-2e switches static params, initial HTML and both verifiers together. Pass the
@@ -238,8 +242,10 @@ check to any iOS candidate produced under 04b.
 | 08-9 unit | Files | Red tests first | Budget |
 | --- | --- | --- | --- |
 | Config | `packages/widget-sdk/src/destination.ts` and config tests, `destinations/{cotijuba,serra}/destination.ts`, `tools/compose/{compose.mjs,compose.test.ts}`, profile goldens and active-destination config wiring | Reject missing, zero, negative and fractional thresholds for enabled widgets. Compose distinct values for two widgets in one profile and different values for Places in Cotijuba and Serra. Verify flagship preserves both Places values when switching destinations. | 100–280 lines |
-| Dataset metadata and snapshots | Shared schema in `C/`, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
+| Dataset metadata and snapshots | Producer-owned, versioned `packages/fixtures/<destination>/dataset-publications.json` manifests keyed by dataset, shared schema in `C/`, snapshot validation in `packages/core/src/public-snapshot.ts`, then one producer/endpoint PR each with contracts, fixtures, route tests and generated artifacts for changed operations | Dataset source and checked-at validate independently, survive an empty result and round-trip unchanged through snapshots even when record timestamps and cache age differ. Exercise missing and invalid dataset metadata. Wire changes follow the endpoint boundary above and preserve strict clients via opt-in where needed. | About 300 lines each |
 | Display and widget integration | Shared freshness helper in `packages/ui/src/` with tests, then one widget PR each in `W/<id>/` with component tests and catalogs | At the same dataset age, two configured thresholds produce different indicators. Test just below and at threshold, and assert dataset source and checked-at separately from record source and checked-at, cache age and validity. | 80–250 lines each |
+
+Phase 08 stores dataset source and checked-at in versioned, producer-owned manifests under `packages/fixtures/<destination>/dataset-publications.json`, keyed by dataset within each destination. Producers update the entry when publishing or rechecking the fixture dataset and serve it even for empty results. This uses the existing fixture deployment path and requires no database migration. Validate the manifest and its destination scope in each producer PR.
 
 ### Tide status prerequisite
 
@@ -288,7 +294,7 @@ no feed or tiles use their explicit unavailable state.
 | 08-8r | Trails | 08-7b, 08-10 Serra proof | List and detail; synthetic GPX-derived geometry and elevation survive tile loss, Serra transport/tides URLs return branded 404 with 08-10 |
 | 08-8g | Guides | 08-7d | Directory; cached synthetic label and record provenance |
 
-08-8b requires 08-8k and all six evidence units and their reports, including the 08-10 Serra proof linked by 08-8r. Reuse shared launch
+08-8b requires 08-8k and all six evidence units and their reports, including the 08-10 Serra proof linked by 08-8r, plus the owner-approved RC real-device smoke result for the local-services call. Reuse shared launch
 and assertion helpers from 08-8ci and 08-8m and cap the aggregation PR at 150 lines.
 
 ### Provider and handoff evidence
@@ -326,8 +332,8 @@ For each widget index its README (contract, config, stories and offline policy),
 
 1. Confirm the 08-0 prerequisites and run the D-26/D-27 baseline audit below. Verify native and preview availability separately. Use the merged Phase 07 client and tenant contracts.
 2. Land 08-0, then 08-8a and 08-8ci before widget implementation. Run 08-1a and 08-1e before map-dependent units. After both reports and 08-8ci, land 08-1d, then both selected-mode adapters before 08-2c and 08-7b. Non-map work such as 08-3a, 08-4p, 08-5a and 08-7p can proceed after its listed gates. On the independent Android track, run 08-8n with recorded owner authorization and complete activation before 08-8m and 08-8k. 08-8m also needs 08-8ci.
-3. Follow the unit table for parallel read, screen and snapshot work. Land 08-2j before the 08-2e route and verifier switch, the compatible 08-4p storage/HTTP changes before 08-4a and trail storage before 08-7a. Complete the snapshot and 08-9 rendering dependencies in the screen evidence table.
-4. After 08-10f and the widget units listed for 08-10, land 08-10 and capture the Serra exclusion proof before completing 08-8r. Aggregate all six reports and 08-8k in 08-8b. Complete 08-11 after 08-1e, 08-8b and 08-10. Attach local preview evidence and record pending authorization for any deployed preview.
+3. Follow the unit table for parallel read, screen and snapshot work. Land 08-2j and 08-2m before the 08-2e route and verifier switch, the compatible 08-4p storage/HTTP changes before 08-4a and trail storage before 08-7a. Complete the snapshot and 08-9 rendering dependencies in the screen evidence table.
+4. After 08-10f and the widget units listed for 08-10, land 08-10 and capture the Serra exclusion proof before completing 08-8r. Aggregate all six reports, 08-8k and the RC real-device call smoke result in 08-8b. Complete 08-11 after 08-1e, 08-8b and 08-10. Attach local preview evidence and record pending authorization for any deployed preview.
 5. On each implementation PR supply the story matrix, red and green output, contract/config/offline README updates and applicable profile evidence. D-24 requires fresh independent senior approvals at the exact head, green CI against current main, CLEAN merge state and no unresolved threads. HARD PRs run the required review cycle. D-25 lifts only the named condition for an eligible item. No test or gate is weakened to obtain a green result.
 
 ## Tests that prove each exit criterion
@@ -335,6 +341,7 @@ For each widget index its README (contract, config, stories and offline policy),
 | Exit criterion | Evidence required |
 | --- | --- |
 | All five verticals across six widgets usable on web and Android with stories, tests and docs | Two web profiles and flagship Android Playwright/Maestro journeys, Storybook state matrix, README links, and fixture provenance. Exercise search/detail/photos/share/maps, next boat and route detail, tide curve and unavailable weather, intercepted call intent, Serra trail/elevation and guides. iOS journeys when 04b provides the route. |
+| Local-services real-device call | In the owner-approved RC smoke, complete a controlled `tel:` call from the directory on a physical Android device to the approved test destination. Record the connected call in the 08-8b ledger. |
 | S6 closed | Android and iOS dev-build offline-region evidence, or decision record and static-map/deep-link fallback journeys. |
 | No fabricated or misleading data | Truncated/expired tide series shows unavailable with no curve. No service today shows explicit empty state, with any next-service date separately labeled. Corrupt or missing source stays unavailable. |
 | Next departure correct | Server property/edge tests at 21:00 local and destination date rollover, weekday masks, inclusive validity and exception boundaries. Widget tests assert the supplied local date/time and expiry display. |
@@ -366,11 +373,15 @@ For each widget index its README (contract, config, stories and offline policy),
   $0 runner build, or provision `EXPO_TOKEN` and run `eas init` for the EAS
   binary route. Agree the S13 acceptance criterion and cadence, record
   activation after reviewing the measurement, and approve the RC real-device
-  smoke list. Until activation and a covering run, Android stays pending.
+  smoke list. Include a controlled `tel:` call from the local-services directory on
+  a physical Android device using a QA-only fixture with a designated test line
+  approved by the owner. Confirm the receiving line answers, record connection
+  in 08-8b with the RC build and device identified, and omit the number from the
+  evidence. Until activation and a covering run, Android stays pending.
 
 - Obtain recorded owner authorization for staging or production deploys and cloud resources, including Workers, D1, R2, Access, backups or provider account linkage (items 2, 3, 5 and 11 as applicable). Production writes/migrations, tenant/auth changes, store publication, DNS, legacy production actions and repository visibility changes remain owner actions under items 1, 3, 4, 6, 8 and 10.
 - Owner approval is required for real provider keys, paid APIs or tiles, payment-method services and native build spend beyond free-tier limits (items 2 and 5). Keep key values server-side in environment variables.
-- The owner accepts new visual baselines and records unresolved visual judgment. D-25 does not grant visual approval. Dependency changes need the owner or a qualifying D-25(b) review. Governance edits and check/test changes follow D-24 and items 7, 9 and 12.
+- The owner accepts new visual baselines and records unresolved visual judgment. D-25 does not grant visual approval. Under D-24 precedence, the runtime-dependency approval rule at phase line 239 can also be satisfied by a qualifying D-25(b) review with every other D-24 condition in force. Governance edits and check/test changes follow D-24 and items 7, 9 and 12.
 - Escalate any telemetry or personal-data collection (item 13). Real natural-person contacts require consent provenance and an unpublish, rebuild and cache-purge path under the approval list. Defer them to Phase 09. Record unresolved owner items in `docs/human-todo.md` during implementation.
 
 ## Source record
@@ -389,7 +400,7 @@ checks the individual surfaces within each group.
 | 40–46 | 08-3a, 08-4a, 08-6a/b/c, 08-7a–d, 08-8a/b, 08-9 | Destination time check, tide cutoff, offline navigation, Serra isolation, five-second AsyncState and provenance checks |
 | 52–59 | 08-0, 08-1a/e, 08-2 through 08-7, 08-8k, 08-10 | Mounted operation parity, S6 and tile worksheet, provider terms audit, packaged-key proof, profile compose |
 | 65 | 08-1a/d/b/c/e | S6 offline region or fallback, map adapter tests, D-05 tile worksheet and upstream comparison |
-| 66, 83 | 08-2p/g/h/i/a/b/j/e/c, 08-8p | Inventory exhaustion, gallery opt-in, clean fixture export, both inventory-fed S1 verifiers reject a missing API-only detail, six-locale no-JS metadata and Places journey |
+| 66, 83 | 08-2p/g/h/i/a/b/j/m/e/c, 08-8p | Inventory exhaustion, gallery opt-in, clean fixture export, both inventory-fed S1 verifiers reject a missing API-only detail, six-locale no-JS metadata and Places journey |
 | 114 | 08-2a | Typed category and on-device search tests, two-destination snapshot sizes and device timing record before any server-side search proposal |
 | 67, 84, 115 | 08-3a/b, 08-8t | Schedule contract, server weekday/validity/exception tests, next/list/detail journey |
 | 68, 85, 89, 116 | 08-4p/a/b, 08-8w | Two-station ingest parity and cutoff/expiry tests, weather unavailable journey |
@@ -407,7 +418,8 @@ checks the individual surfaces within each group.
 | 137–141 | 08-2g/i, 08-3a, 08-4a, 08-5a, 08-7a/c | Fixture conformance including rights, API shape, edge cases, provenance and distinct Serra fixtures |
 | 145–150 | Every widget PR, 08-0, 08-8ci, 08-10 | Fast-gate output, stories, three profile checks, touched-screen failure run, README updates and six locale catalogs/flags |
 | 154–156 | 08-8p/b, 08-2e | Preview and QA ledger, Places search/filter/gallery/share/maps journey, no-JS OG metadata |
-| 157–159 | 08-8t/w/s | Weekday/no-service journey, tide validity and device-date expiry, intercepted call and login-free directory |
+| 157–158 | 08-8t/w | Weekday/no-service journey, tide validity and device-date expiry |
+| 159 | 08-8s, 08-8b owner RC smoke | Login-free moto-taxi directory, intercepted emulator intent and completed physical-device call to the owner-approved test destination |
 | 160–162 | 08-8p/t/w/s/r/g, 08-8b, 08-10 | Warm offline and bounded failure/retry, Serra GPX/guides and 08-10 excluded-route 404 linked by 08-8r before 08-8b |
 | 166–173 | 08-8p/t/w/s/r/g, 08-8b, 08-2e | Platform ledger including conditional iOS, traces/screenshots, recordings, story exports and no-JS OG |
 | 179–184 | 08-8a/ci/m/b, 08-8p/t/w/s/r/g, 08-9 | Retry deadline, isolated 5xx, editor-hint empty state, stale fetched-at, offline banner and expired tide |
