@@ -101,12 +101,15 @@ and run `SET LOCAL ROLE` with the actual verified legacy anonymous role
 name (quote it as a SQL identifier if needed). Apply the verified anonymous
 request context with transaction-local settings, then run `SELECT current_user;`
 and confirm it matches the verified role. Stop without running or recording
-anonymous counts if the switch fails or the role does not match. Check
-SELECT access in that context and
-count each accessible table individually so a denied table does not
-invalidate the whole count query. Count the candidate-filtered subset
-under the same policies where accessible. Record denied access as
-**inaccessible**, not zero. Historical anonymous counts in the
+anonymous counts if the switch fails or the role does not match.
+Record tables known to deny SELECT as **inaccessible**, not zero, without
+querying them. Count each accessible table individually, including the
+candidate-filtered subset under the same policies where accessible.
+Individual counts do not isolate statement errors in the shared PostgreSQL
+transaction. On an unexpected error, roll back and restart the capture
+unless an explicit savepoint procedure was used and rolls back to a
+savepoint established before the failing statement.
+Historical anonymous counts in the
 extraction matrix are context only, not reconciliation evidence.
 
 ## Step 4 — Export the approved candidate queries on that snapshot
