@@ -95,6 +95,10 @@ order by 1;
 Also count each approved candidate query in the admin context, using
 exactly the same table and row filters that will feed its CSV in step 4.
 Record the final filter and explicit column allowlist for each query.
+Require the legacy record ID and any other columns needed to reconstruct
+the Phase 09 candidate key (source/entity and record ID, with source/entity
+identified by the manifest when constant for the file). Stop before capture
+if the approved allowlist cannot supply the key without prohibited fields.
 
 Without leaving the transaction, enable `SET LOCAL row_security = on`
 and run `SET LOCAL ROLE` with the actual verified legacy anonymous role
@@ -157,7 +161,9 @@ sha256sum places.csv boat_schedules.csv | tee sha256sums.txt
 The example assumes both currently allowlisted tables were approved.
 If scope is narrower, count and hash only the exact approved filenames.
 Require each CSV record count to equal the same-snapshot admin candidate
-count and the `COPY` row count; a missing file or mismatch stops the run.
+count and the `COPY` row count. Verify each CSV header includes the
+required key columns and that every row has a complete, unique candidate key.
+A missing file, missing or duplicate key, or mismatch stops the run.
 
 ## Step 6 — Reconcile and record the manifest (owner-held)
 
