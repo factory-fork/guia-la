@@ -14,7 +14,7 @@
   the export, never hold or transmit the Supabase service key or any
   legacy credential, and never write to `luandro/cotiju-app` or its
   database.
-- What may enter this repository afterwards: **aggregate row counts**,
+- What may enter this repository afterwards: **sanitized aggregate evidence only**,
   recorded in [docs/legacy/extraction-matrix.md](../legacy/extraction-matrix.md).
   Nothing else — no rows, no media, no credentials, no export file paths
   with sensitive content.
@@ -26,9 +26,11 @@
 2. Verify the backup is restorable (restore to a scratch project or use
    the dashboard's verified-restore indicator). An unverified backup does
    not open the gate.
-3. Record the confirmation in the extraction matrix header by replacing
-   `owner confirmation: PENDING (no export has run)` with the confirmation
-   date and method. That line must predate every export artifact.
+3. Record the confirmation date and method in the owner-held backup receipt
+   before creating any export artifact. The receipt, not a docs merge, opens
+   the backup gate. After reconciliation, the separate aggregate-only docs
+   PR (09-3d) replaces the extraction matrix’s `Backup gate: deferred by
+   owner…` header with the sanitized confirmation date and method.
 
 ## Step 2 — Prepare one owner-held read-only capture
 
@@ -187,8 +189,12 @@ never substitute counts from a different snapshot.
   location. It is never committed, attached to a PR, uploaded or pasted
   into any chat or agent session.
 - Agents receive only: the counts (steps 3 and 5) and checksums (step 5).
-  The owner records aggregate counts, access status and delta explanations
-  in the extraction matrix, replacing `owner export: pending`.
+  Phase 09 unit 09-3 ends with owner-held evidence and has no PR. Under
+  owner review, 09-3d lands the sanitized backup confirmation, aggregate
+  counts, access status and non-sensitive delta explanations in the
+  extraction matrix, replacing `owner export: pending`. Never include
+  the manifest itself, row-level evidence or sensitive references. The
+  docs PR is not a prerequisite for the owner’s verification work.
 
 ## Static-file counts (owner-run; no database, no export files)
 
@@ -207,11 +213,13 @@ jq '[.. | strings] | length' src/i18n/locales/pt.json     # translated string co
 jq '[.. | strings] | length' src/i18n/locales/en.json
 ```
 
-Record each number in the matrix's "row count" column together with the
-command used, so the count definition stays reproducible. If a command
-matches nothing or a count disagrees with the audit's expectation
-(13 and 4 above), stop and record the discrepancy instead of switching
-commands until a nicer number appears.
+Record each number and its counting command at the named baseline in the
+extraction matrix via 09-3d. If cleared static records supply candidate
+keys, the owner binds their versioned key inventory to the capture by
+reference to a restricted static register kept outside the database
+export directory and git. If a command matches nothing or a count
+disagrees with the audit's expectation (13 and 4 above), stop and record
+the discrepancy instead of switching commands until a nicer number appears.
 
 ## What is never exported (regardless of counts)
 
