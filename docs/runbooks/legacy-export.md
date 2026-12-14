@@ -35,8 +35,9 @@
 Use an existing authorized PostgreSQL login in one `psql` session. The
 session login must be able to read the full inventoried tables without
 row-level security (RLS) filtering and switch to the actual legacy
-anonymous role. Confirm the anonymous role, grants, policies and public
-request context from the legacy setup; use the same anonymous request
+anonymous role. Confirm the capture login has membership in that role
+that permits `SET LOCAL ROLE`. Confirm the anonymous role, grants, policies
+and public request context from the legacy setup; use the same anonymous request
 settings that affect policies, with no authenticated user claims. A
 SELECT grant alone does not establish full visibility, and an admin
 query with a guessed visibility filter is not an anonymous count.
