@@ -42,7 +42,9 @@ SELECT grant alone does not establish full visibility, and an admin
 query with a guessed visibility filter is not an anonymous count.
 
 Work from an empty owner-controlled directory on an encrypted volume,
-outside every repository. Keep credentials with the owner and never use
+outside every repository. Save its absolute path in `capture_dir` in the
+owner’s shell and keep it for step 5. Start `psql` from that directory
+so step 4 writes the CSVs there. Keep credentials with the owner and never use
 the legacy service key. If you cannot establish both read contexts in
 one session, stop; separate dashboard counts and CSV sessions do not
 satisfy this gate.
@@ -94,9 +96,12 @@ exactly the same table and row filters that will feed its CSV in step 4.
 Record the final filter and explicit column allowlist for each query.
 
 Without leaving the transaction, enable `SET LOCAL row_security = on`
-and switch with `SET LOCAL ROLE anon` if `anon` is the verified legacy
-anonymous role. Apply the verified anonymous request context with
-transaction-local settings. Check SELECT access in that context and
+and run `SET LOCAL ROLE` with the actual verified legacy anonymous role
+name (quote it as a SQL identifier if needed). Apply the verified anonymous
+request context with transaction-local settings, then run `SELECT current_user;`
+and confirm it matches the verified role. Stop without running or recording
+anonymous counts if the switch fails or the role does not match. Check
+SELECT access in that context and
 count each accessible table individually so a denied table does not
 invalidate the whole count query. Count the candidate-filtered subset
 under the same policies where accessible. Record denied access as
@@ -133,7 +138,7 @@ contain newlines, so counting lines is wrong), and hash exactly the two
 expected files — never a glob over whatever happens to exist:
 
 ```bash
-cd ~/cotiju-export-2026-11
+cd -- "${capture_dir:?Set capture_dir to the directory chosen in step 2}" || exit 1
 for t in places boat_schedules; do
   python3 - "$t" <<'PY'
 import csv, sys
