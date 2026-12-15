@@ -39,10 +39,14 @@ describe("app.config.ts", () => {
           appEnv,
           appVariant,
           destinationId: destinationForVariant(appVariant),
+          eas: { projectId: "be2cdd2d-9351-4e30-bc81-001c43e425f0" },
         });
         expect(config.web?.output).toBe("static");
         expect(config.name).toBe("guia.la");
-        expect(config.slug).toBe("guia-la");
+        // owner, slug and projectId name one EAS project, @luandro/guiala.
+        // EAS refuses to build when they disagree.
+        expect(config.owner).toBe("luandro");
+        expect(config.slug).toBe("guiala");
         // D-01: la.guia.app is permanent after the first store release, so
         // only production may ship it (PR #14 review round C); every other
         // env gets a suffixed id that can never collide with the store id.
