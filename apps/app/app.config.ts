@@ -98,7 +98,9 @@ const appId =
 
 const config: ExpoConfig = {
   name: "guia.la",
-  slug: "guia-la",
+  // owner, slug and extra.eas.projectId must name the same EAS project.
+  owner: "luandro",
+  slug: "guiala",
   version: "0.1.0",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -149,6 +151,8 @@ const config: ExpoConfig = {
     appEnv,
     appVariant,
     destinationId,
+    // Public identifier of @luandro/guiala, not a secret.
+    eas: { projectId: "be2cdd2d-9351-4e30-bc81-001c43e425f0" },
   },
 };
 
