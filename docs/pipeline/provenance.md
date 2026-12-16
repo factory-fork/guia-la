@@ -35,6 +35,8 @@ being reported as fresh.
 - Closed (merged or not): the remove job deletes preview `pr-<number>`.
   A preview that does not exist is success, not an error. Remove has its
   own concurrency group per PR, so a late deploy cannot displace it.
+  After a real delete it reads the PR again: a reopen during the delete
+  fails the remove job instead of ending green.
 - Daily sweep: GitHub runs no pull_request workflow for a PR with a
   merge conflict, so closing such a PR would leave its preview online.
   A daily sweep job therefore deletes previews of same-repository PRs
@@ -50,7 +52,8 @@ being reported as fresh.
   Turning the switch off stops publishing; previews of open PRs stay
   online until the PR closes. Remove and the sweep still run; the
   sweep runs daily after merge even with the switch off, and if the
-  token may not delete Previews, that job is red.
+  token may not delete Previews, the sweep is red, and so is the remove
+  job on close.
 
 ## Trusted code and stale runs
 
@@ -72,10 +75,15 @@ being reported as fresh.
   another SHA it fails as obsolete without deleting, and the newer run
   updates the preview. That check is a preflight, not a lock: a push in
   the short gap after the last check can still leave a green result for
-  the older commit, and the newer run then updates the preview or fails;
-  a reopen during the sweep can lose its preview; and re-running an old
-  run by hand can cancel a newer build. Re-run all jobs of the
-  latest run to recover (the export artifact lives 1 day).
+  the older commit, and the newer run then updates the preview or fails.
+  A reopen during the sweep or a close delete can lose its preview: both
+  read the PR again after a real delete and report a reopen as a failed
+  job. Re-running an old run by hand can cancel a newer build or replace
+  a newer deploy that is still waiting, and a PR closed and reopened at
+  the same commit while a deploy finishes can leave that old run green
+  without a preview until the reopened run deploys. Re-run all jobs of
+  the latest run to recover in every case (the export artifact lives
+  1 day).
 - Smoke checks never follow redirects and time out after 10 s: a
   redirect or any status other than 200 is not a pass.
 

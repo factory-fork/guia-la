@@ -30,7 +30,9 @@
 //   - remove first re-reads the PR and continues only when it is closed
 //     (a reopened PR is an obsolete run; Wrangler is never called). It
 //     runs `wrangler preview delete`; exit 0 and the API's code 10025
-//     (no such preview) are both success, any other failure throws. It
+//     (no such preview) are both success, any other failure throws. After
+//     a real delete it reads the PR again: a PR reopened meanwhile fails
+//     the job instead of ending green (code 10025 reads no further). It
 //     does not poll the preview URL: a green delete does not prove the
 //     URL is gone.
 //   - sweep lists PRs closed in the last 14 days (GitHub API, paging until
@@ -407,6 +409,18 @@ async function assertRemoveCurrent(env, number, fetchFn) {
   }
 }
 
+/**
+ * Read a PR again after its preview was really deleted.
+ *
+ * Returns true when the PR is open again: the reopened run needs the
+ * preview this delete just removed, so the caller must report it instead
+ * of counting the delete as done. Throws when the PR cannot be read.
+ */
+async function reopenedAfterDelete(repo, token, number, fetchFn) {
+  const pr = await fetchPullRequest(repo, token, number, fetchFn);
+  return pr.state === "open";
+}
+
 /** The commit named by a live-commit.json body, or undefined. */
 function commitIn(body) {
   try {
@@ -694,6 +708,47 @@ export async function removePreview(env = process.env, deps = {}) {
 }
 
 /**
+ * Delete the PR's preview, then re-read the PR after a real delete.
+ *
+ * The guarded delete alone can still end green for a URL that is gone:
+ * the close job reads "closed", the PR reopens and its deploy goes green,
+ * and only then does the delete finish. So when `removePreview` really
+ * deleted the preview (not code 10025), the PR is read again: still
+ * closed is success, open fails naming the PR, and an unreadable answer
+ * fails saying the preview was deleted but the PR could not be read
+ * again. Recovery is the same as for the sweep: re-run all jobs of the
+ * latest Web preview run.
+ *
+ * @param {Record<string, string | undefined>} [env]
+ * @param {{ run?: Function, fetch?: Function, sleep?: Function }} [deps]
+ * @returns {Promise<{ name: string, deleted: boolean, alreadyGone: boolean }>}
+ */
+export async function removePreviewAndRecheck(env = process.env, deps = {}) {
+  const result = await removePreview(env, deps);
+  if (!result.deleted) {
+    return result;
+  }
+  const { fetch: fetchFn } = resolveDeps(deps);
+  const rawNumber = requireEnv(env, "PR_NUMBER");
+  const { repo, token } = requireGithubEnv(env);
+  let reopened;
+  try {
+    reopened = await reopenedAfterDelete(repo, token, rawNumber, fetchFn);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `web-preview: preview ${result.name} was deleted but pull request #${rawNumber} could not be read again (${detail}); re-run all jobs of its latest Web preview run`,
+    );
+  }
+  if (reopened) {
+    throw new Error(
+      `web-preview: pull request #${rawNumber} reopened during the delete: re-run all jobs of its latest Web preview run`,
+    );
+  }
+  return result;
+}
+
+/**
  * Sweep previews of PRs closed in the last 14 days. Best effort only:
  * a sweep that fails or is disabled for longer than the window can
  * leave a preview behind (manual recovery is documented in
@@ -806,8 +861,13 @@ export async function sweepClosedPreviews(env = process.env, deps = {}) {
         // A real delete, then the PR may have reopened in between: only
         // a still-closed PR counts as swept. An open one lost its
         // preview and must be reported, not silently counted removed.
-        const pr = await fetchPullRequest(repo, token, number, fetchFn);
-        if (pr.state === "open") {
+        const reopened = await reopenedAfterDelete(
+          repo,
+          token,
+          number,
+          fetchFn,
+        );
+        if (reopened) {
           throw new Error(
             "reopened during the sweep: re-run its latest Web preview run",
           );
@@ -864,7 +924,7 @@ export async function main(argv = [], env = process.env, deps = {}) {
     return deployPreview(env, deps);
   }
   if (command === "remove") {
-    return removePreview(env, deps);
+    return removePreviewAndRecheck(env, deps);
   }
   if (command === "sweep") {
     return sweepClosedPreviews(env, deps);

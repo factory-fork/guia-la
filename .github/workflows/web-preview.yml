@@ -36,7 +36,8 @@
 # or is disabled for longer, a preview can stay. Manual recovery, run by
 # the owner: `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
 # The sweep runs daily after merge even with the switch off; if the
-# token may not delete Previews, that job is red. A push to a PR with
+# token may not delete Previews, the sweep is red, and so is the remove
+# job on close. A push to a PR with
 # a merge conflict starts no workflow, so its preview keeps the old
 # commit until the conflict is resolved. Closing such a PR also
 # starts no workflow; the sweep covers it within 14 days instead.
@@ -45,9 +46,15 @@
 # That check is a preflight, not a lock: a push in the short gap after the
 # last check can still leave a green result for the older commit, and the
 # newer run then updates the preview or fails. A deploy that finds the PR
-# closed afterwards deletes the preview itself; a reopen during the sweep
-# can lose its preview. Re-run all jobs of the latest run to recover (the
-# export artifact lives 1 day). An unreadable answer also fails. The
+# closed afterwards deletes the preview itself. After a real delete, the
+# remove job and the sweep read the PR again: a reopen during that delete
+# is a failed remove job, not a green one. A PR closed and reopened at
+# the same commit while a deploy finishes can still leave that old run
+# green without a preview until the reopened run deploys. Re-running an
+# old run by hand can cancel a newer build or replace a newer deploy that
+# is still waiting (one pending job per concurrency group). Re-run all
+# jobs of the latest run to recover in every case (the export artifact
+# lives 1 day). An unreadable answer also fails. The
 # deploy job re-runs the bundle scan on the downloaded export with its
 # own env before deploying. There is no
 # automatic stale marker until PR 04-3, and a green delete job

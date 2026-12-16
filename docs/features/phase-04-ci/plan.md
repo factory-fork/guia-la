@@ -237,7 +237,7 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   previews of open PRs stay online until the PR closes. The remove and
   sweep jobs do not check the switch; the sweep runs daily after merge
   even with the switch off, and if the token may not delete Previews,
-  that job is red.
+  the sweep is red and so is the remove job on close.
 - Build and deploy are separate jobs. Build checks out the PR head, runs
   the app's export code, stamps `live-commit.json`, runs
   `pnpm bundle:scan` and `pnpm credentials:check`, holds no secret, and
@@ -259,9 +259,15 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   the preview), and an unreadable answer fails. That check is a
   preflight, not a lock: a push in the short gap after the last check
   can still leave a green result for the older commit, and the newer run
-  then updates the preview or fails; a reopen during the sweep can lose
-  its preview. Re-run all jobs of the latest run to recover (the export
-  artifact lives 1 day). Deploy and remove have separate concurrency
+  then updates the preview or fails. A reopen during the sweep or a
+  close delete can lose its preview: the sweep and the remove command
+  read the PR again after a real delete, so the job fails instead of
+  ending green. Re-running an old run by hand can cancel a newer build
+  or replace a newer deploy that is still waiting, and a PR closed and
+  reopened at the same commit while a deploy finishes can leave that old
+  run green without a preview until the reopened run deploys. Re-run all
+  jobs of the latest run to recover in every case (the export artifact
+  lives 1 day). Deploy and remove have separate concurrency
   groups per PR, so a late deploy cannot displace a pending remove.
   `tools/web-preview/preview.mjs` polls `live-commit.json` until
   the preview names the head SHA and checks `/en/places/` before

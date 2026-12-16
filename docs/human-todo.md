@@ -107,7 +107,8 @@ Instruction and workflow files (governance):
       last 14 days, and if it fails or is disabled for longer a preview
       can stay. Manual recovery, run by the owner:
       `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
-      If the token may not delete Previews, that job is red. A push to
+      If the token may not delete Previews, the sweep is red and so is
+      the remove job on close. A push to
       a PR with a merge conflict starts no workflow, so
       its preview keeps the old commit until the conflict is resolved.
       Remove has its own concurrency group, so a late deploy cannot
@@ -115,9 +116,15 @@ Instruction and workflow files (governance):
       preflight, not a lock: a push in the short gap after the last
       check can still leave a green result for the older commit, and
       the newer run then updates the preview or fails; a deploy that
-      finds the PR closed afterwards deletes the preview itself; a
-      reopen during the sweep can lose its preview. Re-run all jobs of
-      the latest run to recover (the export artifact lives 1 day).
+      finds the PR closed afterwards deletes the preview itself. A
+      reopen during the sweep or a close delete can lose its preview:
+      both read the PR again after a real delete and fail the job
+      instead of ending green. Re-running an old run by hand can cancel
+      a newer build or replace a newer deploy that is still waiting,
+      and a close and reopen at the same commit while a deploy finishes
+      can leave that run green without a preview until the reopened run
+      deploys. Re-run all jobs of the latest run to recover in every
+      case (the export artifact lives 1 day).
       There is no automatic stale
       marker until PR 04-3, and a green delete job does not prove the
       URL is gone. Remaining limit: anyone with write access can edit
