@@ -226,9 +226,20 @@ function lastRecordedMarker(view) {
   return last;
 }
 
+/**
+ * The most gh output to accept. Node's default is 1 MiB, which one month of
+ * runs exceeds (about 12 KB each). The API returns at most 1,000 runs for a
+ * `created` filter, so this leaves ample room.
+ */
+const MAX_GH_OUTPUT_BYTES = 64 * 1024 * 1024;
+
 /** Run gh and return stdout. The default runner; tests inject their own. */
 export function defaultRun(args, input) {
-  return execFileSync("gh", args, { encoding: "utf8", input });
+  return execFileSync("gh", args, {
+    encoding: "utf8",
+    input,
+    maxBuffer: MAX_GH_OUTPUT_BYTES,
+  });
 }
 
 /** A positive number from env, or the default when unset. */
