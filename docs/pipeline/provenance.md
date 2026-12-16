@@ -31,9 +31,44 @@ being reported as fresh.
   the previous preview untouched.
 - Closed (merged or not): the remove job deletes preview `pr-<number>`.
   A preview that does not exist is success, not an error.
+- Daily sweep: GitHub runs no pull_request workflow for a PR with a
+  merge conflict, so closing such a PR would leave its preview online.
+  A daily sweep job therefore deletes previews of same-repository PRs
+  closed in the last 3 days; a conflicted PR is cleaned up by the sweep
+  within a day. One failed delete does not stop the others, but the
+  sweep job then fails naming the PR numbers.
 - Publishing is gated by the `WEB_PREVIEW_ENABLED` repository variable.
-  While it is not `true`, build and deploy skip; remove still runs on
-  close, so turning publishing off never leaves a preview behind.
+  While it is not `true`, build and deploy skip (deploy checks the
+  variable itself, so re-running only that job respects the switch);
+  remove and the sweep still run, so turning publishing off never leaves
+  a preview behind.
+
+## Trusted code and stale runs
+
+- Build checks out the PR head and runs the app's code with no secret.
+  Deploy, remove and the sweep check out the default branch instead:
+  their tooling, `wrangler.jsonc` and bundle scan are trusted code, the
+  downloaded export is data, and they restore no pnpm cache. A change to
+  the preview tooling takes effect only after it is merged. Deploy
+  re-runs the bundle scan on the downloaded export with its own env
+  before deploying.
+- Right before deploying or deleting, the tool re-reads the PR from the
+  GitHub API. Deploy continues only if the PR is open at the head SHA it
+  was built from; remove only if the PR is closed. Otherwise (or if the
+  answer cannot be read) the run fails as obsolete and Wrangler is not
+  called, so an old run cannot change the current preview.
+- Smoke checks never follow redirects and time out after 10 s: a
+  redirect or any status other than 200 is not a pass.
+
+## Limits
+
+- There is no automatic stale marker until PR 04-3: nothing yet marks a
+  preview URL stale on the PR when a newer run supersedes it.
+- A green delete job does not prove the URL is gone: remove does not
+  poll the URL after deleting.
+- Anyone with write access can edit a workflow on a branch and so reach
+  repository secrets. That residual risk stays; it is why the Cloudflare
+  token is limited to this one preview Worker (`guia-la-preview`).
 
 ## Why Workers Previews, not Expo Hosting
 

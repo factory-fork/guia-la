@@ -100,7 +100,15 @@ Instruction and workflow files (governance):
       still needs its own owner approvals below.)
 - [ ] Approve preview deploys and set `WEB_PREVIEW_ENABLED` to `true`
       (repository variable). Until then the web preview build and deploy
-      jobs skip; the remove job still deletes previews on PR close.
+      jobs skip; the remove job still deletes previews on PR close, and a
+      daily sweep deletes previews of PRs closed in the last 3 days (a PR
+      closed with a merge conflict gets no close workflow run, so the
+      sweep cleans it up within a day). There is no automatic stale
+      marker until PR 04-3, and a green delete job does not prove the URL
+      is gone. Remaining limit: anyone with write access can edit a
+      workflow on a branch and so reach repository secrets, which is why
+      the token is limited to the one preview Worker. A change to the
+      preview tooling takes effect only after it is merged.
 - [ ] Make the Fast gate a required check (branch protection).
 - [ ] Remove the stale CodeQL default-setup configuration in Security settings.
 - [ ] Board task T297: rotate the legacy Cotiju WorldTides and StormGlass keys (D-12).

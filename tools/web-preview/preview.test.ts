@@ -693,7 +693,7 @@ describe("sweepClosedPreviews", () => {
     const calls: { url: string; init?: FetchInit }[] = [];
     const fetchFn = async (url: string, init?: FetchInit) => {
       calls.push({ url, init });
-      const parsed = new URL(url);
+      const parsed = new globalThis.URL(url);
       if (parsed.pathname.endsWith("/pulls")) {
         const page = Number(parsed.searchParams.get("page") ?? "1");
         return jsonResponse(200, pages[page] ?? []);

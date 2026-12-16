@@ -1,24 +1,45 @@
 # Web preview per pull request (Phase 04, PR 04-2).
 #
 # Trigger policy: this workflow listens to pull_request opened, synchronize,
-# reopened and closed. Every job runs only for a pull request whose head
-# repository is this repository, and never for dependabot[bot] (Dependabot
-# gets no secrets, and fork PRs must not deploy). One run per PR at a time;
-# a newer push cancels the superseded run.
+# reopened and closed, plus a daily schedule for the sweep job. Every PR job
+# runs only for a pull request whose head repository is this repository,
+# never when github.actor is dependabot[bot], and never when the PR author
+# is dependabot[bot] (a person closing a Dependabot PR must not trigger a
+# token job either). The sweep job runs only on the schedule. One run per PR
+# at a time; a newer push cancels the superseded run.
 #
-# The switch: build (and therefore deploy, which needs build) runs only when
-# the repository variable WEB_PREVIEW_ENABLED is "true". The owner sets that
-# variable to approve preview deploys. The remove job deliberately does not
-# check the switch: closing a pull request always deletes its preview, even
-# while publishing is switched off, so no preview is left behind.
+# The switch: build and deploy run only when the repository variable
+# WEB_PREVIEW_ENABLED is "true" (deploy checks it itself too, so re-running
+# only that job respects the switch). The owner sets that variable to
+# approve preview deploys. The remove and sweep jobs deliberately do not
+# check the switch: closing a pull request (or the daily sweep) always
+# deletes previews, even while publishing is switched off.
 #
-# Why build and deploy are separate jobs: build runs the app's own code
-# (expo export) and the bundle scans without the token. It holds no secret
-# at all. Deploy is a separate job
-# that needs build: it downloads the scanned export artifact, and only its
-# require-env and deploy steps receive CLOUDFLARE_API_TOKEN (in env, never
-# in a run script). The remove job likewise carries the token only on the
-# step that deletes.
+# Trusted code only in token jobs: build checks out the PR head and runs the
+# app's own code (expo export, scans) without the token. Deploy, remove and
+# sweep check out the repository default branch instead, never the PR head:
+# their tooling (preview.mjs, wrangler.jsonc, the bundle scan) and config
+# come from trusted code on the default branch, and the downloaded export
+# artifact is treated as data. Those jobs also restore no pnpm cache, so a
+# cache written by PR code is never restored where a token is held. A change
+# to the preview tooling takes effect only after it is merged. The token
+# appears only in the env of the named steps that need it (deploy's
+# require-env, bundle re-scan and deploy steps; remove's and sweep's single
+# step), and github.token is passed only to the step that re-reads the PR.
+#
+# Cleanup: the close (remove) job deletes the preview, and a daily sweep
+# job deletes previews of PRs closed in the last 3 days. GitHub runs no
+# pull_request workflow for a PR with a merge conflict, so closing such a
+# PR would leave its preview online; the sweep cleans a conflicted PR up
+# within a day instead. Before deploying or deleting, the tool re-reads the
+# PR from the GitHub API, so an obsolete run (superseded head, reopened PR)
+# never changes the current preview; an unreadable answer also fails. The
+# deploy job re-runs the bundle scan on the downloaded export with its own
+# env before deploying. There is no automatic stale marker until PR 04-3,
+# and a green delete job does not prove the URL is gone (delete is not
+# polled). Remaining limit: anyone with write access can edit a workflow on
+# a branch and so reach repository secrets; that is why the Cloudflare
+# token is limited to this one preview Worker.
 #
 # Each deploy updates preview pr-<number> in place on the guia-la-preview
 # Worker; live-commit.json inside the export names the commit being served,
@@ -31,17 +52,19 @@ name: Web preview
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions: {}
 
 concurrency:
-  group: web-preview-${{ github.event.pull_request.number }}
+  group: web-preview-${{ github.event.pull_request.number || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build the web export
-    if: github.event.action != 'closed' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -82,21 +105,21 @@ jobs:
   deploy:
     name: Deploy the PR preview
     needs: build
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - name: Install the preview tool
         run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
       - name: Download the scanned export
@@ -109,37 +132,76 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/require-env.sh CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+      - name: Re-scan the downloaded bundle with this job's env
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/bundle-scan/bundle-scan.mjs
       - name: Deploy the preview
         id: deploy
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: node tools/web-preview/preview.mjs deploy
 
   remove:
     name: Delete the PR preview
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - name: Install the preview tool
         run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
       - name: Delete the preview
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: node tools/web-preview/preview.mjs remove
+
+  sweep:
+    name: Sweep previews of recently closed PRs
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the preview tool
+        run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
+      - name: Sweep closed-PR previews
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/web-preview/preview.mjs sweep

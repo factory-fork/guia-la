@@ -219,21 +219,42 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
 - `.github/workflows/web-preview.yml` deploys one Cloudflare Workers
   Preview per same-repository PR, named `pr-<number>` on the
   `guia-la-preview` Worker. Opened, synchronize and reopened build and
-  deploy; closed deletes. Fork PRs and Dependabot never run a job, so no
-  job there sees a secret.
+  deploy; closed deletes, and a daily sweep job deletes previews of PRs
+  closed in the last 3 days (GitHub runs no pull_request workflow for a
+  PR with a merge conflict, so closing one would otherwise strand its
+  preview; the sweep cleans it up within a day). Fork PRs and
+  Dependabot-authored PRs never run a PR job, so no job there sees a
+  secret.
 - Publishing needs the repository variable `WEB_PREVIEW_ENABLED=true`,
   which the owner sets to approve preview deploys. Until then build and
-  deploy skip. The remove job does not check the switch: it always runs on
-  close, so switching publishing off never strands a preview.
-- Build and deploy are separate jobs. Build runs the app's export code,
-  stamps `live-commit.json`, runs `pnpm bundle:scan` and
-  `pnpm credentials:check`, and holds no secret; it uploads the export
-  (hidden files included, 1 day) for deploy. Deploy downloads that
-  artifact and only its require-env and deploy steps carry
-  `CLOUDFLARE_API_TOKEN` in env. `tools/web-preview/preview.mjs` polls
-  `live-commit.json` until the preview names the head SHA and checks
-  `/en/places/` before reporting the URL; a stale or unreachable preview
-  fails instead of passing.
+  deploy skip, and deploy checks the switch itself so re-running only
+  that job respects it. The remove and sweep jobs do not check the
+  switch: they always clean up, so switching publishing off never
+  strands a preview.
+- Build and deploy are separate jobs. Build checks out the PR head, runs
+  the app's export code, stamps `live-commit.json`, runs
+  `pnpm bundle:scan` and `pnpm credentials:check`, holds no secret, and
+  uploads the export (hidden files included, 1 day) for deploy. Deploy,
+  remove and sweep check out the default branch instead (trusted
+  tooling, `wrangler.jsonc` and bundle scan; the artifact is data) and
+  restore no pnpm cache. Deploy re-runs `bundle-scan.mjs` on the
+  downloaded export with its own env before deploying, and only the
+  named steps carry `CLOUDFLARE_API_TOKEN` (plus `github.token` only on
+  the step that re-reads the PR). Right before Wrangler runs, the tool
+  re-reads the PR from the GitHub API: deploy continues only if it is
+  open at the built SHA, remove only if closed; otherwise, or when the
+  answer is unreadable, the run fails as obsolete and Wrangler is never
+  called. `tools/web-preview/preview.mjs` polls `live-commit.json` until
+  the preview names the head SHA and checks `/en/places/` before
+  reporting the URL; smoke checks never follow redirects, time out after
+  10 s, and a stale, redirecting or unreachable preview fails instead of
+  passing. A change to the preview tooling takes effect only after it is
+  merged.
+- Limits: there is no automatic stale marker until PR 04-3; a green
+  delete job does not prove the URL is gone (remove does not poll it);
+  and anyone with write access can edit a workflow on a branch and so
+  reach repository secrets, which is why the token is limited to this
+  one preview Worker.
 - `tools/web-preview/` pins wrangler 4.173.1 (exact) and holds
   `wrangler.jsonc` (static assets only, `previews` empty, no bindings).
   The owner created the Worker, the Editor-scoped token secret and the
