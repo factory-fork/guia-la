@@ -6,10 +6,12 @@ import { parse as parseYaml } from "yaml";
 
 /**
  * Static checks for .github/workflows/web-preview.yml, wrangler.jsonc and
- * package.json (Phase 04, PR 04-2): same-repo PRs only, no Dependabot
- * secrets, the WEB_PREVIEW_ENABLED switch gates build/deploy but not the
- * remove job, build runs the app's code without any token, and every action
- * is pinned to a SHA already used in ci.yml (plus the named download action).
+ * package.json (Phase 04, PR 04-2, round 2): token jobs (deploy, remove,
+ * sweep) run only trusted default-branch code; build runs the PR head with
+ * no secret. The WEB_PREVIEW_ENABLED switch gates build and deploy (each
+ * pins it in its own `if`), never remove or sweep. A daily schedule sweeps
+ * previews of recently closed PRs. Every action is pinned to a SHA already
+ * used in ci.yml (plus the named download action).
  */
 
 const root = join(import.meta.dirname, "..", "..");
@@ -41,6 +43,19 @@ interface Job {
 
 const jobs = workflow.jobs as Record<string, Job>;
 const HEAD_REF = "${{ github.event.pull_request.head.sha }}";
+const DEFAULT_REF = "${{ github.event.repository.default_branch }}";
+const PR_GUARD =
+  "github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'";
+const BUILD_IF = `github.event_name == 'pull_request' && github.event.action != 'closed' && vars.WEB_PREVIEW_ENABLED == 'true' && ${PR_GUARD}`;
+const DEPLOY_IF = `github.event_name == 'pull_request' && vars.WEB_PREVIEW_ENABLED == 'true' && ${PR_GUARD}`;
+const REMOVE_IF = `github.event_name == 'pull_request' && github.event.action == 'closed' && ${PR_GUARD}`;
+const SWEEP_IF = "github.event_name == 'schedule'";
+const DEPLOY_RUN = "node tools/web-preview/preview.mjs deploy";
+const REMOVE_RUN = "node tools/web-preview/preview.mjs remove";
+const SWEEP_RUN = "node tools/web-preview/preview.mjs sweep";
+const SCAN_RUN = "node tools/bundle-scan/bundle-scan.mjs";
+const REQUIRE_RUN =
+  "bash scripts/require-env.sh CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID";
 
 function stepsOf(job: Job): Step[] {
   return job.steps ?? [];
@@ -54,27 +69,64 @@ function stepIndex(job: Job, predicate: (step: Step) => boolean): number {
   return stepsOf(job).findIndex(predicate);
 }
 
+function checkoutOf(job: Job): Step | undefined {
+  return stepsOf(job).find((step) =>
+    step.uses?.startsWith("actions/checkout@"),
+  );
+}
+
+function setupNodeOf(job: Job): Step | undefined {
+  return stepsOf(job).find((step) =>
+    step.uses?.startsWith("actions/setup-node@"),
+  );
+}
+
+function tokenSteps(job: Job): (string | undefined)[] {
+  return stepsOf(job)
+    .filter((step) =>
+      Object.values(step.env ?? {}).some((value) =>
+        String(value).includes("secrets.CLOUDFLARE_API_TOKEN"),
+      ),
+    )
+    .map((step) => step.run);
+}
+
+function githubTokenSteps(job: Job): (string | undefined)[] {
+  return stepsOf(job)
+    .filter((step) =>
+      Object.values(step.env ?? {}).some((value) =>
+        String(value).includes("github.token"),
+      ),
+    )
+    .map((step) => step.run);
+}
+
 describe("web-preview.yml triggers and permissions", () => {
-  it("is named Web preview and triggers on the PR lifecycle", () => {
+  it("is named Web preview, triggers on the PR lifecycle and a daily sweep", () => {
     expect(workflow.name).toBe("Web preview");
     const on = workflow.on as Record<string, unknown>;
     const pr = on.pull_request as { types: string[] };
     expect([...pr.types].sort()).toEqual(
       ["closed", "opened", "reopened", "synchronize"].sort(),
     );
-    expect(Object.keys(on)).toEqual(["pull_request"]);
+    expect(on.schedule).toEqual([{ cron: "17 3 * * *" }]);
+    expect(Object.keys(on).sort()).toEqual(["pull_request", "schedule"]);
   });
 
-  it("grants nothing at the top and only contents read per job", () => {
+  it("grants nothing at the top; token jobs add pull-requests read", () => {
     expect(workflow.permissions).toEqual({});
-    for (const job of Object.values(jobs)) {
-      expect(job.permissions).toEqual({ contents: "read" });
+    expect(jobs.build?.permissions).toEqual({ contents: "read" });
+    for (const name of ["deploy", "remove", "sweep"]) {
+      expect(jobs[name]?.permissions, name).toEqual({
+        contents: "read",
+        "pull-requests": "read",
+      });
     }
   });
 
-  it("runs one preview run per PR and cancels superseded runs", () => {
+  it("keeps one preview run per PR and stays valid without a pull request", () => {
     expect(workflow.concurrency).toEqual({
-      group: "web-preview-${{ github.event.pull_request.number }}",
+      group: "web-preview-${{ github.event.pull_request.number || 'sweep' }}",
       "cancel-in-progress": true,
     });
   });
@@ -85,29 +137,27 @@ describe("web-preview.yml triggers and permissions", () => {
     }
   });
 
-  it("skips forks and Dependabot in every job", () => {
-    for (const [name, job] of Object.entries(jobs)) {
-      expect(job.if ?? "", name).toContain(
-        "github.event.pull_request.head.repo.full_name == github.repository",
-      );
-      expect(job.if ?? "", name).toContain("github.actor != 'dependabot[bot]'");
-    }
+  it("pins each job's if by exact string", () => {
+    expect(jobs.build?.if).toBe(BUILD_IF);
+    expect(jobs.deploy?.if).toBe(DEPLOY_IF);
+    expect(jobs.remove?.if).toBe(REMOVE_IF);
+    expect(jobs.sweep?.if).toBe(SWEEP_IF);
   });
 
-  it("requires the switch for build but not for remove", () => {
-    expect(jobs.build?.if ?? "").toContain(
-      "vars.WEB_PREVIEW_ENABLED == 'true'",
-    );
-    expect(jobs.build?.if ?? "").toContain("github.event.action != 'closed'");
-    expect(jobs.remove?.if ?? "").not.toContain("WEB_PREVIEW_ENABLED");
-    expect(jobs.remove?.if ?? "").toContain("github.event.action == 'closed'");
-  });
-
-  it("explains the trigger policy, the switch and the build/deploy split in the header", () => {
+  it("explains the trigger policy, trusted code, sweep and limits in the header", () => {
     const header = raw.slice(0, raw.indexOf("name:"));
     expect(header).toContain("WEB_PREVIEW_ENABLED");
-    expect(header).toMatch(/closed/);
+    expect(header).toMatch(/trusted/);
+    expect(header).toContain("sweep");
+    expect(header).toContain("04-3");
+    expect(header).toContain("does not prove");
+    expect(header).toContain("write access");
+    expect(header).toContain("merged");
     expect(header).toContain("without the token");
+  });
+
+  it("never mentions PREVIEW_URL polling", () => {
+    expect(raw).not.toContain("PREVIEW_URL");
   });
 });
 
@@ -118,12 +168,11 @@ describe("web-preview.yml build job", () => {
     const serialized = JSON.stringify(build);
     expect(serialized).not.toContain("secrets.");
     expect(serialized).not.toContain("CLOUDFLARE");
+    expect(serialized).not.toContain("github.token");
   });
 
   it("checks out the PR head without persisted credentials", () => {
-    const checkout = stepsOf(build).find((step) =>
-      step.uses?.startsWith("actions/checkout@"),
-    );
+    const checkout = checkoutOf(build);
     expect(checkout?.with?.ref).toBe(HEAD_REF);
     expect(checkout?.with?.["persist-credentials"]).toBe(false);
   });
@@ -175,11 +224,10 @@ describe("web-preview.yml deploy job", () => {
     expect(Array.isArray(needs) ? needs : [needs]).toContain("build");
   });
 
-  it("checks out the PR head, installs only the preview tool, and downloads dist", () => {
-    const checkout = stepsOf(deploy).find((step) =>
-      step.uses?.startsWith("actions/checkout@"),
-    );
-    expect(checkout?.with?.ref).toBe(HEAD_REF);
+  it("checks out the trusted default branch, installs only the preview tool, and downloads dist as data", () => {
+    const checkout = checkoutOf(deploy);
+    expect(checkout?.with?.ref).toBe(DEFAULT_REF);
+    expect(checkout?.with?.ref).not.toBe(HEAD_REF);
     expect(checkout?.with?.["persist-credentials"]).toBe(false);
 
     const install = runSteps(deploy).find((step) =>
@@ -202,47 +250,65 @@ describe("web-preview.yml deploy job", () => {
     expect(download?.with?.name).toBe(buildUpload?.with?.name);
   });
 
-  it("fails closed without the Cloudflare env names before deploying", () => {
-    const requireStep = runSteps(deploy).find((step) =>
-      (step.run ?? "").includes("scripts/require-env.sh"),
+  it("restores no pnpm cache in the token job", () => {
+    expect(setupNodeOf(deploy)?.with?.cache).toBeUndefined();
+    expect(setupNodeOf(deploy)?.with).toEqual({
+      "node-version-file": ".nvmrc",
+    });
+  });
+
+  it("re-scans the downloaded bundle with the deploy env after install, before deploying", () => {
+    const installAt = stepIndex(deploy, (step) =>
+      (step.run ?? "").includes("pnpm install"),
     );
-    expect(requireStep?.run).toContain("CLOUDFLARE_API_TOKEN");
-    expect(requireStep?.run).toContain("CLOUDFLARE_ACCOUNT_ID");
+    const downloadAt = stepIndex(deploy, (step) =>
+      step.uses?.startsWith("actions/download-artifact@"),
+    );
+    const requireAt = stepIndex(deploy, (step) => step.run === REQUIRE_RUN);
+    const scanAt = stepIndex(deploy, (step) => step.run === SCAN_RUN);
+    const deployAt = stepIndex(deploy, (step) => step.run === DEPLOY_RUN);
+
+    expect(scanAt).toBeGreaterThan(installAt);
+    expect(scanAt).toBeGreaterThan(downloadAt);
+    expect(scanAt).toBeGreaterThan(requireAt);
+    expect(deployAt).toBeGreaterThan(scanAt);
+
+    const scanStep = stepsOf(deploy)[scanAt];
+    const deployStep = stepsOf(deploy)[deployAt];
+    expect(scanStep?.env?.CLOUDFLARE_API_TOKEN).toBe(
+      "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+    );
+    expect(scanStep?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(
+      deployStep?.env?.CLOUDFLARE_ACCOUNT_ID,
+    );
+    expect(scanStep?.env?.GITHUB_TOKEN).toBeUndefined();
+  });
+
+  it("fails closed without the Cloudflare env names before deploying", () => {
+    const requireStep = runSteps(deploy).find(
+      (step) => step.run === REQUIRE_RUN,
+    );
     expect(requireStep?.env?.CLOUDFLARE_API_TOKEN).toBe(
       "${{ secrets.CLOUDFLARE_API_TOKEN }}",
     );
     expect(requireStep?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(
       "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
     );
+    expect(requireStep?.env?.GITHUB_TOKEN).toBeUndefined();
 
-    const deployAt = stepIndex(
-      deploy,
-      (step) => step.run === "node tools/web-preview/preview.mjs deploy",
-    );
-    const requireAt = stepIndex(
-      deploy,
-      (step) => step.run === requireStep?.run,
-    );
-    expect(deployAt).toBeGreaterThan(requireAt);
-    expect(deployAt).toBeGreaterThan(-1);
-
+    const deployAt = stepIndex(deploy, (step) => step.run === DEPLOY_RUN);
     const deployStep = stepsOf(deploy)[deployAt];
     expect(deployStep?.env?.PR_NUMBER).toBe(
       "${{ github.event.pull_request.number }}",
     );
     expect(deployStep?.env?.HEAD_SHA).toBe(HEAD_REF);
+    expect(deployStep?.env?.GITHUB_REPOSITORY).toBe("${{ github.repository }}");
+    expect(deployStep?.env?.GITHUB_TOKEN).toBe("${{ github.token }}");
   });
 
-  it("puts the token only in the env of the steps that need it", () => {
-    const withToken = stepsOf(deploy).filter((step) =>
-      Object.values(step.env ?? {}).some((value) =>
-        String(value).includes("secrets.CLOUDFLARE_API_TOKEN"),
-      ),
-    );
-    expect(withToken.map((step) => step.run)).toEqual([
-      expect.stringContaining("scripts/require-env.sh"),
-      "node tools/web-preview/preview.mjs deploy",
-    ]);
+  it("puts the Cloudflare token only in the named steps, and github.token only in deploy", () => {
+    expect(tokenSteps(deploy)).toEqual([REQUIRE_RUN, SCAN_RUN, DEPLOY_RUN]);
+    expect(githubTokenSteps(deploy)).toEqual([DEPLOY_RUN]);
     for (const step of runSteps(deploy)) {
       expect(step.run ?? "").not.toContain("secrets.");
     }
@@ -252,12 +318,11 @@ describe("web-preview.yml deploy job", () => {
 describe("web-preview.yml remove job", () => {
   const remove = jobs.remove as Job;
 
-  it("checks out the PR head, installs only the preview tool, and removes the preview", () => {
-    const checkout = stepsOf(remove).find((step) =>
-      step.uses?.startsWith("actions/checkout@"),
-    );
-    expect(checkout?.with?.ref).toBe(HEAD_REF);
+  it("checks out the trusted default branch, installs only the preview tool, and removes the preview", () => {
+    const checkout = checkoutOf(remove);
+    expect(checkout?.with?.ref).toBe(DEFAULT_REF);
     expect(checkout?.with?.["persist-credentials"]).toBe(false);
+    expect(setupNodeOf(remove)?.with?.cache).toBeUndefined();
 
     const runs = runSteps(remove).map((step) => step.run ?? "");
     expect(
@@ -267,17 +332,53 @@ describe("web-preview.yml remove job", () => {
           run.includes("--filter @guia-la/web-preview"),
       ),
     ).toBe(true);
-    expect(runs).toContain("node tools/web-preview/preview.mjs remove");
+    expect(runs).toContain(REMOVE_RUN);
 
-    const removeStep = runSteps(remove).find(
-      (step) => step.run === "node tools/web-preview/preview.mjs remove",
-    );
+    const removeStep = runSteps(remove).find((step) => step.run === REMOVE_RUN);
     expect(removeStep?.env?.PR_NUMBER).toBe(
       "${{ github.event.pull_request.number }}",
     );
-    expect(removeStep?.env?.CLOUDFLARE_API_TOKEN).toBe(
+    expect(removeStep?.env?.GITHUB_REPOSITORY).toBe("${{ github.repository }}");
+    expect(removeStep?.env?.GITHUB_TOKEN).toBe("${{ github.token }}");
+    expect(removeStep?.env?.PREVIEW_URL).toBeUndefined();
+  });
+
+  it("puts each token only in the remove step", () => {
+    expect(tokenSteps(remove)).toEqual([REMOVE_RUN]);
+    expect(githubTokenSteps(remove)).toEqual([REMOVE_RUN]);
+  });
+});
+
+describe("web-preview.yml sweep job", () => {
+  const sweep = jobs.sweep as Job;
+
+  it("runs only on schedule, from the trusted default branch, with no pnpm cache", () => {
+    expect(sweep).toBeDefined();
+    expect(sweep.if).toBe(SWEEP_IF);
+    const checkout = checkoutOf(sweep);
+    expect(checkout?.with?.ref).toBe(DEFAULT_REF);
+    expect(checkout?.with?.["persist-credentials"]).toBe(false);
+    expect(setupNodeOf(sweep)?.with?.cache).toBeUndefined();
+
+    const install = runSteps(sweep).find((step) =>
+      (step.run ?? "").includes("pnpm install"),
+    );
+    expect(install?.run).toContain("--frozen-lockfile");
+    expect(install?.run).toContain("--filter @guia-la/web-preview");
+  });
+
+  it("runs the sweep command with the repo, github token and Cloudflare token only there", () => {
+    const sweepStep = runSteps(sweep).find((step) => step.run === SWEEP_RUN);
+    expect(sweepStep?.env?.GITHUB_REPOSITORY).toBe("${{ github.repository }}");
+    expect(sweepStep?.env?.GITHUB_TOKEN).toBe("${{ github.token }}");
+    expect(sweepStep?.env?.CLOUDFLARE_API_TOKEN).toBe(
       "${{ secrets.CLOUDFLARE_API_TOKEN }}",
     );
+    expect(sweepStep?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(
+      "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
+    );
+    expect(tokenSteps(sweep)).toEqual([SWEEP_RUN]);
+    expect(githubTokenSteps(sweep)).toEqual([SWEEP_RUN]);
   });
 });
 

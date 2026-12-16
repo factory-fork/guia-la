@@ -16,6 +16,7 @@ import {
   previewName,
   removePreview,
   stamp,
+  sweepClosedPreviews,
   validatePreviewUrl,
 } from "./preview.mjs";
 
@@ -32,6 +33,14 @@ const OLD_SHA = "fedcba9876543210fedcba9876543210fedcba98";
 const URL = "https://pr-12.guia-la-preview.workers.dev";
 const RAW_MARKER = "RAW_WRANGLER_JSON_MARKER";
 const TOKEN_VALUE = "test-token-value-not-real";
+const GH_TOKEN = "gh-test-token-not-real";
+const REPO = "owner/guia.la";
+const apiPullUrl = (n: string | number) =>
+  `https://api.github.com/repos/${REPO}/pulls/${n}`;
+const apiOpen = () => jsonResponse(200, { state: "open", head: { sha: SHA } });
+const apiClosed = () =>
+  jsonResponse(200, { state: "closed", head: { sha: SHA } });
+const GH_ENV = { GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: GH_TOKEN };
 // Built from parts so the secret scanners do not read this hostile fixture
 // (a URL with credentials) as a real credential in the source.
 const CRED_URL = `https://${["user", "pass"].join(":")}@pr-12.guia-la-preview.workers.dev`;
@@ -62,9 +71,15 @@ function htmlResponse(status: number, body: string): FakeResponse {
   };
 }
 
+interface FetchInit {
+  cache?: string;
+  redirect?: string;
+  signal?: unknown;
+  headers?: Record<string, string>;
+}
 interface FetchCall {
   url: string;
-  init?: { cache?: string };
+  init?: FetchInit;
 }
 
 const tempDirs: string[] = [];
@@ -206,14 +221,20 @@ describe("deployPreview", () => {
     writeFileSync(summary, "");
 
     const runCalls: string[][] = [];
+    const events: string[] = [];
     const run = (args: string[]) => {
+      events.push("run");
       runCalls.push(args);
       return wranglerOk();
     };
     const fetchCalls: FetchCall[] = [];
     let liveCalls = 0;
-    const fetchFn = async (url: string, init?: { cache?: string }) => {
+    const fetchFn = async (url: string, init?: FetchInit) => {
       fetchCalls.push({ url, init });
+      if (url === apiPullUrl(12)) {
+        events.push("fetch-api");
+        return apiOpen();
+      }
       if (url.endsWith("/live-commit.json")) {
         liveCalls += 1;
         return jsonResponse(
@@ -241,6 +262,7 @@ describe("deployPreview", () => {
         GITHUB_OUTPUT: githubOutput,
         GITHUB_STEP_SUMMARY: summary,
         CLOUDFLARE_API_TOKEN: TOKEN_VALUE,
+        ...GH_ENV,
       },
       { run, fetch: fetchFn, sleep },
     );
@@ -252,13 +274,25 @@ describe("deployPreview", () => {
     expect(stdout.join("")).not.toContain(TOKEN_VALUE);
     expect(stderr.join("")).not.toContain(RAW_MARKER);
     expect(sleeps).toEqual([3000]);
+    expect(events.slice(0, 2)).toEqual(["fetch-api", "run"]);
     expect(fetchCalls.map((call) => call.url)).toEqual([
+      apiPullUrl(12),
       `${URL}/live-commit.json`,
       `${URL}/live-commit.json`,
       `${URL}/en/places/`,
     ]);
-    expect(fetchCalls[0]?.init).toEqual({ cache: "no-store" });
-    expect(fetchCalls[1]?.init).toEqual({ cache: "no-store" });
+    expect(fetchCalls[0]?.init?.headers?.Authorization).toBe(
+      `Bearer ${GH_TOKEN}`,
+    );
+    expect(fetchCalls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+    for (const call of fetchCalls) {
+      expect(call.init?.signal).toBeInstanceOf(AbortSignal);
+      expect(stdout.join("") + stderr.join("")).not.toContain(GH_TOKEN);
+    }
+    expect(fetchCalls[1]?.init?.cache).toBe("no-store");
+    expect(fetchCalls[1]?.init?.redirect).toBe("manual");
+    expect(fetchCalls[3]?.init?.cache).toBe("no-store");
+    expect(fetchCalls[3]?.init?.redirect).toBe("manual");
     expect(readFileSync(githubOutput, "utf8")).toContain(`url=${URL}`);
     const summaryText = readFileSync(summary, "utf8");
     expect(summaryText).toContain(URL);
@@ -269,14 +303,15 @@ describe("deployPreview", () => {
   it("fails when the preview stays stale for the whole poll window", async () => {
     const run = () => wranglerOk();
     let liveCalls = 0;
-    const fetchFn = async () => {
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) return apiOpen();
       liveCalls += 1;
       return jsonResponse(200, { commit: OLD_SHA });
     };
 
     await expect(
       deployPreview(
-        { PR_NUMBER: "12", HEAD_SHA: SHA },
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/stale or unreachable|did not serve/i);
@@ -286,13 +321,14 @@ describe("deployPreview", () => {
 
   it("fails when the preview is unreachable", async () => {
     const run = () => wranglerOk();
-    const fetchFn = async (): Promise<FakeResponse> => {
+    const fetchFn = async (url: string): Promise<FakeResponse> => {
+      if (url === apiPullUrl(12)) return apiOpen();
       throw new Error("connection refused");
     };
 
     await expect(
       deployPreview(
-        { PR_NUMBER: "12", HEAD_SHA: SHA },
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/stale or unreachable|did not serve/i);
@@ -300,15 +336,17 @@ describe("deployPreview", () => {
 
   it("rejects a preview url on another host before fetching", async () => {
     const run = () => wranglerOk("https://evil.example.com");
-    const fetchFn = vi.fn(async () => jsonResponse(200, { commit: SHA }));
+    const fetchFn = vi.fn(async (url: string) =>
+      url === apiPullUrl(12) ? apiOpen() : jsonResponse(200, { commit: SHA }),
+    );
 
     await expect(
       deployPreview(
-        { PR_NUMBER: "12", HEAD_SHA: SHA },
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/preview url/i);
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([apiPullUrl(12)]);
   });
 
   it("rejects a preview url with a path, port or credentials", async () => {
@@ -320,10 +358,12 @@ describe("deployPreview", () => {
       const run = () => wranglerOk(url);
       await expect(
         deployPreview(
-          { PR_NUMBER: "12", HEAD_SHA: SHA },
+          { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
           {
             run,
-            fetch: vi.fn(async () => jsonResponse(200, {})),
+            fetch: vi.fn(async (u: string) =>
+              u === apiPullUrl(12) ? apiOpen() : jsonResponse(200, {}),
+            ),
             sleep: noSleep,
           },
         ),
@@ -334,13 +374,15 @@ describe("deployPreview", () => {
   it("fails when the places page is not 200 HTML", async () => {
     const run = () => wranglerOk();
     const fetchFn = async (url: string) =>
-      url.endsWith("/live-commit.json")
-        ? jsonResponse(200, { commit: SHA })
-        : jsonResponse(404, { error: "nope" });
+      url === apiPullUrl(12)
+        ? apiOpen()
+        : url.endsWith("/live-commit.json")
+          ? jsonResponse(200, { commit: SHA })
+          : jsonResponse(404, { error: "nope" });
 
     await expect(
       deployPreview(
-        { PR_NUMBER: "12", HEAD_SHA: SHA },
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/places/i);
@@ -359,8 +401,13 @@ describe("deployPreview", () => {
 
     await expect(
       deployPreview(
-        { PR_NUMBER: "12", HEAD_SHA: SHA },
-        { run, fetch: async () => jsonResponse(200, {}), sleep: noSleep },
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        {
+          run,
+          fetch: async (u: string) =>
+            u === apiPullUrl(12) ? apiOpen() : jsonResponse(200, {}),
+          sleep: noSleep,
+        },
       ),
     ).rejects.toThrow(/wrangler preview failed/i);
     expect(stderr.join("")).toContain("wrangler boom on stderr");
@@ -386,19 +433,128 @@ describe("deployPreview", () => {
     ).rejects.toThrow(/40 lowercase hex|commit/i);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      "obsolete SHA",
+      () => jsonResponse(200, { state: "open", head: { sha: OLD_SHA } }),
+    ],
+    [
+      "closed PR",
+      () => jsonResponse(200, { state: "closed", head: { sha: SHA } }),
+    ],
+  ])(
+    "refuses to deploy an obsolete run (%s) and never calls wrangler",
+    async (_label, apiResponse) => {
+      const run = vi.fn(() => wranglerOk());
+      const fetchFn = vi.fn(async () => apiResponse());
+
+      await expect(
+        deployPreview(
+          { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+          { run, fetch: fetchFn, sleep: noSleep },
+        ),
+      ).rejects.toThrow(/obsolete run/i);
+      expect(run).not.toHaveBeenCalled();
+      expect(stdout.join("") + stderr.join("")).not.toContain(GH_TOKEN);
+    },
+  );
+
+  it("fails closed and never calls wrangler when the PR state cannot be read", async () => {
+    const run = vi.fn(() => wranglerOk());
+    for (const fetchFn of [
+      vi.fn(async () => jsonResponse(500, { message: "boom" })),
+      vi.fn(async () => {
+        throw new Error("network down");
+      }),
+    ]) {
+      await expect(
+        deployPreview(
+          { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+          { run, fetch: fetchFn, sleep: noSleep },
+        ),
+      ).rejects.toThrow(/could not verify|obsolete run/i);
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("fails before wrangler without GITHUB_TOKEN", async () => {
+    const run = vi.fn(() => wranglerOk());
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, GITHUB_REPOSITORY: REPO },
+        { run, fetch: vi.fn(async () => apiOpen()), sleep: noSleep },
+      ),
+    ).rejects.toThrow(/GITHUB_TOKEN/);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("does not follow redirects on the smoke checks: a redirect is not a pass", async () => {
+    const run = () => wranglerOk();
+    const inits: FetchInit[] = [];
+    let liveCalls = 0;
+    const fetchFn = async (url: string, init?: FetchInit) => {
+      if (url === apiPullUrl(12)) return apiOpen();
+      inits.push(init ?? {});
+      if (url.endsWith("/live-commit.json")) {
+        liveCalls += 1;
+        // A redirect-following fetch would land on a fresh page; manual
+        // redirect surfaces the 302, which must not count as fresh.
+        if (init?.redirect !== "manual") {
+          return jsonResponse(200, { commit: SHA });
+        }
+        return liveCalls === 1
+          ? jsonResponse(302, {})
+          : jsonResponse(200, { commit: SHA });
+      }
+      return htmlResponse(200, "<html></html>");
+    };
+
+    const result = await deployPreview(
+      { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep },
+    );
+    expect(result.commit).toBe(SHA);
+    expect(liveCalls).toBe(2);
+    expect(inits.every((init) => init.redirect === "manual")).toBe(true);
+    expect(inits.every((init) => init.signal instanceof AbortSignal)).toBe(
+      true,
+    );
+  });
+
+  it("fails when the places page only answers with a redirect", async () => {
+    const run = () => wranglerOk();
+    const fetchFn = async (url: string, init?: FetchInit) => {
+      if (url === apiPullUrl(12)) return apiOpen();
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      // Following the redirect would reach a 200 page; manual surfaces 302.
+      return init?.redirect === "manual"
+        ? htmlResponse(302, "")
+        : htmlResponse(200, "<html></html>");
+    };
+
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/places/i);
+  });
 });
 
 describe("removePreview", () => {
-  it("deletes by name and does not poll without PREVIEW_URL", async () => {
+  it("deletes by name after the closed check and ignores PREVIEW_URL", async () => {
     const runCalls: string[][] = [];
     const run = (args: string[]) => {
       runCalls.push(args);
       return "";
     };
-    const fetchFn = vi.fn(async () => jsonResponse(200, {}));
+    const fetchFn = vi.fn(async () => apiClosed());
 
     const result = await removePreview(
-      { PR_NUMBER: "12" },
+      { PR_NUMBER: "12", PREVIEW_URL: URL, ...GH_ENV },
       { run, fetch: fetchFn, sleep: noSleep },
     );
 
@@ -406,7 +562,12 @@ describe("removePreview", () => {
     expect(runCalls).toEqual([
       ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
     ]);
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([apiPullUrl(12)]);
+    expect(fetchFn.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
+      `Bearer ${GH_TOKEN}`,
+    );
+    expect(fetchFn.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(stdout.join("") + stderr.join("")).not.toContain(GH_TOKEN);
   });
 
   it("treats code 10025 (preview does not exist) as success", async () => {
@@ -419,15 +580,15 @@ describe("removePreview", () => {
     const run = () => {
       throw failure;
     };
-    const fetchFn = vi.fn(async () => jsonResponse(200, { commit: SHA }));
+    const fetchFn = vi.fn(async () => apiClosed());
 
     const result = await removePreview(
-      { PR_NUMBER: "12", PREVIEW_URL: URL },
+      { PR_NUMBER: "12", PREVIEW_URL: URL, ...GH_ENV },
       { run, fetch: fetchFn, sleep: noSleep },
     );
 
     expect(result.deleted).toBe(false);
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([apiPullUrl(12)]);
   });
 
   it("throws on any other wrangler failure, printing only stderr", async () => {
@@ -443,8 +604,8 @@ describe("removePreview", () => {
 
     await expect(
       removePreview(
-        { PR_NUMBER: "12" },
-        { run, fetch: async () => jsonResponse(200, {}), sleep: noSleep },
+        { PR_NUMBER: "12", ...GH_ENV },
+        { run, fetch: async () => apiClosed(), sleep: noSleep },
       ),
     ).rejects.toThrow(/wrangler preview delete failed/i);
     expect(stderr.join("")).toContain("code: 9999");
@@ -452,53 +613,223 @@ describe("removePreview", () => {
     expect(stdout.join("")).not.toContain(RAW_MARKER);
   });
 
-  it("after a real delete, polls PREVIEW_URL until live-commit.json is no longer 200", async () => {
+  it("never polls PREVIEW_URL after a delete (no URL polling in remove)", async () => {
     const run = () => "";
-    let calls = 0;
-    const fetchFn = async (url: string, init?: { cache?: string }) => {
-      calls += 1;
-      expect(url).toBe(`${URL}/live-commit.json`);
-      expect(init).toEqual({ cache: "no-store" });
-      return calls < 3
-        ? jsonResponse(200, { commit: SHA })
-        : jsonResponse(404, { error: "gone" });
-    };
-    const sleeps: number[] = [];
-    const sleep = async (ms: number) => {
-      sleeps.push(ms);
+    const urls: string[] = [];
+    const fetchFn = async (url: string) => {
+      urls.push(url);
+      return apiClosed();
     };
 
     const result = await removePreview(
-      { PR_NUMBER: "12", PREVIEW_URL: `${URL}/` },
-      { run, fetch: fetchFn, sleep },
+      { PR_NUMBER: "12", PREVIEW_URL: `${URL}/`, ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep },
     );
 
     expect(result.deleted).toBe(true);
-    expect(calls).toBe(3);
-    expect(sleeps).toEqual([3000, 3000]);
+    expect(urls).toEqual([apiPullUrl(12)]);
   });
 
-  it("fails when the preview still serves 200 for the whole poll window", async () => {
-    const run = () => "";
-    const fetchFn = async () => jsonResponse(200, { commit: SHA });
+  it("refuses to delete for a reopened (open) PR and never calls wrangler", async () => {
+    const run = vi.fn(() => "");
 
     await expect(
       removePreview(
-        { PR_NUMBER: "12", PREVIEW_URL: URL },
-        { run, fetch: fetchFn, sleep: noSleep },
+        { PR_NUMBER: "12", ...GH_ENV },
+        { run, fetch: async () => apiOpen(), sleep: noSleep },
       ),
-    ).rejects.toThrow(/still serving|no longer|did not/i);
+    ).rejects.toThrow(/obsolete run/i);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("fails closed and never calls wrangler when the PR state cannot be read", async () => {
+    const run = vi.fn(() => "");
+
+    await expect(
+      removePreview(
+        { PR_NUMBER: "12", ...GH_ENV },
+        {
+          run,
+          fetch: async () => jsonResponse(500, { message: "boom" }),
+          sleep: noSleep,
+        },
+      ),
+    ).rejects.toThrow(/could not verify|obsolete run/i);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("fails before running wrangler on a hostile PR number", async () => {
     const run = vi.fn(() => "");
 
+    const fetchFn = vi.fn(async () => apiClosed());
     await expect(
       removePreview(
-        { PR_NUMBER: "../12" },
-        { run, fetch: async () => jsonResponse(200, {}), sleep: noSleep },
+        { PR_NUMBER: "../12", ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/pull request/i);
+    expect(run).not.toHaveBeenCalled();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("sweepClosedPreviews", () => {
+  const NOW = Date.parse("2026-12-16T12:00:00.000Z");
+  const FRESH = "2026-12-16T10:00:00.000Z";
+  const OLD = "2026-12-12T10:00:00.000Z";
+
+  function closedPr(number: number, over: Record<string, unknown> = {}) {
+    return {
+      number,
+      state: "closed",
+      closed_at: FRESH,
+      updated_at: FRESH,
+      head: { sha: SHA, repo: { full_name: REPO } },
+      ...over,
+    };
+  }
+
+  function sweepFetch(pages: Record<number, unknown[]>) {
+    const calls: { url: string; init?: FetchInit }[] = [];
+    const fetchFn = async (url: string, init?: FetchInit) => {
+      calls.push({ url, init });
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith("/pulls")) {
+        const page = Number(parsed.searchParams.get("page") ?? "1");
+        return jsonResponse(200, pages[page] ?? []);
+      }
+      return jsonResponse(200, {
+        state: "closed",
+        head: { sha: SHA, repo: { full_name: REPO } },
+      });
+    };
+    return { calls, fetchFn };
+  }
+
+  it("pages until updated_at leaves the window, then deletes fresh same-repo PRs only", async () => {
+    const { calls, fetchFn } = sweepFetch({
+      1: [closedPr(12), closedPr(13)],
+      2: [closedPr(14), closedPr(15, { closed_at: OLD, updated_at: OLD })],
+      3: [closedPr(16)],
+    });
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+
+    const result = await sweepClosedPreviews(
+      { ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+    );
+
+    expect(result.removed).toEqual([12, 13, 14]);
+    expect(result.alreadyGone).toEqual([]);
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+      ["preview", "delete", "--name", "pr-13", "--skip-confirmation"],
+      ["preview", "delete", "--name", "pr-14", "--skip-confirmation"],
+    ]);
+    const listUrls = calls
+      .map((call) => call.url)
+      .filter((url) => url.includes("/pulls?"));
+    expect(listUrls).toHaveLength(2);
+    expect(listUrls[0]).toContain("state=closed");
+    expect(listUrls[0]).toContain("sort=updated");
+    expect(listUrls[0]).toContain("direction=desc");
+    expect(listUrls[0]).toContain("per_page=100");
+    expect(listUrls[0]).toContain("page=1");
+    expect(listUrls[1]).toContain("page=2");
+    for (const call of calls) {
+      expect(call.init?.signal).toBeInstanceOf(AbortSignal);
+      expect(call.init?.headers?.Authorization).toBe(`Bearer ${GH_TOKEN}`);
+    }
+    expect(stdout.join("") + stderr.join("")).not.toContain(GH_TOKEN);
+  });
+
+  it("skips fork PRs in the sweep", async () => {
+    const forkPr = closedPr(20, {
+      head: { sha: SHA, repo: { full_name: "someone/fork" } },
+    });
+    const { fetchFn } = sweepFetch({ 1: [forkPr, closedPr(21)] });
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+
+    const result = await sweepClosedPreviews(
+      { ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+    );
+
+    expect(result.removed).toEqual([21]);
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-21", "--skip-confirmation"],
+    ]);
+  });
+
+  it("treats code 10025 as success in the sweep", async () => {
+    const { fetchFn } = sweepFetch({ 1: [closedPr(12), closedPr(13)] });
+    const failure = new Error("delete failed") as Error & {
+      stderr: string;
+      stdout: string;
+    };
+    failure.stderr = "code: 10025 preview not found";
+    failure.stdout = RAW_MARKER;
+    const run = (args: string[]) => {
+      if (args.includes("pr-12")) throw failure;
+      return "";
+    };
+
+    const result = await sweepClosedPreviews(
+      { ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+    );
+
+    expect(result.alreadyGone).toEqual([12]);
+    expect(result.removed).toEqual([13]);
+  });
+
+  it("continues past one failure, then fails naming the failed PRs", async () => {
+    const { fetchFn } = sweepFetch({ 1: [closedPr(12), closedPr(13)] });
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      if (args.includes("pr-12")) {
+        const failure = new Error("delete failed") as Error & {
+          stderr: string;
+          stdout: string;
+        };
+        failure.stderr = "code: 9999 something else";
+        failure.stdout = "";
+        throw failure;
+      }
+      return "";
+    };
+
+    await expect(
+      sweepClosedPreviews(
+        { ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+      ),
+    ).rejects.toThrow(/12/);
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+      ["preview", "delete", "--name", "pr-13", "--skip-confirmation"],
+    ]);
+  });
+
+  it("fails closed without deleting when the list cannot be read", async () => {
+    const run = vi.fn(() => "");
+    const fetchFn = async () => jsonResponse(500, { message: "boom" });
+
+    await expect(
+      sweepClosedPreviews(
+        { ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+      ),
+    ).rejects.toThrow(/could not|sweep|list/i);
     expect(run).not.toHaveBeenCalled();
   });
 });
