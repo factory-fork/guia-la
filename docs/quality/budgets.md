@@ -77,12 +77,9 @@ blocked gate, not a pass.
 
 The blocking reasons, each verifiable in the repo:
 
-- **No EAS build has run.** `EXPO_TOKEN` and `eas init` are owner actions and
-  not created ([credentials.md:16](../pipeline/credentials.md#L16));
-  `native-builds.yml` fails closed until the token exists
-  ([native-builds.yml:19,107-110](../../.github/workflows/native-builds.yml#L107)).
-  So S12 (build minutes per workflow) is unmeasured
-  ([simulators.md:36](../pipeline/simulators.md#L36)).
+- **S12 has its first samples.** The first EAS builds ran on 2026-12-15
+  ([simulators.md:36](../pipeline/simulators.md#L36)). This no longer blocks the
+  flow; the two reasons below do.
 - **S13 is unmeasured.** There is no Maestro flow to measure; one would be
   written here ([simulators.md:37](../pipeline/simulators.md#L37)).
 - **The free plan has no Maestro jobs.** EAS Workflows on Free gives 60 CI/CD
@@ -93,10 +90,12 @@ The blocking reasons, each verifiable in the repo:
 
 Either route lifts the deferral; the flow then lands as its own PR.
 
-- **A. EAS build.** The owner creates `EXPO_TOKEN` and runs `eas init`. The
-  first `native-builds.yml` run measures S12, and S13 is measured on that EAS
-  build's binary: one smoke flow, about 20 runs on the emulator
-  ([simulators.md:29,41-42](../pipeline/simulators.md#L29)).
+- **A. EAS build.** The binary source is available since 2026-12-15:
+  `EXPO_TOKEN` and the project link exist, and builds run. The owner still
+  chooses the route, and S13 is still unmeasured: one smoke flow, about 20
+  runs on the emulator, using an EAS build's binary
+  ([simulators.md:29,41](../pipeline/simulators.md#L29)). Maestro jobs hosted
+  by EAS still need a paid plan.
 - **B. $0 prototype on a runner build.** The owner authorises Option B with a
   build on the runner: `expo prebuild` plus Gradle on `ubuntu-latest`, no
   `EXPO_TOKEN` and no EAS build spent
@@ -114,6 +113,8 @@ Either route lifts the deferral; the flow then lands as its own PR.
 ## Activation trigger
 
 Re-check at the first of: the first EAS build, the Phase 06 kickoff, or
-2027-01-05. If neither route has run by then, the status line above is
+2027-01-05. The first EAS build triggered this on 2026-12-15: the deferral
+stands, and the owner's route choice is pending. If neither route has run by
+2027-01-05, the status line above is
 restated as blocking and the checklist item stays unchecked; silence or the
 passage of time never turns it into a pass.

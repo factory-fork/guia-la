@@ -13,7 +13,7 @@ In this table, **W** means `packages/widgets/`, **API** means `apps/api/src/`, a
 | ID | Depends on | Files or surfaces | Red tests first | Main risk | Tier |
 | --- | --- | --- | --- | --- | --- |
 | 08-0 Gates | Phase 06 landing, Phase 05 harness | `tools/` and existing CI gates | Missing locale, forbidden import and web key leak fail | False-green jobs | HARD |
-| 08-1a S6 experiment | 08-0 | Scratch dev build, `docs/spikes/S6.md`, D-05 evidence pointer (100–250 lines). Record Phase 06's pending EAS project linkage and native build route. Use authorized local dev builds where available. | Record offline-region, restart and attribution results on Android/iOS, or exact build, licensing or offline-pack blocker. Verify the D-05 link resolves to the pilot cost worksheet with traffic assumptions, quota and measured or bounded cost. | Native support and tile rights | HARD |
+| 08-1a S6 experiment | 08-0 | Scratch dev build, `docs/spikes/S6.md`, D-05 evidence pointer (100–250 lines). Record the EAS project linkage and native build route, both available since #96. Use authorized local dev builds where available. | Record offline-region, restart and attribution results on Android/iOS, or exact build, licensing or offline-pack blocker. Verify the D-05 link resolves to the pilot cost worksheet with traffic assumptions, quota and measured or bounded cost. | Native support and tile rights | HARD |
 | 08-1e Upstream comparison | Phase 07 source inventory | `docs/spikes/08-upstream-providers.md` (80–150 lines) | Provider worksheet audit described below | Unlicensed or unbounded upstream use | Non-hard |
 | 08-1d Map decision and contract | 08-1a report, including a blocked report, 08-1e | S6 disposition and `packages/map/src/contract.ts` | Reject malformed geometry. Apply the tile-provider decision checks below. Choose MapLibre only with qualifying evidence, otherwise choose licensed static map plus external maps links. | Premature dependency or provider choice | HARD |
 | 08-1b Web adapter | 08-1d | `packages/map/src/map.web.tsx` and adapter tests | Marker/link actions in selected mode; unavailable tiles retain usable controls | Attribution and export | HARD |
@@ -243,7 +243,7 @@ criterion before measurement and record the decision, evidence and approved
 cadence with the prototype results. Use release-candidate runs for Phase 08
 acceptance and nightly runs if the owner selects that cadence. Scheduled
 Android runs are outside the per-PR gate. The owner may instead select the
-EAS binary route, which requires `EXPO_TOKEN` and `eas init`. That route
+EAS binary route; its `EXPO_TOKEN` and project link exist. That route
 still needs clean-runner install and S13 evidence before 08-8m.
 
 | Unit | Files or surfaces | Test boundary | Budget |
@@ -467,8 +467,8 @@ For each widget index its README (contract, config, stories and offline policy),
 ## Human items
 
 - Record the Android prototype-or-defer decision. Authorize the recommended
-  $0 runner build, or provision `EXPO_TOKEN` and run `eas init` for the EAS
-  binary route. Agree the S13 acceptance criterion and cadence, record
+  $0 runner build, or choose the EAS binary route (`EXPO_TOKEN` and the
+  project link exist). Agree the S13 acceptance criterion and cadence, record
   activation after reviewing the measurement, and approve the RC real-device
   smoke list. Include a controlled `tel:` call from the local-services directory on
   a physical Android device using a QA-only fixture with a designated test line

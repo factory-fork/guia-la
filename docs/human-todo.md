@@ -93,7 +93,7 @@ Instruction and workflow files (governance):
 
 ## Accounts, secrets and settings (Phase 04 and later)
 
-- [ ] `EXPO_TOKEN` and `eas init` (EAS build jobs fail only for want of the token).
+- [x] `EXPO_TOKEN` and the EAS project link. (done 2026-12-15, #96: `@luandro/guiala`)
 - [ ] Cloudflare API token (Workers preview deploys, and Phase 07 staging D1/R2).
 - [ ] Make the Fast gate a required check (branch protection).
 - [ ] Remove the stale CodeQL default-setup configuration in Security settings.

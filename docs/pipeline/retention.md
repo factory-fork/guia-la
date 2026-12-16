@@ -40,7 +40,7 @@ It fails the job, and writes no record, in these cases:
 - a build is for another platform or profile;
 - a build's commit differs from the workflow's. EAS reads `git rev-parse HEAD` of the checkout, which is `GITHUB_SHA` on every trigger.
 
-**Checksums:** a `--no-wait` submission has no binary yet, so the record has no sha256. It gets one once `EXPO_TOKEN` exists and builds finish: download the binary from the build page, run `sha256sum`, and record it with the build id. That step is not automated yet, and neither is collecting the finished build's logs. Both are the first follow-ups once real builds run, so phase task 10 stays partly open until then.
+**Checksums:** a `--no-wait` submission has no binary yet, so the record has no sha256. It gets one once the build finishes: download the binary from the build page, run `sha256sum`, and record it with the build id. That step is not automated yet, and neither is collecting the finished build's logs. Real builds run since 2026-12-15, so both are now open follow-ups and phase task 10 stays partly open.
 
 ## Never retained
 
