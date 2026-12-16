@@ -221,8 +221,8 @@ lands as a deferral and records the measurement, and wiring the flow follows
 as its own PR once S13 is acceptable.
 
 Until 2026-12-15 this section also listed the missing `EXPO_TOKEN`, the missing
-EAS build and an unmeasured S12. #96 cleared those three; S12 has its first
-samples.
+EAS build and an unmeasured S12. The token was added on 2026-12-12; #96 added
+the project link and gave the first builds and S12 samples.
 
 ## 05-4 notes: what the E2E cannot test yet
 

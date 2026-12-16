@@ -35,7 +35,8 @@
   [native-builds.yml:108-111](../../../.github/workflows/native-builds.yml#L108)).
   Workflow edits need recorded owner approval, which D-24 supplies within its
   limits; D-16's standing approval is Phase 04 only ([APPROVAL-LIST.md:18](../../security/APPROVAL-LIST.md#L18),
-  [decisions.md:153,191](../../../planning/decisions.md#L153)). Spend is $0: the
+  [decisions.md:153](../../../planning/decisions.md#L153),
+  [D-24](../../../planning/decisions.md#L191)). Spend is $0: the
   gitleaks binary is MIT and runs pinned by checksum; `gitleaks-action` needs
   a free `GITLEAKS_LICENSE` for organization-owned repos and is not MIT since
   v2 ([gitleaks](https://github.com/gitleaks/gitleaks),

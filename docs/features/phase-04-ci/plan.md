@@ -204,7 +204,8 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
 - The first run step of the build job is `scripts/require-env.sh EXPO_TOKEN`.
   When this PR landed, neither `EXPO_TOKEN` nor `extra.eas.projectId` existed,
   so a triggered build failed closed with a message naming the missing secret.
-  Both exist since #96, and builds run ([credentials.md](../../pipeline/credentials.md)).
+  The token was added on 2026-12-12 and the project link came with #96, so
+  builds now run ([credentials.md](../../pipeline/credentials.md)).
 - `--no-wait` means a green build job says the EAS build was submitted, not
   that it succeeded. A failed submit fails the job; a build that fails on
   EAS does not. Check the EAS dashboard for the result.
