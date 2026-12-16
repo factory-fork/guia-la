@@ -98,9 +98,9 @@ Instruction and workflow files (governance):
       account API token, Editor on the single Worker `guia-la-preview`, plus
       the `CLOUDFLARE_ACCOUNT_ID` repository variable. Phase 07 staging D1/R2
       still needs its own owner approvals below.)
-- [ ] Approve preview deploys and set `WEB_PREVIEW_ENABLED` to `true`
-      (repository variable). Until then the web preview build and deploy
-      jobs skip; turning the switch off stops publishing, and previews
+- [x] Approve preview deploys. (done 2026-12-16, owner comment on #110)
+- [ ] Set `WEB_PREVIEW_ENABLED` to `true` (repository variable). Until
+      then the web preview build and deploy jobs skip; turning the switch off stops publishing, and previews
       of open PRs stay online until the PR closes. A deploy that
       already started can still publish, so check that none is queued or
       running. The remove job still
