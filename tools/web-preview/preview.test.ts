@@ -11,6 +11,7 @@ import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  buildChildEnv,
   defaultRun,
   deployPreview,
   previewName,
@@ -124,6 +125,20 @@ function noSleep(): Promise<void> {
   return Promise.resolve();
 }
 
+/** A wall clock that only moves when the injected sleep advances it by ms. */
+function fakeClock(start = 0) {
+  let t = start;
+  const sleeps: number[] = [];
+  return {
+    sleeps,
+    now: () => t,
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+      t += ms;
+    },
+  };
+}
+
 describe("previewName", () => {
   it("names a preview pr-<n>", () => {
     expect(previewName("1")).toBe("pr-1");
@@ -221,10 +236,12 @@ describe("deployPreview", () => {
     writeFileSync(summary, "");
 
     const runCalls: string[][] = [];
+    const runHeadShas: unknown[] = [];
     const events: string[] = [];
-    const run = (args: string[]) => {
+    const run = (args: string[], headSha?: unknown) => {
       events.push("run");
       runCalls.push(args);
+      runHeadShas.push(headSha);
       return wranglerOk();
     };
     const fetchCalls: FetchCall[] = [];
@@ -269,6 +286,9 @@ describe("deployPreview", () => {
 
     expect(result).toEqual({ name: "pr-12", url: URL, commit: SHA });
     expect(runCalls).toEqual([["preview", "--name", "pr-12", "--json"]]);
+    // Deploy tells the runner the validated head SHA so the child env can
+    // label the deployment with it (GITHUB_SHA), not the merge commit.
+    expect(runHeadShas).toEqual([SHA]);
     expect(runCalls.flat().join(" ")).not.toContain(TOKEN_VALUE);
     expect(stdout.join("")).not.toContain(RAW_MARKER);
     expect(stdout.join("")).not.toContain(TOKEN_VALUE);
@@ -308,15 +328,48 @@ describe("deployPreview", () => {
       liveCalls += 1;
       return jsonResponse(200, { commit: OLD_SHA });
     };
+    const clock = fakeClock();
 
     await expect(
       deployPreview(
         { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
-        { run, fetch: fetchFn, sleep: noSleep },
+        { run, fetch: fetchFn, sleep: clock.sleep, now: clock.now },
       ),
     ).rejects.toThrow(/stale or unreachable|did not serve/i);
-    // Polls at 0s, 3s, ..., 90s.
+    // Polls at 0s, 3s, ..., 90s on the injected wall clock.
     expect(liveCalls).toBe(31);
+    expect(clock.sleeps).toHaveLength(30);
+  });
+
+  it("stops polling at the wall-clock deadline even if one sleep jumps past it", async () => {
+    const run = () => wranglerOk();
+    let liveCalls = 0;
+    let t = 0;
+    const sleeps: number[] = [];
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) return apiOpen();
+      liveCalls += 1;
+      return jsonResponse(200, { commit: OLD_SHA });
+    };
+
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        {
+          run,
+          fetch: fetchFn,
+          // One sleep jumps the wall clock past the 90s deadline; counting
+          // sleeps (3s each) would poll 31 times, a deadline polls twice.
+          sleep: async (ms: number) => {
+            sleeps.push(ms);
+            t += 100_000;
+          },
+          now: () => t,
+        },
+      ),
+    ).rejects.toThrow(/stale or unreachable|did not serve/i);
+    expect(liveCalls).toBe(2);
+    expect(sleeps).toEqual([3000]);
   });
 
   it("fails when the preview is unreachable", async () => {
@@ -325,11 +378,12 @@ describe("deployPreview", () => {
       if (url === apiPullUrl(12)) return apiOpen();
       throw new Error("connection refused");
     };
+    const clock = fakeClock();
 
     await expect(
       deployPreview(
         { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
-        { run, fetch: fetchFn, sleep: noSleep },
+        { run, fetch: fetchFn, sleep: clock.sleep, now: clock.now },
       ),
     ).rejects.toThrow(/stale or unreachable|did not serve/i);
   });
@@ -386,6 +440,40 @@ describe("deployPreview", () => {
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/places/i);
+  });
+
+  it("fails when /en/places/ is 200 text/html but its body has no <html", async () => {
+    const run = () => wranglerOk();
+    const fetchFn = async (url: string) =>
+      url === apiPullUrl(12)
+        ? apiOpen()
+        : url.endsWith("/live-commit.json")
+          ? jsonResponse(200, { commit: SHA })
+          : // content-type says text/html; the body alone must prove HTML.
+            htmlResponse(200, "Places, but not a page");
+
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/places/i);
+  });
+
+  it("accepts /en/places/ whose body has an uppercase <HTML tag", async () => {
+    const run = () => wranglerOk();
+    const fetchFn = async (url: string) =>
+      url === apiPullUrl(12)
+        ? apiOpen()
+        : url.endsWith("/live-commit.json")
+          ? jsonResponse(200, { commit: SHA })
+          : htmlResponse(200, '<HTML LANG="en"><BODY>Places</BODY></HTML>');
+
+    const result = await deployPreview(
+      { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep },
+    );
+    expect(result.commit).toBe(SHA);
   });
 
   it("prints wrangler stderr, not its raw stdout, on a wrangler failure", async () => {
@@ -676,7 +764,8 @@ describe("removePreview", () => {
 describe("sweepClosedPreviews", () => {
   const NOW = Date.parse("2026-12-16T12:00:00.000Z");
   const FRESH = "2026-12-16T10:00:00.000Z";
-  const OLD = "2026-12-12T10:00:00.000Z";
+  // 16 days before NOW: outside even the 14-day sweep window.
+  const OLD = "2026-11-30T10:00:00.000Z";
 
   function closedPr(number: number, over: Record<string, unknown> = {}) {
     return {
@@ -813,11 +902,133 @@ describe("sweepClosedPreviews", () => {
         { ...GH_ENV },
         { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
       ),
-    ).rejects.toThrow(/12/);
+    ).rejects.toThrow(/#12: web-preview: wrangler preview delete failed/);
     expect(runCalls).toEqual([
       ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
       ["preview", "delete", "--name", "pr-13", "--skip-confirmation"],
     ]);
+  });
+
+  it("keeps each failed PR's failure text on its own line", async () => {
+    const { fetchFn } = sweepFetch({ 1: [closedPr(12), closedPr(13)] });
+    const run = () => {
+      const failure = new Error("delete failed") as Error & {
+        stderr: string;
+        stdout: string;
+      };
+      failure.stderr = "code: 9999 something else";
+      failure.stdout = "";
+      throw failure;
+    };
+
+    let message = "";
+    try {
+      await sweepClosedPreviews(
+        { ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+      );
+    } catch (caught) {
+      message = caught instanceof Error ? caught.message : String(caught);
+    }
+
+    const lines = message.split("\n");
+    expect(lines.find((line) => line.startsWith("#12: "))).toMatch(
+      /wrangler preview delete failed/,
+    );
+    expect(lines.find((line) => line.startsWith("#13: "))).toMatch(
+      /wrangler preview delete failed/,
+    );
+    expect(lines.filter((line) => line.startsWith("#"))).toHaveLength(2);
+  });
+
+  it("includes PRs closed within 14 days", async () => {
+    // 13 days before NOW: inside the 14-day window, outside the old 3 days.
+    const THIRTEEN_DAYS_AGO = "2026-12-03T10:00:00.000Z";
+    const { fetchFn } = sweepFetch({
+      1: [
+        closedPr(17, {
+          closed_at: THIRTEEN_DAYS_AGO,
+          updated_at: THIRTEEN_DAYS_AGO,
+        }),
+        closedPr(18, { closed_at: OLD, updated_at: OLD }),
+      ],
+    });
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+
+    const result = await sweepClosedPreviews(
+      { ...GH_ENV },
+      { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+    );
+
+    expect(result.removed).toEqual([17]);
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-17", "--skip-confirmation"],
+    ]);
+  });
+
+  it("throws when the sweep list answer is not an array, never looking like no PRs", async () => {
+    const run = vi.fn(() => "");
+    const fetchFn = async () => jsonResponse(200, { message: "not a list" });
+
+    await expect(
+      sweepClosedPreviews(
+        { ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+      ),
+    ).rejects.toThrow(/not an array|sweep could not list/i);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("reports a PR as failed when it is open again after a real sweep delete, and keeps going", async () => {
+    const reads = new Map<string, number>();
+    const fetchFn = async (url: string) => {
+      if (url.includes("/pulls?")) {
+        const page = Number(
+          new globalThis.URL(url).searchParams.get("page") ?? "1",
+        );
+        return jsonResponse(
+          200,
+          page === 1 ? [closedPr(12), closedPr(13)] : [],
+        );
+      }
+      const number = /\/pulls\/(\d+)$/.exec(url)?.[1] ?? "";
+      const count = (reads.get(number) ?? 0) + 1;
+      reads.set(number, count);
+      // First read is remove's closed check; the sweep re-reads after a
+      // real delete. PR 12 has reopened by then; PR 13 is still closed.
+      if (number === "12" && count === 2) {
+        return jsonResponse(200, {
+          state: "open",
+          head: { sha: SHA, repo: { full_name: REPO } },
+        });
+      }
+      return apiClosed();
+    };
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+
+    await expect(
+      sweepClosedPreviews(
+        { ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep, now: () => NOW },
+      ),
+    ).rejects.toThrow(
+      /#12: reopened during the sweep: re-run its latest Web preview run/,
+    );
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+      ["preview", "delete", "--name", "pr-13", "--skip-confirmation"],
+    ]);
+    // PR 12 was read twice (guard + post-delete re-read); PR 13 likewise.
+    expect(reads.get("12")).toBe(2);
+    expect(reads.get("13")).toBe(2);
   });
 
   it("fails closed without deleting when the list cannot be read", async () => {
@@ -834,8 +1045,47 @@ describe("sweepClosedPreviews", () => {
   });
 });
 
+describe("buildChildEnv", () => {
+  it("strips GitHub tokens, keeps other env, turns metrics off, and sets GITHUB_SHA to the deploy head SHA without mutating the source", () => {
+    const source: Record<string, string> = {
+      PATH: "/bin",
+      GITHUB_TOKEN: GH_TOKEN,
+      GH_TOKEN: GH_TOKEN,
+      GITHUB_SHA: "merge-commit-sha",
+      HEAD_SHA: SHA,
+      CLOUDFLARE_API_TOKEN: TOKEN_VALUE,
+    };
+
+    const env = buildChildEnv(source, SHA);
+
+    expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.GH_TOKEN).toBeUndefined();
+    // On pull_request GITHUB_SHA is the merge commit; Wrangler labels the
+    // deployment with it, so deploy overrides it with HEAD_SHA.
+    expect(env.GITHUB_SHA).toBe(SHA);
+    expect(env.WRANGLER_SEND_METRICS).toBe("false");
+    expect(env.PATH).toBe("/bin");
+    expect(env.CLOUDFLARE_API_TOKEN).toBe(TOKEN_VALUE);
+    expect(source.GITHUB_TOKEN).toBe(GH_TOKEN);
+    expect(source.GITHUB_SHA).toBe("merge-commit-sha");
+  });
+
+  it("strips GitHub tokens even without a deploy head SHA", () => {
+    const env = buildChildEnv({
+      GITHUB_TOKEN: GH_TOKEN,
+      GH_TOKEN: GH_TOKEN,
+      KEEP: "yes",
+    });
+
+    expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.GH_TOKEN).toBeUndefined();
+    expect(env.KEEP).toBe("yes");
+    expect(env.WRANGLER_SEND_METRICS).toBe("false");
+  });
+});
+
 describe("defaultRun", () => {
-  it("runs pnpm exec wrangler in tools/web-preview with metrics off", () => {
+  it("runs pnpm exec wrangler in tools/web-preview with metrics off, no GitHub tokens in the child env, and GITHUB_SHA from the deploy head SHA", () => {
     const dir = tempDir("web-preview-fake-pnpm-");
     const record = join(dir, "record.txt");
     writeFileSync(
@@ -844,6 +1094,7 @@ describe("defaultRun", () => {
         "#!/bin/sh",
         `printf '%s\\n' "$@" > "$FAKE_PNPM_RECORD"`,
         `printf 'cwd=%s\\nmetrics=%s\\n' "$PWD" "$WRANGLER_SEND_METRICS" >> "$FAKE_PNPM_RECORD"`,
+        `printf 'github_token=%s\\ngh_token=%s\\ngithub_sha=%s\\n' "$GITHUB_TOKEN" "$GH_TOKEN" "$GITHUB_SHA" >> "$FAKE_PNPM_RECORD"`,
         "printf 'fake-stdout\\n'",
         "",
       ].join("\n"),
@@ -851,8 +1102,11 @@ describe("defaultRun", () => {
     );
     vi.stubEnv("PATH", `${dir}${delimiter}${process.env.PATH ?? ""}`);
     vi.stubEnv("FAKE_PNPM_RECORD", record);
+    vi.stubEnv("GITHUB_TOKEN", GH_TOKEN);
+    vi.stubEnv("GH_TOKEN", GH_TOKEN);
+    vi.stubEnv("GITHUB_SHA", "merge-commit-sha");
 
-    const output = defaultRun(["preview", "--name", "pr-12", "--json"]);
+    const output = defaultRun(["preview", "--name", "pr-12", "--json"], SHA);
 
     expect(output).toContain("fake-stdout");
     const recorded = readFileSync(record, "utf8");
@@ -861,6 +1115,10 @@ describe("defaultRun", () => {
     );
     expect(recorded).toContain("metrics=false");
     expect(recorded).toContain(`cwd=${join(import.meta.dirname)}`);
+    expect(recorded).toContain("github_token=\n");
+    expect(recorded).toContain("gh_token=\n");
+    expect(recorded).toContain(`github_sha=${SHA}\n`);
+    expect(recorded).not.toContain(GH_TOKEN);
   });
 
   it("carries stderr on failure without hiding it in stdout", () => {

@@ -124,10 +124,21 @@ describe("web-preview.yml triggers and permissions", () => {
     }
   });
 
-  it("keeps one preview run per PR and stays valid without a pull request", () => {
-    expect(workflow.concurrency).toEqual({
-      group: "web-preview-${{ github.event.pull_request.number || 'sweep' }}",
+  it("drops the workflow-level group: build cancels per PR, live jobs queue per PR, sweep queues alone", () => {
+    expect(workflow.concurrency).toBeUndefined();
+    expect(jobs.build?.concurrency).toEqual({
+      group: "web-preview-build-${{ github.event.pull_request.number }}",
       "cancel-in-progress": true,
+    });
+    for (const name of ["deploy", "remove"]) {
+      expect(jobs[name]?.concurrency, name).toEqual({
+        group: "web-preview-live-${{ github.event.pull_request.number }}",
+        "cancel-in-progress": false,
+      });
+    }
+    expect(jobs.sweep?.concurrency).toEqual({
+      group: "web-preview-sweep",
+      "cancel-in-progress": false,
     });
   });
 
