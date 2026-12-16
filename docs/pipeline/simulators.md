@@ -33,13 +33,13 @@ Source for all three: [pricing](https://expo.dev/pricing), plain text at [pricin
 
 | Id | Question | Status |
 | --- | --- | --- |
-| S12 | Real EAS build minutes per workflow | **First sample, 2026-12-15 (PR #96).** Submit to finish, queue time included: Android `development` about 20 minutes, iOS `development-simulator` about 8 minutes. One build each, so not a trend. |
+| S12 | Real EAS build minutes per workflow | **First samples (PR #96 and PR #108).** Submit to finish, queue time included: Android `development` 20 and 13 minutes, iOS `development-simulator` 8 and 13 minutes. Two builds each, so not a trend. |
 | S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Not measured.** Phase 04 has no Maestro flow; Phase 05 task 8 writes the first one. |
 
 Phase 05 can measure both without spending money:
 
 - **S13:** run one smoke flow, for example "app opens", about 20 times on the Option B Android emulator. Record passes, failures and minutes per run. Measure iOS on a macOS runner the same way.
-- **S12:** read the minutes from the first EAS builds after the owner adds `EXPO_TOKEN`. Record them next to the actuals in [budget.md](budget.md).
+- **S12:** read the minutes from the EAS builds. Record them next to the actuals in [budget.md](budget.md). The first sample is there.
 
 ## What Phase 05 decides
 
@@ -58,15 +58,15 @@ Phase 05, PR 05-8. Task 8 is deferred, not decided
 "native E2E pending — S13/budget/credentials", never a pass
 ([budgets.md](../quality/budgets.md#native-e2e)).
 
-- The first EAS builds ran on 2026-12-15, so S12 has one sample per platform
+- The first EAS builds ran on 2026-12-15, so S12 has its first samples
   (S12 above). `EXPO_TOKEN` and the project link exist
   ([credentials](credentials.md)).
 - S13 stays unmeasured: no Maestro flow exists yet (S13 above).
 - The free plan has no Maestro jobs ([budget.md:25](budget.md#L25)); Option A
   remains a paid-plan decision.
 
-Either activation route lifts it: (a) the owner creates `EXPO_TOKEN`, an EAS
-build runs and S13 is measured on it; or (b) the owner authorises the $0
+Either activation route lifts it: (a) the owner chooses an EAS build as the
+binary source (available since 2026-12-15) and S13 is measured on it; or (b) the owner authorises the $0
 prototype, Option B with a build on the runner, and S13 is measured on the
 Android emulator ([Option B](#options), [build on the runner](#where-option-b-gets-its-app-binary)
 and the measurement above).

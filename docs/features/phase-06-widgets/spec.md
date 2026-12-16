@@ -341,7 +341,10 @@
     (`eas init` is pending) and a native build route is available.
     `EXPO_TOKEN` exists as a GitHub secret (created 2026-12-12), but
     that alone is not a build route and does not mean S5 is ready.
-    No cloud spend without the owner under D-08. The record in
+    No cloud spend without the owner under D-08. Update 2026-12-15
+    (#96): the project ID is set and EAS builds run. S5 has not run; it
+    still depends on 06-4a and owner approval of any cloud build. The
+    record in
     `docs/spikes/S5-native-exclusion.md` (new) states the blocker and
     what unblocks it, plus an evidence entry against D-06. When it
     runs, one widget with one native dependency is the whole spike:

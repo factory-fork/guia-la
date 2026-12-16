@@ -32,7 +32,7 @@
   `CLOUDFLARE_API_TOKEN`) and no EAS build (no `EXPO_TOKEN`), so native E2E
   is deferred and tasks 9/11 use the static export and PR body instead of a
   preview ([credentials.md:16-19,38](../../pipeline/credentials.md#L16),
-  [native-builds.yml:107-110](../../../.github/workflows/native-builds.yml#L107)).
+  [native-builds.yml:108-111](../../../.github/workflows/native-builds.yml#L108)).
   Workflow edits need recorded owner approval; D-16's standing approval is
   Phase 04 only ([APPROVAL-LIST.md:18](../../security/APPROVAL-LIST.md#L18),
   [decisions.md:138](../../../planning/decisions.md#L138)). Spend is $0: the

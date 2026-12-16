@@ -91,4 +91,4 @@ plus the EAS dashboard.
 
 | Month | Android | iOS | Notes |
 | --- | --- | --- | --- |
-| 2026-12 | 1 | 1 | As of 2026-12-15: first builds, from PR #96. Both finished. |
+| 2026-12 | 2 | 2 | As of 2026-12-16 UTC: one per platform from PR #96 and one from PR #108. All four finished. Minutes from submit to finish, queue included: Android 20 and 13, iOS simulator 8 and 13. |
