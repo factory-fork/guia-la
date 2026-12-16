@@ -7,8 +7,9 @@
 # is dependabot[bot] (a person closing a Dependabot PR must not trigger a
 # token job either). The sweep job runs only on the schedule. Concurrency
 # is per job, with no workflow-level group: build cancels its superseded
-# run per PR, while deploy and remove queue on one live group per PR (no
-# Cloudflare change is cancelled halfway), and the sweep queues alone.
+# run per PR, deploy queues on one live group per PR, and remove has its
+# own group per PR, so a late deploy cannot displace a pending remove.
+# No Cloudflare change is cancelled halfway, and the sweep queues alone.
 #
 # The switch: build and deploy run only when the repository variable
 # WEB_PREVIEW_ENABLED is "true" (deploy checks it itself too, so re-running
@@ -40,11 +41,15 @@
 # commit until the conflict is resolved. Closing such a PR also
 # starts no workflow; the sweep covers it within 14 days instead.
 # Before deploying or deleting, the tool re-reads the PR from the GitHub
-# API. That check is a preflight, not a lock: re-running an old run by
-# hand can still cancel a newer build, or a reopen during the sweep can
-# lose its preview; re-run the latest run to recover. An unreadable
-# answer also fails. The deploy job re-runs the bundle scan on the
-# downloaded export with its own env before deploying. There is no
+# API; after Wrangler ran, deploy reads it again after the smoke checks.
+# That check is a preflight, not a lock: a push in the short gap after the
+# last check can still leave a green result for the older commit, and the
+# newer run then updates the preview or fails. A deploy that finds the PR
+# closed afterwards deletes the preview itself; a reopen during the sweep
+# can lose its preview. Re-run all jobs of the latest run to recover (the
+# export artifact lives 1 day). An unreadable answer also fails. The
+# deploy job re-runs the bundle scan on the downloaded export with its
+# own env before deploying. There is no
 # automatic stale marker until PR 04-3, and a green delete job
 # does not prove the URL is gone (delete is not polled). Remaining
 # limit: anyone with write access can edit a workflow on a branch
@@ -170,7 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: web-preview-live-${{ github.event.pull_request.number }}
+      group: web-preview-remove-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     permissions:
       contents: read

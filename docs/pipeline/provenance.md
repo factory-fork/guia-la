@@ -33,7 +33,8 @@ being reported as fresh.
   starts no workflow, so
   its preview keeps the old commit until the conflict is resolved.
 - Closed (merged or not): the remove job deletes preview `pr-<number>`.
-  A preview that does not exist is success, not an error.
+  A preview that does not exist is success, not an error. Remove has its
+  own concurrency group per PR, so a late deploy cannot displace it.
 - Daily sweep: GitHub runs no pull_request workflow for a PR with a
   merge conflict, so closing such a PR would leave its preview online.
   A daily sweep job therefore deletes previews of same-repository PRs
@@ -64,9 +65,16 @@ being reported as fresh.
   GitHub API. Deploy continues only if the PR is open at the head SHA it
   was built from; remove only if the PR is closed. Otherwise (or if the
   answer cannot be read) the run fails as obsolete and Wrangler is not
-  called. That check is a preflight, not a lock: re-running an old run
-  by hand can still cancel a newer build, or a reopen during the sweep
-  can lose its preview; re-run the latest run to recover.
+  called. After Wrangler ran, deploy reads the PR again, after the smoke
+  checks and before it reports the URL: if the PR closed meanwhile it
+  deletes the preview itself and fails as obsolete (or fails saying the
+  preview may still be online if that delete fails); if it moved to
+  another SHA it fails as obsolete without deleting, and the newer run
+  updates the preview. That check is a preflight, not a lock: a push in
+  the short gap after the last check can still leave a green result for
+  the older commit, and the newer run then updates the preview or fails;
+  a reopen during the sweep can lose its preview. Re-run all jobs of the
+  latest run to recover (the export artifact lives 1 day).
 - Smoke checks never follow redirects and time out after 10 s: a
   redirect or any status other than 200 is not a pass.
 

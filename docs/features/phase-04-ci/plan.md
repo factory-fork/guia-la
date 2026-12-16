@@ -251,9 +251,18 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   re-reads the PR from the GitHub API: deploy continues only if it is
   open at the built SHA, remove only if closed; otherwise, or when the
   answer is unreadable, the run fails as obsolete and Wrangler is never
-  called. That check is a preflight, not a lock: re-running an old run
-  by hand can still cancel a newer build, or a reopen during the sweep
-  can lose its preview; re-run the latest run to recover.
+  called. After Wrangler ran, deploy reads the PR again, after the smoke
+  checks and before it reports the URL: a PR closed meanwhile has its
+  preview deleted by that run and fails as obsolete (or fails saying the
+  preview may still be online if the delete fails), a PR moved to
+  another SHA fails as obsolete without a delete (the newer run updates
+  the preview), and an unreadable answer fails. That check is a
+  preflight, not a lock: a push in the short gap after the last check
+  can still leave a green result for the older commit, and the newer run
+  then updates the preview or fails; a reopen during the sweep can lose
+  its preview. Re-run all jobs of the latest run to recover (the export
+  artifact lives 1 day). Deploy and remove have separate concurrency
+  groups per PR, so a late deploy cannot displace a pending remove.
   `tools/web-preview/preview.mjs` polls `live-commit.json` until
   the preview names the head SHA and checks `/en/places/` before
   reporting the URL; smoke checks never follow redirects, time out after

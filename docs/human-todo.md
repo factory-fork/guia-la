@@ -110,10 +110,15 @@ Instruction and workflow files (governance):
       If the token may not delete Previews, that job is red. A push to
       a PR with a merge conflict starts no workflow, so
       its preview keeps the old commit until the conflict is resolved.
-      The PR check before a deploy or delete is a preflight, not a
-      lock: re-running an old run by hand can still cancel a newer
-      build, or a reopen during the sweep can lose its preview;
-      re-run the latest run to recover. There is no automatic stale
+      Remove has its own concurrency group, so a late deploy cannot
+      displace it. The PR check before a deploy or delete is a
+      preflight, not a lock: a push in the short gap after the last
+      check can still leave a green result for the older commit, and
+      the newer run then updates the preview or fails; a deploy that
+      finds the PR closed afterwards deletes the preview itself; a
+      reopen during the sweep can lose its preview. Re-run all jobs of
+      the latest run to recover (the export artifact lives 1 day).
+      There is no automatic stale
       marker until PR 04-3, and a green delete job does not prove the
       URL is gone. Remaining limit: anyone with write access can edit
       a workflow on a branch and so reach repository secrets, which is

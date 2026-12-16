@@ -16,11 +16,17 @@
 //     `wrangler preview --name pr-<n> --json`, accepts only an https
 //     *.workers.dev root URL from its output, polls live-commit.json
 //     until the preview names HEAD_SHA (a stale or unreachable preview
-//     fails; the poll runs to a 90s wall-clock deadline read through the
-//     injected `now`, not by counting sleeps), and checks /en/places/
-//     answers 200 with a body containing `<html` before claiming the
-//     preview is fresh. Smoke fetches never follow redirects: any status
-//     other than 200 is not a pass. Wrangler's raw JSON is never printed.
+//     fails; the poll runs to a wall-clock deadline of about 90s, read
+//     through the injected `now`, not by counting sleeps), and checks
+//     /en/places/ answers 200 with a body containing `<html` before
+//     claiming the preview is fresh. Smoke fetches never follow redirects:
+//     any status other than 200 is not a pass. After Wrangler ran, and
+//     after the smoke checks end, it reads the PR once more before
+//     reporting anything: a PR closed meanwhile has its preview deleted
+//     and the run fails as obsolete, a PR moved to another head fails as
+//     obsolete without a delete (the newer run updates the preview), an
+//     unreadable answer fails, and a Wrangler or smoke error is rethrown
+//     at the same head. Wrangler's raw JSON is never printed.
 //   - remove first re-reads the PR and continues only when it is closed
 //     (a reopened PR is an obsolete run; Wrangler is never called). It
 //     runs `wrangler preview delete`; exit 0 and the API's code 10025
@@ -417,7 +423,7 @@ function commitIn(body) {
  * The deadline is wall-clock: it is start (`nowFn()`) plus
  * POLL_TIMEOUT_MS, re-read through the injected `now` after every failed
  * poll, so a slow fetch or a sleep that jumps the clock ends the poll
- * at 90s however many sleeps happened. Sleeps stay POLL_INTERVAL_MS
+ * at about 90s however many sleeps happened. Sleeps stay POLL_INTERVAL_MS
  * apart. A preview that stays on another commit, returns no usable
  * body, or cannot be fetched at all fails: stale or unreachable is
  * never reported as fresh.
@@ -448,7 +454,7 @@ async function pollForCommit(base, sha, fetchFn, sleepFn, nowFn) {
     }
     if (current >= deadline) {
       throw new Error(
-        `web-preview: preview at ${base} did not serve commit ${sha} within ${POLL_TIMEOUT_MS / 1000}s (stale or unreachable)`,
+        `web-preview: preview at ${base} did not serve commit ${sha} within about ${POLL_TIMEOUT_MS / 1000}s (stale or unreachable)`,
       );
     }
     await sleepFn(POLL_INTERVAL_MS);
@@ -483,14 +489,97 @@ async function checkPlacesPage(base, fetchFn) {
   }
 }
 
+/** Append an earlier failure's message so it stays visible in the final one. */
+function withEarlierError(message, earlier) {
+  if (!earlier) {
+    return message;
+  }
+  const detail = earlier instanceof Error ? earlier.message : String(earlier);
+  return detail === "" ? message : `${message}: ${detail}`;
+}
+
+/**
+ * Re-read the PR after Wrangler ran and settle the deploy against it.
+ *
+ * The preflight is not enough: a push or a close during the upload and the
+ * smoke checks would otherwise let the run report a URL for a commit that
+ * is no longer the head. Called after the smoke checks ended (or after
+ * Wrangler failed) and before any output, summary or success line, with
+ * the Wrangler or smoke failure, if any.
+ *
+ * - closed: delete this PR's preview through `removePreview` (which keeps
+ *   its own closed check; code 10025 is success), then fail as obsolete.
+ *   A failed delete says the preview may still be online, naming it.
+ * - open at another SHA: fail as obsolete without deleting; the newer run
+ *   updates the preview.
+ * - unreadable: fail; never report success.
+ * - open at `sha`: rethrow the earlier failure, or return for success.
+ */
+async function settleDeploy(env, number, sha, fetchFn, deps, earlier) {
+  const { repo, token } = requireGithubEnv(env);
+  let pr;
+  try {
+    pr = await fetchPullRequest(repo, token, number, fetchFn);
+  } catch (error) {
+    throw new Error(
+      withEarlierError(
+        error instanceof Error ? error.message : String(error),
+        earlier,
+      ),
+    );
+  }
+  const name = previewName(number);
+  if (pr.state === "closed") {
+    try {
+      await removePreview(env, deps);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        withEarlierError(
+          `web-preview: pull request #${number} closed during the deploy and deleting its preview ${name} failed (${detail}); preview ${name} may still be online`,
+          earlier,
+        ),
+      );
+    }
+    throw new Error(
+      withEarlierError(
+        `web-preview: obsolete run: pull request #${number} closed during the deploy; its preview ${name} was deleted`,
+        earlier,
+      ),
+    );
+  }
+  if (pr.state !== "open") {
+    throw new Error(
+      withEarlierError(
+        `web-preview: could not verify pull request #${number} state after the deploy: ${pr.state}`,
+        earlier,
+      ),
+    );
+  }
+  if (pr.head?.sha !== sha) {
+    const head =
+      typeof pr.head?.sha === "string" ? pr.head.sha : "an unknown head";
+    throw new Error(
+      withEarlierError(
+        `web-preview: obsolete run: pull request #${number} moved to ${head} while deploying ${sha}; the newer run updates its preview`,
+        earlier,
+      ),
+    );
+  }
+  if (earlier) {
+    throw earlier;
+  }
+}
+
 /**
  * Deploy (or update) the PR's preview and prove it serves HEAD_SHA.
  *
  * Runs `wrangler preview --name pr-<n> --json`, validates the returned URL,
  * polls live-commit.json until it names HEAD_SHA, checks /en/places/, then
- * writes `url=` to GITHUB_OUTPUT and a short summary to GITHUB_STEP_SUMMARY.
- * Wrangler's raw JSON is never printed; on a Wrangler failure its stderr
- * is printed and this throws.
+ * re-reads the PR (see `settleDeploy`) before writing `url=` to
+ * GITHUB_OUTPUT and a short summary to GITHUB_STEP_SUMMARY. Wrangler's raw
+ * JSON is never printed; on a Wrangler failure its stderr is printed and
+ * this throws (after the PR is settled).
  *
  * @param {Record<string, string | undefined>} [env]
  * @param {{ run?: Function, fetch?: Function, sleep?: Function, now?: Function | number | Date }} [deps]
@@ -506,30 +595,45 @@ export async function deployPreview(env = process.env, deps = {}) {
   // the PR is still open at this SHA before Wrangler is called at all.
   await assertDeployCurrent(env, rawNumber, sha, fetchFn);
 
-  let stdout;
+  let deployError = null;
+  let stdout = "";
   try {
     // The second argument is the validated head SHA: the default runner
     // labels the deployment with it (GITHUB_SHA), not the merge commit.
     stdout = await run(["preview", "--name", name, "--json"], sha);
   } catch (error) {
     printRunnerStderr(error);
-    throw new Error("web-preview: wrangler preview failed");
+    deployError = new Error(
+      withEarlierError("web-preview: wrangler preview failed", error),
+    );
   }
 
-  let parsed;
-  try {
-    parsed = JSON.parse(String(stdout ?? ""));
-  } catch {
-    throw new Error("web-preview: wrangler preview output is not JSON");
-  }
-  const rawUrl = parsed?.preview?.urls?.[0];
-  if (typeof rawUrl !== "string" || rawUrl === "") {
-    throw new Error("web-preview: wrangler preview output has no preview url");
-  }
-  const url = validatePreviewUrl(rawUrl);
+  let url = "";
+  if (deployError === null) {
+    let parsed;
+    try {
+      parsed = JSON.parse(String(stdout ?? ""));
+    } catch {
+      throw new Error("web-preview: wrangler preview output is not JSON");
+    }
+    const rawUrl = parsed?.preview?.urls?.[0];
+    if (typeof rawUrl !== "string" || rawUrl === "") {
+      throw new Error(
+        "web-preview: wrangler preview output has no preview url",
+      );
+    }
+    url = validatePreviewUrl(rawUrl);
 
-  await pollForCommit(url, sha, fetchFn, sleepFn, nowFn);
-  await checkPlacesPage(url, fetchFn);
+    try {
+      await pollForCommit(url, sha, fetchFn, sleepFn, nowFn);
+      await checkPlacesPage(url, fetchFn);
+    } catch (error) {
+      deployError = error;
+    }
+  }
+
+  // A push or a close during the deploy must not end green for this SHA.
+  await settleDeploy(env, rawNumber, sha, fetchFn, deps, deployError);
 
   if (env.GITHUB_OUTPUT) {
     appendFileSync(env.GITHUB_OUTPUT, `url=${url}\n`);
@@ -601,10 +705,10 @@ export async function removePreview(env = process.env, deps = {}) {
  * that is not a JSON array throws: unreadable must never look like
  * "no PRs". After a real delete the PR is read again; if it is open
  * again, that PR is reported as failed reopened during the sweep, so
- * its preview can be restored by re-running its latest run. One failure
- * does not stop the others, but the sweep then throws with the failure
- * text of each failed PR kept, one line each. An unreadable list throws
- * before anything is deleted.
+ * its preview can be restored by re-running all jobs of its latest run.
+ * One failure does not stop the others, but the sweep then throws with
+ * the failure text of each failed PR kept, one line each. An unreadable
+ * list throws before anything is deleted.
  *
  * @param {Record<string, string | undefined>} [env]
  * @param {{ run?: Function, fetch?: Function, sleep?: Function, now?: Function | number | Date }} [deps]
