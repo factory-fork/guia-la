@@ -17,9 +17,9 @@ seniors approve.
 
 Still owner actions, each at the point a PR needs it:
 
-- create the Expo organization and link the GitHub repo;
-- create `EXPO_TOKEN` and, if Workers are used, a Cloudflare API token, and
-  add them to the GitHub Actions secrets;
+- if Workers are used, create a Cloudflare API token and add it to the GitHub
+  Actions secrets (`EXPO_TOKEN` was added on 2026-12-12; the app was linked to
+  `@luandro/guiala` in #96, so no Expo organization or repo link is needed);
 - change branch protection to make the fast gate required;
 - approve any deploy, account linkage or paid plan.
 
@@ -202,10 +202,9 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   one, which then builds the newer commit. Skipped decide-only runs never
   enter the group.
 - The first run step of the build job is `scripts/require-env.sh EXPO_TOKEN`.
-  `EXPO_TOKEN` does not exist yet and no `extra.eas.projectId` is set, so a
-  triggered build fails closed with a message naming the missing secret and
-  the first real build waits on the owner creating the secret and running
-  `eas init` ([credentials.md](../../pipeline/credentials.md)).
+  When this PR landed, neither `EXPO_TOKEN` nor `extra.eas.projectId` existed,
+  so a triggered build failed closed with a message naming the missing secret.
+  Both exist since #96, and builds run ([credentials.md](../../pipeline/credentials.md)).
 - `--no-wait` means a green build job says the EAS build was submitted, not
   that it succeeded. A failed submit fails the job; a build that fails on
   EAS does not. Check the EAS dashboard for the result.

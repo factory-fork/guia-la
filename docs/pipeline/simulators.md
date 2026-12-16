@@ -75,7 +75,8 @@ Owner approvals: the real-device smoke list for RC
 ([phase-05.md:73](../../planning/src/phases/phase-05.md#L73)) and the
 prototype-or-defer route. Re-check at the first EAS build, the Phase 06
 kickoff, or 2027-01-05, whichever comes first; the deferral does not expire
-into a pass.
+into a pass. The first EAS build triggered the re-check on 2026-12-15: the
+deferral stands, and the owner's route choice is pending.
 
 ## Open questions
 

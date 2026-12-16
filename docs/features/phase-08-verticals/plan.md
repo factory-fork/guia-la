@@ -243,7 +243,7 @@ criterion before measurement and record the decision, evidence and approved
 cadence with the prototype results. Use release-candidate runs for Phase 08
 acceptance and nightly runs if the owner selects that cadence. Scheduled
 Android runs are outside the per-PR gate. The owner may instead select the
-EAS binary route; its `EXPO_TOKEN` and project link exist since #96. That route
+EAS binary route; its `EXPO_TOKEN` and project link exist. That route
 still needs clean-runner install and S13 evidence before 08-8m.
 
 | Unit | Files or surfaces | Test boundary | Budget |
@@ -468,7 +468,7 @@ For each widget index its README (contract, config, stories and offline policy),
 
 - Record the Android prototype-or-defer decision. Authorize the recommended
   $0 runner build, or choose the EAS binary route (`EXPO_TOKEN` and the
-  project link exist since #96). Agree the S13 acceptance criterion and cadence, record
+  project link exist). Agree the S13 acceptance criterion and cadence, record
   activation after reviewing the measurement, and approve the RC real-device
   smoke list. Include a controlled `tel:` call from the local-services directory on
   a physical Android device using a QA-only fixture with a designated test line

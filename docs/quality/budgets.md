@@ -113,6 +113,7 @@ Either route lifts the deferral; the flow then lands as its own PR.
 ## Activation trigger
 
 Re-check at the first of: the first EAS build, the Phase 06 kickoff, or
-2027-01-05. If neither route has run by then, the status line above is
+2027-01-05. The first EAS build triggered this on 2026-12-15: the deferral
+stands, and the owner's route choice is pending. If neither route has run by then, the status line above is
 restated as blocking and the checklist item stays unchecked; silence or the
 passage of time never turns it into a pass.

@@ -206,25 +206,23 @@ as pending.
 
 Task 8 is explicitly deferred under phase note 2
 ([phase-05.md:81](../../../planning/src/phases/phase-05.md#L81)). The blocking
-reasons, all verified in the repo: no EAS build has run because `EXPO_TOKEN`
-is not created ([credentials.md:16,38](../../pipeline/credentials.md#L16));
-S12 and S13 are unmeasured ([simulators.md:32-37](../../pipeline/simulators.md#L32));
-and the free plan has no Maestro jobs ([budget.md:25](../../pipeline/budget.md#L25)),
+reasons: S13 is unmeasured
+([simulators.md:37](../../pipeline/simulators.md#L37)); the owner has not
+chosen a route; and the free plan has no Maestro jobs ([budget.md:25](../../pipeline/budget.md#L25)),
 while D-16 requires weekly/manual native builds, never nightly
-([decisions.md:131](../../../planning/decisions.md#L131)).
+([decisions.md:146](../../../planning/decisions.md#L146)).
 The deliverable is a recorded blocker with an activation condition, not a
-`.maestro/` file that cannot run. One route is open without `EXPO_TOKEN`:
-S13 alone can be measured now, at $0, by building on the runner and running
+`.maestro/` file that cannot run. One route spends no EAS build: S13 can be
+measured now, at $0, by building on the runner and running
 one flow about 20 times on the Android emulator
 ([simulators.md:30,39-41,52](../../pipeline/simulators.md#L30)). The owner
 chooses that prototype or the deferral; if the prototype runs, 05-8 still
 lands as a deferral and records the measurement, and wiring the flow follows
 as its own PR once S13 is acceptable.
 
-Update 2026-12-15 (#96): `EXPO_TOKEN` and the EAS project link exist, and the
-first EAS builds finished, so S12 has its first samples. The deferral
-stands: S13 is unmeasured, the free plan has no Maestro jobs, and the owner has
-not chosen a route.
+Until 2026-12-15 this section also listed the missing `EXPO_TOKEN`, the missing
+EAS build and an unmeasured S12. #96 cleared those three; S12 has its first
+samples.
 
 ## 05-4 notes: what the E2E cannot test yet
 
