@@ -14,8 +14,10 @@ import {
   buildChildEnv,
   defaultRun,
   deployPreview,
+  main,
   previewName,
   removePreview,
+  removePreviewAndRecheck,
   stamp,
   sweepClosedPreviews,
   validatePreviewUrl,
@@ -1024,6 +1026,125 @@ describe("removePreview", () => {
     ).rejects.toThrow(/pull request/i);
     expect(run).not.toHaveBeenCalled();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("removePreviewAndRecheck", () => {
+  it("fails when the PR reopens during a real delete, after one delete", async () => {
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url !== apiPullUrl(12)) throw new Error(`unexpected fetch ${url}`);
+      apiCalls += 1;
+      return apiCalls === 1 ? apiClosed() : apiOpen();
+    };
+
+    await expect(
+      removePreviewAndRecheck(
+        { PR_NUMBER: "12", ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(
+      "web-preview: pull request #12 reopened during the delete: re-run all jobs of its latest Web preview run",
+    );
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+    expect(apiCalls).toBe(2);
+  });
+
+  it("succeeds when the PR is still closed after a real delete, with exactly two PR reads", async () => {
+    const fetchFn = vi.fn(async () => apiClosed());
+
+    const result = await removePreviewAndRecheck(
+      { PR_NUMBER: "12", ...GH_ENV },
+      { run: () => "", fetch: fetchFn, sleep: noSleep },
+    );
+
+    expect(result).toEqual({
+      name: "pr-12",
+      deleted: true,
+      alreadyGone: false,
+    });
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([
+      apiPullUrl(12),
+      apiPullUrl(12),
+    ]);
+  });
+
+  it("reads the PR only once when the preview was already gone", async () => {
+    const failure = new Error("delete failed") as Error & {
+      stderr: string;
+      stdout: string;
+    };
+    failure.stderr = "code: 10025 preview not found";
+    failure.stdout = "";
+    const fetchFn = vi.fn(async () => apiClosed());
+
+    const result = await removePreviewAndRecheck(
+      { PR_NUMBER: "12", ...GH_ENV },
+      {
+        run: () => {
+          throw failure;
+        },
+        fetch: fetchFn,
+        sleep: noSleep,
+      },
+    );
+
+    expect(result).toEqual({
+      name: "pr-12",
+      deleted: false,
+      alreadyGone: true,
+    });
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([apiPullUrl(12)]);
+  });
+
+  it("fails saying the preview was deleted when the PR cannot be read again", async () => {
+    let apiCalls = 0;
+    const fetchFn = async () => {
+      apiCalls += 1;
+      return apiCalls === 1
+        ? apiClosed()
+        : jsonResponse(500, { message: "boom" });
+    };
+
+    await expect(
+      removePreviewAndRecheck(
+        { PR_NUMBER: "12", ...GH_ENV },
+        { run: () => "", fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/deleted.*could not be read again/i);
+    expect(apiCalls).toBe(2);
+  });
+
+  it("makes main remove use the recheck", async () => {
+    let apiCalls = 0;
+    const fetchFn = async () => {
+      apiCalls += 1;
+      return apiCalls === 1 ? apiClosed() : apiOpen();
+    };
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return "";
+    };
+
+    await expect(
+      main(
+        ["remove"],
+        { PR_NUMBER: "12", ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/reopened during the delete/);
+    expect(runCalls).toEqual([
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+    expect(apiCalls).toBe(2);
   });
 });
 
