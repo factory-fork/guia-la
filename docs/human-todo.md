@@ -101,7 +101,9 @@ Instruction and workflow files (governance):
 - [ ] Approve preview deploys and set `WEB_PREVIEW_ENABLED` to `true`
       (repository variable). Until then the web preview build and deploy
       jobs skip; turning the switch off stops publishing, and previews
-      of open PRs stay online until the PR closes. The remove job still
+      of open PRs stay online until the PR closes. A deploy that
+      already started can still publish, so check that none is queued or
+      running. The remove job still
       deletes previews on PR close, and the sweep runs daily after
       merge even with the switch off; it is best effort, covers the
       last 14 days, and if it fails or is disabled for longer a preview

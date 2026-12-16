@@ -605,7 +605,7 @@ describe("deployPreview", () => {
     expect(clock.sleeps).toHaveLength(30);
   });
 
-  it("stops polling at the wall-clock deadline even if one sleep jumps past it", async () => {
+  it("makes one last attempt, then stops, when one sleep jumps past the wall-clock deadline", async () => {
     const run = () => wranglerOk();
     let liveCalls = 0;
     let t = 0;

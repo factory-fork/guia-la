@@ -15,7 +15,8 @@
 # WEB_PREVIEW_ENABLED is "true" (deploy checks it itself too, so re-running
 # only that job respects the switch). The owner sets that variable to
 # approve preview deploys. Turning the switch off stops publishing;
-# previews of open PRs stay online until the PR closes. The remove and
+# previews of open PRs stay online until the PR closes. A deploy
+# that already started can still publish; check that none is running. The remove and
 # sweep jobs deliberately do not check the switch, and the sweep runs
 # daily after merge even with the switch off.
 #

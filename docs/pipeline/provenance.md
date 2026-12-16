@@ -50,7 +50,8 @@ being reported as fresh.
   While it is not `true`, build and deploy skip (deploy checks the
   variable itself, so re-running only that job respects the switch).
   Turning the switch off stops publishing; previews of open PRs stay
-  online until the PR closes. Remove and the sweep still run; the
+  online until the PR closes. A deploy that already started can
+  still publish, so check that no deploy is queued or running. Remove and the sweep still run; the
   sweep runs daily after merge even with the switch off, and if the
   token may not delete Previews, the sweep is red, and so is the remove
   job on close.

@@ -234,7 +234,8 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   which the owner sets to approve preview deploys. Until then build and
   deploy skip, and deploy checks the switch itself so re-running only
   that job respects it. Turning the switch off stops publishing;
-  previews of open PRs stay online until the PR closes. The remove and
+  previews of open PRs stay online until the PR closes. A deploy that
+  already started can still publish. The remove and
   sweep jobs do not check the switch; the sweep runs daily after merge
   even with the switch off, and if the token may not delete Previews,
   the sweep is red and so is the remove job on close.
