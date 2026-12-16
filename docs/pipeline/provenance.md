@@ -73,7 +73,8 @@ being reported as fresh.
   updates the preview. That check is a preflight, not a lock: a push in
   the short gap after the last check can still leave a green result for
   the older commit, and the newer run then updates the preview or fails;
-  a reopen during the sweep can lose its preview. Re-run all jobs of the
+  a reopen during the sweep can lose its preview; and re-running an old
+  run by hand can cancel a newer build. Re-run all jobs of the
   latest run to recover (the export artifact lives 1 day).
 - Smoke checks never follow redirects and time out after 10 s: a
   redirect or any status other than 200 is not a pass.

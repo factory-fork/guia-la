@@ -489,6 +489,21 @@ async function checkPlacesPage(base, fetchFn) {
   }
 }
 
+/** The validated preview URL from Wrangler's JSON; never echoes the raw output. */
+function previewUrlFrom(stdout) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(stdout ?? ""));
+  } catch {
+    throw new Error("web-preview: wrangler preview output is not JSON");
+  }
+  const rawUrl = parsed?.preview?.urls?.[0];
+  if (typeof rawUrl !== "string" || rawUrl === "") {
+    throw new Error("web-preview: wrangler preview output has no preview url");
+  }
+  return validatePreviewUrl(rawUrl);
+}
+
 /** Append an earlier failure's message so it stays visible in the final one. */
 function withEarlierError(message, earlier) {
   if (!earlier) {
@@ -610,21 +625,9 @@ export async function deployPreview(env = process.env, deps = {}) {
 
   let url = "";
   if (deployError === null) {
-    let parsed;
+    // Every failure from here on is settled too: the preview may be online.
     try {
-      parsed = JSON.parse(String(stdout ?? ""));
-    } catch {
-      throw new Error("web-preview: wrangler preview output is not JSON");
-    }
-    const rawUrl = parsed?.preview?.urls?.[0];
-    if (typeof rawUrl !== "string" || rawUrl === "") {
-      throw new Error(
-        "web-preview: wrangler preview output has no preview url",
-      );
-    }
-    url = validatePreviewUrl(rawUrl);
-
-    try {
+      url = previewUrlFrom(stdout);
       await pollForCommit(url, sha, fetchFn, sleepFn, nowFn);
       await checkPlacesPage(url, fetchFn);
     } catch (error) {

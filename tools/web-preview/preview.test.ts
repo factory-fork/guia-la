@@ -662,7 +662,11 @@ describe("deployPreview", () => {
         { run, fetch: fetchFn, sleep: noSleep },
       ),
     ).rejects.toThrow(/preview url/i);
-    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([apiPullUrl(12)]);
+    // Only the two PR reads (before and after Wrangler), never that host.
+    expect(fetchFn.mock.calls.map((call) => call[0])).toEqual([
+      apiPullUrl(12),
+      apiPullUrl(12),
+    ]);
   });
 
   it("rejects a preview url with a path, port or credentials", async () => {
