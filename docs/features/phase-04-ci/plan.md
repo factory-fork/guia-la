@@ -214,6 +214,36 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   no inline expressions in `run`, `contents: read`, a timeout per job).
   `actionlint .github/workflows/native-builds.yml` is the syntax gate.
 
+## PR 04-2 notes
+
+- `.github/workflows/web-preview.yml` deploys one Cloudflare Workers
+  Preview per same-repository PR, named `pr-<number>` on the
+  `guia-la-preview` Worker. Opened, synchronize and reopened build and
+  deploy; closed deletes. Fork PRs and Dependabot never run a job, so no
+  job there sees a secret.
+- Publishing needs the repository variable `WEB_PREVIEW_ENABLED=true`,
+  which the owner sets to approve preview deploys. Until then build and
+  deploy skip. The remove job does not check the switch: it always runs on
+  close, so switching publishing off never strands a preview.
+- Build and deploy are separate jobs. Build runs the app's export code,
+  stamps `live-commit.json`, runs `pnpm bundle:scan` and
+  `pnpm credentials:check`, and holds no secret; it uploads the export
+  (hidden files included, 1 day) for deploy. Deploy downloads that
+  artifact and only its require-env and deploy steps carry
+  `CLOUDFLARE_API_TOKEN` in env. `tools/web-preview/preview.mjs` polls
+  `live-commit.json` until the preview names the head SHA and checks
+  `/en/places/` before reporting the URL; a stale or unreachable preview
+  fails instead of passing.
+- `tools/web-preview/` pins wrangler 4.173.1 (exact) and holds
+  `wrangler.jsonc` (static assets only, `previews` empty, no bindings).
+  The owner created the Worker, the Editor-scoped token secret and the
+  `CLOUDFLARE_ACCOUNT_ID` variable on 2026-12-16
+  ([credentials.md](../../pipeline/credentials.md)).
+- Live behaviour is not yet checked: no deploy ran from this workflow in
+  this PR. The first enabled run after the owner sets the switch is the
+  check that the URL serves the export, updates on push, and is gone on
+  close ([provenance.md](../../pipeline/provenance.md)).
+
 ## Tests that prove it
 
 Run `./scripts/check.sh` for docs, the relevant local gate commands and workflow

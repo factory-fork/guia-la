@@ -1,0 +1,55 @@
+# Web preview provenance
+
+Phase 04, PR 04-2. Each same-repository pull request gets one public,
+non-production web preview of its static export, served from the Cloudflare
+Worker `guia-la-preview`. Fork pull requests and Dependabot pull requests
+get none.
+
+## URL pattern
+
+The preview name is `pr-<number>`, for example `pr-12`. The deploy step
+runs `wrangler preview --name pr-12 --json` and takes `preview.urls[0]`
+from its output; it never builds the URL itself. It accepts only an https
+URL on a `*.workers.dev` host with no path, query, port or credentials, and
+reports that URL to the job summary and to `GITHUB_OUTPUT` as `url=`.
+
+## live-commit.json
+
+The build job stamps the export before it is uploaded: stamp writes
+`live-commit.json` containing `{"commit":"<head sha>"}`. After deploying,
+the deploy step polls `<preview url>/live-commit.json` (no-store, up to
+90 s, 3 s apart) until it names the head SHA, then checks that
+`<preview url>/en/places/` returns 200 HTML. A preview still serving an
+older commit, or one that cannot be reached, fails the job instead of
+being reported as fresh.
+
+## Lifecycle
+
+- Opened, pushed to, or reopened: the build job exports the head commit,
+  stamps it, runs `pnpm bundle:scan` and `pnpm credentials:check`, and the
+  deploy job updates preview `pr-<number>` in place. A failed build leaves
+  the previous preview untouched.
+- Closed (merged or not): the remove job deletes preview `pr-<number>`.
+  A preview that does not exist is success, not an error.
+- Publishing is gated by the `WEB_PREVIEW_ENABLED` repository variable.
+  While it is not `true`, build and deploy skip; remove still runs on
+  close, so turning publishing off never leaves a preview behind.
+
+## Why Workers Previews, not Expo Hosting
+
+The owner created the `guia-la-preview` Worker and a token scoped to it on
+2026-12-16, so previews deploy to the same kind of target as production
+will, with an explicit per-PR name that a later job can delete. Expo
+Hosting previews are the documented fallback if Workers Previews do not
+behave as described above; choosing them would need a separate Expo-side
+link and would not give this explicit delete. One deploy target per
+environment stays the rule: previews go only to this Worker, under their
+`pr-<number>` names, and are labelled non-production in every summary.
+
+## Current state
+
+Live behaviour is not yet checked. No preview deploy has run from this
+workflow yet: the build and deploy jobs stay off until the owner approves
+preview deploys and sets `WEB_PREVIEW_ENABLED` to `true`. The first enabled
+run is the check that the URL serves the export, that a push updates it,
+and that closing the pull request deletes it.

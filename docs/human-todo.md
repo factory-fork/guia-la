@@ -94,7 +94,13 @@ Instruction and workflow files (governance):
 ## Accounts, secrets and settings (Phase 04 and later)
 
 - [x] `EXPO_TOKEN` and the EAS project link. (done 2026-12-15, #96: `@luandro/guiala`)
-- [ ] Cloudflare API token (Workers preview deploys, and Phase 07 staging D1/R2).
+- [x] Cloudflare API token for Workers preview deploys only. (done 2026-12-16:
+      account API token, Editor on the single Worker `guia-la-preview`, plus
+      the `CLOUDFLARE_ACCOUNT_ID` repository variable. Phase 07 staging D1/R2
+      still needs its own owner approvals below.)
+- [ ] Approve preview deploys and set `WEB_PREVIEW_ENABLED` to `true`
+      (repository variable). Until then the web preview build and deploy
+      jobs skip; the remove job still deletes previews on PR close.
 - [ ] Make the Fast gate a required check (branch protection).
 - [ ] Remove the stale CodeQL default-setup configuration in Security settings.
 - [ ] Board task T297: rotate the legacy Cotiju WorldTides and StormGlass keys (D-12).

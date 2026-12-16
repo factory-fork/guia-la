@@ -325,7 +325,9 @@ describe("web-preview.yml action hygiene", () => {
 
 describe("wrangler.jsonc and package.json", () => {
   it("configures only the preview worker with static assets", () => {
-    const config = JSON.parse(
+    // wrangler.jsonc is JSONC (prettier adds a trailing comma), which
+    // JSON.parse rejects; YAML parses the same subset.
+    const config = parseYaml(
       readFileSync(join(import.meta.dirname, "wrangler.jsonc"), "utf8"),
     ) as Record<string, unknown>;
     expect(Object.keys(config).sort()).toEqual(
