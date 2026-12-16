@@ -216,7 +216,9 @@ The deliverable is a recorded blocker with an activation condition, not a
 measured now, at $0, by building on the runner and running
 one flow about 20 times on the Android emulator
 ([simulators.md:30,39-41,52](../../pipeline/simulators.md#L30)). The owner
-chooses that prototype or the deferral; if the prototype runs, 05-8 still
+chooses that prototype, the EAS binary route (available since 2026-12-15,
+[budgets.md](../../quality/budgets.md#activation-routes)) or the deferral. Either
+route needs an acceptable S13 result before the flow is wired. If the prototype runs, 05-8 still
 lands as a deferral and records the measurement, and wiring the flow follows
 as its own PR once S13 is acceptable.
 

@@ -18,7 +18,7 @@
 #
 # The app is linked to the EAS project @luandro/guiala in
 # apps/app/app.config.ts. This workflow fails closed without the EXPO_TOKEN
-# GitHub secret: the first build step runs scripts/require-env.sh, which exits
+# GitHub secret: the first run step calls scripts/require-env.sh, which exits
 # 1 and names the missing secret without printing a value. See
 # docs/pipeline/credentials.md.
 
