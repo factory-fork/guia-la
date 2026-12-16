@@ -54,7 +54,7 @@ import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** How long deploy/remove poll for the preview to change, in ms. */
+/** How long deploy polls before its last attempt, in ms. */
 export const POLL_TIMEOUT_MS = 90_000;
 
 /** Delay between polls, in ms. */
@@ -736,7 +736,7 @@ export async function sweepClosedPreviews(env = process.env, deps = {}) {
 }
 
 /**
- * CLI entry: `stamp <dist> <sha>`, `deploy`, or `remove` (env-driven).
+ * CLI entry: `stamp <dist> <sha>`, `deploy`, `remove` or `sweep` (env-driven).
  *
  * @param {string[]} [argv]
  * @param {Record<string, string | undefined>} [env]

@@ -18,7 +18,7 @@ reports that URL to the job summary and to `GITHUB_OUTPUT` as `url=`.
 The build job stamps the export before it is uploaded: stamp writes
 `live-commit.json` containing `{"commit":"<head sha>"}`. After deploying,
 the deploy step polls `<preview url>/live-commit.json` (no-store, up to
-90 s, 3 s apart) until it names the head SHA, then checks that
+about 90 s plus one last attempt, 3 s apart) until it names the head SHA, then checks that
 `<preview url>/en/places/` returns 200 with a body containing `<html`.
 A preview still serving an older commit, or one that cannot be reached,
 fails the job instead of

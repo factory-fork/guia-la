@@ -110,6 +110,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
 
   deploy:
     name: Deploy the PR preview
