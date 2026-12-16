@@ -13,7 +13,7 @@ D-16 in `planning/decisions.md`; the phase plan is
 
 | Name | What it is | Where it lives | Who creates it | Used by | Status |
 | --- | --- | --- | --- | --- | --- |
-| `EXPO_TOKEN` | Expo access token for the EAS CLI | GitHub Actions secret `EXPO_TOKEN` (repository Settings > Secrets and variables > Actions) | Owner, from the Expo account access-token page | EAS CLI in GitHub Actions (04-7); a local `eas workflow:run` uses the owner's `eas login` session instead | not yet created |
+| `EXPO_TOKEN` | Expo access token for the EAS CLI | GitHub Actions secret `EXPO_TOKEN` (repository Settings > Secrets and variables > Actions) | Owner, from the Expo account access-token page | EAS CLI in GitHub Actions (04-7); a local `eas workflow:run` uses the owner's `eas login` session instead | created 2026-12-12 (GitHub secret) |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token for Workers deploys; paired with the non-secret `CLOUDFLARE_ACCOUNT_ID` repository variable | GitHub Actions secret `CLOUDFLARE_API_TOKEN`; the account id is a repository variable, not a secret | Owner, in the `luandro` Cloudflare account | Web preview workflows (04-2, 04-3), if Workers previews are used | not yet created |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code OAuth token for the RevEngine review workflow | GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN` | Owner, with `claude setup-token` | `.github/workflows/review.yml` | exists |
 | `extra.eas.projectId` | Expo project identifier; not secret, but it records an account linkage | `apps/app/app.config.ts` (written by `eas init`) | Owner, by running `eas init` against the free Expo organization | EAS builds and workflows | not yet created |
@@ -35,4 +35,4 @@ GitHub repo link stays `not needed` while the Workflows have no `on` key.
 - Missing secrets fail closed. Guard scripts call
   `scripts/require-env.sh NAME...`, which exits 1 and names what is absent.
 - Check existing secret names, never values, with `gh secret list`.
-- Current state (2026-12-01): only `CLAUDE_CODE_OAUTH_TOKEN` exists.
+- Current state (2026-12-12): `CLAUDE_CODE_OAUTH_TOKEN` and `EXPO_TOKEN` exist as GitHub secrets. `extra.eas.projectId` is not yet in `apps/app/app.config.ts` (`eas init` is pending), so the projectId row stays `not yet created`.

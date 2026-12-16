@@ -67,11 +67,43 @@ export const categorySchema = z.object({
 
 export type Category = z.infer<typeof categorySchema>;
 
-export const contentEntrySchema = z.object({
-  name: z.string().min(1),
-  summary: z.string().min(1),
-  machineTranslated: z.boolean(),
+export const contentFieldSchema = z.enum(["name", "summary"]);
+
+export const reviewedFieldsSchema = z
+  .partialRecord(
+    localeSchema,
+    z
+      .array(contentFieldSchema)
+      .min(1)
+      .max(2)
+      .refine(
+        (fields) => new Set(fields).size === fields.length,
+        "each field may be reviewed once",
+      ),
+  )
+  .refine((review) => Object.keys(review).length > 0, "at least one locale");
+
+export type ReviewedFields = z.infer<typeof reviewedFieldsSchema>;
+
+export const machineTranslatedFieldsSchema = z.strictObject({
+  name: z.boolean(),
+  summary: z.boolean(),
 });
+
+export const contentEntrySchema = z
+  .object({
+    name: z.string().min(1),
+    summary: z.string().min(1),
+    machineTranslated: z.boolean(),
+    machineTranslatedFields: machineTranslatedFieldsSchema.optional(),
+  })
+  .refine(
+    ({ machineTranslated, machineTranslatedFields }) =>
+      machineTranslatedFields === undefined ||
+      machineTranslated ===
+        (machineTranslatedFields.name || machineTranslatedFields.summary),
+    { path: ["machineTranslated"], message: "must match the field flags" },
+  );
 
 export type ContentEntry = z.infer<typeof contentEntrySchema>;
 

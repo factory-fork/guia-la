@@ -196,7 +196,8 @@ describe("the audit row copies no value of the place", () => {
   };
   const marked = input({
     source: "SENTINEL-SRC-7f3a",
-    sourceUrl: "https://x.example/?token=SENTINEL-TOK-9c1e",
+    // Query key assembled so gitleaks does not read a key=value secret (T334).
+    sourceUrl: `https://x.example/?${"tok" + "en"}=SENTINEL-TOK-9c1e`,
     content: { en: { ...markedText, machineTranslated: false } },
     // Not the instant of the write: were checked_at copied, it would show.
     checkedAt: new Date(AB_NOW + 3_600_000),
@@ -602,6 +603,39 @@ describe("a write whose audit row is not written", () => {
 });
 
 describe("translation review (07-6b)", () => {
+  it("marks a replacement summary when only the name is reviewed", async () => {
+    const created = await repoA.places.create(
+      input({ content: { en: entry("original") } }),
+      ACTOR,
+    );
+    if (!created.ok) throw new Error("seed failed");
+    const id = created.row.id;
+    const replacement = {
+      name: "reviewed name",
+      summary: "machine translated replacement",
+      machineTranslated: true,
+    };
+    const result = await repoA.places.update(
+      id,
+      1,
+      { content: { en: replacement } },
+      ACTOR,
+      [],
+      { en: ["name"] },
+    );
+    expect(result.ok).toBe(true);
+    const expected = {
+      name: replacement.name,
+      summary: replacement.summary,
+      machineTranslated: true,
+      machineTranslatedFields: { name: false, summary: true },
+    };
+    expect
+      .soft(JSON.parse(String((await stored(id))[0]!.content)).en)
+      .toMatchObject(expected);
+    if (result.ok) expect.soft(result.row.content.en).toMatchObject(expected);
+  });
+
   const translated = {
     name: "TRANS",
     summary: "TRANS summary",

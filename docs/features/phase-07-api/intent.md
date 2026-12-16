@@ -96,36 +96,19 @@
   - **Resolved:** D-13b was approved by the owner on 2026-12-08
     ([decisions.md:117-120](../../../planning/decisions.md#L117)). The API has
     no visitor route class, so the decision changes no code here.
-  - **Owner:** decide where roles live. The plan keeps Cloudflare Access as
-    authentication only and stores the role and `destinationId` pairing in D1
-    (`editor_roles`); Access policies per destination would also work but
-    put authorization outside the tests. D-09 says the roles are scoped to
-    `destinationId` and the server checks every write
-    ([decisions.md:89-91](../../../planning/decisions.md#L89)), so this is a
-    design choice inside the approved decision, not a change to it.
-  - **Owner:** the Serra timezone and a synthetic Serra boat or tide fixture.
-    Serra fixtures carry no timezone today, and the phase table needs one per
-    destination
-    ([phase-07.md:73](../../../planning/src/phases/phase-07.md#L73)). The plan uses a synthetic value marked
-    synthetic until the owner confirms.
-  - **Owner:** the Cloudflare account, staging D1 and R2, an Access
-    application and its audience tag, the `CLOUDFLARE_API_TOKEN`, and the
-    approval of any workflow file. All are human-gated and carried to
-    `docs/human-todo.md`.
-  - **Inferred:** a local `node:sqlite` stand-in is enough for fast
-    feedback, but only passing, recorded, offline workerd parity
-    (`pnpm test:parity`) lets a PR that changes migrations, isolation or
-    writes merge. The senior decision, and the deviation from the phase
-    page's Miniflare-per-PR wording, are in plan.md.
-  - **Resolved:** D-04 and D-13b were approved by the owner on 2026-12-08
-    (D-04 staging measurements pending). **Owner:** record the D-09
-    auth and role-scope approval, and approve the audit rows that keep editor
-    identity and their retention period; telemetry and personal data are
-    approval-list item 13.
+  - **Resolved:** D-09 approves destination-scoped D1 roles and Access
+    authentication; D-21 approves Serra's timezone and synthetic fixture; D-19
+    approves the local test and parity gates. See [plan.md](plan.md).
+  - **Human-only (items 2, 5, 11, 13):** cloud credentials, paid services,
+    resources and deploys, and the form of editor identity in audit rows remain
+    owner actions in [human-todo.md](../../human-todo.md#phase-07-api).
+  - **Settled under D-25 (pending senior review):** keep local development on
+    the existing `node:sqlite` and offline workerd parity harness — D-19
+    already approves these gates without a Cloudflare account.
   - **To measure:** Workers Free daily request and D1 read limits against
     anonymous public reads. Reads at $0 are not abuse-bounded; the plan caches
     at the edge and shortens unavailable responses, but the limit and any
-    rate rule are an owner decision.
+    rate rule are pending measurement; see [spec.md](spec.md#phase-07-question-proposals).
   - **Inferred:** the pnpm release-age value in effect, and which candidate
     versions satisfy it. Recheck with `npm view <pkg> time` and a trial
     `pnpm install` before the first dependency PR.

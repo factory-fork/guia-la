@@ -5,9 +5,9 @@
 // cannot exist without its write. destination_id, id, status and version are
 // never input: the destination is the repository's own, the id and the first
 // version are made here, and every later version comes from the row.
-import { isBlank, UI_LOCALES } from "@guia-la/core";
-import type { Locale } from "@guia-la/core";
-import { and, eq, or, sql } from "drizzle-orm";
+import { isBlank, reviewedFieldsSchema, UI_LOCALES } from "@guia-la/core";
+import type { Locale, ReviewedFields } from "@guia-la/core";
+import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 
 import { errorText, int, str } from "./d1";
 import type { Orm } from "./d1";
@@ -154,35 +154,54 @@ function patchOf(patch: PlacePatch): Partial<Values> {
   return fieldsOf(patch, "patch");
 }
 
-/**
- * The content after a patch (07-6b round 1): a sent locale stores its own
- * explicit machine_translated flag (true raises it, false clears it), and a
- * reviewed locale the patch does not send is cleared. A locale neither sent
- * nor reviewed is unchanged.
- */
+/** Merge complete locale entries, then apply reviews to the selected fields. */
 function contentAfter(
   before: PlaceRow["content"],
   patch: PlaceRow["content"] | undefined,
   reviewed: ReadonlySet<string>,
+  reviewedFields: ReviewedFields,
 ): PlaceRow["content"] {
-  const out = { ...before };
-  for (const [locale, entry] of Object.entries(patch ?? {})) {
-    const key = locale as keyof typeof out;
-    out[key] = {
-      ...out[key],
-      ...entry,
-      machineTranslated: entry.machineTranslated,
+  const out = { ...before, ...patch };
+  for (const locale of UI_LOCALES) {
+    const entry = out[locale];
+    if (entry === undefined) continue;
+    const fields = reviewedFields[locale];
+    const wholeLocale = reviewed.has(locale);
+    if (!wholeLocale && fields === undefined) continue;
+
+    // Unchanged text retains its stored flag; replacement text uses its new flag.
+    const previous = before[locale];
+    const flagFor = (field: "name" | "summary") =>
+      fieldFlag(previous?.[field] === entry[field] ? previous : entry, field);
+    const name = !wholeLocale && !fields?.includes("name") && flagFor("name");
+    const summary =
+      !wholeLocale && !fields?.includes("summary") && flagFor("summary");
+
+    if (
+      name === fieldFlag(entry, "name") &&
+      summary === fieldFlag(entry, "summary")
+    ) {
+      continue;
+    }
+    out[locale] = {
+      name: entry.name,
+      summary: entry.summary,
+      machineTranslated: name || summary,
+      ...(name !== summary
+        ? { machineTranslatedFields: { name, summary } }
+        : {}),
     };
   }
-  for (const locale of reviewed) {
-    if (patch !== undefined && Object.hasOwn(patch, locale)) continue;
-    const key = locale as keyof typeof out;
-    const stored = out[key];
-    if (stored !== undefined) {
-      out[key] = { ...stored, machineTranslated: false };
-    }
-  }
   return out;
+}
+
+function fieldFlag(
+  entry: PlaceRow["content"][Locale],
+  field: "name" | "summary",
+) {
+  return (
+    entry?.machineTranslatedFields?.[field] ?? entry?.machineTranslated ?? false
+  );
 }
 
 /**
@@ -223,7 +242,8 @@ function changedLocales(
       return (
         a?.name !== b?.name ||
         a?.summary !== b?.summary ||
-        a?.machineTranslated !== b?.machineTranslated
+        fieldFlag(a, "name") !== fieldFlag(b, "name") ||
+        fieldFlag(a, "summary") !== fieldFlag(b, "summary")
       );
     })
     .sort();
@@ -458,6 +478,7 @@ export function placeWrites(
       patch: PlacePatch,
       actor: WriteActor,
       reviewed: readonly string[] = [],
+      reviewedFields?: ReviewedFields,
     ): Promise<PlaceWriteResult> {
       const placeId = idOf(id);
       const version = int(
@@ -468,7 +489,13 @@ export function placeWrites(
       );
       const fields = patchOf(patch);
       const review = reviewedOf(reviewed, fields.content);
-      if (Object.keys(fields).length === 0 && review.size === 0) {
+      const fieldReview = reviewedFieldsSchema
+        .optional()
+        .safeParse(reviewedFields);
+      if (!fieldReview.success) throw bad("reviewed_fields");
+      const reviewFields = fieldReview.data ?? {};
+      const reviewedLocales = [...review, ...Object.keys(reviewFields)];
+      if (Object.keys(fields).length === 0 && reviewedLocales.length === 0) {
         throw new RangeError("a patch sets no field");
       }
       const who = auditActor(actor);
@@ -483,7 +510,7 @@ export function placeWrites(
       // A reviewed locale is one this write can see: stored or sent. Anything
       // else would be a silent no-op while the audit claims a review (07-6b
       // round 3); the route answers 400 before it gets here.
-      for (const locale of review) {
+      for (const locale of reviewedLocales) {
         if (
           before.content[locale as Locale] === undefined &&
           fields.content?.[locale as Locale] === undefined
@@ -494,11 +521,53 @@ export function placeWrites(
       const next: Values = {
         ...valuesOf(before),
         ...fields,
-        // The merge is per locale (D-14): a sent locale stores its own
-        // explicit flag and leaves every other one in place; a reviewed
-        // locale the patch does not send loses its machine-translated flag.
-        content: contentAfter(before.content, fields.content, review),
+        content: contentAfter(
+          before.content,
+          fields.content,
+          review,
+          reviewFields,
+        ),
       };
+      const content = placeContentSchema.safeParse(next.content);
+      const eligibleLocales = content.success
+        ? UI_LOCALES.filter((locale) => {
+            const entry = content.data[locale];
+            return (
+              entry !== undefined &&
+              !entry.machineTranslated &&
+              !isBlank(entry.name) &&
+              !isBlank(entry.summary)
+            );
+          })
+        : [];
+      const hasProvenance =
+        !isBlank(next.source) &&
+        !isBlank(next.license) &&
+        next.checkedAt.getTime() <= who.at;
+      // The version pins the merged values. The UPDATE itself checks the
+      // live status and destination locale, which need not come from that read.
+      const eligible = or(
+        eq(s.places.status, "draft"),
+        and(
+          sql`${hasProvenance ? 1 : 0}`,
+          exists(
+            o
+              .select({ id: s.destinations.id })
+              .from(s.destinations)
+              .where(
+                and(
+                  eq(s.destinations.id, owner),
+                  inArray(s.destinations.defaultLocale, eligibleLocales),
+                ),
+              ),
+          ),
+        ),
+      );
+      const identity = and(
+        eq(s.places.destinationId, owner),
+        eq(s.places.id, placeId),
+      );
+      const differs = differsFrom(next);
       const changed = WRITABLE.filter(
         ([key]) => !same(key, before[key], next[key]),
       ).map(([, column]) => column.name);
@@ -510,6 +579,9 @@ export function placeWrites(
         // translations changed and which a person reviewed. Never their text.
         ...(locales.length > 0 ? { locales } : {}),
         ...(review.size > 0 ? { reviewed: [...review].sort() } : {}),
+        ...(fieldReview.data !== undefined
+          ? { reviewed_fields: reviewFields }
+          : {}),
       });
       // The batch's own name (round 3): the place and its audit row carry it,
       // and the guard reads only it. A write that changes nothing never stores
@@ -526,12 +598,7 @@ export function placeWrites(
               writeToken: token,
             })
             .where(
-              and(
-                eq(s.places.destinationId, owner),
-                eq(s.places.id, placeId),
-                eq(s.places.version, version),
-                differsFrom(next),
-              ),
+              and(identity, eq(s.places.version, version), eligible, differs),
             )
             .returning(),
           placeAudit(
@@ -556,13 +623,23 @@ export function placeWrites(
         assertAudited(audit);
         return { ok: true, row, changed };
       }
-      // Nothing changed. One read tells a missing row, a moved version and a
-      // no-op apart; none of them has an audit row.
-      const current = await find(placeId);
-      if (current === null) return { ok: false, reason: "not_found" };
-      return current.version === version
-        ? { ok: true, row: current, changed: [] }
-        : { ok: false, reason: "stale" };
+      // Distinguish a no-op from a refusal without reporting an unapplied
+      // change as a success if the destination's default locale moved again.
+      const [current] = await o
+        .select({
+          row: s.places,
+          eligible: sql<boolean>`${eligible}`.mapWith(Boolean).as("eligible"),
+          differs: sql<boolean>`${differs}`.mapWith(Boolean).as("differs"),
+        })
+        .from(s.places)
+        .where(identity);
+      if (current === undefined) return { ok: false, reason: "not_found" };
+      if (current.row.version !== version)
+        return { ok: false, reason: "stale" };
+      if (!current.eligible || current.differs) {
+        return { ok: false, reason: "ineligible" };
+      }
+      return { ok: true, row: current.row, changed: [] };
     },
 
     publish: (id: string, expectedVersion: number, actor: WriteActor) =>
