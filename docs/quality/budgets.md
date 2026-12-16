@@ -77,12 +77,9 @@ blocked gate, not a pass.
 
 The blocking reasons, each verifiable in the repo:
 
-- **No EAS build has run.** `EXPO_TOKEN` and `eas init` are owner actions and
-  not created ([credentials.md:16](../pipeline/credentials.md#L16));
-  `native-builds.yml` fails closed until the token exists
-  ([native-builds.yml:19,107-110](../../.github/workflows/native-builds.yml#L107)).
-  So S12 (build minutes per workflow) is unmeasured
-  ([simulators.md:36](../pipeline/simulators.md#L36)).
+- **S12 has one sample per platform.** The first EAS builds ran on 2026-12-15
+  ([simulators.md:36](../pipeline/simulators.md#L36)). This no longer blocks the
+  flow; the two reasons below do.
 - **S13 is unmeasured.** There is no Maestro flow to measure; one would be
   written here ([simulators.md:37](../pipeline/simulators.md#L37)).
 - **The free plan has no Maestro jobs.** EAS Workflows on Free gives 60 CI/CD
@@ -93,9 +90,8 @@ The blocking reasons, each verifiable in the repo:
 
 Either route lifts the deferral; the flow then lands as its own PR.
 
-- **A. EAS build.** The owner creates `EXPO_TOKEN` and runs `eas init`. The
-  first `native-builds.yml` run measures S12, and S13 is measured on that EAS
-  build's binary: one smoke flow, about 20 runs on the emulator
+- **A. EAS build.** Open since 2026-12-15: `EXPO_TOKEN` and the project link
+  exist, and builds run. S13 is measured on an EAS build's binary: one smoke flow, about 20 runs on the emulator
   ([simulators.md:29,41-42](../pipeline/simulators.md#L29)).
 - **B. $0 prototype on a runner build.** The owner authorises Option B with a
   build on the runner: `expo prebuild` plus Gradle on `ubuntu-latest`, no

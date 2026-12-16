@@ -58,9 +58,9 @@ Phase 05, PR 05-8. Task 8 is deferred, not decided
 "native E2E pending — S13/budget/credentials", never a pass
 ([budgets.md](../quality/budgets.md#native-e2e)).
 
-- No EAS build has run, so S12 stays unmeasured; `native-builds.yml` fails
-  closed until `EXPO_TOKEN` and `eas init` exist (S12 above, credentials note,
-  [native-builds.yml:19,107-110](../../.github/workflows/native-builds.yml#L107)).
+- The first EAS builds ran on 2026-12-15, so S12 has one sample per platform
+  (S12 above). `EXPO_TOKEN` and the project link exist
+  ([credentials](credentials.md)).
 - S13 stays unmeasured: no Maestro flow exists yet (S13 above).
 - The free plan has no Maestro jobs ([budget.md:25](budget.md#L25)); Option A
   remains a paid-plan decision.
