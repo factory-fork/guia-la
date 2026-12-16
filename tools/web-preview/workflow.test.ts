@@ -224,6 +224,9 @@ describe("web-preview.yml build job", () => {
     expect(upload?.with?.["include-hidden-files"]).toBe(true);
     expect(upload?.with?.["if-no-files-found"]).toBe("error");
     expect(upload?.with?.["retention-days"]).toBe(1);
+    // Re-running all jobs keeps the run id, so the old artifact still holds
+    // the name; without overwrite the documented recovery would fail here.
+    expect(upload?.with?.overwrite).toBe(true);
   });
 });
 
