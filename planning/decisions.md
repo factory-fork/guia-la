@@ -46,6 +46,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Status:** approved — by the owner on 2026-11-21. The owner does not own `guia.la` yet but can buy it; use guia.la-based names and IDs now. The first white-label web deploy (Cotijuba) goes on `cotiju.app`
 - **Constraint:** buy `guia.la` before the first store release — bundle IDs cannot change after it.
 - **Proposal:** repo `guia-la`, npm scope `@guia-la/*`, app slug `guia-la`, bundle/package ID candidate `la.guia.app` (reverse-DNS of an unverified domain — confirm ownership first).
+- **Amendment (2026-12-15, PR #96):** app slug `guiala`, not `guia-la`: the app is linked to the owner's existing EAS project `@luandro/guiala`, and EAS requires the Expo slug to match it. Owner approval of the link: https://github.com/luandro/guia-la/pull/96#issuecomment-7752247270. The repo name, npm scope and bundle ID candidate do not change.
 - **Alternatives:** `app.guiala.*` if `guia.la` cannot be secured.
 - **Evidence required:** WHOIS/registrar record of `guia.la`, GitHub org/repo availability, store name search.
 - **Reversal cost:** bundle IDs are effectively permanent after first store release.

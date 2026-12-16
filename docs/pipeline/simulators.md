@@ -33,7 +33,7 @@ Source for all three: [pricing](https://expo.dev/pricing), plain text at [pricin
 
 | Id | Question | Status |
 | --- | --- | --- |
-| S12 | Real EAS build minutes per workflow | **Not measured.** No EAS build has run: `EXPO_TOKEN` and `eas init` are owner actions ([credentials](credentials.md)). The PR #40 label demo (run 46772108474) stopped at the missing secret, before any submit. |
+| S12 | Real EAS build minutes per workflow | **First sample, 2026-12-15 (PR #96).** Submit to finish, queue time included: Android `development` about 20 minutes, iOS `development-simulator` about 8 minutes. One build each, so not a trend. |
 | S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Not measured.** Phase 04 has no Maestro flow; Phase 05 task 8 writes the first one. |
 
 Phase 05 can measure both without spending money:

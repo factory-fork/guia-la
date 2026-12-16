@@ -91,4 +91,4 @@ plus the EAS dashboard.
 
 | Month | Android | iOS | Notes |
 | --- | --- | --- | --- |
-| 2026-12 | 0 | 0 | No build submitted yet: `EXPO_TOKEN` and `eas init` are owner actions (see [credentials](credentials.md)). The PR #40 label demo stopped at the missing secret, before any submit. |
+| 2026-12 | 1 | 1 | As of 2026-12-15: first builds, from PR #96. Both finished. |

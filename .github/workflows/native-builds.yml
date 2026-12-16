@@ -16,10 +16,11 @@
 # succeeded: check the EAS dashboard for the result. A failed submit fails
 # this job; a build that fails on EAS does not.
 #
-# This workflow fails closed until the owner creates the EXPO_TOKEN GitHub
-# secret and runs `eas init` against the free Expo organization: the first
-# build step runs scripts/require-env.sh, which exits 1 and names the missing
-# secret without printing a value. See docs/pipeline/credentials.md.
+# The app is linked to the EAS project @luandro/guiala in
+# apps/app/app.config.ts. This workflow fails closed without the EXPO_TOKEN
+# GitHub secret: the first build step runs scripts/require-env.sh, which exits
+# 1 and names the missing secret without printing a value. See
+# docs/pipeline/credentials.md.
 
 name: Native builds
 
