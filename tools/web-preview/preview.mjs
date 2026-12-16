@@ -16,7 +16,9 @@
 //     `wrangler preview --name pr-<n> --json`, accepts only an https
 //     *.workers.dev root URL from its output, polls live-commit.json
 //     until the preview names HEAD_SHA (a stale or unreachable preview
-//     fails), and checks /en/places/ answers 200 HTML before claiming the
+//     fails; the poll runs to a 90s wall-clock deadline read through the
+//     injected `now`, not by counting sleeps), and checks /en/places/
+//     answers 200 with a body containing `<html` before claiming the
 //     preview is fresh. Smoke fetches never follow redirects: any status
 //     other than 200 is not a pass. Wrangler's raw JSON is never printed.
 //   - remove first re-reads the PR and continues only when it is closed
@@ -25,10 +27,12 @@
 //     (no such preview) are both success, any other failure throws. It
 //     does not poll the preview URL: a green delete does not prove the
 //     URL is gone.
-//   - sweep lists PRs closed in the last 3 days (GitHub API, paging until
-//     updated_at leaves the window), keeps same-repository heads, and
-//     runs the same guarded remove for each. One failure does not stop
-//     the others; the sweep then fails naming the failed PR numbers.
+//   - sweep lists PRs closed in the last 14 days (GitHub API, paging until
+//     updated_at leaves the window; a non-array answer throws), keeps
+//     same-repository heads, and runs the same guarded remove for each.
+//     After a real delete it re-reads the PR: one reopened during the
+//     sweep is reported as failed. One failure does not stop the others;
+//     the sweep then fails with one line per failed PR, text included.
 //
 // No Cloudflare token is ever read, printed or passed in argv here:
 // Wrangler reads its own environment (CLOUDFLARE_API_TOKEN /
@@ -59,8 +63,8 @@ export const POLL_INTERVAL_MS = 3_000;
 /** Timeout for every fetch (smoke checks and the GitHub API), in ms. */
 export const FETCH_TIMEOUT_MS = 10_000;
 
-/** How far back the sweep looks for closed PRs, in ms (3 days). */
-export const SWEEP_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+/** How far back the sweep looks for closed PRs, in ms (14 days). */
+export const SWEEP_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Node's default buffer is 1 MiB; Wrangler output can exceed it. */
 const MAX_RUN_OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -168,23 +172,53 @@ export function defaultSleep(ms) {
 }
 
 /**
+ * Build the environment for the Wrangler child process (pure).
+ *
+ * GitHub tokens (GITHUB_TOKEN and GH_TOKEN) are removed: Wrangler needs
+ * only its own Cloudflare env, and no token the tool used for the GitHub
+ * API should leak into a child it does not control. Metrics are turned
+ * off. When `headSha` is given (deploy only), GITHUB_SHA is set to it:
+ * Wrangler labels the deployment with GITHUB_SHA, and on `pull_request`
+ * that variable is the merge commit, not the PR head being deployed.
+ * The source object is not mutated.
+ *
+ * @param {Record<string, string | undefined>} [sourceEnv]
+ * @param {string} [headSha]  validated deploy head SHA, deploy only
+ * @returns {Record<string, string | undefined>}
+ */
+export function buildChildEnv(sourceEnv = process.env, headSha = undefined) {
+  const env = { ...(sourceEnv ?? {}) };
+  delete env.GITHUB_TOKEN;
+  delete env.GH_TOKEN;
+  env.WRANGLER_SEND_METRICS = "false";
+  if (headSha !== undefined) {
+    env.GITHUB_SHA = requireSha(headSha, "HEAD_SHA");
+  }
+  return env;
+}
+
+/**
  * Run Wrangler and return stdout. The default runner; tests inject their own.
  *
  * Runs `pnpm exec wrangler` in this package (tools/web-preview), where the
- * pinned wrangler devDependency lives, with metrics off. On failure the
+ * pinned wrangler devDependency lives, with metrics off and GitHub tokens
+ * stripped from the child env (see `buildChildEnv`). Deploy passes its
+ * validated head SHA as `headSha` so the child labels the deployment
+ * with the PR head, not the merge commit in GITHUB_SHA. On failure the
  * thrown error carries `stderr` (and `stdout`) properties so the caller can
  * print stderr only; Wrangler's raw stdout JSON never reaches the log
  * through this tool.
  *
  * @param {string[]} args  wrangler arguments, never a token
+ * @param {string} [headSha]  deploy head SHA, deploy only
  * @returns {string} stdout
  */
-export function defaultRun(args) {
+export function defaultRun(args, headSha = undefined) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     cwd: dirname(fileURLToPath(import.meta.url)),
     encoding: "utf8",
     maxBuffer: MAX_RUN_OUTPUT_BYTES,
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    env: buildChildEnv(process.env, headSha),
   });
   if (result.error) {
     const error = new Error(
@@ -238,11 +272,41 @@ function requireEnv(env, name) {
   return value;
 }
 
+/** Normalize a `now` value (ms number, Date, or date string) to ms. */
+function toNowMs(value) {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  if (typeof value === "number") {
+    return value;
+  }
+  return Date.parse(String(value));
+}
+
+/**
+ * Resolve the injected clock to a function returning the time in ms.
+ * A function is called every time (a live wall clock); a fixed number,
+ * Date or string always reads the same moment (the sweep's now);
+ * otherwise the real wall clock is used.
+ */
+function resolveNow(deps) {
+  const now = deps?.now;
+  if (typeof now === "function") {
+    return () => toNowMs(now());
+  }
+  if (now !== undefined) {
+    const ms = toNowMs(now);
+    return () => ms;
+  }
+  return () => Date.now();
+}
+
 function resolveDeps(deps) {
   return {
     run: deps?.run ?? defaultRun,
     fetch: deps?.fetch ?? globalThis.fetch,
     sleep: deps?.sleep ?? defaultSleep,
+    now: resolveNow(deps),
   };
 }
 
@@ -350,13 +414,20 @@ function commitIn(body) {
 /**
  * Poll `<base>/live-commit.json` until it names `sha`.
  *
- * Polls at 0s, 3s, ..., 90s (POLL_TIMEOUT_MS / POLL_INTERVAL_MS); the count
- * is driven by the injected sleep, so tests run instantly. A preview that
- * stays on another commit, returns no usable body, or cannot be fetched at
- * all fails: stale or unreachable is never reported as fresh.
+ * The deadline is wall-clock: it is start (`nowFn()`) plus
+ * POLL_TIMEOUT_MS, re-read through the injected `now` after every failed
+ * poll, so a slow fetch or a sleep that jumps the clock ends the poll
+ * at 90s however many sleeps happened. Sleeps stay POLL_INTERVAL_MS
+ * apart. A preview that stays on another commit, returns no usable
+ * body, or cannot be fetched at all fails: stale or unreachable is
+ * never reported as fresh.
  */
-async function pollForCommit(base, sha, fetchFn, sleepFn) {
-  let elapsed = 0;
+async function pollForCommit(base, sha, fetchFn, sleepFn, nowFn) {
+  const start = nowFn();
+  if (!Number.isFinite(start)) {
+    throw new Error("web-preview: could not read the current time");
+  }
+  const deadline = start + POLL_TIMEOUT_MS;
   for (;;) {
     let matches = false;
     try {
@@ -371,17 +442,25 @@ async function pollForCommit(base, sha, fetchFn, sleepFn) {
     if (matches) {
       return;
     }
-    if (elapsed >= POLL_TIMEOUT_MS) {
+    const current = nowFn();
+    if (!Number.isFinite(current)) {
+      throw new Error("web-preview: could not read the current time");
+    }
+    if (current >= deadline) {
       throw new Error(
         `web-preview: preview at ${base} did not serve commit ${sha} within ${POLL_TIMEOUT_MS / 1000}s (stale or unreachable)`,
       );
     }
     await sleepFn(POLL_INTERVAL_MS);
-    elapsed += POLL_INTERVAL_MS;
   }
 }
 
-/** Throw unless `<base>/en/places/` answers 200 HTML. */
+/**
+ * Throw unless `<base>/en/places/` answers 200 with an HTML body.
+ *
+ * The content-type header alone is not enough: the body itself must
+ * contain `<html` (case-insensitive).
+ */
 async function checkPlacesPage(base, fetchFn) {
   let response;
   try {
@@ -396,18 +475,10 @@ async function checkPlacesPage(base, fetchFn) {
       `web-preview: places page at ${base}/en/places/ returned ${response?.status ?? "no response"}, expected 200`,
     );
   }
-  const headers = response.headers;
-  const contentType =
-    typeof headers?.get === "function"
-      ? String(headers.get("content-type") ?? "")
-      : "";
   const body = typeof response.text === "function" ? await response.text() : "";
-  const isHtml =
-    contentType.toLowerCase().includes("text/html") ||
-    /<!doctype html|<html[\s>]/i.test(body);
-  if (!isHtml) {
+  if (!/<html/i.test(body)) {
     throw new Error(
-      `web-preview: places page at ${base}/en/places/ did not return HTML`,
+      `web-preview: places page at ${base}/en/places/ did not return HTML (body has no <html tag)`,
     );
   }
 }
@@ -422,11 +493,11 @@ async function checkPlacesPage(base, fetchFn) {
  * is printed and this throws.
  *
  * @param {Record<string, string | undefined>} [env]
- * @param {{ run?: Function, fetch?: Function, sleep?: Function }} [deps]
+ * @param {{ run?: Function, fetch?: Function, sleep?: Function, now?: Function | number | Date }} [deps]
  * @returns {Promise<{ name: string, url: string, commit: string }>}
  */
 export async function deployPreview(env = process.env, deps = {}) {
-  const { run, fetch: fetchFn, sleep: sleepFn } = resolveDeps(deps);
+  const { run, fetch: fetchFn, sleep: sleepFn, now: nowFn } = resolveDeps(deps);
   const rawNumber = requireEnv(env, "PR_NUMBER");
   const name = previewName(rawNumber);
   const sha = requireSha(requireEnv(env, "HEAD_SHA"), "HEAD_SHA");
@@ -437,7 +508,9 @@ export async function deployPreview(env = process.env, deps = {}) {
 
   let stdout;
   try {
-    stdout = await run(["preview", "--name", name, "--json"]);
+    // The second argument is the validated head SHA: the default runner
+    // labels the deployment with it (GITHUB_SHA), not the merge commit.
+    stdout = await run(["preview", "--name", name, "--json"], sha);
   } catch (error) {
     printRunnerStderr(error);
     throw new Error("web-preview: wrangler preview failed");
@@ -455,7 +528,7 @@ export async function deployPreview(env = process.env, deps = {}) {
   }
   const url = validatePreviewUrl(rawUrl);
 
-  await pollForCommit(url, sha, fetchFn, sleepFn);
+  await pollForCommit(url, sha, fetchFn, sleepFn, nowFn);
   await checkPlacesPage(url, fetchFn);
 
   if (env.GITHUB_OUTPUT) {
@@ -514,32 +587,33 @@ export async function removePreview(env = process.env, deps = {}) {
 }
 
 /**
- * Sweep previews of PRs closed in the last 3 days.
+ * Sweep previews of PRs closed in the last 14 days. Best effort only:
+ * a sweep that fails or is disabled for longer than the window can
+ * leave a preview behind (manual recovery is documented in
+ * docs/pipeline/provenance.md).
  *
  * GitHub runs no pull_request workflow for a PR with a merge conflict, so
  * closing such a PR would leave its preview online; this sweep is the
  * backstop. Lists closed PRs (state=closed, sort=updated,
  * direction=desc, per_page=100), follows pages until updated_at is older
  * than the window, keeps PRs whose head repo is this repo, and runs the
- * same guarded remove for each (code 10025 is success). One failure does
- * not stop the others, but the sweep then throws naming the failed PR
- * numbers. An unreadable list throws before anything is deleted.
+ * same guarded remove for each (code 10025 is success). A list answer
+ * that is not a JSON array throws: unreadable must never look like
+ * "no PRs". After a real delete the PR is read again; if it is open
+ * again, that PR is reported as failed reopened during the sweep, so
+ * its preview can be restored by re-running its latest run. One failure
+ * does not stop the others, but the sweep then throws with the failure
+ * text of each failed PR kept, one line each. An unreadable list throws
+ * before anything is deleted.
  *
  * @param {Record<string, string | undefined>} [env]
  * @param {{ run?: Function, fetch?: Function, sleep?: Function, now?: Function | number | Date }} [deps]
  * @returns {Promise<{ removed: number[], alreadyGone: number[] }>}
  */
 export async function sweepClosedPreviews(env = process.env, deps = {}) {
-  const { fetch: fetchFn } = resolveDeps(deps);
+  const { fetch: fetchFn, now: nowFn } = resolveDeps(deps);
   const { repo, token } = requireGithubEnv(env);
-  const nowValue =
-    typeof deps?.now === "function" ? deps.now() : (deps?.now ?? Date.now());
-  const nowMs =
-    nowValue instanceof Date
-      ? nowValue.getTime()
-      : typeof nowValue === "number"
-        ? nowValue
-        : Date.parse(String(nowValue));
+  const nowMs = nowFn();
   if (!Number.isFinite(nowMs)) {
     throw new Error("web-preview: sweep could not read the current time");
   }
@@ -572,7 +646,12 @@ export async function sweepClosedPreviews(env = process.env, deps = {}) {
         "web-preview: sweep could not list closed pull requests: unreadable GitHub API answer",
       );
     }
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items)) {
+      throw new Error(
+        "web-preview: sweep could not list closed pull requests: GitHub API answer is not an array",
+      );
+    }
+    if (items.length === 0) {
       break;
     }
     let pastWindow = false;
@@ -616,14 +695,34 @@ export async function sweepClosedPreviews(env = process.env, deps = {}) {
         { PR_NUMBER: number, GITHUB_REPOSITORY: repo, GITHUB_TOKEN: token },
         deps,
       );
+      if (result.deleted) {
+        // A real delete, then the PR may have reopened in between: only
+        // a still-closed PR counts as swept. An open one lost its
+        // preview and must be reported, not silently counted removed.
+        const pr = await fetchPullRequest(repo, token, number, fetchFn);
+        if (pr.state === "open") {
+          throw new Error(
+            "reopened during the sweep: re-run its latest Web preview run",
+          );
+        }
+      }
       (result.alreadyGone ? alreadyGone : removed).push(Number(number));
-    } catch {
-      failed.push(number);
+    } catch (error) {
+      failed.push({
+        number,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   if (failed.length > 0) {
     throw new Error(
-      `web-preview: sweep failed to delete previews for PRs: ${failed.join(", ")}`,
+      [
+        "web-preview: sweep failed to delete previews for PRs:",
+        ...failed.map(
+          (entry) =>
+            `#${entry.number}: ${String(entry.message).replace(/[\r\n]+/g, " ")}`,
+        ),
+      ].join("\n"),
     );
   }
   process.stdout.write(
@@ -641,7 +740,7 @@ export async function sweepClosedPreviews(env = process.env, deps = {}) {
  *
  * @param {string[]} [argv]
  * @param {Record<string, string | undefined>} [env]
- * @param {{ run?: Function, fetch?: Function, sleep?: Function }} [deps]
+ * @param {{ run?: Function, fetch?: Function, sleep?: Function, now?: Function | number | Date }} [deps]
  */
 export async function main(argv = [], env = process.env, deps = {}) {
   const [command, ...rest] = argv;

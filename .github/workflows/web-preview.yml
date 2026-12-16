@@ -5,15 +5,18 @@
 # runs only for a pull request whose head repository is this repository,
 # never when github.actor is dependabot[bot], and never when the PR author
 # is dependabot[bot] (a person closing a Dependabot PR must not trigger a
-# token job either). The sweep job runs only on the schedule. One run per PR
-# at a time; a newer push cancels the superseded run.
+# token job either). The sweep job runs only on the schedule. Concurrency
+# is per job, with no workflow-level group: build cancels its superseded
+# run per PR, while deploy and remove queue on one live group per PR (no
+# Cloudflare change is cancelled halfway), and the sweep queues alone.
 #
 # The switch: build and deploy run only when the repository variable
 # WEB_PREVIEW_ENABLED is "true" (deploy checks it itself too, so re-running
 # only that job respects the switch). The owner sets that variable to
-# approve preview deploys. The remove and sweep jobs deliberately do not
-# check the switch: closing a pull request (or the daily sweep) always
-# deletes previews, even while publishing is switched off.
+# approve preview deploys. Turning the switch off stops publishing;
+# previews of open PRs stay online until the PR closes. The remove and
+# sweep jobs deliberately do not check the switch, and the sweep runs
+# daily after merge even with the switch off.
 #
 # Trusted code only in token jobs: build checks out the PR head and runs the
 # app's own code (expo export, scans) without the token. Deploy, remove and
@@ -27,19 +30,26 @@
 # require-env, bundle re-scan and deploy steps; remove's and sweep's single
 # step), and github.token is passed only to the step that re-reads the PR.
 #
-# Cleanup: the close (remove) job deletes the preview, and a daily sweep
-# job deletes previews of PRs closed in the last 3 days. GitHub runs no
-# pull_request workflow for a PR with a merge conflict, so closing such a
-# PR would leave its preview online; the sweep cleans a conflicted PR up
-# within a day instead. Before deploying or deleting, the tool re-reads the
-# PR from the GitHub API, so an obsolete run (superseded head, reopened PR)
-# never changes the current preview; an unreadable answer also fails. The
-# deploy job re-runs the bundle scan on the downloaded export with its own
-# env before deploying. There is no automatic stale marker until PR 04-3,
-# and a green delete job does not prove the URL is gone (delete is not
-# polled). Remaining limit: anyone with write access can edit a workflow on
-# a branch and so reach repository secrets; that is why the Cloudflare
-# token is limited to this one preview Worker.
+# Cleanup: the close (remove) job deletes the preview. The daily sweep
+# is best effort: it covers PRs closed in the last 14 days; if it fails
+# or is disabled for longer, a preview can stay. Manual recovery, run by
+# the owner: `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+# The sweep runs daily after merge even with the switch off; if the
+# token may not delete Previews, that job is red. A push to a PR with
+# a merge conflict starts no workflow, so its preview keeps the old
+# commit until the conflict is resolved. Closing such a PR also
+# starts no workflow; the sweep covers it within 14 days instead.
+# Before deploying or deleting, the tool re-reads the PR from the GitHub
+# API. That check is a preflight, not a lock: re-running an old run by
+# hand can still cancel a newer build, or a reopen during the sweep can
+# lose its preview; re-run the latest run to recover. An unreadable
+# answer also fails. The deploy job re-runs the bundle scan on the
+# downloaded export with its own env before deploying. There is no
+# automatic stale marker until PR 04-3, and a green delete job
+# does not prove the URL is gone (delete is not polled). Remaining
+# limit: anyone with write access can edit a workflow on a branch
+# and so reach repository secrets; that is why the Cloudflare token
+# is limited to this one preview Worker.
 #
 # Each deploy updates preview pr-<number> in place on the guia-la-preview
 # Worker; live-commit.json inside the export names the commit being served,
@@ -57,16 +67,15 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: web-preview-${{ github.event.pull_request.number || 'sweep' }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build the web export
     if: github.event_name == 'pull_request' && github.event.action != 'closed' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: web-preview-build-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
@@ -108,6 +117,9 @@ jobs:
     if: github.event_name == 'pull_request' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: web-preview-live-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read
@@ -156,6 +168,9 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: web-preview-live-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read
@@ -184,6 +199,9 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: web-preview-sweep
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read

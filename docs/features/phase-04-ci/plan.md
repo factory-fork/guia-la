@@ -220,17 +220,24 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   Preview per same-repository PR, named `pr-<number>` on the
   `guia-la-preview` Worker. Opened, synchronize and reopened build and
   deploy; closed deletes, and a daily sweep job deletes previews of PRs
-  closed in the last 3 days (GitHub runs no pull_request workflow for a
-  PR with a merge conflict, so closing one would otherwise strand its
-  preview; the sweep cleans it up within a day). Fork PRs and
-  Dependabot-authored PRs never run a PR job, so no job there sees a
-  secret.
+  closed in the last 14 days. The sweep is best effort: it covers the
+  last 14 days; if it fails or is disabled for longer, a preview can
+  stay. Manual recovery, run by the owner:
+  `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+  GitHub runs no pull_request workflow for a PR with a merge conflict,
+  so closing one starts no remove job (the sweep covers it within
+  14 days), and a push to such a PR starts no workflow, so
+  its preview keeps the old commit until the conflict is resolved.
+  Fork PRs and Dependabot-authored PRs never run a PR job, so no job
+  there sees a secret.
 - Publishing needs the repository variable `WEB_PREVIEW_ENABLED=true`,
   which the owner sets to approve preview deploys. Until then build and
   deploy skip, and deploy checks the switch itself so re-running only
-  that job respects it. The remove and sweep jobs do not check the
-  switch: they always clean up, so switching publishing off never
-  strands a preview.
+  that job respects it. Turning the switch off stops publishing;
+  previews of open PRs stay online until the PR closes. The remove and
+  sweep jobs do not check the switch; the sweep runs daily after merge
+  even with the switch off, and if the token may not delete Previews,
+  that job is red.
 - Build and deploy are separate jobs. Build checks out the PR head, runs
   the app's export code, stamps `live-commit.json`, runs
   `pnpm bundle:scan` and `pnpm credentials:check`, holds no secret, and
@@ -244,7 +251,10 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   re-reads the PR from the GitHub API: deploy continues only if it is
   open at the built SHA, remove only if closed; otherwise, or when the
   answer is unreadable, the run fails as obsolete and Wrangler is never
-  called. `tools/web-preview/preview.mjs` polls `live-commit.json` until
+  called. That check is a preflight, not a lock: re-running an old run
+  by hand can still cancel a newer build, or a reopen during the sweep
+  can lose its preview; re-run the latest run to recover.
+  `tools/web-preview/preview.mjs` polls `live-commit.json` until
   the preview names the head SHA and checks `/en/places/` before
   reporting the URL; smoke checks never follow redirects, time out after
   10 s, and a stale, redirecting or unreachable preview fails instead of

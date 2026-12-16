@@ -19,8 +19,9 @@ The build job stamps the export before it is uploaded: stamp writes
 `live-commit.json` containing `{"commit":"<head sha>"}`. After deploying,
 the deploy step polls `<preview url>/live-commit.json` (no-store, up to
 90 s, 3 s apart) until it names the head SHA, then checks that
-`<preview url>/en/places/` returns 200 HTML. A preview still serving an
-older commit, or one that cannot be reached, fails the job instead of
+`<preview url>/en/places/` returns 200 with a body containing `<html`.
+A preview still serving an older commit, or one that cannot be reached,
+fails the job instead of
 being reported as fresh.
 
 ## Lifecycle
@@ -28,20 +29,27 @@ being reported as fresh.
 - Opened, pushed to, or reopened: the build job exports the head commit,
   stamps it, runs `pnpm bundle:scan` and `pnpm credentials:check`, and the
   deploy job updates preview `pr-<number>` in place. A failed build leaves
-  the previous preview untouched.
+  the previous preview untouched. A push to a PR with a merge conflict
+  starts no workflow, so
+  its preview keeps the old commit until the conflict is resolved.
 - Closed (merged or not): the remove job deletes preview `pr-<number>`.
   A preview that does not exist is success, not an error.
 - Daily sweep: GitHub runs no pull_request workflow for a PR with a
   merge conflict, so closing such a PR would leave its preview online.
   A daily sweep job therefore deletes previews of same-repository PRs
-  closed in the last 3 days; a conflicted PR is cleaned up by the sweep
-  within a day. One failed delete does not stop the others, but the
-  sweep job then fails naming the PR numbers.
+  closed in the last 14 days. The sweep is best effort: it covers the
+  last 14 days; if it fails or is disabled for longer, a preview can
+  stay. Manual recovery, run by the owner:
+  `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+  One failed delete does not stop the others, but the sweep job then
+  fails with one line per failed PR.
 - Publishing is gated by the `WEB_PREVIEW_ENABLED` repository variable.
   While it is not `true`, build and deploy skip (deploy checks the
-  variable itself, so re-running only that job respects the switch);
-  remove and the sweep still run, so turning publishing off never leaves
-  a preview behind.
+  variable itself, so re-running only that job respects the switch).
+  Turning the switch off stops publishing; previews of open PRs stay
+  online until the PR closes. Remove and the sweep still run; the
+  sweep runs daily after merge even with the switch off, and if the
+  token may not delete Previews, that job is red.
 
 ## Trusted code and stale runs
 
@@ -56,7 +64,9 @@ being reported as fresh.
   GitHub API. Deploy continues only if the PR is open at the head SHA it
   was built from; remove only if the PR is closed. Otherwise (or if the
   answer cannot be read) the run fails as obsolete and Wrangler is not
-  called, so an old run cannot change the current preview.
+  called. That check is a preflight, not a lock: re-running an old run
+  by hand can still cancel a newer build, or a reopen during the sweep
+  can lose its preview; re-run the latest run to recover.
 - Smoke checks never follow redirects and time out after 10 s: a
   redirect or any status other than 200 is not a pass.
 
