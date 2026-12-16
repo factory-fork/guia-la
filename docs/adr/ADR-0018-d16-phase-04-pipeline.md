@@ -32,4 +32,4 @@ Owner answers in the Claude Code session on 2026-12-01. Expo free-plan limits: [
 
 ## Consequences
 
-Phase 04 work can start without a per-PR owner approval for workflow changes. Owner actions remain: create the Expo organization, add the tokens, and change branch protection.
+Phase 04 work can start without a per-PR owner approval for workflow changes. Owner actions remain: add the Cloudflare token and change branch protection. `EXPO_TOKEN` exists, and the Expo organization is not needed for this app (see the exception above).

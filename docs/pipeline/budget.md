@@ -76,8 +76,8 @@ inference (open question).
 Limits of this count: it is a lower bound. It misses builds started outside
 the workflow, and a submitted build that EAS later rejects still counts. The
 EAS dashboard (or `eas account:usage`, which needs `EXPO_TOKEN`) is
-authoritative. Once `EXPO_TOKEN` exists, reading usage from EAS directly is a
-possible follow-up.
+authoritative. `EXPO_TOKEN` exists since 2026-12-12, so reading usage from EAS
+directly is a possible follow-up.
 
 Not yet alerted: preview-host requests (D-16 names them). The preview host
 (PRs 04-2 to 04-4) is not deployed. Workers Static Assets requests are free and

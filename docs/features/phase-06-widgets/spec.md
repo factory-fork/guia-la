@@ -338,7 +338,7 @@
 10. **Native exclusion spike (06-9).** The S5 spike is recorded as
     blocked in this phase and run later. It stays blocked until
     `extra.eas.projectId` is set in `apps/app/app.config.ts`
-    (`eas init` is pending) and a native build route is available.
+    (`eas init` was pending on 2026-12-12) and a native build route is available.
     `EXPO_TOKEN` exists as a GitHub secret (created 2026-12-12), but
     that alone is not a build route and does not mean S5 is ready.
     No cloud spend without the owner under D-08. Update 2026-12-15

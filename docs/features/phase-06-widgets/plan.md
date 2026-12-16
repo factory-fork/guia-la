@@ -850,7 +850,7 @@ DEMO-06-1 runs.
 
 - **Status:** Recorded as blocked in this phase. Run it later. It
   stays blocked until `extra.eas.projectId` is set in
-  `apps/app/app.config.ts` (`eas init` is pending) and a native build
+  `apps/app/app.config.ts` (`eas init` was pending on 2026-12-12) and a native build
   route is available. `EXPO_TOKEN` exists as a GitHub secret (created
   2026-12-12), but that alone is not a build route and does not mean
   S5 is ready. No cloud spend without the owner under D-08. Update

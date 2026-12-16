@@ -29,13 +29,13 @@
   gitleaks, dependency review, the hardcoded-string rule and quality docs
   ([phase-05.md:38-45,106-115](../../../planning/src/phases/phase-05.md#L38)).
 - **Constraints:** Phase 04 is partly landed. No preview deploy (no
-  `CLOUDFLARE_API_TOKEN`) and no EAS build (no `EXPO_TOKEN`), so native E2E
-  is deferred and tasks 9/11 use the static export and PR body instead of a
-  preview ([credentials.md:16-19,38](../../pipeline/credentials.md#L16),
+  `CLOUDFLARE_API_TOKEN`), so tasks 9/11 use the static export and PR body
+  instead of a preview. EAS builds run since 2026-12-15 (#96), but native E2E
+  stays deferred: S13 is unmeasured and the owner has not chosen a route ([credentials.md:16-19,38](../../pipeline/credentials.md#L16),
   [native-builds.yml:108-111](../../../.github/workflows/native-builds.yml#L108)).
-  Workflow edits need recorded owner approval; D-16's standing approval is
-  Phase 04 only ([APPROVAL-LIST.md:18](../../security/APPROVAL-LIST.md#L18),
-  [decisions.md:138](../../../planning/decisions.md#L138)). Spend is $0: the
+  Workflow edits need recorded owner approval, which D-24 supplies within its
+  limits; D-16's standing approval is Phase 04 only ([APPROVAL-LIST.md:18](../../security/APPROVAL-LIST.md#L18),
+  [decisions.md:153,191](../../../planning/decisions.md#L153)). Spend is $0: the
   gitleaks binary is MIT and runs pinned by checksum; `gitleaks-action` needs
   a free `GITLEAKS_LICENSE` for organization-owned repos and is not MIT since
   v2 ([gitleaks](https://github.com/gitleaks/gitleaks),
