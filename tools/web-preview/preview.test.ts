@@ -481,6 +481,37 @@ describe("deployPreview", () => {
     expect(stdout.join("")).not.toContain(RAW_MARKER);
   });
 
+  it.each([
+    ["output that is not JSON", "not json", /not JSON/],
+    ["output without a preview url", "{}", /no preview url/],
+  ])(
+    "rechecks the PR after Wrangler %s and deletes the preview when it closed",
+    async (_label, wranglerOutput, expected) => {
+      const runCalls: string[][] = [];
+      const run = (args: string[]) => {
+        runCalls.push(args);
+        return args[1] === "delete" ? "" : wranglerOutput;
+      };
+      let apiCalls = 0;
+      const fetchFn = async (url: string) => {
+        if (url !== apiPullUrl(12)) throw new Error(`unexpected fetch ${url}`);
+        apiCalls += 1;
+        return apiCalls === 1 ? apiOpen() : apiClosed();
+      };
+
+      await expect(
+        deployPreview(
+          { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+          { run, fetch: fetchFn, sleep: noSleep },
+        ),
+      ).rejects.toThrow(expected);
+      expect(runCalls).toEqual([
+        ["preview", "--name", "pr-12", "--json"],
+        ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+      ]);
+    },
+  );
+
   it("names the preview as possibly online when the delete after a close fails", async () => {
     const deleteFailure = new Error("delete failed") as Error & {
       stderr: string;
