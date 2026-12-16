@@ -124,18 +124,22 @@ describe("web-preview.yml triggers and permissions", () => {
     }
   });
 
-  it("drops the workflow-level group: build cancels per PR, live jobs queue per PR, sweep queues alone", () => {
+  it("drops the workflow-level group: build cancels per PR, deploy and remove queue in separate groups per PR, sweep queues alone", () => {
     expect(workflow.concurrency).toBeUndefined();
     expect(jobs.build?.concurrency).toEqual({
       group: "web-preview-build-${{ github.event.pull_request.number }}",
       "cancel-in-progress": true,
     });
-    for (const name of ["deploy", "remove"]) {
-      expect(jobs[name]?.concurrency, name).toEqual({
-        group: "web-preview-live-${{ github.event.pull_request.number }}",
-        "cancel-in-progress": false,
-      });
-    }
+    expect(jobs.deploy?.concurrency).toEqual({
+      group: "web-preview-live-${{ github.event.pull_request.number }}",
+      "cancel-in-progress": false,
+    });
+    // Remove has its own group: GitHub keeps one pending job per group, so
+    // sharing the live group would let a late deploy replace a pending remove.
+    expect(jobs.remove?.concurrency).toEqual({
+      group: "web-preview-remove-${{ github.event.pull_request.number }}",
+      "cancel-in-progress": false,
+    });
     expect(jobs.sweep?.concurrency).toEqual({
       group: "web-preview-sweep",
       "cancel-in-progress": false,

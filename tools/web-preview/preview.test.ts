@@ -300,7 +300,12 @@ describe("deployPreview", () => {
       `${URL}/live-commit.json`,
       `${URL}/live-commit.json`,
       `${URL}/en/places/`,
+      // The PR is read again after the smoke checks, before any output.
+      apiPullUrl(12),
     ]);
+    expect(
+      fetchCalls.filter((call) => call.url === apiPullUrl(12)),
+    ).toHaveLength(2);
     expect(fetchCalls[0]?.init?.headers?.Authorization).toBe(
       `Bearer ${GH_TOKEN}`,
     );
@@ -318,6 +323,232 @@ describe("deployPreview", () => {
     expect(summaryText).toContain(URL);
     expect(summaryText).toContain(SHA);
     expect(summaryText).toContain("Public preview, not production");
+  });
+
+  it("fails as obsolete when the PR head changed after the smoke checks, without deleting", async () => {
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return wranglerOk();
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1
+          ? apiOpen()
+          : jsonResponse(200, { state: "open", head: { sha: OLD_SHA } });
+      }
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      return htmlResponse(200, "<html></html>");
+    };
+
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/obsolete run/i);
+    expect(apiCalls).toBe(2);
+    // The newer run updates the preview; this one must not delete it.
+    expect(runCalls).toEqual([["preview", "--name", "pr-12", "--json"]]);
+  });
+
+  it("deletes the preview and fails when the PR closed after the smoke checks, writing no output or summary", async () => {
+    const dir = tempDir("web-preview-closed-");
+    const githubOutput = join(dir, "github-output");
+    const summary = join(dir, "github-summary");
+    writeFileSync(githubOutput, "");
+    writeFileSync(summary, "");
+
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return args[1] === "delete" ? "" : wranglerOk();
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1 ? apiOpen() : apiClosed();
+      }
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      return htmlResponse(200, "<html></html>");
+    };
+
+    await expect(
+      deployPreview(
+        {
+          PR_NUMBER: "12",
+          HEAD_SHA: SHA,
+          GITHUB_OUTPUT: githubOutput,
+          GITHUB_STEP_SUMMARY: summary,
+          ...GH_ENV,
+        },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/obsolete run.*closed during the deploy.*deleted/i);
+
+    expect(runCalls).toEqual([
+      ["preview", "--name", "pr-12", "--json"],
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+    expect(readFileSync(githubOutput, "utf8")).toBe("");
+    expect(readFileSync(summary, "utf8")).toBe("");
+    expect(stdout.join("")).not.toContain("preview:");
+  });
+
+  it("still deletes the preview when the PR closed after a smoke failure, keeping the smoke error", async () => {
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      return args[1] === "delete" ? "" : wranglerOk();
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1 ? apiOpen() : apiClosed();
+      }
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      return jsonResponse(404, { error: "nope" });
+    };
+
+    let message = "";
+    try {
+      await deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      );
+    } catch (caught) {
+      message = caught instanceof Error ? caught.message : String(caught);
+    }
+
+    expect(message).toMatch(/obsolete run/i);
+    expect(message).toMatch(/closed during the deploy/i);
+    expect(message).toMatch(/places/i);
+    expect(runCalls).toEqual([
+      ["preview", "--name", "pr-12", "--json"],
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+  });
+
+  it("rechecks the PR after a Wrangler failure and deletes the preview when it closed", async () => {
+    const failure = new Error("wrangler exited 1") as Error & {
+      stderr: string;
+      stdout: string;
+    };
+    failure.stderr = "wrangler boom on stderr";
+    failure.stdout = RAW_MARKER;
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      if (args[1] === "delete") return "";
+      throw failure;
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1 ? apiOpen() : apiClosed();
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+
+    let message = "";
+    try {
+      await deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      );
+    } catch (caught) {
+      message = caught instanceof Error ? caught.message : String(caught);
+    }
+
+    expect(message).toMatch(/closed during the deploy/i);
+    expect(message).toMatch(/wrangler preview failed/i);
+    expect(message).toContain("wrangler exited 1");
+    expect(runCalls).toEqual([
+      ["preview", "--name", "pr-12", "--json"],
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+    expect(stdout.join("")).not.toContain(RAW_MARKER);
+  });
+
+  it("names the preview as possibly online when the delete after a close fails", async () => {
+    const deleteFailure = new Error("delete failed") as Error & {
+      stderr: string;
+      stdout: string;
+    };
+    deleteFailure.stderr = "code: 9999 something else";
+    deleteFailure.stdout = "";
+    const runCalls: string[][] = [];
+    const run = (args: string[]) => {
+      runCalls.push(args);
+      if (args[1] === "delete") throw deleteFailure;
+      return wranglerOk();
+    };
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1 ? apiOpen() : apiClosed();
+      }
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      return htmlResponse(200, "<html></html>");
+    };
+
+    await expect(
+      deployPreview(
+        { PR_NUMBER: "12", HEAD_SHA: SHA, ...GH_ENV },
+        { run, fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/pr-12.*may still be online/i);
+    expect(runCalls).toEqual([
+      ["preview", "--name", "pr-12", "--json"],
+      ["preview", "delete", "--name", "pr-12", "--skip-confirmation"],
+    ]);
+  });
+
+  it("fails closed when the PR cannot be read after the smoke checks", async () => {
+    const dir = tempDir("web-preview-unreadable-");
+    const githubOutput = join(dir, "github-output");
+    writeFileSync(githubOutput, "");
+    let apiCalls = 0;
+    const fetchFn = async (url: string) => {
+      if (url === apiPullUrl(12)) {
+        apiCalls += 1;
+        return apiCalls === 1
+          ? apiOpen()
+          : jsonResponse(500, { message: "boom" });
+      }
+      if (url.endsWith("/live-commit.json")) {
+        return jsonResponse(200, { commit: SHA });
+      }
+      return htmlResponse(200, "<html></html>");
+    };
+
+    await expect(
+      deployPreview(
+        {
+          PR_NUMBER: "12",
+          HEAD_SHA: SHA,
+          GITHUB_OUTPUT: githubOutput,
+          ...GH_ENV,
+        },
+        { run: () => wranglerOk(), fetch: fetchFn, sleep: noSleep },
+      ),
+    ).rejects.toThrow(/could not verify/i);
+    expect(readFileSync(githubOutput, "utf8")).toBe("");
+    expect(stdout.join("")).not.toContain("preview:");
   });
 
   it("fails when the preview stays stale for the whole poll window", async () => {
