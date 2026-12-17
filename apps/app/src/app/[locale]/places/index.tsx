@@ -181,6 +181,8 @@ function PlaceRow({
     // review round 4: the label speaks everything the row shows).
     <Link
       href={`/${locale}/places/${place.slug}`}
+      // On web a link is inline and would shrink to its text.
+      style={{ display: "flex", flexDirection: "column" }}
       // On web omit the explicit label for WCAG 2.5.3 Label-in-Name:
       // axe label-content-name-mismatch on the s1 export, 2026-12-01.
       // Native naming must be verified with VoiceOver/TalkBack before release.
