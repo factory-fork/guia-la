@@ -9,6 +9,8 @@
 
 - Written 2026-11-22 against legacy baseline
   `c0c99077593a870ba4295798f0471a66288a6c4c`.
+- Revised 2026-12-17 for the Phase 09 approval preflight (step 0) and
+  same-snapshot procedure; the legacy baseline is unchanged.
 - Who runs it: **the owner, and only the owner**
   ([approval list item 8](../security/APPROVAL-LIST.md)). Agents never run
   the export, never hold or transmit the Supabase service key or any
@@ -49,11 +51,13 @@ If any gate is missing, stop here; do not take the backup.
 6. **Conditional spend (item 5).** If backup/PITR verification or a scratch
    restore needs a paid or payment-method service, approval comes before
    enabling it. Otherwise record that the trigger is absent.
-7. **Conditional grants (item 3).** Step 2 only verifies the existing owner
-   login and anonymous-role membership. Any change to legacy login grants or
-   role membership needs exact recorded approval before the change. Agents
-   never grant access. If the existing grants cannot support step 2, stop
-   here rather than changing them.
+7. **Grants: verification only (item 3).** Step 2 only verifies the existing
+   owner login and anonymous-role membership. No change to legacy login
+   grants or role membership is in scope: item 8 keeps legacy production
+   read-only, and an item-3 approval cannot turn a grant change into an
+   export step. Agents never grant access. If the existing grants or role
+   membership cannot support step 2, stop here; missing membership blocks
+   capture.
 
 ## Step 1 — Backup gate (nothing proceeds before this)
 
@@ -89,7 +93,8 @@ owner’s shell and keep it for step 5. Start `psql` from that directory
 so step 4 writes the CSVs there. Keep credentials with the owner and never use
 the legacy service key. If you cannot establish both read contexts in
 one session, stop; separate dashboard counts and CSV sessions do not
-satisfy this gate.
+satisfy this gate. Do not change grants or role membership to make it
+work (step 0, item 7): missing membership blocks capture.
 
 ## Step 3 — Count admin and anonymous rows on one snapshot
 
