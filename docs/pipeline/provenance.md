@@ -123,4 +123,7 @@ preview url".
 The owner approved preview deploys on #110 and enabled them on 2026-12-16.
 The first live deploy ran on #111 (run 49937364028): the first attempt
 failed because Preview URLs were off; the second served the pull request's
-commit at `https://pr-111-guia-la-preview.mangadl.workers.dev`.
+commit at `https://pr-111-guia-la-preview.mangadl.workers.dev`. A push updated
+it (run 49939490661), closing the pull request made the URL answer 404 (run
+49939782426), and reopening brought it back (run 49939933068). The daily sweep
+has not run yet.
