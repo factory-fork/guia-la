@@ -258,6 +258,10 @@ never substitute counts from a different snapshot.
   extraction matrix, replacing `owner export: pending`. Never include
   the manifest itself, row-level evidence or sensitive references. The
   docs PR is not a prerequisite for the owner’s verification work.
+- The final verification-matrix export (Phase 09 unit 09-10m, verdict
+  per record and batch per verdict) joins this encrypted custody after
+  the last batch and drill outcome. Link only its sanitized receipt
+  (date, aggregate counts, checksum and custody reference).
 
 ## Static-file counts (owner-run; no database, no export files)
 
