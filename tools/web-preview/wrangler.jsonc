@@ -1,0 +1,12 @@
+{
+  "name": "guia-la-preview",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "../../apps/app/dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+  },
+  "previews": {},
+}

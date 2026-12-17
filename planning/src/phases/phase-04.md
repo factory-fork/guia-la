@@ -59,11 +59,11 @@ Known unknowns:
 
 - Preview URL mechanics on Workers (version-scoped preview URLs) — proposed, verify in this phase before relying on the pattern; the documented alternative is Expo Hosting PR previews with its free-tier limits
 - GitHub Actions minute allowance for a private repo — unknown; verify the account plan (public repos are free)
-- Real build minutes per workflow (S12) and GH Actions emulator flake rate (S13) — unknown, measure when 04b runs
+- Real build minutes per workflow (S12; first samples in `docs/pipeline/simulators.md`, 2026-12-15) and GH Actions emulator flake rate (S13) — S13 unknown
 - Whether GH Actions cache eviction under quota pressure makes cold runs routine — unknown; the budget doc records gate duration p50/p95 once running
 - iOS build requires Apple developer credentials provisioning — exact requirement recorded in this phase; provisioning itself is a human action
 
-Credentials and tools needed (names only, values never in repo): `EXPO_TOKEN`, GitHub Actions secrets store, Cloudflare API token (if Workers previews), Expo account linked to the GitHub repo. Human creates and injects all of these; the agent never sees the values.
+Credentials and tools needed (names only, values never in repo): `EXPO_TOKEN`, GitHub Actions secrets store, Cloudflare API token (if Workers previews), and the app's EAS project link. `EXPO_TOKEN` (2026-12-12) and the link to `@luandro/guiala` (2026-12-15, #96) exist; linking the GitHub repo in the Expo dashboard is not needed while Expo Workflows are manual-only. Human creates and injects all of these; the agent never sees the values.
 
 ## Task breakdown
 
@@ -184,7 +184,7 @@ Nothing has been run in the future repo; statuses below reflect research only. T
 | `pnpm export:web -- --source-maps external` | emit source maps for later exclusion assertions | **validated** (flag verified in research §1.9; not yet run on our repo) |
 | `pnpm dlx expo-doctor` | SDK alignment check in CI | proposed |
 | `pnpm dlx actionlint` | workflow syntax check | proposed |
-| `eas build --profile development --platform android --non-interactive` | 04b dev build | proposed; credential-gated (EXPO_TOKEN, account linkage) |
+| `eas build --profile development --platform android --non-interactive` | 04b dev build | runs in CI since 2026-12-15 (#96) |
 | `sha256sum` over artifacts vs recorded checksums | provenance match | proposed |
 | secret grep script over `dist/` | fail on secret-shaped strings | proposed |
 
