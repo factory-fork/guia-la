@@ -22,6 +22,14 @@ function fixtureImportGraph(entry: string): Set<string> {
     if (!SOURCE_EXTENSIONS.has(extname(file))) continue;
     const source = readFileSync(file, "utf8");
     for (const specifier of moduleSpecifiers(source)) {
+      if (
+        specifier === "@guia-la/fixtures" ||
+        specifier.startsWith("@guia-la/fixtures/")
+      ) {
+        throw new Error(
+          `Fixture self-package import ${specifier} is forbidden in profiles; use explicit relative imports (${file})`,
+        );
+      }
       if (!specifier.startsWith(".")) continue;
       const imported = resolveModule(dirname(file), specifier);
       if (imported === null) {

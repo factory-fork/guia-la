@@ -28,10 +28,11 @@
      The package's default profile is Cotijuba for Vitest and other
      non-Metro consumers.
   6. The existing root `@guia-la/fixtures` API remains an all-fixtures API
-     for shared tests and tools. It is not imported by production app data.
+     for shared tests and tools, with a compile-time exhaustive profile table
+     over core `DestinationId`. It is not imported by production app data.
      Tests cover both directions: a profile loads its own data and rejects
-     another id, and the production import path cannot pull the all-fixtures
-     barrel into a dedicated bundle.
+     another id, every core id has a working root profile, and the production
+     import path cannot pull the all-fixtures barrel into a dedicated bundle.
   7. The resolver is the narrow interim selector permitted as a documented
      Phase 06 alternative, not a composition system. Phase 06 may replace it
      with a generated explicit-static-import registry. No widget, route,
