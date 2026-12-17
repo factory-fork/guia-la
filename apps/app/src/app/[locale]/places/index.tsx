@@ -181,7 +181,8 @@ function PlaceRow({
     // review round 4: the label speaks everything the row shows).
     <Link
       href={`/${locale}/places/${place.slug}`}
-      // On web a link is inline and would shrink to its text.
+      // react-native-web makes a View inside a link inline-flex, so the row
+      // and its divider shrink to the text; a flex column stretches them.
       style={{ display: "flex", flexDirection: "column" }}
       // On web omit the explicit label for WCAG 2.5.3 Label-in-Name:
       // axe label-content-name-mismatch on the s1 export, 2026-12-01.
