@@ -64,22 +64,6 @@ describe("fixture profile Metro resolver", () => {
     );
   });
 
-  it.each(["cotijuba", "serra"] as const)(
-    "%s profile never imports its sibling dataset",
-    (id) => {
-      const sibling = id === "cotijuba" ? "serra" : "cotijuba";
-      const source = readFileSync(
-        new URL(
-          `../../../../packages/fixtures/src/profiles/${id}.ts`,
-          import.meta.url,
-        ),
-        "utf8",
-      );
-      expect(source).toContain(`../../${id}/`);
-      expect(source).not.toContain(`../../${sibling}/`);
-    },
-  );
-
   it("uses the profile specifier at the production app seam", () => {
     const source = readFileSync(
       new URL("../data/destination.ts", import.meta.url),

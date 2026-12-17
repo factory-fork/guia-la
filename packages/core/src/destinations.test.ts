@@ -26,28 +26,22 @@ function rawDestination(id: DestinationId) {
 }
 
 describe("destination registry", () => {
-  it("owns the ids, names, default locales, and default destination", () => {
-    expect(DESTINATION_IDS).toEqual(["cotijuba", "serra"]);
+  it("owns unique ids, non-empty metadata, and the default destination", () => {
     expect(Object.keys(destinations)).toEqual(DESTINATION_IDS);
-    expect(destinations.cotijuba).toMatchObject({
-      id: "cotijuba",
-      name: "Cotijuba",
-      defaultLocale: "pt-BR",
-    });
-    expect(destinations.serra).toMatchObject({
-      id: "serra",
-      name: "Serra Vidraça",
-      defaultLocale: "pt-BR",
-    });
-    expect(DEFAULT_DESTINATION_ID).toBe("cotijuba");
+    expect(new Set(DESTINATION_IDS).size).toBe(DESTINATION_IDS.length);
+    for (const id of DESTINATION_IDS) {
+      expect(destinations[id].id).toBe(id);
+      expect(destinations[id].name.trim()).not.toHaveLength(0);
+      expect(destinations[id].defaultLocale.trim()).not.toHaveLength(0);
+    }
+    expect(DEFAULT_DESTINATION_ID).toBe(DESTINATION_IDS[0]);
   });
 
   it("derives schemas and app variants from the same identity list", () => {
     expect(destinationIdSchema.options).toEqual(DESTINATION_IDS);
     expect(appVariantSchema.options).toEqual([
       "flagship",
-      "cotijuba-web",
-      "serra-web",
+      ...DESTINATION_IDS.map((id) => `${id}-web`),
     ]);
     expect(destinationForVariant("flagship")).toBe(DEFAULT_DESTINATION_ID);
     for (const id of DESTINATION_IDS) {

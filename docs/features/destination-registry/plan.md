@@ -30,8 +30,11 @@
 - **Tests that prove it:**
   - Core: registry ids/metadata, default and derived app variants, schema
     options, bound loader success and cross-destination identity rejection.
-  - Fixtures: each profile loads only its own id; profile source contains no
-    sibling dataset import; existing all-fixtures behavior remains green.
+  - Fixtures: each profile loads only its own id; a recursive import-graph
+    test proves every transitively imported JSON file belongs to that profile;
+    the root profile table is exhaustive over core ids. Existing all-fixtures
+    behavior remains green, including error results for unknown ids and
+    object-prototype keys.
   - App: resolver maps flagship/Cotijuba/Serra to the right profile, delegates
     unrelated imports, and rejects invalid variants; existing real Expo
     config test remains green.
@@ -53,8 +56,9 @@
 - **Implementation notes:** The registry preserves the existing Serra fixture
   name, `Serra Vidraça`. The package's `./profile` export maps directly to the
   Cotijuba profile for non-Metro consumers; `src/profile.ts` is the shared
-  profile factory. Static-import and production-seam source assertions live in
-  the app resolver suite, while `profiles.test.ts` covers runtime behavior.
+  profile factory. Transitive static-import and production-seam assertions
+  live in the app config suites, while `profiles.test.ts` covers runtime
+  behavior.
   Cotijuba exported 53 HTML routes with 7 `fx-cotijuba-` ids and no
   `fx-serra-` id; Serra exported 41 HTML routes with 5 `fx-serra-` ids and no
   `fx-cotijuba-` id.
