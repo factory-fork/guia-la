@@ -109,10 +109,18 @@ link and would not give this explicit delete. One deploy target per
 environment stays the rule: previews go only to this Worker, under their
 `pr-<number>` names, and are labelled non-production in every summary.
 
+## Worker setting
+
+The Worker `guia-la-preview` must have Preview URLs enabled (Cloudflare
+dashboard: the Worker, Settings, Domains & Routes). `preview_urls` in
+`wrangler.jsonc` takes effect only on `wrangler deploy`, not on
+`wrangler preview`. With the setting off, Wrangler creates the preview
+without a URL and the deploy job fails with "wrangler preview output has no
+preview url".
+
 ## Current state
 
-Live behaviour is not yet checked. No preview deploy has run from this
-workflow yet: the build and deploy jobs stay off until the owner approves
-preview deploys and sets `WEB_PREVIEW_ENABLED` to `true`. The first enabled
-run is the check that the URL serves the export, that a push updates it,
-and that closing the pull request deletes it.
+The owner approved preview deploys on #110 and enabled them on 2026-12-16.
+The first live deploy ran on #111 (run 49937364028): the first attempt
+failed because Preview URLs were off; the second served the pull request's
+commit at `https://pr-111-guia-la-preview.mangadl.workers.dev`.

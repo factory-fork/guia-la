@@ -99,8 +99,9 @@ Instruction and workflow files (governance):
       the `CLOUDFLARE_ACCOUNT_ID` repository variable. Phase 07 staging D1/R2
       still needs its own owner approvals below.)
 - [x] Approve preview deploys. (done 2026-12-16, owner comment on #110)
-- [ ] Set `WEB_PREVIEW_ENABLED` to `true` (repository variable). Until
-      then the web preview build and deploy jobs skip; turning the switch off stops publishing, and previews
+- [x] Set `WEB_PREVIEW_ENABLED` to `true` (repository variable). (done
+      2026-12-16.) When it is not `true`, the web preview build and deploy
+      jobs skip; turning the switch off stops publishing, and previews
       of open PRs stay online until the PR closes. A deploy that
       already started can still publish, so check that none is queued or
       running. The remove job still
