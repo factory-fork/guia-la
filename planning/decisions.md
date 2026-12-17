@@ -229,3 +229,10 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
   - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3).
   - Key tide fetch status by destination, source and station, and read the matching station's status, so one station's success cannot hide another's failure. Add a migration and red-first multi-station and parity tests before relying on it.
 - **Reversal cost:** low before implementation; medium after migration or write-path changes ship.
+
+## D-28: Suggested edits for published places
+- **Status:** proposed
+- **Decision:** the creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. A suggestion stores the role ids of its author and of the person who decided it, never an email. Signed-in editors only; suggestions from visitors need a separate owner decision. If approved, this replaces the published-place PATCH choice in D-27.
+- **Needs the owner:** approval-list items 3 (authorization) and 13 (personal data).
+- **Spec:** [phase-07-suggested-edits](../docs/features/phase-07-suggested-edits/spec.md)
+- **Reversal cost:** low before the migration; medium after it.
