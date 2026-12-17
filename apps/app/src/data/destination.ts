@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 
-import type { Result, DestinationData } from "@guia-la/core";
-import { loadDestination, type FixtureDestinationKey } from "@guia-la/fixtures";
+import type { DestinationData, DestinationId, Result } from "@guia-la/core";
+import { loadDestination } from "@guia-la/fixtures/profile";
 
 import {
   appExtraSchema,

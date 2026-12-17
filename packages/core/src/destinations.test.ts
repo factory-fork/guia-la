@@ -36,7 +36,7 @@ describe("destination registry", () => {
     });
     expect(destinations.serra).toMatchObject({
       id: "serra",
-      name: "Serra",
+      name: "Serra Vidraça",
       defaultLocale: "pt-BR",
     });
     expect(DEFAULT_DESTINATION_ID).toBe("cotijuba");

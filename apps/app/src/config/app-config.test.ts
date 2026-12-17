@@ -18,9 +18,9 @@ import { DESTINATION_IDS } from "@guia-la/core/identity";
 import { themePresets } from "@guia-la/ui/src/theme/presets";
 
 /**
- * app.config.ts must stay equivalent to src/config/env.ts even though the
- * Expo config loader (Node, single-file transpile) cannot import the TS
- * module — these tests import app.config.ts directly and pin the contract.
+ * app.config.ts and src/config/env.ts share core destination identity while
+ * keeping their separate app-env contracts equivalent. These tests import
+ * app.config.ts directly and also exercise the real Expo config loader.
  */
 
 async function loadConfig() {

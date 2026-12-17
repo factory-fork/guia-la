@@ -3,13 +3,13 @@
 - **Files that change:**
   - `packages/core/src/{identity,destinations,fixture-loader}.ts`, core
     exports/tests, `domain.ts`, and `package.json` subpath exports.
-  - `packages/fixtures/src/loader.ts`, new per-destination profile modules,
-    parser/loader exports and tests, and package subpath exports.
+  - `packages/fixtures/src/{loader,profile}.ts`, new per-destination profile
+    modules, parser/loader exports and tests, and package subpath exports.
   - `apps/app/app.config.ts`, `src/config/env.ts`, `src/data/destination.ts`,
     `metro.config.js`, a tested fixture-profile resolver helper, and config
     tests.
-  - `packages/ui/src/theme/presets.ts`, preset tests, and the core workspace
-    dependency.
+  - `packages/ui/src/theme/presets.ts`, preset tests, the core workspace
+    dependency, and its `pnpm-lock.yaml` importer entry.
   - This feature's `intent.md`, `spec.md`, and `plan.md`.
 - **Order of work:** (failing tests first — D-15)
   1. Commit these artifacts and tests for core-derived identity/loaders,
@@ -21,8 +21,10 @@
      specifier, and add the narrow Metro alias.
   4. Derive UI preset ids/registries and test data from core identity.
   5. Run targeted green tests, then workspace typecheck/test/lint/i18n checks.
-     If practical, export both web profiles and assert the other
-     destination's fixture-id sentinel is absent.
+     Export both web profiles and assert the other destination's fixture-id
+     sentinel is absent. Use `expo export --clear` when switching variants in
+     one local workspace: Metro otherwise reuses the previous variant's cached
+     Expo config even though the fixture profile resolver has changed.
   6. Update this plan in the implementation commit if the file set or design
      diverges.
 - **Tests that prove it:**
@@ -48,3 +50,11 @@
   exclusion); relying on Metro tree shaking (explicitly not load-bearing in
   Phase 06); a full profile generator (Phase 06 scope); duplicating a JSON
   registry for Expo config (would create a second source of truth).
+- **Implementation notes:** The registry preserves the existing Serra fixture
+  name, `Serra Vidraça`. The package's `./profile` export maps directly to the
+  Cotijuba profile for non-Metro consumers; `src/profile.ts` is the shared
+  profile factory. Static-import and production-seam source assertions live in
+  the app resolver suite, while `profiles.test.ts` covers runtime behavior.
+  Cotijuba exported 53 HTML routes with 7 `fx-cotijuba-` ids and no
+  `fx-serra-` id; Serra exported 41 HTML routes with 5 `fx-serra-` ids and no
+  `fx-cotijuba-` id.

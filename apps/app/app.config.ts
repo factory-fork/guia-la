@@ -2,6 +2,11 @@ import { z } from "zod";
 
 import type { ExpoConfig } from "expo/config";
 
+import {
+  appVariantSchema,
+  destinationForVariant,
+} from "@guia-la/core/identity";
+
 /**
  * guia.la pilot app config (task 02-7).
  *
@@ -15,11 +20,10 @@ import type { ExpoConfig } from "expo/config";
  *   invalid variable throws here, naming it, before any build work starts.
  *   APP_VARIANT selects the destination fixture set via expo.extra.
  *
- * Self-contained on purpose: the Expo config loader transpiles only this
- * file in Node (nested extensionless .ts imports do not resolve).
- * src/config/env.ts mirrors this contract for app runtime code, and
- * src/config/app-config.test.ts pins the two to each other plus this file
- * through the real `expo config` command.
+ * Destination identity comes from @guia-la/core/identity, whose package
+ * subpath has no relative TypeScript imports for the Expo config loader to
+ * traverse. The full env module is not imported here; the real `expo config`
+ * test guards this Node-specific boundary.
  */
 
 const appEnvSchema = z.enum([
@@ -28,14 +32,6 @@ const appEnvSchema = z.enum([
   "staging",
   "production",
 ]);
-const appVariantSchema = z.enum(["flagship", "cotijuba-web", "serra-web"]);
-
-const DESTINATION_BY_VARIANT = {
-  flagship: "cotijuba",
-  "cotijuba-web": "cotijuba",
-  "serra-web": "serra",
-} as const;
-
 declare const process: {
   env: Record<string, string | undefined>;
 };
@@ -72,7 +68,7 @@ const appVariant = requireVar(
   "cotijuba-web",
   process.env,
 );
-const destinationId = DESTINATION_BY_VARIANT[appVariant];
+const destinationId = destinationForVariant(appVariant);
 
 // Splash background per destination, mirroring each preset's light and
 // dark `background` tokens in packages/ui/src/theme/presets.ts (kept in

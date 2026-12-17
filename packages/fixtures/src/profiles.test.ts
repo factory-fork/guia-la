@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { destinations } from "@guia-la/core";
 import { describe, expect, it } from "vitest";
 
@@ -31,27 +29,5 @@ describe("per-profile fixture imports", () => {
     if (!excluded.ok) {
       expect(excluded.error.message).toMatch(/cotijuba/);
     }
-  });
-
-  it.each(["cotijuba", "serra"] as const)(
-    "%s profile never imports its sibling dataset",
-    (id) => {
-      const sibling = id === "cotijuba" ? "serra" : "cotijuba";
-      const source = readFileSync(
-        new URL(`./profiles/${id}.ts`, import.meta.url),
-        "utf8",
-      );
-      expect(source).toContain(`../${id}/`);
-      expect(source).not.toContain(`../${sibling}/`);
-    },
-  );
-
-  it("uses the profile specifier at the production app seam", () => {
-    const source = readFileSync(
-      new URL("../../../apps/app/src/data/destination.ts", import.meta.url),
-      "utf8",
-    );
-    expect(source).toContain('from "@guia-la/fixtures/profile"');
-    expect(source).not.toContain('from "@guia-la/fixtures"');
   });
 });

@@ -1,3 +1,10 @@
+import {
+  DEFAULT_DESTINATION_ID,
+  DESTINATION_IDS,
+  destinations,
+  type DestinationId,
+} from "@guia-la/core";
+
 import type {
   ElevationScale,
   RadiusScale,
@@ -113,7 +120,7 @@ const borders = {
  * inverted light.
  */
 export const cotijubaPreset: ThemePreset = {
-  id: "cotijuba",
+  id: destinations.cotijuba.id,
   defaultMode: "light",
   colors: {
     light: {
@@ -154,7 +161,7 @@ export const cotijubaPreset: ThemePreset = {
  * off-white; exists to prove a second destination is data, not a fork.
  */
 export const serraPreset: ThemePreset = {
-  id: "serra",
+  id: destinations.serra.id,
   defaultMode: "light",
   colors: {
     light: {
@@ -190,12 +197,16 @@ export const serraPreset: ThemePreset = {
   elevation,
 };
 
-/** Registry a provider (or a Phase 06 destination manifest) resolves against. */
-export const themePresets: Readonly<Record<string, ThemePreset>> = {
+const PRESETS_BY_DESTINATION = {
   cotijuba: cotijubaPreset,
   serra: serraPreset,
-};
+} satisfies Record<DestinationId, ThemePreset>;
 
-export const DEFAULT_PRESET_ID = "cotijuba";
+/** Registry a provider (or a Phase 06 destination manifest) resolves against. */
+export const themePresets = Object.fromEntries(
+  DESTINATION_IDS.map((id) => [id, PRESETS_BY_DESTINATION[id]]),
+) as Record<DestinationId, ThemePreset>;
 
-export const defaultPreset: ThemePreset = cotijubaPreset;
+export const DEFAULT_PRESET_ID = DEFAULT_DESTINATION_ID;
+
+export const defaultPreset: ThemePreset = themePresets[DEFAULT_PRESET_ID];

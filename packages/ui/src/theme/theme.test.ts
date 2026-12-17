@@ -10,6 +10,7 @@ import { COLOR_ROLES, THEME_MODES } from "../tokens/types";
 import type { ThemePreset } from "../tokens/types";
 import {
   cotijubaPreset,
+  DEFAULT_PRESET_ID,
   defaultPreset,
   serraPreset,
   themePresets,
@@ -32,7 +33,7 @@ describe("shipped presets", () => {
   it("derives preset ids and the default from the destination registry", () => {
     expect(Object.keys(themePresets)).toEqual(DESTINATION_IDS);
     expect(defaultPreset.id).toBe(DEFAULT_DESTINATION_ID);
-    expect(themePresets[defaultPreset.id]).toBe(defaultPreset);
+    expect(themePresets[DEFAULT_PRESET_ID]).toBe(defaultPreset);
     for (const id of DESTINATION_IDS) {
       expect(themePresets[id].id).toBe(id);
     }
