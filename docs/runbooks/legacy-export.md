@@ -19,7 +19,46 @@
   Nothing else — no rows, no media, no credentials, no export file paths
   with sensitive content.
 
+## Step 0 — Approval preflight (before step 1)
+
+Running this runbook as the owner, and taking the backup before the
+export, do not replace the approvals that Phase 09 unit 09-3 requires.
+Before step 1, check each gate in the 09-3 row of the
+[Phase 09 Approval matrix](../features/phase-09-migration-pilot/plan.md#approval-matrix)
+and the 09-3 row of its
+[Dependency audit](../features/phase-09-migration-pilot/plan.md#dependency-audit).
+Record a link to each recorded owner approval, or an explicit "trigger
+absent" disposition for each conditional gate, in the owner-held receipt.
+If any gate is missing, stop here; do not take the backup.
+
+1. **D-11 scope (09-2).** The rights rulings, approved capture filters and
+   column allowlists with the candidate key fields are recorded.
+2. **Legacy production (item 8).** Approval covers the backup/PITR,
+   restorability check, read-only admin/anonymous counts and allowlisted
+   export, before any backup or source access.
+3. **Cloud operations (item 11).** Approval covers the backup/PITR operation
+   and any isolated scratch project or restore, before that operation.
+4. **Personal data (item 13).** Approval covers the restricted backup and
+   restore and owner-only processing of the source for counts and export,
+   before backup or source access, even though the exported columns exclude
+   personal data.
+5. **Credentials and D-12 (item 2).** The legacy key rotation is done, or
+   its explicit deferral is recorded in the 09-3 receipt and
+   [docs/human-todo.md](../human-todo.md), before backup or capture access.
+   Any other credential action needs approval before it occurs.
+6. **Conditional spend (item 5).** If backup/PITR verification or a scratch
+   restore needs a paid or payment-method service, approval comes before
+   enabling it. Otherwise record that the trigger is absent.
+7. **Conditional grants (item 3).** Step 2 only verifies the existing owner
+   login and anonymous-role membership. Any change to legacy login grants or
+   role membership needs exact recorded approval before the change. Agents
+   never grant access. If the existing grants cannot support step 2, stop
+   here rather than changing them.
+
 ## Step 1 — Backup gate (nothing proceeds before this)
+
+Start only after the step 0 preflight is complete. No export step
+proceeds before this backup gate.
 
 1. In the Supabase dashboard, take a backup or point-in-time snapshot of
    the project (Storage included if dashboards allow it).
@@ -146,7 +185,9 @@ explained zero-row candidate set.
 ## Step 5 — Record counts and checksums (owner-run, unverified)
 
 Count the exported records with a CSV-aware tool (quoted fields may
-contain newlines, so counting lines is wrong), and hash exactly the two
+contain newlines, so counting lines is wrong) that fails explicitly on
+a missing header or malformed CSV (a parse error or a record whose field
+count differs from the header) instead of leaving it to reconciliation, and hash exactly the two
 expected files — never a glob over whatever happens to exist. Run
 this step only after step 4's session reported a successful `COMMIT`.
 The subshell exits at the first failed count or checksum command
@@ -161,8 +202,21 @@ any partial `sha256sums.txt`:
     python3 - "$t" <<'PY' || exit 1
 import csv, sys
 t = sys.argv[1]
-with open(f"{t}.csv", newline="", encoding="utf-8") as fh:
-    print(f"{t}: {sum(1 for _ in csv.reader(fh)) - 1} data rows")
+try:
+    with open(f"{t}.csv", newline="", encoding="utf-8") as fh:
+        rows = csv.reader(fh, strict=True)
+        header = next(rows, None)
+        if not header or not any(header):
+            sys.exit(f"{t}: missing CSV header: stop")
+        n = 0
+        for row in rows:
+            if len(row) != len(header):
+                sys.exit(f"{t}: malformed CSV at line {rows.line_num}: "
+                         f"{len(row)} fields, header has {len(header)}: stop")
+            n += 1
+except (csv.Error, UnicodeDecodeError) as e:
+    sys.exit(f"{t}: malformed CSV: {type(e).__name__}: stop")
+print(f"{t}: {n} data rows")
 PY
   done
   sha256sum places.csv boat_schedules.csv | tee sha256sums.txt || exit 1
