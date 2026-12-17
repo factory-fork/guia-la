@@ -1,0 +1,50 @@
+# Plan: Destination registry and profile-scoped fixtures
+
+- **Files that change:**
+  - `packages/core/src/{identity,destinations,fixture-loader}.ts`, core
+    exports/tests, `domain.ts`, and `package.json` subpath exports.
+  - `packages/fixtures/src/loader.ts`, new per-destination profile modules,
+    parser/loader exports and tests, and package subpath exports.
+  - `apps/app/app.config.ts`, `src/config/env.ts`, `src/data/destination.ts`,
+    `metro.config.js`, a tested fixture-profile resolver helper, and config
+    tests.
+  - `packages/ui/src/theme/presets.ts`, preset tests, and the core workspace
+    dependency.
+  - This feature's `intent.md`, `spec.md`, and `plan.md`.
+- **Order of work:** (failing tests first — D-15)
+  1. Commit these artifacts and tests for core-derived identity/loaders,
+     isolated profiles, registry-derived UI presets, and Metro profile
+     selection. Record the expected red run.
+  2. Add core identity and bound fixture validation; derive domain and app
+     schemas/variant behavior from it.
+  3. Split fixture imports into profiles, switch app data to the profile
+     specifier, and add the narrow Metro alias.
+  4. Derive UI preset ids/registries and test data from core identity.
+  5. Run targeted green tests, then workspace typecheck/test/lint/i18n checks.
+     If practical, export both web profiles and assert the other
+     destination's fixture-id sentinel is absent.
+  6. Update this plan in the implementation commit if the file set or design
+     diverges.
+- **Tests that prove it:**
+  - Core: registry ids/metadata, default and derived app variants, schema
+    options, bound loader success and cross-destination identity rejection.
+  - Fixtures: each profile loads only its own id; profile source contains no
+    sibling dataset import; existing all-fixtures behavior remains green.
+  - App: resolver maps flagship/Cotijuba/Serra to the right profile, delegates
+    unrelated imports, and rejects invalid variants; existing real Expo
+    config test remains green.
+  - UI: preset keys and ids equal core registry ids, and tests iterate the
+    registry rather than a separately maintained preset list.
+  - Bundle evidence: dedicated exports contain their own `fx-<id>-` fixture
+    sentinel and not the other destination's sentinel.
+- **Risks and the riskiest step:** The riskiest step is Expo config/Metro
+  resolution across Node, Vitest, web, and native. The identity-only package
+  subpath limits Expo config imports; the existing real Expo config command
+  catches loader regressions. Resolver tests plus real web exports catch
+  accidental all-destination inclusion. Type widening from object/array
+  derivation is guarded by package typechecks and literal registry types.
+- **Rejected options:** Core importing concrete fixtures (dependency cycle
+  and all-data bundling); dynamic fixture imports or runtime flags (not
+  exclusion); relying on Metro tree shaking (explicitly not load-bearing in
+  Phase 06); a full profile generator (Phase 06 scope); duplicating a JSON
+  registry for Expo config (would create a second source of truth).
