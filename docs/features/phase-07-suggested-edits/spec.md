@@ -30,29 +30,39 @@ Rights are checked when the action runs, not when the suggestion was sent.
    write has a new version, so that request gets 409 and changes nothing.
 2. **Published rows stay publishable.** This already works for PATCH: a result that
    publish would refuse gives 422 and writes nothing. Accept uses the same check.
-3. **Suggestion.** It holds the fields to change, in the same shape and with the
-   same validation as PATCH, plus the values those fields had when it was sent.
-   `reviewed` and `reviewed_fields` are refused: marking a translation as reviewed is
-   for people who edit directly. Unknown fields are refused. A suggestion that
-   changes nothing gives 400.
-4. **What counts as a touched field.** Each top-level field is one unit, except
-   `content`. In `content` the unit is one field of one locale, for example the
-   French name, together with its machine-translated flag. A locale that did not
-   exist is recorded as absent. A pending German fix is therefore not affected when
-   a French one is accepted.
+3. **Sending a suggestion.** The request has the same shape and validation as PATCH,
+   including the place `version` the editor saw; another version gives 409.
+   `reviewed` and `reviewed_fields` are refused, and so is unchanged text that only
+   clears a machine-translated flag: marking a translation as reviewed is for people
+   who edit directly. Unknown fields are refused.
+4. **What is stored.** The server compares the request with the stored place and
+   keeps only the fields that differ, each with its value before and after. Each
+   top-level field is one unit, except `content`. There the unit is one field of one
+   locale, for example the French name, together with its machine-translated flag.
+   A locale that did not exist is recorded as absent. PATCH needs the name and the
+   summary of a locale together, so a fix to the French name also carries the French
+   summary; the unchanged summary is not stored. If nothing differs, the answer is
+   400.
 5. **Accept.** The request carries the place `version` the reviewer saw.
    - Another version gives 409.
-   - If a touched field no longer has the value recorded in the suggestion, the
+   - If a stored field no longer has its value from before the suggestion, the
      answer is 409 and the suggestion stays pending.
    - If the place is a draft now, the answer is 409 and the suggestion stays
      pending. It can be accepted after the place is published again.
+   - Stored fields are applied one by one to the current place. Accept does not
+     reuse PATCH's merge, which replaces a whole locale and would overwrite a newer
+     summary. The locale's machine-translated flag is true while either of its
+     fields is still marked, as in the Phase 07 spec.
    - Place update, audit row and the suggestion's new status are one `batch`. The
      place `UPDATE` also requires that the place is published, that the actor may
      edit it, and that this suggestion is still `pending` for this place and
      destination.
-   - A last guard makes the batch fail if the suggestion did not become `accepted`.
-     A status update that matches no row is not an SQL error, so without the guard
-     a withdrawn suggestion could still change the place.
+   - The suggestion `UPDATE` runs only if the place now carries this batch's
+     `write_token`. If the place `UPDATE` matched no row, nothing changes, the
+     suggestion stays pending and the answer is 409.
+   - A last guard, with the same `write_token` condition, makes the batch fail if the
+     place changed and the suggestion did not become `accepted`. A status update that
+     matches no row is not an SQL error, so the guard must check for it.
    - The suggestion names its author and the person who decided. The audit row
      follows the audit identity rule in force: the role only, or also the role id
      once the owner approves that change.
@@ -74,7 +84,8 @@ Rights are checked when the action runs, not when the suggestion was sent.
 ## Design
 
 Table `place_suggestions`: `id`, `destination_id`, `place_id`, `author_role_id`,
-`patch` (JSON), `base` (JSON, the touched fields before the change), `status`
+`patch` (JSON, only the fields that differ), `base` (JSON, the same fields before
+the change), `status`
 (`pending`, `accepted`, `rejected`, `withdrawn`), `reason`, `created_at`,
 `decided_by_role_id`, `decided_at`. The foreign key is
 `(destination_id, place_id)`, so a suggestion cannot point at another
