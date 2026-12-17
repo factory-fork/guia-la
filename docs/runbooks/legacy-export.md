@@ -134,9 +134,11 @@ columns automatically.
 For each approved table, run `\copy` in that session with the exact
 candidate query counted in step 3, writing a named local CSV with
 `WITH (FORMAT csv, HEADER true)`. Record the reported `COPY` row counts,
-then `COMMIT` after the last copy. Do not reconnect between counts and
-copies. If a query, copy or transaction fails, stop and discard the
-incomplete capture as evidence (local CSVs can survive a rollback).
+then `COMMIT` after the last copy. The capture is complete only
+after psql reports `COMMIT` for that transaction; an error,
+`ROLLBACK` or a session that ends without `COMMIT` leaves it
+incomplete. Do not reconnect between counts and copies. If a query,
+copy or transaction fails, stop and discard the incomplete capture as evidence (local CSVs can survive a rollback).
 Restart all counts and copies together on a new snapshot after the
 owner resolves the failure. A header-only CSV is valid only for an
 explained zero-row candidate set.
@@ -145,19 +147,26 @@ explained zero-row candidate set.
 
 Count the exported records with a CSV-aware tool (quoted fields may
 contain newlines, so counting lines is wrong), and hash exactly the two
-expected files — never a glob over whatever happens to exist:
+expected files — never a glob over whatever happens to exist. Run
+this step only after step 4's session reported a successful `COMMIT`.
+The subshell exits at the first failed count or checksum command
+without closing your terminal; on failure, stop the run and discard
+any partial `sha256sums.txt`:
 
 ```bash
-cd -- "${capture_dir:?Set capture_dir to the directory chosen in step 2}" || exit 1
-for t in places boat_schedules; do
-  python3 - "$t" <<'PY'
+(
+  set -uo pipefail
+  cd -- "${capture_dir:?Set capture_dir to the directory chosen in step 2}" || exit 1
+  for t in places boat_schedules; do
+    python3 - "$t" <<'PY' || exit 1
 import csv, sys
 t = sys.argv[1]
 with open(f"{t}.csv", newline="", encoding="utf-8") as fh:
     print(f"{t}: {sum(1 for _ in csv.reader(fh)) - 1} data rows")
 PY
-done
-sha256sum places.csv boat_schedules.csv | tee sha256sums.txt
+  done
+  sha256sum places.csv boat_schedules.csv | tee sha256sums.txt || exit 1
+) || { echo "count or checksum failed: stop" >&2; false; }
 ```
 
 The example assumes both currently allowlisted tables were approved.
