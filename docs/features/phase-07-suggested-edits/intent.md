@@ -16,8 +16,8 @@
 - **Out of scope:** suggestions from visitors. They need a separate owner
   decision about spam and personal data.
 - **Owner approval needed before merge of any code:** approval-list item 3
-  (authorization) and item 13 (a suggestion stores the role id of its author and
-  of the person who decided it).
+  (authorization); item 13 for storing `places.created_by`, which the ownership rule
+  depends on; item 13 for the role ids a suggestion stores and their 24-month limit.
 - **Open questions:**
   1. Media: any editor of the destination can register media for a published
      place today. Media starts as `draft`. Whoever builds the route that

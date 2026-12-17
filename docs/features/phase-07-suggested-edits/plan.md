@@ -5,16 +5,17 @@ unit merges before the owner approval named in [intent.md](intent.md).
 
 | Unit | Change | Tests that prove it |
 | --- | --- | --- |
-| SE-1 | PATCH on a published place: owner or admin only, in the `WHERE`; 422 when the result is not publishable. `packages/db/src/place-writes.ts`, `apps/api/src/routes/v1/admin/places.ts` | non-owner 403 with no write and no audit row; owner and admin 200; place without owner, admin only; draft PATCH unchanged; place published between read and write is not changed; clearing `license` on a published place gives 422 |
-| SE-2 | Migration and repository for `place_suggestions` | foreign key refuses another destination; status check; accept writes all three rows or none; touched field changed gives a conflict; untouched field changed does not; two accepts at once, one wins; same cases on workerd |
+| SE-1 | PATCH on a published place: owner or admin only, checked on read and in the `WHERE`. `packages/db/src/place-writes.ts`, `apps/api/src/routes/v1/admin/places.ts` | red first: non-owner 403 with no write and no audit row; a place without owner, admin only; a place published between read and write is not changed. Must stay green: owner and admin 200; draft PATCH; the existing 422 for a result that cannot be published |
+| SE-2 | Migration and repository for `place_suggestions` | foreign key refuses another destination; status check; accept writes the place, the audit row and the status, or nothing; two accepts at once, one wins; accept against reject and accept against withdraw, in both orders, never change the place from a decided suggestion; accept on a place that became a draft changes nothing; same field and locale changed gives a conflict, another locale does not; parallel inserts stop at 20; same cases on workerd |
 | SE-3 | Contracts, OpenAPI, client and routes | the whole table in the spec, per role; another destination's id gives 404; the A/B route suite covers each new route; limit of 20; no public route exposes a suggestion |
-| SE-4 | Job that deletes audit rows and decided suggestions older than 24 months | injected clock; a row one day younger stays; pending suggestions stay; only the named destinations' rows |
+| SE-4 | Job that deletes audit rows and suggestions older than 24 months | injected clock; a row one day younger stays; an old pending suggestion goes too |
 
 **Order:** SE-1 first, because it closes the gap alone. Until SE-3 lands, an
 editor who is not the owner asks the owner or an admin to make the change.
 
 **Riskiest step:** accept, in SE-2. It must follow the audited batch in
-`place-writes.ts`, with the guard that refuses a write without its audit row.
+`place-writes.ts`. The audit insert reads `changes()`, so it stays directly after the
+place update. The suggestion update and its guard come after the audit guard.
 
 **Rejected options:**
 

@@ -226,13 +226,13 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Note:** settled by senior agreement under D-25
 - **Decision:** the lasting Phase 07 API choices are:
   - Wrangler's `d1_migrations` is the remote migration record; the local test runner owns `migrations_log`. Remote execution remains human-only (item 11).
-  - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3).
+  - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3); D-28 proposes that change and replaces this choice if approved.
   - Key tide fetch status by destination, source and station, and read the matching station's status, so one station's success cannot hide another's failure. Add a migration and red-first multi-station and parity tests before relying on it.
 - **Reversal cost:** low before implementation; medium after migration or write-path changes ship.
 
 ## D-28: Suggested edits for published places
 - **Status:** proposed
-- **Decision:** the creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. A suggestion stores the role ids of its author and of the person who decided it, never an email. Signed-in editors only; suggestions from visitors need a separate owner decision. If approved, this replaces the published-place PATCH choice in D-27.
-- **Needs the owner:** approval-list items 3 (authorization) and 13 (personal data).
+- **Decision:** the creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. A suggestion stores the role ids of its author and of the person who decided it, never an email, and is deleted 24 months after it was sent. Signed-in editors only; suggestions from visitors need a separate owner decision. If approved, this replaces the published-place PATCH choice in D-27.
+- **Needs the owner:** approval-list item 3 (authorization), and item 13 (personal data) for the role ids in suggestions, their 24-month limit, and `places.created_by`, which the rule depends on.
 - **Spec:** [phase-07-suggested-edits](../docs/features/phase-07-suggested-edits/spec.md)
 - **Reversal cost:** low before the migration; medium after it.

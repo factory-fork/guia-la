@@ -1,7 +1,7 @@
 # Spec: suggested edits for published places
 
 - **Intent:** [intent.md](intent.md)
-- **Decision:** [D-28](../../../planning/decisions.md), proposed. It replaces the
+- **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it replaces the
   published-place PATCH choice in D-27.
 
 ## Who may do what
@@ -14,45 +14,62 @@
 | PATCH a draft place | yes | yes | yes (unchanged) | 403 |
 | PATCH a published place | yes | yes | 403 | 403 |
 | Suggest an edit to a published place | 409 | 409 | yes | 403 |
-| List and read suggestions | for own places | all | only the ones they sent | 403 |
-| Accept or reject | yes | yes | 403 | 403 |
-| Withdraw | no | no | only the ones they sent | 403 |
+| List and read suggestions | for own places, and the ones they sent | all | only the ones they sent | 403 |
+| Accept or reject | yes | yes | 403 for their own, 404 for others | 403 |
+| Withdraw | only the ones they sent | only the ones they sent | only the ones they sent | 403 |
 
-An owner or admin who tries to suggest gets 409: they edit directly. Rights are
-checked when the action runs, not when the suggestion was sent.
+An owner or admin who tries to suggest gets 409: they edit directly. So does anyone
+who suggests on a draft, because every editor of the destination can edit it.
+Rights are checked when the action runs, not when the suggestion was sent.
 
 ## Requirements
 
-1. **PATCH.** For an editor who is not the owner, the `UPDATE` matches a draft
-   only. The rule is in the `WHERE`, so a place published between the read and
-   the write is not changed. The answer is 403 `forbidden`.
-2. **Published rows stay publishable.** A direct edit or an accepted suggestion
-   that would leave a published place without what publish requires gives 422 and
-   writes nothing. This is the check D-27 asks for.
+1. **PATCH.** On a published place, an editor who is not the owner gets 403
+   `forbidden`. Ownership is checked before the version, as publish does. The rule is
+   also in the `WHERE` of the `UPDATE`. A place published between the read and the
+   write has a new version, so that request gets 409 and changes nothing.
+2. **Published rows stay publishable.** This already works for PATCH: a result that
+   publish would refuse gives 422 and writes nothing. Accept uses the same check.
 3. **Suggestion.** It holds the fields to change, in the same shape and with the
    same validation as PATCH, plus the values those fields had when it was sent.
-   Unknown fields are rejected. A suggestion that changes nothing gives 400.
-4. **Accept.** The request carries the place `version` the reviewer saw.
+   `reviewed` and `reviewed_fields` are refused: marking a translation as reviewed is
+   for people who edit directly. Unknown fields are refused. A suggestion that
+   changes nothing gives 400.
+4. **What counts as a touched field.** Each top-level field is one unit, except
+   `content`. In `content` the unit is one field of one locale, for example the
+   French name, together with its machine-translated flag. A locale that did not
+   exist is recorded as absent. A pending German fix is therefore not affected when
+   a French one is accepted.
+5. **Accept.** The request carries the place `version` the reviewer saw.
    - Another version gives 409.
-   - If a touched field no longer has the value it had when the suggestion was
-     sent, the answer is 409 and the suggestion stays pending. Changes to other
-     fields do not block it, so one accepted suggestion does not cancel the rest.
-   - Place update, audit row and the suggestion's new status are one `batch`. All
-     are written or none.
-   - The audit row names the person who accepted. The suggestion row names the
-     author.
-5. **Reject and withdraw.** They change only the suggestion. A decided suggestion
-   never changes again; a second decision gives 409. A reject may carry a short
-   reason from a fixed list, never free text.
-6. **Limits.** At most 20 pending suggestions per editor and destination; the next
-   one gives 409. Lists are paged like the other admin lists.
-7. **Isolation.** Every read and write names the destination. A suggestion id from
-   another destination is the same 404 as a missing one.
-8. **Never public.** No public route returns a suggestion or its existence.
-9. **Personal data.** A suggestion stores role ids, never an email. Decided
-   suggestions follow the 24-month limit of D-17. The job that deletes old audit
-   rows also deletes decided suggestions, and must work before real editors use
-   the system.
+   - If a touched field no longer has the value recorded in the suggestion, the
+     answer is 409 and the suggestion stays pending.
+   - If the place is a draft now, the answer is 409 and the suggestion stays
+     pending. It can be accepted after the place is published again.
+   - Place update, audit row and the suggestion's new status are one `batch`. The
+     place `UPDATE` also requires that the place is published, that the actor may
+     edit it, and that this suggestion is still `pending` for this place and
+     destination.
+   - A last guard makes the batch fail if the suggestion did not become `accepted`.
+     A status update that matches no row is not an SQL error, so without the guard
+     a withdrawn suggestion could still change the place.
+   - The suggestion names its author and the person who decided. The audit row
+     follows the audit identity rule in force: the role only, or also the role id
+     once the owner approves that change.
+6. **Reject and withdraw.** They change only the suggestion, and only while it is
+   `pending`. A second decision gives 409. A reject may carry a short reason from a
+   fixed list, never free text.
+7. **Limits.** At most 20 pending suggestions per editor and destination; the next
+   one gives 409. The count is part of the `INSERT`, so parallel requests cannot pass
+   the limit. Lists are paged like the other admin lists.
+8. **Isolation.** Every read and write names the destination. A suggestion id from
+   another destination is the same 404 as a missing one. So is a suggestion of the
+   same destination that the caller may not read.
+9. **Never public.** No public route returns a suggestion or its existence.
+10. **Personal data.** A suggestion stores role ids, never an email. Every suggestion,
+    pending ones included, is deleted 24 months after it was sent. D-17 covers audit
+    rows only, so this limit is part of D-28. The job must work before real editors
+    use the system.
 
 ## Design
 
@@ -77,4 +94,4 @@ Routes under `/v1/admin/destinations/:slug`:
 - **i18n:** the API returns codes, not text. The admin screen adds strings in all
   six locales (D-14).
 - **Flags:** D-27 says published-place PATCH keeps the same-destination scope.
-  D-28 changes that.
+  D-28 changes that if the owner approves it.

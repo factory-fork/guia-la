@@ -30,4 +30,4 @@ The specification lists the rules and the tests that must prove them.
 
 ## Consequences
 
-If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and follow the 24-month limit of D-17.
+If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted 24 months after they were sent. D-17 covers audit rows only, so this limit needs its own approval.

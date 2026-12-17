@@ -198,6 +198,8 @@
    applies its creator-or-admin rule. Published-place PATCH must validate the
    resulting row's publish eligibility atomically with the versioned mutation;
    see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
+   If the owner approves D-28, [suggested edits](../phase-07-suggested-edits/spec.md)
+   replace this PATCH scope.
    A stale version gives 409; a zero-row
    result gives 404; neither writes an audit row. The audit insert runs in
    the same `batch` and is conditional on the mutation having changed a row
