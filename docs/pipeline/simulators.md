@@ -34,7 +34,7 @@ Source for all three: [pricing](https://expo.dev/pricing), plain text at [pricin
 | Id | Question | Status |
 | --- | --- | --- |
 | S12 | Real EAS build minutes per workflow | **First samples (PR #96 and PR #108).** Submit to finish, queue time included: Android `development` 20 and 13 minutes, iOS `development-simulator` 8 and 13 minutes. Two builds each, so not a trend. |
-| S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Not measured.** Phase 04 has no Maestro flow; Phase 05 task 8 writes the first one. |
+| S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Measured on Android, 2026-12-18 (PR 05-8 prototype).** 20 iterations of `.maestro/smoke.yaml`: 18 passed, 2 failed (10%). Both failures were flakes at the first checkpoint; the one with logs was a Maestro `launchApp` race, not an app defect. Each workflow run took 15 to 21 runner minutes, build included, at $0 ([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). iOS is not measured. |
 
 Phase 05 can measure both without spending money:
 
@@ -51,32 +51,44 @@ Phase 05 can measure both without spending money:
 
 Agent recommendation, not a decision: choose option B with a build on the runner. It costs nothing and spends no EAS builds. Accept it only if S13 shows an acceptable flake rate.
 
-## Phase 05 outcome: deferred
+## Phase 05 outcome: prototype measured, decision pending
 
-Phase 05, PR 05-8. Task 8 is deferred, not decided
-([phase-05.md:81](../../planning/src/phases/phase-05.md#L81)); the gate reads
-"native E2E pending — S13/budget/credentials", never a pass
-([budgets.md](../quality/budgets.md#native-e2e)).
+Phase 05, PR 05-8. On 2026-12-17 the owner authorised route (b), the $0
+prototype: "build on the GitHub runner, Android emulator, one Maestro flow run
+20 times. It stays non-required on pull requests. No paid plan"
+([PR #52](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)).
 
-- The first EAS builds ran on 2026-12-15, so S12 has its first samples
-  (S12 above). `EXPO_TOKEN` and the project link exist
-  ([credentials](credentials.md)).
-- S13 stays unmeasured: no Maestro flow exists yet (S13 above).
-- The free plan has no Maestro jobs ([budget.md:25](budget.md#L25)); Option A
-  remains a paid-plan decision.
+What exists now:
 
-Either activation route lifts it: (a) the owner chooses an EAS build as the
-binary source (available since 2026-12-15) and S13 is measured on it; or (b) the owner authorises the $0
-prototype, Option B with a build on the runner, and S13 is measured on the
-Android emulator ([Option B](#options), [build on the runner](#where-option-b-gets-its-app-binary)
-and the measurement above).
+- `.maestro/smoke.yaml`: one flow with three checkpoints over the synthetic
+  fixtures: the app opens, the destination renders, a place detail opens.
+- `.github/workflows/native-e2e.yml` builds a release APK on the runner with
+  `expo prebuild` and Gradle, signed with the template's debug keystore. It
+  needs no EAS build, no `EXPO_TOKEN` and no other secret. It boots an API 34
+  emulator and runs the flow `repeat` times. It uploads screenshots, logs and
+  JUnit files as `native-e2e-android-<sha>-<attempt>`.
+- The workflow triggers only on `workflow_dispatch` and a weekly schedule
+  (Wednesday 06:41 UTC). It never runs per pull request or per push (review
+  §8.4), and it is not a required check.
 
-Owner approvals: the real-device smoke list for RC
-([phase-05.md:73](../../planning/src/phases/phase-05.md#L73)) and the
-prototype-or-defer route. Re-check at the first EAS build, the Phase 06
-kickoff, or 2027-01-05, whichever comes first; the deferral does not expire
-into a pass. The first EAS build triggered the re-check on 2026-12-15: the
-deferral stands, and the owner's route choice is pending.
+S13 on Android: 18 of 20 iterations passed, so 10% failed. Both failures were
+flakes: the app never left the splash screen. The failure with full logs was a
+Maestro `launchApp` with `clearState` race. The new app process was killed
+25 ms after it started, so the failure was not in the app
+([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). A workflow
+run takes 15 to 21 runner minutes, build included. That is $0 while the
+repository is public.
+
+Still open:
+
+- **Whether 10% is acceptable is an owner decision.** Phase 05 set no
+  threshold. The weekly run is evidence only until the owner decides; it is
+  not a gate. A possible next step is to make app launch resistant to that
+  race and measure again. That step is not taken here.
+- **iOS stays deferred.** The owner's approval covers the Android emulator
+  only, and no iOS simulator build or flow has run.
+- The Phase 05 acceptance item for task 8 stays unchecked until the owner
+  accepts the measurement.
 
 ## Open questions
 

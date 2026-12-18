@@ -202,29 +202,41 @@ declaring an unstarted one ([phase-05.md:57,119](../../../planning/src/phases/ph
 The same shape covers `legacy-64`. The report (05-11) must render both entries
 as pending.
 
-## Deferred native E2E (05-8)
+## Native E2E prototype (05-8)
 
-Task 8 is explicitly deferred under phase note 2
-([phase-05.md:81](../../../planning/src/phases/phase-05.md#L81)). The blocking
-reasons: S13 is unmeasured
-([simulators.md:37](../../pipeline/simulators.md#L37)); the owner has not
-chosen a route; and the free plan has no Maestro jobs ([budget.md:25](../../pipeline/budget.md#L25)),
-while D-16 requires weekly/manual native builds, never nightly
-([decisions.md:146](../../../planning/decisions.md#L146)).
-The deliverable is a recorded blocker with an activation condition, not a
-`.maestro/` file that cannot run. One route spends no EAS build: S13 can be
-measured now, at $0, by building on the runner and running
-one flow about 20 times on the Android emulator
-([simulators.md:30,39-41,52](../../pipeline/simulators.md#L30)). The owner
-chooses that prototype, the EAS binary route (available since 2026-12-15,
-[budgets.md](../../quality/budgets.md#activation-routes)) or the deferral. Either
-route needs an acceptable S13 result before the flow is wired. If the prototype runs, 05-8 still
-lands as a deferral and records the measurement, and wiring the flow follows
-as its own PR once S13 is acceptable.
+Task 8 was deferred under phase note 2
+([phase-05.md:81](../../../planning/src/phases/phase-05.md#L81)) until the owner
+chose a route. On 2026-12-17 the owner authorised the $0 route B prototype
+([PR #52](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)):
+"build on the GitHub runner, Android emulator, one Maestro flow run 20 times.
+It stays non-required on pull requests. No paid plan."
 
-Until 2026-12-15 this section also listed the missing `EXPO_TOKEN`, the missing
-EAS build and an unmeasured S12. The token was added on 2026-12-12; #96 added
-the project link and gave the first builds and S12 samples.
+PR 05-8 lands that prototype and the S13 measurement:
+
+- `.maestro/smoke.yaml`: one flow, three checkpoints (the app opens, the
+  destination renders, a place detail opens) over the synthetic fixtures.
+  `tools/native-e2e/flow.test.ts` derives its strings from `en.json` and the
+  Cotijuba fixtures.
+- `.github/workflows/native-e2e.yml`: `expo prebuild` plus a Gradle release
+  build on `ubuntu-latest`, with no EAS and no secrets. Then an API 34
+  emulator, the flow run `repeat` times through
+  `scripts/native-e2e/run-flows.sh`, and SHA-named artifacts. Triggers are
+  `workflow_dispatch` and a weekly schedule only (D-16, review §8.4). It is
+  not a required check. `tools/native-e2e/workflow.test.ts` pins these
+  properties.
+- S13 on Android: 18 of 20 iterations passed, so 10% failed. Both failures
+  were flakes, and the one with logs was a Maestro launch race
+  ([evidence](../../evidence/2026-12/p05-8-emulator-proto/README.md)).
+
+Why a release build instead of a debug one: a debug APK loads JavaScript from
+Metro, and `expo-dev-client` would open its launcher instead of the app. The
+release variant embeds the bundle and is signed with the template's debug
+keystore.
+
+Still deferred: iOS, because the approval covers the Android emulator only.
+Whether the flow becomes a gate also waits: the owner decides if 10% is
+acceptable ([budgets.md](../../quality/budgets.md#native-e2e)). The task 8
+acceptance item stays unchecked until then.
 
 ## 05-4 notes: what the E2E cannot test yet
 
