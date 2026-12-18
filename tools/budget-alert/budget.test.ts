@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
@@ -11,6 +11,7 @@ import {
   BUILD_JOBS,
   SUBMIT_STEP,
   countSubmittedBuilds,
+  defaultRun,
   evaluate,
   issueBody,
   issueTitle,
@@ -735,5 +736,32 @@ describe("main", () => {
     const gh = fakeGh({ runs: "" });
 
     expect(() => main({ NOW }, gh.run)).toThrow(/GITHUB_REPOSITORY/);
+  });
+});
+
+describe("defaultRun", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "budget-alert-gh-"));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("returns gh output larger than Node's 1 MiB default buffer", () => {
+    // Two months of native-builds.yml runs were 4.8 MB on 2026-12-16, and the
+    // daily job had been failing with "spawnSync gh ENOBUFS".
+    const size = 8 * 1024 * 1024;
+    writeFileSync(
+      join(dir, "gh"),
+      `#!/bin/sh\nhead -c ${size} /dev/zero | tr '\\0' x\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv("PATH", `${dir}${delimiter}${process.env.PATH ?? ""}`);
+
+    expect(defaultRun(["api"])).toHaveLength(size);
   });
 });

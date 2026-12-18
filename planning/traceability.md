@@ -6,7 +6,7 @@ Phase pages: [index](index.html). Decisions: [decisions.md](decisions.md). Revie
 
 | # | Core requirement | Phase(s) | Owner (widget / subsystem) | Test(s) — proposed | Evidence artifact — expected | Status |
 |---|---|---|---|---|---|---|
-| T01 | Web + Android + iOS from one codebase | 02, 04 | `apps/app` shell | `expo export -p web`; Expo Android/iOS build; Maestro launch smoke | Web preview URL, APK/AAB, iOS simulator build + screenshot of same reference screen | planned; native builds **blocked** on Expo account/credentials (D-08) |
+| T01 | Web + Android + iOS from one codebase | 02, 04 | `apps/app` shell | `expo export -p web`; Expo Android/iOS build; Maestro launch smoke | Web preview URL, APK/AAB, iOS simulator build + screenshot of same reference screen | planned; native builds run since 2026-12-15 (#96), Maestro smoke not run |
 | T02 | Accessible UI | 03, 05, 08 | `packages/ui`, every widget | axe on Storybook stories + key pages; RN accessibilityLabel lint; keyboard Playwright journey; screen-reader manual check | axe report, story gallery, VoiceOver/TalkBack notes | planned |
 | T03 | Native maps (and web map) | 08 | `@guia-la/map` contract, `places` widget | Map renders pins on web/Android/iOS; offline region (Android); fallback when tiles fail | Screenshots ×3 platforms, Maestro video | spike (S6, D-05 tile source) |
 | T04 | Real SEO / social previews | 02 (spike), 07 (publish→rebuild), 10 | web build, `tools/seo-check` | JS-disabled Playwright + `curl` asserting title/description/canonical/og:image per route; sitemap check | HTML assertions report; WhatsApp preview screenshot (manual) | spike (S1, D-03) |

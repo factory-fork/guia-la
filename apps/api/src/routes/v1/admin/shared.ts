@@ -131,6 +131,7 @@ export function refusedPlace(
     case "wrong_status":
       return fail(c, 409, "conflict");
     case "unknown_category":
+    case "ineligible":
       return fail(c, 422, "unprocessable");
   }
 }

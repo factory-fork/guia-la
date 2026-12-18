@@ -199,13 +199,18 @@ through the same function.
   [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
   Red-first regression tests must reject edits that make a published place
   ineligible or violate consent, with no mutation or audit row; valid edits
-  still succeed for same-destination editors. Concurrency tests must race an
+  still succeed for same-destination editors (D-28, if approved, limits this to
+  the creator and admins). Concurrency tests must race an
   eligibility-changing write against PATCH and prove the versioned mutation
   cannot commit an invalid resulting row; run the shared case on workerd parity.
-- **Field-level translation review (07-6b follow-up).** Update storage,
-  contracts and editor writes to meet [translation review](spec.md#translation-review).
-  Red-first tests review only the name and then only the summary, asserting
-  the other machine-translated field remains marked in each case.
+
+## Built follow-up units
+
+- **Field-level translation review (07-6b follow-up).** As built, admin PATCH
+  accepts `reviewed_fields` by locale and keeps `reviewed` for whole locales.
+  Place content JSON stores field flags for mixed reviews, and public reads
+  use the flag for each field. Legacy entries use the locale flag for both
+  fields. The existing JSON column requires no migration.
 
 ## Workflow and governance
 

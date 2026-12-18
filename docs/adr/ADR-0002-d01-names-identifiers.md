@@ -23,6 +23,8 @@ All names and IDs must come from one base. Bundle IDs cannot change after the fi
 
 Use guia.la-based names and IDs now: repo `guia-la`, npm scope `@guia-la/*`, app slug `guia-la`, bundle/package ID candidate `la.guia.app`. The first white-label web deploy (Cotijuba) goes on `cotiju.app`.
 
+Amendment (2026-12-15, PR #96): app slug `guiala`, not `guia-la`: the app is linked to the owner's existing EAS project `@luandro/guiala`, and EAS requires the Expo slug to match it. Owner approval of the link: https://github.com/luandro/guia-la/pull/96#issuecomment-7752247270. The repo name, npm scope and bundle ID candidate do not change.
+
 Constraint: buy `guia.la` before the first store release. `la.guia.app` is the reverse-DNS of an unverified domain; confirm ownership first.
 
 ## Evidence
