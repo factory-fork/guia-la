@@ -35,6 +35,7 @@ const flowConfig = parseAllDocuments(
 )[0]?.toJS() as { appId?: string } | undefined;
 
 interface Step {
+  id?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -45,6 +46,7 @@ interface Step {
 
 interface Job {
   "timeout-minutes"?: number;
+  outputs?: Record<string, string>;
   steps?: Step[];
 }
 
@@ -112,6 +114,16 @@ describe("native-e2e.yml triggers", () => {
     expect(repeat).toBeDefined();
     expect(repeat?.type).toBe("string");
     expect(repeat?.default).toBe("1");
+  });
+
+  it("runs a batch of 20 on the weekly schedule", () => {
+    const emulator = allSteps().find(([, step]) =>
+      step.uses?.startsWith("reactivecircus/android-emulator-runner@"),
+    )?.[1];
+
+    // The schedule sets no inputs, so it falls back to 20: one batch that
+    // the owner's 1-in-20 threshold can be applied to.
+    expect(emulator?.env?.REPEAT).toBe("${{ inputs.repeat || '20' }}");
   });
 });
 
@@ -196,6 +208,34 @@ describe("native-e2e.yml hygiene", () => {
 
     expect(emulator).toBeDefined();
     expect(emulator?.env?.APP_ID).toBe(flowConfig?.appId);
+  });
+
+  it("exposes the uploaded APK's artifact id from the build job", () => {
+    const build = jobs["build-android"];
+    const uploads = (build.steps ?? []).filter((step) =>
+      step.uses?.startsWith("actions/upload-artifact@"),
+    );
+
+    expect(uploads).toHaveLength(1);
+    const upload = uploads[0] as Step;
+    expect(upload.id).toBeTruthy();
+    expect(build.outputs?.["apk-artifact-id"]).toBe(
+      `\${{ steps.${upload.id}.outputs.artifact-id }}`,
+    );
+  });
+
+  it("downloads the APK by artifact id, not by name", () => {
+    const download = allSteps().find(([, step]) =>
+      step.uses?.startsWith("actions/download-artifact@"),
+    )?.[1];
+
+    // A name keyed by run_attempt breaks "Re-run failed jobs": the build does
+    // not rerun, so the emulator must ask for the id the build produced.
+    expect(download?.with?.["artifact-ids"]).toBe(
+      "${{ needs.build-android.outputs.apk-artifact-id }}",
+    );
+    expect(download?.with?.name).toBeUndefined();
+    expect(download?.with?.path).toBe("${{ runner.temp }}/apk");
   });
 
   it("installs a pinned Maestro zip after a checksum", () => {

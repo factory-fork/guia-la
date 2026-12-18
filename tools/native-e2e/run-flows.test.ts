@@ -16,8 +16,9 @@ import { afterAll, describe, expect, it } from "vitest";
 /**
  * Behaviour of scripts/native-e2e/run-flows.sh (Phase 05, task 8) with fake
  * `adb` and `maestro` binaries on PATH: the repeat count is validated before
- * anything runs, a failed iteration is recorded and the loop keeps going, and
- * the exit status is 0 only when every iteration passed.
+ * anything runs, the launch preparation fails closed, a failed iteration is
+ * recorded and the loop keeps going, and the exit status is 0 only when every
+ * iteration passed.
  */
 
 const scriptPath = join(
@@ -42,12 +43,25 @@ function writeExecutable(path: string, content: string): void {
   chmodSync(path, 0o755);
 }
 
+/**
+ * What the fake `adb shell "pidof ...; echo rc=$?"` call does on one poll:
+ * - gone: prints rc=1 (no process)
+ * - alive: prints a pid and rc=0
+ * - adb-error: exits non-zero (adb itself failed)
+ * - no-marker: exits 0 but prints no rc= line
+ */
+type PollOutcome = "gone" | "alive" | "adb-error" | "no-marker";
+
 interface RunOptions {
   repeat: string;
   /** Make the fake `maestro` exit 1 on this call number (1-based). */
   failOnCall?: number;
   /** APP_ID passed to the script; null leaves it unset. */
   appId?: string | null;
+  /** Outcome of each successive poll; the last entry repeats. Default gone. */
+  polls?: PollOutcome[];
+  /** Exit code of `adb shell pm clear`. */
+  clearCode?: number;
 }
 
 interface RunResult {
@@ -58,6 +72,8 @@ interface RunResult {
   results: string[] | null;
   /** OUT_DIR the script was pointed at. */
   outDir: string;
+  /** Scratch directory holding the fake binaries, APK and flow. */
+  tempDir: string;
   /** One line per adb or maestro call, in order, or null when none ran. */
   calls: string[] | null;
 }
@@ -66,6 +82,8 @@ function runFlows({
   repeat,
   failOnCall,
   appId = "la.guia.app.preview",
+  polls = ["gone"],
+  clearCode = 0,
 }: RunOptions): RunResult {
   const temp = mkdtempSync(join(tmpdir(), "native-e2e-"));
   tempDirs.push(temp);
@@ -75,13 +93,35 @@ function runFlows({
   // Every call from both binaries lands in one log, in order, so a test can
   // check what ran before what.
   const callsLog = join(temp, "calls");
+  const pollCounter = join(temp, "polls");
+  const pollCases = polls
+    .map((outcome, index) => `    ${index + 1}) outcome="${outcome}" ;;`)
+    .join("\n");
   writeExecutable(
     join(bin, "adb"),
     [
       "#!/usr/bin/env bash",
       `printf '%s\\n' "$*" >> "${callsLog}"`,
-      // No process: pidof exits non-zero when the app is not running.
-      'if [ "$1" = "shell" ] && [ "$2" = "pidof" ]; then exit 1; fi',
+      'if [ "$1" = "shell" ] && [ "$2" = "pm" ]; then',
+      `  exit ${clearCode}`,
+      "fi",
+      'if [ "$1" = "shell" ] && [[ "$2" == pidof* ]]; then',
+      `  counter="${pollCounter}"`,
+      "  n=0",
+      '  [ -f "$counter" ] && n=$(cat "$counter")',
+      "  n=$((n + 1))",
+      '  echo "$n" > "$counter"',
+      '  case "$n" in',
+      pollCases,
+      `    *) outcome="${polls[polls.length - 1]}" ;;`,
+      "  esac",
+      '  case "$outcome" in',
+      '    gone) echo "rc=1"; exit 0 ;;',
+      '    alive) echo "4242"; echo "rc=0"; exit 0 ;;',
+      '    adb-error) echo "adb: device offline" >&2; exit 1 ;;',
+      '    no-marker) echo "4242"; exit 0 ;;',
+      "  esac",
+      "fi",
       "exit 0",
       "",
     ].join("\n"),
@@ -137,6 +177,7 @@ function runFlows({
       ? readFileSync(resultsPath, "utf8").trimEnd().split("\n")
       : null,
     outDir,
+    tempDir: temp,
     calls: existsSync(callsLog)
       ? readFileSync(callsLog, "utf8").trimEnd().split("\n")
       : null,
@@ -147,6 +188,23 @@ function resultColumn(lines: string[]): string[] {
   return lines.slice(1).map((line) => line.split("\t")[1] ?? "");
 }
 
+function installCall(result: RunResult): string {
+  return `install -r ${join(result.tempDir, "app.apk")}`;
+}
+
+function clearCall(appId = "la.guia.app.preview"): string {
+  return `shell pm clear ${appId}`;
+}
+
+function pollCall(appId = "la.guia.app.preview"): string {
+  return `shell pidof ${appId}; echo rc=$?`;
+}
+
+function maestroCall(result: RunResult, run: number): string {
+  const dir = join(result.outDir, `run-${run}`);
+  return `test ${join(result.tempDir, "smoke.yaml")} --format junit --output ${dir}.xml --test-output-dir ${dir} --debug-output ${dir} --flatten-debug-output`;
+}
+
 describe("run-flows.sh repeat validation", () => {
   it.each(["0", "21", "abc"])("rejects REPEAT=%s with exit 2", (repeat) => {
     const result = runFlows({ repeat });
@@ -155,6 +213,35 @@ describe("run-flows.sh repeat validation", () => {
     expect(result.stderr).toContain("REPEAT");
     // Nothing ran: no adb install, no results file.
     expect(result.results).toBeNull();
+    expect(result.calls).toBeNull();
+  });
+
+  it.each(["08", "00001", "999999999999999999999", " 5", "5 "])(
+    "rejects non-canonical REPEAT=%j with exit 2 and runs nothing",
+    (repeat) => {
+      const result = runFlows({ repeat });
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("REPEAT");
+      expect(result.results).toBeNull();
+      expect(result.calls).toBeNull();
+    },
+  );
+});
+
+describe("run-flows.sh app id validation", () => {
+  it.each([
+    "la.guia.app.preview; rm -rf /",
+    "1bad.id",
+    "la..guia",
+    "la.guia.1app",
+  ])("rejects APP_ID=%j with exit 2 and runs nothing", (appId) => {
+    const result = runFlows({ repeat: "1", appId });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("APP_ID");
+    expect(result.results).toBeNull();
+    expect(result.calls).toBeNull();
   });
 });
 
@@ -196,6 +283,103 @@ describe("run-flows.sh iterations", () => {
       expect(call).toContain(`--debug-output ${runDir}`);
       expect(call).toContain("--flatten-debug-output");
     }
+  });
+});
+
+describe("run-flows.sh launch preparation", () => {
+  it("runs Maestro when the process is gone on the first poll", () => {
+    const result = runFlows({ repeat: "1", polls: ["gone"] });
+
+    expect(result.status).toBe(0);
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      pollCall(),
+      maestroCall(result, 1),
+    ]);
+  });
+
+  it("polls until the process exits, then runs Maestro", () => {
+    const result = runFlows({
+      repeat: "1",
+      polls: ["alive", "alive", "gone"],
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      pollCall(),
+      pollCall(),
+      pollCall(),
+      maestroCall(result, 1),
+    ]);
+  });
+
+  it(
+    "records 91 when the process never exits and continues",
+    { timeout: 30_000 },
+    () => {
+      const polls: PollOutcome[] = [
+        ...Array<PollOutcome>(20).fill("alive"),
+        "gone",
+      ];
+      const result = runFlows({ repeat: "2", polls });
+
+      expect(result.status).toBe(1);
+      expect(result.results).toEqual([
+        "run\tresult\tseconds\texit",
+        "1\tfail\t0\t91",
+        expect.stringMatching(/^2\tpass\t\d+\t0$/),
+      ]);
+      // Every call, in order: 20 polls for the first iteration, no Maestro,
+      // then the second iteration starts clean and runs.
+      expect(result.calls).toEqual([
+        installCall(result),
+        clearCall(),
+        ...Array.from({ length: 20 }, () => pollCall()),
+        clearCall(),
+        pollCall(),
+        maestroCall(result, 2),
+      ]);
+    },
+  );
+
+  it("records 90 when adb fails on a poll and continues", () => {
+    const result = runFlows({
+      repeat: "2",
+      polls: ["adb-error", "gone"],
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.results).toEqual([
+      "run\tresult\tseconds\texit",
+      "1\tfail\t0\t90",
+      expect.stringMatching(/^2\tpass\t\d+\t0$/),
+    ]);
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      pollCall(),
+      clearCall(),
+      pollCall(),
+      maestroCall(result, 2),
+    ]);
+  });
+
+  it("records 90 when the poll output has no marker", () => {
+    const result = runFlows({ repeat: "1", polls: ["no-marker"] });
+
+    expect(result.status).toBe(1);
+    expect(result.results).toEqual([
+      "run\tresult\tseconds\texit",
+      "1\tfail\t0\t90",
+    ]);
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      pollCall(),
+    ]);
   });
 });
 
