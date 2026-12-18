@@ -1,3 +1,4 @@
+import type { ReviewedFields } from "@guia-la/core";
 import { and, asc, desc, eq, gt, lt, lte, gte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
@@ -68,16 +69,16 @@ export interface PlaceCreateInput {
 export type PlacePatch = Partial<PlaceCreateInput>;
 
 /**
- * Who wrote, where and when. The audit row keeps the role, the route pattern
- * and the instant, never the editor's identity: the owner has not approved
- * storing it (approval-list item 13), so the editor column is a fixed marker.
+ * Who wrote, where and when. The audit row keeps the grant id in its editor
+ * column (owner approval: PR #75), with the role, the route pattern and the
+ * instant; never the editor's email or a hash of one.
  */
 export interface WriteActor {
   role: "editor" | "admin";
   /**
    * The editor_roles.id of the grant: a pseudonymous key, linkable to the
-   * email in that table. It is stored as places.created_by (owner approval
-   * pending) and never written to the audit row.
+   * email in that table. It is stored as places.created_by and as the audit
+   * row's editor (owner approval: PR #75), never as the email itself.
    */
   actorId: string;
   /** The route pattern, never the requested path. */
@@ -91,6 +92,7 @@ export type PlaceWriteFailure =
   | "stale"
   | "slug_taken"
   | "unknown_category"
+  | "ineligible"
   /** The place is not in the state the write needs (already published, still a draft). */
   | "wrong_status"
   /** An editor may change only a place they created; an admin any. */
@@ -166,9 +168,8 @@ export interface Repository {
      * patch that changes nothing is a no-op: the row, its version and the
      * audit table stay as they are.
      *
-     * `reviewed` names locales whose translation the editor checked: only
-     * those may clear a stored machine_translated flag (07-6b). A locale not
-     * in the patch's content is invalid.
+     * `reviewed` clears whole locales and `reviewedFields` clears selected
+     * fields. A reviewed locale must exist in stored or supplied content.
      */
     update(
       id: string,
@@ -176,6 +177,7 @@ export interface Repository {
       patch: PlacePatch,
       actor: WriteActor,
       reviewed?: readonly string[],
+      reviewedFields?: ReviewedFields,
     ): Promise<PlaceWriteResult>;
     /**
      * Publishes a draft at expectedVersion (status published, version + 1)

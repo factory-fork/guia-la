@@ -17,9 +17,9 @@ seniors approve.
 
 Still owner actions, each at the point a PR needs it:
 
-- create the Expo organization and link the GitHub repo;
-- create `EXPO_TOKEN` and, if Workers are used, a Cloudflare API token, and
-  add them to the GitHub Actions secrets;
+- if Workers are used, create a Cloudflare API token and add it to the GitHub
+  Actions secrets (`EXPO_TOKEN` was added on 2026-12-12; the app was linked to
+  `@luandro/guiala` in #96, so no Expo organization or repo link is needed);
 - change branch protection to make the fast gate required;
 - approve any deploy, account linkage or paid plan.
 
@@ -202,10 +202,10 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   one, which then builds the newer commit. Skipped decide-only runs never
   enter the group.
 - The first run step of the build job is `scripts/require-env.sh EXPO_TOKEN`.
-  `EXPO_TOKEN` does not exist yet and no `extra.eas.projectId` is set, so a
-  triggered build fails closed with a message naming the missing secret and
-  the first real build waits on the owner creating the secret and running
-  `eas init` ([credentials.md](../../pipeline/credentials.md)).
+  When this PR landed, neither `EXPO_TOKEN` nor `extra.eas.projectId` existed,
+  so a triggered build failed closed with a message naming the missing secret.
+  The token was added on 2026-12-12 and the project link came with #96, so
+  builds now run ([credentials.md](../../pipeline/credentials.md)).
 - `--no-wait` means a green build job says the EAS build was submitted, not
   that it succeeded. A failed submit fails the job; a build that fails on
   EAS does not. Check the EAS dashboard for the result.
@@ -213,6 +213,83 @@ The owner decided these in a governance PR that edits `.github/workflows/`:
   `tools/native-trigger/workflow.test.ts` pins the YAML (SHA-pinned actions,
   no inline expressions in `run`, `contents: read`, a timeout per job).
   `actionlint .github/workflows/native-builds.yml` is the syntax gate.
+
+## PR 04-2 notes
+
+- `.github/workflows/web-preview.yml` deploys one Cloudflare Workers
+  Preview per same-repository PR, named `pr-<number>` on the
+  `guia-la-preview` Worker. Opened, synchronize and reopened build and
+  deploy; closed deletes, and a daily sweep job deletes previews of PRs
+  closed in the last 14 days. The sweep is best effort: it covers the
+  last 14 days; if it fails or is disabled for longer, a preview can
+  stay. Manual recovery, run by the owner:
+  `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+  GitHub runs no pull_request workflow for a PR with a merge conflict,
+  so closing one starts no remove job (the sweep covers it within
+  14 days), and a push to such a PR starts no workflow, so
+  its preview keeps the old commit until the conflict is resolved.
+  Fork PRs and Dependabot-authored PRs never run a PR job, so no job
+  there sees a secret.
+- Publishing needs the repository variable `WEB_PREVIEW_ENABLED=true`,
+  which the owner sets to approve preview deploys. Until then build and
+  deploy skip, and deploy checks the switch itself so re-running only
+  that job respects it. Turning the switch off stops publishing;
+  previews of open PRs stay online until the PR closes. A deploy that
+  already started can still publish. The remove and
+  sweep jobs do not check the switch; the sweep runs daily after merge
+  even with the switch off, and if the token may not delete Previews,
+  the sweep is red and so is the remove job on close.
+- Build and deploy are separate jobs. Build checks out the PR head, runs
+  the app's export code, stamps `live-commit.json`, runs
+  `pnpm bundle:scan` and `pnpm credentials:check`, holds no secret, and
+  uploads the export (hidden files included, 1 day) for deploy. Deploy,
+  remove and sweep check out the default branch instead (trusted
+  tooling, `wrangler.jsonc` and bundle scan; the artifact is data) and
+  restore no pnpm cache. Deploy re-runs `bundle-scan.mjs` on the
+  downloaded export with its own env before deploying, and only the
+  named steps carry `CLOUDFLARE_API_TOKEN` (plus `github.token` only on
+  the step that re-reads the PR). Right before Wrangler runs, the tool
+  re-reads the PR from the GitHub API: deploy continues only if it is
+  open at the built SHA, remove only if closed; otherwise, or when the
+  answer is unreadable, the run fails as obsolete and Wrangler is never
+  called. After Wrangler ran, deploy reads the PR again, after the smoke
+  checks and before it reports the URL: a PR closed meanwhile has its
+  preview deleted by that run and fails as obsolete (or fails saying the
+  preview may still be online if the delete fails), a PR moved to
+  another SHA fails as obsolete without a delete (the newer run updates
+  the preview), and an unreadable answer fails. That check is a
+  preflight, not a lock: a push in the short gap after the last check
+  can still leave a green result for the older commit, and the newer run
+  then updates the preview or fails. A reopen during the sweep or a
+  close delete can lose its preview: the sweep and the remove command
+  read the PR again after a real delete, so the job fails instead of
+  ending green. Re-running an old run by hand can cancel a newer build
+  or replace a newer deploy that is still waiting, and a PR closed and
+  reopened at the same commit while a deploy finishes can leave that old
+  run green without a preview until the reopened run deploys. Re-run all
+  jobs of the latest run to recover in every case (the export artifact
+  lives 1 day). Deploy and remove have separate concurrency
+  groups per PR, so a late deploy cannot displace a pending remove.
+  `tools/web-preview/preview.mjs` polls `live-commit.json` until
+  the preview names the head SHA and checks `/en/places/` before
+  reporting the URL; smoke checks never follow redirects, time out after
+  10 s, and a stale, redirecting or unreachable preview fails instead of
+  passing. A change to the preview tooling takes effect only after it is
+  merged.
+- Limits: there is no automatic stale marker until PR 04-3; a green
+  delete job does not prove the URL is gone (remove does not poll it);
+  and anyone with write access can edit a workflow on a branch and so
+  reach repository secrets, which is why the token is limited to this
+  one preview Worker.
+- `tools/web-preview/` pins wrangler 4.173.1 (exact) and holds
+  `wrangler.jsonc` (static assets only, `previews` empty, no bindings).
+  The owner created the Worker, the Editor-scoped token secret and the
+  `CLOUDFLARE_ACCOUNT_ID` variable on 2026-12-16
+  ([credentials.md](../../pipeline/credentials.md)).
+- Live behaviour is not yet checked: no deploy ran from this workflow in
+  this PR. The first enabled run after the owner sets the switch is the
+  check that the URL serves the export, updates on push, and is gone on
+  close ([provenance.md](../../pipeline/provenance.md)).
 
 ## Tests that prove it
 
