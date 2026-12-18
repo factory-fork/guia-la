@@ -49,9 +49,15 @@ const fixedNow = () => NOW;
 let dir: string;
 let src: string;
 let exportSerial = 0;
+let savedTmpdir: string | undefined;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "backup-restore-"));
+  dir = mkdtempSync(join(SYSTEM_TMP, "backup-restore-"));
+  // Drill scratch dirs land in os.tmpdir(), which follows TMPDIR. Point it at
+  // this test's own dir so scratchDirs() sees only dirs this test caused, not
+  // restore-drill-* dirs from other processes sharing the machine tmp root.
+  savedTmpdir = process.env.TMPDIR;
+  process.env.TMPDIR = dir;
   src = join(dir, "src.sqlite");
   const d1 = createTestD1({ filename: src });
   await applyMigrations(d1);
@@ -59,6 +65,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  if (savedTmpdir === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = savedTmpdir;
   rmSync(dir, { recursive: true, force: true });
 });
 
