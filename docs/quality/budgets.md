@@ -16,10 +16,10 @@ The required check is the `Fast gate` job in
 | --- | --- |
 | `secrets` | trufflehog secret scan |
 | `docs` | `./scripts/check.sh`, generated HTML committed |
-| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; Expo pins; dependency audit |
+| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; credential-prompt check; D1 parity and Worker smoke on workerd (only when D1 paths or the workerd pin change, always on push to main); Expo pins; dependency audit |
 | `codeql` | CodeQL for `actions` and `javascript-typescript` (two matrix legs) |
 | `gitleaks` | gitleaks secret scan: the PR range on pull requests, the full history on push |
-| `dependency-review` | new dependencies with a high or critical advisory, on pull requests |
+| `dependency-review` | new dependencies with a high or critical advisory. Required on both events: it reports "not applicable" on pushes and on PRs with no manifest or lockfile change, and does not skip |
 | `e2e` | Playwright journeys on the web export, and the test report |
 
 The a11y and visual jobs are not in `needs` and are not required. The table
