@@ -41,10 +41,10 @@ const entry = (text: string, machineTranslated = false) => ({
 });
 const label = (text: string) => ({ en: { text, machineTranslated: false } });
 
-/** Ids of the seeded rows. All are valid slugs, so a foreign id can be tried as a slug. */
+/** Seeded IDs are valid slugs. The published Cotijuba place also has a UUID for admin writes. */
 export const IDS = {
   a: {
-    place: "pa-praia",
+    place: "d1e0f4a2-4722-4ce6-8e3a-020e5579fc99",
     fonte: "pa-fonte",
     cafe: "pa-cafe",
     draft: "pa-draft",

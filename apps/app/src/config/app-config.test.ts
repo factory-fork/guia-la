@@ -14,12 +14,13 @@ import {
 // imports react-native, whose Flow sources vite cannot parse there (same
 // constraint as place-row-accessibility.ts). The presets module itself is
 // pure data, so the splash test can compare against the real tokens.
-import { cotijubaPreset, serraPreset } from "@guia-la/ui/src/theme/presets";
+import { DESTINATION_IDS } from "@guia-la/core/identity";
+import { themePresets } from "@guia-la/ui/src/theme/presets";
 
 /**
- * app.config.ts must stay equivalent to src/config/env.ts even though the
- * Expo config loader (Node, single-file transpile) cannot import the TS
- * module — these tests import app.config.ts directly and pin the contract.
+ * app.config.ts and src/config/env.ts share core destination identity while
+ * keeping their separate app-env contracts equivalent. These tests import
+ * app.config.ts directly and also exercise the real Expo config loader.
  */
 
 async function loadConfig() {
@@ -39,10 +40,14 @@ describe("app.config.ts", () => {
           appEnv,
           appVariant,
           destinationId: destinationForVariant(appVariant),
+          eas: { projectId: "be2cdd2d-9351-4e30-bc81-001c43e425f0" },
         });
         expect(config.web?.output).toBe("static");
         expect(config.name).toBe("guia.la");
-        expect(config.slug).toBe("guia-la");
+        // owner, slug and projectId name one EAS project, @luandro/guiala.
+        // EAS refuses to build when they disagree.
+        expect(config.owner).toBe("luandro");
+        expect(config.slug).toBe("guiala");
         // D-01: la.guia.app is permanent after the first store release, so
         // only production may ship it (PR #14 review round C); every other
         // env gets a suffixed id that can never collide with the store id.
@@ -63,16 +68,15 @@ describe("app.config.ts", () => {
     // come from the presets themselves (round 7): a hand-typed copy here
     // would stay green when an owner retunes a preset, which is exactly
     // the drift this test exists to catch.
-    const splashByDestination = {
-      cotijuba: {
-        light: cotijubaPreset.colors.light.background,
-        dark: cotijubaPreset.colors.dark.background,
-      },
-      serra: {
-        light: serraPreset.colors.light.background,
-        dark: serraPreset.colors.dark.background,
-      },
-    } as const;
+    const splashByDestination = Object.fromEntries(
+      DESTINATION_IDS.map((id) => [
+        id,
+        {
+          light: themePresets[id].colors.light.background,
+          dark: themePresets[id].colors.dark.background,
+        },
+      ]),
+    );
     for (const appVariant of appVariantSchema.options) {
       process.env.APP_ENV = "development";
       process.env.APP_VARIANT = appVariant;

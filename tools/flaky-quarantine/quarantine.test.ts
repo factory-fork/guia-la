@@ -87,6 +87,18 @@ describe("scanSource", () => {
     expect(scanSource(src, "a.test.ts", "2026-12-03")[0].kind).toBe("expired");
   });
 
+  it("accepts a 7-calendar-day window and rejects an 8th day", () => {
+    const week =
+      "// quarantine: #9 since 2026-12-02 until 2026-12-08\nit.skip('a', () => {});\n";
+    expect(scanSource(week, "a.test.ts", TODAY)).toEqual([]);
+    const eight =
+      "// quarantine: #9 since 2026-12-02 until 2026-12-09\nit.skip('a', () => {});\n";
+    const found = scanSource(eight, "a.test.ts", TODAY);
+    // A malformed marker protects nothing, so the skip is also unannotated.
+    expect(found.map((f) => f.kind)).toEqual(["malformed", "unannotated"]);
+    expect(found[0]?.message).toMatch(/7 days/);
+  });
+
   it("rejects a since date in the future", () => {
     const src =
       "// quarantine: #9 since 2026-12-05 until 2026-12-06\nit.skip('a', () => {});\n";
@@ -156,7 +168,7 @@ describe("quarantine records", () => {
     const src = [
       "describe('A', () => {",
       "  describe('nested', () => {",
-      "    // quarantine: #101 since 2026-12-01 until 2026-12-08",
+      "    // quarantine: #101 since 2026-12-01 until 2026-12-07",
       "    it.skip('retry', () => {});",
       "  });",
       "});",
@@ -169,7 +181,7 @@ describe("quarantine records", () => {
     const src = [
       "describe('A', () => {",
       "  describe(suiteName, () => {",
-      "    // quarantine: #101 since 2026-12-01 until 2026-12-08",
+      "    // quarantine: #101 since 2026-12-01 until 2026-12-07",
       "    it.skip('retry', () => {});",
       "  });",
       "});",
@@ -183,7 +195,7 @@ describe("quarantine records", () => {
     const literal = [
       "describe('A', () => {",
       "  describe('nested', () => {",
-      "    // quarantine: #101 since 2026-12-01 until 2026-12-08",
+      "    // quarantine: #101 since 2026-12-01 until 2026-12-07",
       "    it.skip('retry', () => {});",
       "  });",
       "});",
@@ -198,14 +210,14 @@ describe("quarantine records", () => {
 
   it("exports only valid, used markers with literal test titles", () => {
     const src = [
-      "// quarantine: #101 since 2026-12-01 until 2026-12-08",
+      "// quarantine: #101 since 2026-12-01 until 2026-12-07",
       "it.skip('flaky one', () => {});",
-      "it.skip('flaky two', () => {}); // quarantine: #102 since 2026-12-02 until 2026-12-09",
+      "it.skip('flaky two', () => {}); // quarantine: #102 since 2026-12-02 until 2026-12-08",
       "// quarantine: #103 since 2026-11-01 until 2026-11-02",
       "it.skip('expired', () => {});",
-      "// quarantine: #104 since 2026-12-01 until 2026-12-08",
+      "// quarantine: #104 since 2026-12-01 until 2026-12-07",
       "it.skip(variable, () => {});",
-      "// quarantine: #105 since 2026-12-01 until 2026-12-08",
+      "// quarantine: #105 since 2026-12-01 until 2026-12-07",
     ].join("\n");
     expect(quarantineRecords(src, "a.test.ts", TODAY)).toEqual([
       {
@@ -213,7 +225,7 @@ describe("quarantine records", () => {
         line: 2,
         issue: "#101",
         since: "2026-12-01",
-        until: "2026-12-08",
+        until: "2026-12-07",
         title: "flaky one",
         fullName: "flaky one",
         suites: [],
@@ -223,7 +235,7 @@ describe("quarantine records", () => {
         line: 3,
         issue: "#102",
         since: "2026-12-02",
-        until: "2026-12-09",
+        until: "2026-12-08",
         title: "flaky two",
         fullName: "flaky two",
         suites: [],
@@ -233,7 +245,7 @@ describe("quarantine records", () => {
         line: 7,
         issue: "#104",
         since: "2026-12-01",
-        until: "2026-12-08",
+        until: "2026-12-07",
       },
     ]);
   });

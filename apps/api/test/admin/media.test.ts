@@ -57,7 +57,7 @@ describe("POST .../places/:placeId/media", () => {
     expect(audit).toMatchObject([
       {
         destination_id: "d-a",
-        editor: "redacted",
+        editor: "role-a-editor",
         actor_role: "editor",
         entity_type: "media",
         entity_id: data.id,
