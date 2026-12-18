@@ -68,6 +68,10 @@ jobs:
         run: pnpm exec expo prebuild --platform android --no-install --clean
       - name: Build the release APK
         working-directory: apps/app/android
+        # expo-constants and the JS bundle task read app.config.ts again here.
+        env:
+          APP_ENV: preview
+          APP_VARIANT: flagship
         # x86_64 only: the emulator's architecture, so nothing else compiles.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
       - name: Upload the release APK
