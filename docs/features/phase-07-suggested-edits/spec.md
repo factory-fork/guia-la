@@ -32,9 +32,12 @@ Rights are checked when the action runs, not when the suggestion was sent.
    owner is admin only. The routes use `requireRole("editor")`, which admins also
    pass, so this check is separate from the route guard. It runs before the version
    check, as publish does, and the same predicate (owner or admin of this
-   destination) is in the `WHERE` of the `UPDATE`. A place published between the
-   read and the write has a new version, so that request gets 409 and changes
-   nothing. When the `UPDATE` matches no row, a re-read gives 403 if the caller is
+   destination) is in the `WHERE` of the `UPDATE`. Unlike publish today, which
+   takes admin from the request (`transition` in `packages/db/src/place-writes.ts`),
+   the admin part of that `WHERE` is a live `EXISTS` on `editor_roles` (this role
+   id, this destination, role `admin`). Accept and reject use the same live check.
+   A place published between the read and the write has a new version, so that
+   request gets 409 and changes nothing. When the `UPDATE` matches no row, a re-read gives 403 if the caller is
    no longer the owner or an admin, and otherwise the existing PATCH answers (409
    for another version, 422 for a result that cannot be published).
 2. **Published rows stay publishable.** This already works for PATCH: a result that
@@ -58,7 +61,9 @@ Rights are checked when the action runs, not when the suggestion was sent.
 5. **Accept.** The request carries the place `version` the reviewer saw.
    - Another version gives 409.
    - If a stored field no longer has its value from before the suggestion, the
-     answer is 409 and the suggestion stays pending.
+     answer is 409 and the suggestion stays pending. Only the text is compared, not
+     the machine-translated flag, so a review that only clears a flag does not block
+     the suggestion. Accept replaces that text with the suggested text and its flag.
    - If the place is a draft now, the answer is 409 and the suggestion stays
      pending. It can be accepted after the place is published again.
    - Stored fields are applied one by one to the current place. Accept does not
@@ -100,8 +105,10 @@ Rights are checked when the action runs, not when the suggestion was sent.
    to decide gives 403; already decided gives 409. So a second decision gives 409.
    A reject may carry a short reason from a fixed list, never free text.
 7. **Limits.** At most 20 pending suggestions per editor and destination; the next
-   one gives 409. The count is part of the `INSERT`, so parallel requests cannot pass
-   the limit. The `INSERT` also requires that the place of this destination still
+   one gives 409. A suggestion that can no longer be accepted stays `pending` and
+   counts toward the limit until it is rejected, withdrawn or deleted; the admin
+   screen (07-8) must mark such suggestions so reviewers reject them. The count is
+   part of the `INSERT`, so parallel requests cannot pass the limit. The `INSERT` also requires that the place of this destination still
    has the version the editor sent and is still published. A PATCH or an unpublish
    that wins after the version check stores no suggestion; the answer is 409. When
    the `INSERT` matches no row, the server reads again: the limit reached, another
