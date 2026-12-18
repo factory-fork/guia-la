@@ -43,8 +43,11 @@ expectations that let a non-owner editor PATCH a published place to the D-28
    preflight can PATCH another's published place (200, live
    `actor_role = 'admin'`); a promotion after a preflight 403 does not change
    that response.
-9. **Draft published between read and `UPDATE`**: non-owner editor gets **403**;
-   owner/admin gets **409**. Neither writes a row or audit row.
+9. **Draft published between reads and `UPDATE`**: a non-owner editor gets
+   **403** in both windows, between the route preflight and the repository's
+   second read (`packages/db/src/place-writes.ts:507-516`) and between that
+   read and the `UPDATE`; owner/admin gets **409** in both because the version
+   moved. Neither writes a row or audit row.
 10. **Zero-row fallback completeness:**
     - Authorized **no-op** PATCH on a published place and on a draft place → **200**,
       version unchanged, **0** audit rows.
@@ -206,10 +209,12 @@ expectations that let a non-owner editor PATCH a published place to the D-28
       Withdraw; demoted admin who is not creator but is author → **403** on Reject;
       demoted admin who is creator but not author → **403** on Withdraw.
     - Demoted admin who is creator can still Reject (**200**); an editor promoted
-      to admin before preflight can Reject a pending suggestion (**200**), and a
-      promotion after a preflight denial does not change that 403/404 response.
-    - Readable but not decidable: author calling Reject → **403**; creator/admin
-      who is not author calling Withdraw → **403**.
+      to admin before preflight can Reject a pending suggestion (**200**), as can
+      an author promoted to admin before preflight, and a promotion after a
+      preflight denial does not change that 403/404 response.
+    - Readable but not decidable: author calling Reject who is neither the place
+      creator nor a live admin → **403**; creator/admin who is not author calling
+      Withdraw → **403**.
     - Unreadable (other editor or foreign destination id) → **404**.
     - Already decided (`accepted`, `rejected`, or `withdrawn`, including repeat
       call) → **409 `suggestion_already_decided`**.

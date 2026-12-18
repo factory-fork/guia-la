@@ -411,8 +411,9 @@ human-only actions.
   only the narrow configuration and repository context to `app.fetch`, not
   the Worker `env` — the db-boundary rule enforces the existing isolation.
 - Denial log: **Settled under D-25 (pending senior review):** retain the current
-  log without email or hash — D-17 approves no audit identity form and item 13
-  reserves new personal-data collection to the owner.
+  log without email or hash; item 13 reserves new personal-data collection to the
+  owner. `content_audit` is separate: it stores the pseudonymous
+  `editor_roles.id` per the D-17 amendment (2026-12-17).
 - Free-tier limits: **Settled under D-25 (pending senior review):** keep the
   present free-tier behavior and show no quota comparison until current limits
   are verified; evaluate cache or rate limiting after measurement — D-08

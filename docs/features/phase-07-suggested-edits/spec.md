@@ -65,6 +65,7 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | Accept: `slug` UNIQUE collision | 409 `conflict` | 0; suggestion stays pending | no |
 | Accept: `source_url` CHECK fails | 400 `bad_request` | 0; suggestion stays pending | no |
 | Reject: live creator/admin, pending suggestion, place published or draft | 200 | 1 `place_suggestions` (`rejected`) | no |
+| Reject: live author promoted to admin before preflight | 200 | 1 `place_suggestions` (`rejected`) | no |
 | Reject: live author-editor who is not creator/admin | 403 `forbidden` | 0 | no |
 | Reject: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
 | Reject: revoked actor; already-decided suggestion; invalid reason | 403 / 409 `suggestion_already_decided` / 400 `bad_request` | 0 | no |
@@ -102,9 +103,15 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    editor scope. The versioned `UPDATE` must also carry the live authorization
    predicate. That creator/admin check is a fresh live preflight: its 403 is
    final for the request, a promotion before it is honored, and a demotion or
-   revocation after it is caught by the `UPDATE`'s predicate. A draft published
-   between read and write gives a non-creator editor 403, and gives its
-   creator/admin 409 because the version moved.
+   revocation after it is caught by the `UPDATE`'s predicate. Every early exit
+   on the repository path follows that same live-authorization precedence,
+   including the repository's own second read
+   (`packages/db/src/place-writes.ts:507-516`), which today returns stale before
+   reaching the guarded `UPDATE`: on a published place, a live non-creator,
+   non-admin gets 403 before any stale/version 409. A draft published between
+   the route preflight and that read, or between that read and the `UPDATE`,
+   therefore gives a non-creator editor 403, and gives its creator/admin 409
+   because the version moved.
 
    D-28 moves authorization ahead only of the row-dependent checks (whether a
    review locale is stored or supplied, version, diff, and publishability);
@@ -259,10 +266,11 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    `admin`; set `status = 'withdrawn'`, `decided_by_role_id = author_role_id`, and
    `decided_at`. Re-read and classify zero-row results in this order: revoked role
    403; missing or unreadable suggestion 404; readable but not permitted to decide
-   (author rejecting; creator/admin withdrawing another's suggestion) 403; already
-   decided 409 `suggestion_already_decided`. If the re-read instead finds a live
-   authorized actor and a still-pending suggestion (a predicate flipped back),
-   return 409 `conflict` (retryable), write nothing, and never answer 200. A deleted
+   (an author rejecting who is neither the place creator nor a live admin;
+   creator/admin withdrawing another's suggestion) 403; already decided 409
+   `suggestion_already_decided`. If the re-read instead finds a live authorized
+   actor and a still-pending suggestion (a predicate flipped back), return 409
+   `conflict` (retryable), write nothing, and never answer 200. A deleted
    suggestion returns 404.
 
 6. **Limits and visibility.** There are at most 20 pending suggestions per
