@@ -14,13 +14,9 @@
       "types": "./src/profiles/cotijuba.ts",
       "default": "./src/profiles/cotijuba.ts"
     },
-    "./profiles/cotijuba": {
-      "types": "./src/profiles/cotijuba.ts",
-      "default": "./src/profiles/cotijuba.ts"
-    },
-    "./profiles/serra": {
-      "types": "./src/profiles/serra.ts",
-      "default": "./src/profiles/serra.ts"
+    "./profiles/*": {
+      "types": "./src/profiles/*.ts",
+      "default": "./src/profiles/*.ts"
     }
   },
   "scripts": {

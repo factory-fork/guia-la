@@ -10,11 +10,16 @@
     tests.
   - `packages/ui/src/theme/presets.ts`, preset tests, the core workspace
     dependency, and its `pnpm-lock.yaml` importer entry.
+  - `eslint.config.js` and the root `package.json` export script.
   - This feature's `intent.md`, `spec.md`, and `plan.md`.
 - **Order of work:** (failing tests first — D-15)
   1. Commit these artifacts and tests for core-derived identity/loaders,
      isolated profiles, registry-derived UI presets, and Metro profile
-     selection. Record the expected red run.
+     selection. Record the expected red run. Replaying `a126ef4` on
+     2026-12-17 with the five new/changed suites produced
+     `Test Files  5 failed (5)` and `Tests  no tests`; the errors named the
+     missing `@guia-la/core/identity`, `./destinations.js`, and
+     `./profiles/cotijuba.js` modules.
   2. Add core identity and bound fixture validation; derive domain and app
      schemas/variant behavior from it.
   3. Split fixture imports into profiles, switch app data to the profile
@@ -57,8 +62,10 @@
   name, `Serra Vidraça`. The package's `./profile` export maps directly to the
   Cotijuba profile for non-Metro consumers; `src/profile.ts` is the shared
   profile factory. Transitive static-import and production-seam assertions
-  live in the app config suites, while `profiles.test.ts` covers runtime
-  behavior.
+  live in the app config suites, while a `no-restricted-imports` rule rejects
+  the all-fixtures package throughout non-test app source. Profile subpaths
+  use one wildcard export, and the Serra web export passes `--clear` to avoid
+  cross-variant Metro cache reuse. `profiles.test.ts` covers runtime behavior.
   Cotijuba exported 53 HTML routes with 7 `fx-cotijuba-` ids and no
   `fx-serra-` id; Serra exported 41 HTML routes with 5 `fx-serra-` ids and no
   `fx-cotijuba-` id.

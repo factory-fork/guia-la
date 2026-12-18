@@ -58,7 +58,7 @@ export function createFixtureProfile(
   };
 }
 
-function unavailable(
+export function unavailable(
   id: string,
   kind: string,
   available: readonly string[],

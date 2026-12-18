@@ -1,9 +1,8 @@
 import {
   DEFAULT_DESTINATION_ID,
   DESTINATION_IDS,
-  destinations,
   type DestinationId,
-} from "@guia-la/core";
+} from "@guia-la/core/identity";
 
 import type {
   ElevationScale,
@@ -120,7 +119,7 @@ const borders = {
  * inverted light.
  */
 export const cotijubaPreset: ThemePreset = {
-  id: destinations.cotijuba.id,
+  id: "cotijuba",
   defaultMode: "light",
   colors: {
     light: {
@@ -161,7 +160,7 @@ export const cotijubaPreset: ThemePreset = {
  * off-white; exists to prove a second destination is data, not a fork.
  */
 export const serraPreset: ThemePreset = {
-  id: destinations.serra.id,
+  id: "serra",
   defaultMode: "light",
   colors: {
     light: {

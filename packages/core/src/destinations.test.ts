@@ -35,6 +35,7 @@ describe("destination registry", () => {
       expect(destinations[id].defaultLocale.trim()).not.toHaveLength(0);
     }
     expect(DEFAULT_DESTINATION_ID).toBe(DESTINATION_IDS[0]);
+    expect(DEFAULT_DESTINATION_ID).toBe("cotijuba");
   });
 
   it("derives schemas and app variants from the same identity list", () => {
