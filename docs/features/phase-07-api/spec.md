@@ -202,13 +202,19 @@
    see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
    If the owner approves D-28, [suggested edits](../phase-07-suggested-edits/spec.md)
    replace this PATCH scope.
-   When a versioned `UPDATE` matches no row, no audit row is written; the
-   repository classifies the zero-row result from a destination-scoped re-read:
-   a revoked role or other authorization denial → 403; otherwise a missing row
-   → 404, stale version → 409, ineligible published result → 422, and an
-   authorized identical write at the current version → 200 no-op without a
-   version bump or audit row. Under D-28, a non-owner/non-admin on published
-   PATCH is an authorization denial. The audit
+   When a versioned `UPDATE` matches no row, no audit row is written. Today the
+   actor's role is resolved only once at request entry by `requireRole`
+   (`apps/api/src/middleware/auth.ts`), and the repository classifies the
+   zero-row result from a destination-scoped re-read of the place, its version,
+   live publishability and whether the values differ
+   (`packages/db/src/place-writes.ts:626-642`): a missing row → 404, stale
+   version → 409, ineligible published result → 422, and an identical write at
+   the current version → 200 no-op without a version bump or audit row. That
+   re-read does not check the actor's live role. If the owner approves D-28, the
+   zero-row re-read must also revalidate the live role and classify a revoked
+   role or other authorization denial → 403 first, and a non-owner/non-admin on
+   published PATCH is an authorization denial
+   ([suggested edits](../phase-07-suggested-edits/spec.md)). The audit
    insert runs in
    the same `batch` and is conditional on the mutation having changed a row
    (for example `INSERT ... SELECT ... WHERE changes() > 0`; the stand-in and

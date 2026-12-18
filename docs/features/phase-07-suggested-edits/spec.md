@@ -3,6 +3,23 @@
 - **Intent:** [intent.md](intent.md)
 - **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it
   replaces the published-place PATCH choice in D-27.
+- **Status:** proposed with D-28. Not implementable until the owner approves
+  D-28 (approval-list items 3 and 13) and the open questions below are settled;
+  implementation will use the decision table as a test oracle (one
+  table-driven test per row).
+
+## Open questions (settle before SE-1)
+
+a. **Accept batch success detection.** Statements 4–5 in Requirement 4 refer
+   to a `write_token` on the suggestion, but the suggestion schema has no token
+   column. Options: add a decision token column, or detect success via the place
+   row carrying this batch's token plus the suggestion's decided state. Must be
+   settled with a parity test where statement 1 matches zero rows and neither
+   the audit nor the suggestion changes.
+b. **Suggestion POST preconditions that can change without the place version
+   changing** (destination default locale, category existence, slug
+   uniqueness): either enforce them in the INSERT and classify zero-row
+   outcomes, or declare them advisory at POST and guaranteed only at Accept.
 
 ## Write decision table
 
@@ -115,7 +132,8 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    Validate before storing: unknown/foreign category, future `checked_at`, or an
    otherwise unpublishable result → 422; invalid `source_url` → 400; a currently
    taken `slug` → 409 `conflict`. Accept repeats the unique check at commit time to
-   catch a later collision. Creation writes no `content_audit` row.
+   catch a later collision. Creation writes no `content_audit` row (open
+   question b).
 
    The per-field translation rule uses the effective flag
    `entry.machineTranslatedFields?.[field] ?? entry.machineTranslated`. If a
@@ -168,7 +186,8 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    content text or emails. Statement 3 guards the audit. Statement 4 marks the
    still-pending suggestion `accepted`, with `decided_by_role_id`, `decided_at`,
    and the place's matching `write_token`. Statement 5 rolls back unless both the
-   place token and the accepted suggestion decision match this batch.
+   place token and the accepted suggestion decision match this batch (open
+   question a).
 
    On a zero-row place update, write nothing and classify in this order: revoked
    role → 403; suggestion missing or unreadable under live permissions → 404;
