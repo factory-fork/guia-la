@@ -16,10 +16,13 @@ The required check is the `Fast gate` job in
 | --- | --- |
 | `secrets` | trufflehog secret scan |
 | `docs` | `./scripts/check.sh`, generated HTML committed |
-| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; Expo pins; dependency audit |
+| `gitleaks` | gitleaks secret scan (pull request range, or full history on push) |
+| `dependency-review` | dependency review of the changes in a pull request |
+| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; no credential prompt on the exported pages; D1 parity and Worker HTTP smoke on workerd; Expo pins; dependency audit |
 | `codeql` | CodeQL for `actions` and `javascript-typescript` (two matrix legs) |
+| `e2e` | Playwright journeys and the test report |
 
-The a11y and visual jobs are not in `needs` and are not required. The table
+The `needs` list is `[secrets, gitleaks, dependency-review, docs, workspace, codeql, e2e]`. The a11y and visual jobs are not in `needs` and are not required. The table
 is kept by hand. `tools/quality-budgets/stats.test.ts` only fails if the job
 ids and names in `stats.mjs` drift from the workflow; update this table with
 any change to `needs`.
@@ -30,17 +33,20 @@ Target: the Fast gate finishes in under 10 minutes
 ([review.md:90-101](../../planning/review.md#L90)). A run over the target is a
 defect in the gate, not a reason to drop a job.
 
-Measured 2026-12-02 on the last 20 `ci.yml` runs (5 on main, 15 on pull
-requests; none excluded), wall clock from the first fast job start to the Fast
-gate end, on the free `ubuntu-latest` runner at $0:
+Measured 2026-12-17 on the last 20 `ci.yml` runs listed (18 measured, 2
+excluded), wall clock from the first fast job start to the Fast gate end, on the
+free `ubuntu-latest` runner at $0, with the gate composition in the table above
+(output of `pnpm ci:fast-gate-stats 20`):
 
 | Sample | n | p50 | p95 | max |
 | --- | --- | --- | --- | --- |
-| all | 20 | 88 s | 96 s | 97 s |
-| push to main | 5 | 83 s | 90 s | 90 s |
-| pull request | 15 | 88 s | 97 s | 97 s |
+| all | 18 | 168 s | 200 s | 200 s |
+| push to main | 1 | 198 s | 198 s | 198 s |
+| pull request | 17 | 168 s | 200 s | 200 s |
 
-p95 is about 1.6 minutes, well inside the 10-minute target. Percentiles use
+p95 is about 3.3 minutes, inside the 10-minute target. The earlier measurement
+of 2026-12-02 (20 runs, p95 96 s) predates the gitleaks, dependency review and
+E2E jobs. The push sample has one run, so read it as an anecdote. Percentiles use
 nearest rank. Reproduce with `pnpm ci:fast-gate-stats 20` (needs `gh` auth);
 the maths and job selection live in
 [tools/quality-budgets/stats.mjs](../../tools/quality-budgets/stats.mjs). Runs
@@ -106,9 +112,14 @@ Either route lifts the deferral; the flow then lands as its own PR.
 
 ## Owner approvals
 
-- The real-device smoke list for RC: app opens, destination renders, a place
-  detail opens ([phase-05.md:73](../../planning/src/phases/phase-05.md#L73)).
-- The prototype-or-defer route: route A, route B, or keep the deferral.
+Both approved 2026-12-17 in the [#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989).
+
+- The real-device smoke list for RC: approved, with additions; the list is in
+  [flaky-protocol.md](flaky-protocol.md#real-device-smoke-list-for-rc).
+- The prototype-or-defer route: the owner wrote "I authorize the $0 prototype,
+  option B: build on the GitHub runner, Android emulator, one Maestro flow run
+  20 times. It stays non-required on pull requests. No paid plan." The flow is
+  not built yet; this section does not claim it is.
 
 ## Activation trigger
 
