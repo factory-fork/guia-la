@@ -2,10 +2,11 @@
 // without saying they reviewed it leaves the machine-translated flag alone;
 // naming it in `reviewed` clears that locale only. The default locale's edit
 // never touches the others.
+import { OPERATIONS } from "@guia-la/contracts";
 import { seedRows } from "@guia-la/db/test-support";
 import { describe, expect, it } from "vitest";
 
-import { EDITORS, world } from "../seed.test-helper";
+import { EDITORS, IDS, world } from "../seed.test-helper";
 import type { World } from "../seed.test-helper";
 import {
   adminGet,
@@ -160,5 +161,103 @@ describe("translation review", () => {
     expect(res.status, JSON.stringify(body)).toBe(400);
     expect(await flags(w, id)).toEqual({ en: false, "pt-BR": true });
     expect(await auditRows(w)).toHaveLength(0);
+  });
+});
+
+describe("field-level translation review", () => {
+  it.each([
+    { review: "only the name", fields: ["name"], name: false, summary: true },
+    {
+      review: "only the summary",
+      fields: ["summary"],
+      name: true,
+      summary: false,
+    },
+    {
+      review: "both fields",
+      fields: ["name", "summary"],
+      name: false,
+      summary: false,
+    },
+  ])(
+    "PATCH reviewing $review clears only the reviewed flags",
+    async ({ fields, name, summary }) => {
+      const w = await world();
+      const res = await adminPatch(w, "cotijuba", IDS.a.place, EDITORS.a, {
+        version: 1,
+        reviewed_fields: { "pt-BR": fields },
+      });
+      expect(res.status, "PATCH must accept reviewed_fields").toBe(200);
+
+      const detail = await w.get(
+        "/v1/destinations/cotijuba/places/praia?locale=pt-BR",
+      );
+      expect(detail.status).toBe(200);
+      const { data } = OPERATIONS.getPlace.response.parse(await detail.json());
+      expect(data.name).toEqual({
+        value: "SEED-A praia pt",
+        locale: "pt-BR",
+        fallback: false,
+        machineTranslated: name,
+      });
+      expect(data.summary).toEqual({
+        value: "SEED-A praia pt summary",
+        locale: "pt-BR",
+        fallback: false,
+        machineTranslated: summary,
+      });
+    },
+  );
+
+  it("public list and detail flag each field of a stored mixed-review translation", async () => {
+    const w = await world();
+    const translation = {
+      ...entry("SEED-A MIXED"),
+      machineTranslated: true,
+      machineTranslatedFields: { name: false, summary: true },
+    };
+    await seedRows(w.stand, w.a, "places", [
+      {
+        id: sortedUuid(92),
+        slug: "revisao-parcial",
+        categoryId: "beach",
+        lat: 0,
+        lng: 0,
+        content: { en: entry("SEED-A BASE"), "pt-BR": translation },
+        source: "seed-A",
+        sourceUrl: "https://example.invalid/a",
+        checkedAt: new Date("2026-11-01T00:00:00.000Z"),
+        license: "CC-BY-4.0",
+        status: "published",
+      },
+    ]);
+    await seedTranslated(w);
+    const base = "/v1/destinations/cotijuba/places";
+    const list = await w.get(base + "?locale=pt-BR");
+    const detail = await w.get(base + "/revisao-parcial?locale=pt-BR");
+    expect(list.status).toBe(200);
+    expect(detail.status).toBe(200);
+    const listed = OPERATIONS.listPlaces.response.parse(await list.json()).data;
+    const { data } = OPERATIONS.getPlace.response.parse(await detail.json());
+    expect(listed.some((place) => place.slug === "traduzido")).toBe(false);
+    expect((await w.get(base + "/traduzido?locale=pt-BR")).status).toBe(404);
+    const expected = {
+      name: {
+        value: translation.name,
+        locale: "pt-BR",
+        fallback: false,
+        machineTranslated: false,
+      },
+      summary: {
+        value: translation.summary,
+        locale: "pt-BR",
+        fallback: false,
+        machineTranslated: true,
+      },
+    };
+    expect
+      .soft(listed.find((place) => place.slug === data.slug))
+      .toMatchObject(expected);
+    expect(data).toMatchObject(expected);
   });
 });

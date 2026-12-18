@@ -11,3 +11,41 @@
 # Sentinel token in a URL query, checked to stay out of writes; not a credential:
 # packages/db/src/place-writes.test.ts (Phase 07, via merge 2fc7ea9).
 2fc7ea9cf2640b9329774f3a35052402c454d13d:packages/db/src/place-writes.test.ts:generic-api-key:199
+# Pre-fragment history of the same two fixtures above, re-reported by the
+# full-history push scan at each commit and merge that carried the literal
+# lines (main CI 49036982135, 2026-12-12). Both fixtures are now assembled from
+# fragments (T334), so new commits no longer match. Not credentials.
+898eea99fa8d07afb9d961295de2ab292edc37b3:apps/api/test/errors.test.ts:stripe-access-token:9
+898eea99fa8d07afb9d961295de2ab292edc37b3:packages/db/src/place-writes.test.ts:generic-api-key:199
+22bc02675fe61e3beda41bc99f021779806c4979:apps/api/test/errors.test.ts:stripe-access-token:9
+22bc02675fe61e3beda41bc99f021779806c4979:packages/db/src/place-writes.test.ts:generic-api-key:199
+ef7869f41c434528e5170cd99c31bcd1aa70ac84:apps/api/test/errors.test.ts:stripe-access-token:9
+ef7869f41c434528e5170cd99c31bcd1aa70ac84:packages/db/src/place-writes.test.ts:generic-api-key:199
+86b615be2dc8db0a9fc89238730aaa290c97a6b2:apps/api/test/errors.test.ts:stripe-access-token:9
+86b615be2dc8db0a9fc89238730aaa290c97a6b2:packages/db/src/place-writes.test.ts:generic-api-key:199
+1ee006acd5ceda697d85262a2c92c703bbe34f69:apps/api/test/errors.test.ts:stripe-access-token:9
+1ee006acd5ceda697d85262a2c92c703bbe34f69:packages/db/src/place-writes.test.ts:generic-api-key:199
+a6976ef2045dcb23ada3a451e736712d04520cc5:apps/api/test/errors.test.ts:stripe-access-token:9
+a6976ef2045dcb23ada3a451e736712d04520cc5:packages/db/src/place-writes.test.ts:generic-api-key:199
+049f644d89c1fa607d1b12bbd80267a1dea88736:apps/api/test/errors.test.ts:stripe-access-token:9
+049f644d89c1fa607d1b12bbd80267a1dea88736:packages/db/src/place-writes.test.ts:generic-api-key:199
+e470b593512c0cbefa7266b4fcdd74f90401d5e9:apps/api/test/errors.test.ts:stripe-access-token:9
+e470b593512c0cbefa7266b4fcdd74f90401d5e9:packages/db/src/place-writes.test.ts:generic-api-key:199
+b921c4b7ed93558b1e74ab115ab185b54a3aa452:packages/db/src/place-writes.test.ts:generic-api-key:197
+9e56eba5dad08d11128b059a1eb53085231e927a:apps/api/test/errors.test.ts:stripe-access-token:9
+f1e875940df5b770a303398ec1e87795afb3c272:packages/db/src/place-writes.test.ts:generic-api-key:199
+b469782df5d6d3f8ae0da5d72cf7669973ea1793:packages/db/src/place-writes.test.ts:generic-api-key:197
+515966e105565ff18c7658589c800ee4aa191b8c:apps/api/test/errors.test.ts:stripe-access-token:9
+8c56535fe125ffec1a7a5e62ef5b535d8c3c510b:packages/db/src/place-writes.test.ts:generic-api-key:199
+3d0e5114f5690d8fd0ac19e260ba5408192ab3b3:packages/db/src/place-writes.test.ts:generic-api-key:199
+36294b85b47ce7a3c844a88b50aab79a951a3823:packages/db/src/place-writes.test.ts:generic-api-key:197
+4bd34c58c15a530a512bfebe3d93fdf3ba1b2675:apps/api/test/errors.test.ts:stripe-access-token:9
+e9599b171b09e85433cb7a07ea2da3485f2047e2:apps/api/test/errors.test.ts:stripe-access-token:9
+35bf4155d1674668884f8b879562cb894f3e4cff:packages/db/src/place-writes.test.ts:generic-api-key:197
+129572c15496c65b67bcdf0f44cde18c37e78978:apps/api/test/errors.test.ts:stripe-access-token:9
+e57aa1f8ddce67dc24185facd45fd9c394f5e713:apps/api/test/errors.test.ts:stripe-access-token:9
+9a76448e454004ce732b1a877343d5f8db01d79a:packages/db/src/place-writes.test.ts:generic-api-key:196
+151c4a3f384c2b9e3c21ae9f20380513a24d70b9:apps/api/test/errors.test.ts:stripe-access-token:9
+05f3d09a65db8d130458f2fb196421a52ae0beff:apps/api/test/errors.test.ts:stripe-access-token:9
+c7362cf1db65f3a95b68125da62cd9475054bda8:apps/api/test/errors.test.ts:stripe-access-token:9
+38a22842e38a4d7db319d9c65ead5198cd9afb53:apps/api/test/errors.test.ts:stripe-access-token:9

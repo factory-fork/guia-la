@@ -13,6 +13,8 @@ comment or approval on the PR or issue, or an entry in
 [planning/decisions.md](../../planning/decisions.md)
 ([APPROVAL-LIST.md:21](../security/APPROVAL-LIST.md#L21), item 12). Retries
 are not a fix: fix the cause (timers, ordering, shared state, real network).
+A failing or flaky test is never turned into `it.todo`. `it.todo` only names
+work that has not been started.
 
 ## Quarantine
 
@@ -26,16 +28,17 @@ are not a fix: fix the cause (timers, ordering, shared state, real network).
 Marker, on the same line as the skip or the line above it:
 
 ```ts
-// quarantine: #123 since 2026-12-02 until 2026-12-09
+// quarantine: #123 since 2026-12-02 until 2026-12-08
 it.skip("flaky journey", () => {});
 ```
 
-`until` may be at most 7 days after `since`; `since` may not be in the
-future. All dates, and "today" for the expiry, are UTC calendar dates (the
+A quarantine lasts at most 7 calendar days, counting both the `since` and
+the `until` date; `since` may not be in the future. All dates, and "today"
+for the expiry, are UTC calendar dates (the
 zone of CI): in America/Belem a quarantine ends at 21:00 local time on its
 `until` date. The window is inclusive: the run still passes on the `until`
-date and fails the next UTC day, so `since 2026-12-02 until 2026-12-09` spans
-8 calendar days. One marker guards exactly one skip. Extending a quarantine is a new owner yes and a new marker, not an
+date and fails the next UTC day, so `since 2026-12-02 until 2026-12-08` spans
+7 calendar days and is the longest allowed window. One marker guards exactly one skip. Extending a quarantine is a new owner yes and a new marker, not an
 edited date alone.
 
 ## Expiry fails the run
@@ -60,8 +63,9 @@ exists or that the owner agreed; the PR reviewer checks both.
 
 `it.todo` is not a skip. It runs nothing, hides no failure and names
 unstarted work: the two pending Phase 08 traps use it
-([traps.md](traps.md)). It needs no marker. Skip words inside comments,
-strings and template literals are ignored.
+([traps.md](traps.md)). It needs no marker. A failing or flaky test is never
+turned into `it.todo`; `it.todo` only names work that has not been started.
+Skip words inside comments, strings and template literals are ignored.
 
 `.only` (and `fit`, `fdescribe`) is always a `focused` finding: it silently
 drops the rest of a suite. A local focus must not be committed, and a
@@ -78,7 +82,15 @@ in the RC checklist:
 1. The app opens to the first screen without a crash.
 2. The destination renders (name, content and places list).
 3. A place detail opens and shows its content.
+4. The release candidate itself installs.
+5. Portuguese, and one language switch.
+6. A shared link opens the right place.
+7. First launch offline, and recovery.
+8. Slow connectivity.
+
+Run them on a low-end Android phone. A check for a feature that does not exist
+yet is marked not applicable, never passed.
 
 Always manual at RC, per [review.md:101](../../planning/review.md#L101): GPS
 accuracy, offline map packs, share sheets and WhatsApp previews, and
-low-memory devices. The owner approves this list.
+low-memory devices. The owner approved this list on 2026-12-17 ([#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)): "I approve the three checks, on a low-end Android phone, plus: install the release candidate itself, Portuguese and one language switch, a shared link that opens the right place, first launch offline and recovery, and slow connectivity. Checks for features that do not exist yet are marked not applicable, never passed." Items 4 to 8 and the device and not-applicable rules above are the owner's additions from that comment.
