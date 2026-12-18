@@ -22,7 +22,7 @@ Any editor of a destination can change a published place, and the change is publ
 
 ## Decision
 
-The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Signed-in editors only.
+The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each mutation rechecks the actor's live destination role, so a revoked role cannot write. Signed-in editors only.
 
 ## Evidence
 
@@ -30,4 +30,4 @@ The specification lists the rules and the tests that must prove them.
 
 ## Consequences
 
-If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted 24 months after they were sent. D-17 covers audit rows only, so this limit needs its own approval.
+If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted strictly when `created_at` is earlier than the cutoff 24 UTC calendar months after creation; a decision does not extend retention. D-17 covers audit rows only, so this limit needs its own approval.

@@ -4,147 +4,279 @@
 - **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it
   replaces the published-place PATCH choice in D-27.
 
-## Who may do what
+## Write decision table
 
-"Owner" means the editor whose role id is in `places.created_by`. A place with no
-`created_by` has no owner, so only an admin decides.
+Read each row with the authorization and precedence rules in Requirements 1–7.
+“Rows” counts application rows, with audit rows shown separately. A failed write
+stores or deletes no application row and writes no audit row. Every HTTP result
+below is destination-scoped; authorization uses the current `editor_roles` row at
+the mutation, not only the role snapshot made by `requireRole` at request entry
+(`apps/api/src/middleware/auth.ts:158-179`). The auth middleware returns 401 for
+an invalid Access identity and 403 when the destination role is absent
+(`apps/api/src/middleware/auth.ts:110-189`); write-route fetch-site and content-
+type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 
-| Action | Owner | Admin | Other editor, same destination | No role for the destination in the URL |
-| --- | --- | --- | --- | --- |
-| PATCH a draft place | yes | yes | yes (unchanged) | 403 |
-| PATCH a published place | yes | yes | 403 | 403 |
-| Suggest an edit to a published place | 409 | 409 | yes | 403 |
-| List and read suggestions | for own places, and the ones they sent | all | only the ones they sent | 403 |
-| Accept or reject | yes | yes | 403 for their own, 404 for others | 403 |
-| Withdraw | only the ones they sent | only the ones they sent | only the ones they sent | 403 |
-
-An owner or admin who tries to suggest gets 409: they edit directly. So does anyone
-who suggests on a draft, because every editor of the destination can edit it.
-The last column is about the destination in the URL. A caller with a role there who
-names a suggestion id of another destination gets 404 (requirement 8), as with the
-place routes.
-Rights are checked when the action runs, not when the suggestion was sent.
+| Operation and actor/state | HTTP / internal result | Rows | Audit |
+| --- | --- | --- | --- |
+| Any protected request, missing/invalid/expired Access JWT | 401 `unauthorized` | 0 | no |
+| Any protected route, no live role for URL destination or wrong URL destination | 403 `forbidden` | 0 | no |
+| Any write, `Sec-Fetch-Site: cross-site` | 403 `forbidden` | 0 | no |
+| Any write, non-JSON body, malformed JSON, or invalid request schema | 400 `bad_request` | 0 | no |
+| Any write, role revoked after `requireRole` but before mutation | 403 `forbidden` | 0 | no |
+| Valid request, scoped place/suggestion id is missing/foreign/unreadable, or its stored place cannot be presented, while actor still has a live destination role | 404 `not_found` | 0 | no |
+| PATCH draft: any live destination editor/admin, current version, valid changed fields | 200 | 1 `places` (`version + 1`, `write_token`) | yes, 1 `content_audit` |
+| PATCH draft: any live destination editor/admin, current version, identical publishable values | 200 no-op | 0; version unchanged | no |
+| PATCH draft: stale version; or authorized owner/admin races with draft→published | 409 `conflict` | 0 | no |
+| PATCH published: live creator or admin, current version, valid changed fields | 200 | 1 `places` (`version + 1`, `write_token`) | yes, 1 `content_audit` |
+| PATCH published: live creator or admin, current version, identical publishable values | 200 no-op | 0; version unchanged | no |
+| PATCH published: live editor who is neither creator nor admin, including `created_by IS NULL` | 403 `forbidden` (even if stale, malformed `reviewed`, unpublishable, or no-op) | 0 | no |
+| PATCH draft→published race: live non-creator editor | 403 `forbidden` | 0 | no |
+| PATCH, either state: authorized actor with stale version; or published place becomes draft before write | 409 `conflict` | 0 | no |
+| PATCH, either state: invalid request/reviewed field or `source_url` CHECK | 400 `bad_request` | 0 | no |
+| PATCH, either state: `slug` collision | 409 `conflict` | 0 | no |
+| PATCH, either state: unknown/foreign category or published result not eligible against live data | 422 `unprocessable` | 0 | no |
+| Suggestion POST: live non-creator `editor`, published place, matching version, non-empty diff, valid constraints, fewer than 20 pending | 201 | 1 `place_suggestions` (`pending`) | no |
+| Suggestion POST: live creator or admin, regardless of draft/version/diff/limit | 409 `direct_edit_allowed` | 0 | no |
+| Suggestion POST: live non-creator editor, draft place | 409 `place_not_published` | 0 | no |
+| Suggestion POST: live non-creator editor, stale version | 409 `conflict` | 0 | no |
+| Suggestion POST: live non-creator editor, 20 pending suggestions | 409 `suggestion_limit_reached` | 0 | no |
+| Suggestion POST: live non-creator editor, no-op, bad per-field flag, `reviewed`, `reviewed_fields`, unknown field, or invalid body | 400 `bad_request` | 0 | no |
+| Suggestion POST: live non-creator editor, category missing/foreign or result unpublishable/future `checked_at` | 422 `unprocessable` | 0 | no |
+| Suggestion POST: live non-creator editor, invalid `source_url` | 400 `bad_request` | 0 | no |
+| Suggestion POST: live non-creator editor, `slug` already taken | 409 `conflict` | 0 | no |
+| Accept: live creator or admin, pending suggestion, published/current/publishable place, matching version and bases | 200 | 1 `places` + 1 `place_suggestions` | yes, 1 `content_audit` |
+| Accept: live editor who is not creator/admin but can read as suggestion author | 403 `forbidden` | 0 | no |
+| Accept: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
+| Accept: revoked actor, even if creator, admin, or author | 403 `forbidden` | 0 | no |
+| Accept: suggestion decided; draft place; stale version; typed/text/presence conflict | 409 `suggestion_already_decided` / `place_not_published` / `conflict` / `field_conflict`, respectively | 0; suggestion stays pending when applicable | no |
+| Accept: place missing/unpresentable; suggestion deleted or unreadable | 404 `not_found` | 0 | no |
+| Accept: live result ineligible or category FK fails | 422 `unprocessable` | 0; suggestion stays pending | no |
+| Accept: `slug` UNIQUE collision | 409 `conflict` | 0; suggestion stays pending | no |
+| Accept: `source_url` CHECK fails | 400 `bad_request` | 0; suggestion stays pending | no |
+| Reject: live creator/admin, pending suggestion, place published or draft | 200 | 1 `place_suggestions` (`rejected`) | no |
+| Reject: live author-editor who is not creator/admin | 403 `forbidden` | 0 | no |
+| Reject: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
+| Reject: revoked actor; already-decided suggestion; invalid reason | 403 / 409 `suggestion_already_decided` / 400 `bad_request` | 0 | no |
+| Withdraw: live author (`editor` or `admin`), pending suggestion, place published or draft | 200 | 1 `place_suggestions` (`withdrawn`) | no |
+| Withdraw: live creator/admin who is not author | 403 `forbidden` | 0 | no |
+| Withdraw: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
+| Withdraw: revoked author; already-decided suggestion | 403 `forbidden` / 409 `suggestion_already_decided` | 0 | no |
+| Retention job: matching expired suggestions | Internal success; delete only rows with `created_at < cutoff` | Matching `place_suggestions` rows only | no |
+| Retention job: suggestions at or newer than cutoff | Internal success; no-op | 0 | no |
+| List/read suggestions: admin sees all; creator sees own-place and own-authored suggestions; other editor sees own-authored only | 200 when readable; 403 with no live URL role; 404 for an unreadable scoped suggestion | 0 | no |
 
 ## Requirements
 
-1. **PATCH.** On a published place, PATCH is allowed only if the caller is the owner
-   or an admin of the destination; anyone else gets 403 `forbidden`. A place with no
-   owner is admin only. The routes use `requireRole("editor")`, which admins also
-   pass, so this check is separate from the route guard. It runs before the version
-   check, as publish does, and the same predicate (owner or admin of this
-   destination) is in the `WHERE` of the `UPDATE`. Unlike publish today, which
-   takes admin from the request (`transition` in `packages/db/src/place-writes.ts`),
-   the admin part of that `WHERE` is a live `EXISTS` on `editor_roles` (this role
-   id, this destination, role `admin`). Accept and reject use the same live check.
-   A place published between the read and the write has a new version, so that
-   request gets 409 and changes nothing. When the `UPDATE` matches no row, a re-read gives 403 if the caller is
-   no longer the owner or an admin, and otherwise the existing PATCH answers (409
-   for another version, 422 for a result that cannot be published).
-2. **Published rows stay publishable.** This already works for PATCH: a result that
-   publish would refuse gives 422 and writes nothing. Accept uses the same check.
-3. **Sending a suggestion.** The request has the same shape and validation as PATCH,
-   including the place `version` the editor saw; another version gives 409.
-   `reviewed` and `reviewed_fields` are refused. The flag check is per field, not
-   per request: a field whose text is unchanged must carry its stored
-   machine-translated flag, even when another field of the same locale changes.
-   Otherwise the answer is 400 and nothing is stored. So a fix to the French name
-   cannot mark the unchanged French summary as reviewed: that is for people who edit
-   directly. Unknown fields are refused.
-4. **What is stored.** The server compares the request with the stored place and
-   keeps only the fields that differ, each with its value before and after. Each
-   top-level field is one unit, except `content`. There the unit is one field of one
-   locale, for example the French name, together with its machine-translated flag.
-   A locale that did not exist is recorded as absent. PATCH needs the name and the
-   summary of a locale together, so a fix to the French name also carries the French
-   summary; the unchanged summary, with its flag as stored, is not stored. If nothing
-   differs, the answer is 400.
-5. **Accept.** The request carries the place `version` the reviewer saw.
-   - Another version gives 409.
-   - If a stored field no longer has its value from before the suggestion, the
-     answer is 409 and the suggestion stays pending. Only the text is compared, not
-     the machine-translated flag, so a review that only clears a flag does not block
-     the suggestion. Accept replaces that text with the suggested text and its flag.
-   - If the place is a draft now, the answer is 409 and the suggestion stays
-     pending. It can be accepted after the place is published again.
-   - Stored fields are applied one by one to the current place. Accept does not
-     reuse PATCH's merge, which replaces a whole locale and would overwrite a newer
-     summary. The locale's machine-translated flag is true while either of its
-     fields is still marked, as in the Phase 07 spec.
-   - Place update, audit row and the suggestion's new status are one `batch`. The
-     place `UPDATE` also requires the expected place version, that the place is
-     published, that the actor may edit it, and that this suggestion is still
-     `pending` for this place and destination.
-   - The place `UPDATE` also checks that the result can be published against live
-     data, as PATCH does: the destination's default locale can change without a new
-     place version, so a check before the batch is not enough.
-   - A successful accept writes the place as PATCH does: the version goes up by one
-     and the place gets this batch's `write_token`. The answer carries the new
-     version, so a PATCH or an accept that holds the old version gets 409.
-   - The suggestion `UPDATE` runs only if the place now carries this batch's
-     `write_token`. If the place `UPDATE` matched no row, nothing changes: the
-     suggestion stays unchanged and no audit row is written. The server then reads
-     the suggestion and the place again and answers with the first that applies:
-     1. The suggestion is gone (for example, deleted by the 24-month job) or the
-        caller may not read it: 404, as in requirement 8.
-     2. The caller may no longer decide it (no longer the owner or an admin): 403
-        if they can still read it, as in the table.
-     3. The suggestion is no longer `pending`: 409.
-     4. The place has another version than the request, or is a draft: 409.
-     5. A stored field no longer has its value from before the suggestion: 409.
-     6. Otherwise the result cannot be published against live data: 422.
-   - A last guard, with the same `write_token` condition, makes the batch fail if the
-     place changed and the suggestion did not become `accepted`. A status update that
-     matches no row is not an SQL error, so the guard must check for it.
-   - The suggestion names its author and the person who decided. The audit row
-     follows the audit identity rule in force: the role only, or also the role id
-     once the owner approves that change.
-6. **Reject and withdraw.** They change only the suggestion, and only while it is
-   `pending`. The `UPDATE` also requires the caller's right: owner or admin for
-   reject, the author for withdraw. If it matches no row, the server reads the
-   suggestion again: gone or not readable gives 404; readable but not the caller's
-   to decide gives 403; already decided gives 409. So a second decision gives 409.
-   A reject may carry a short reason from a fixed list, never free text.
-7. **Limits.** At most 20 pending suggestions per editor and destination; the next
-   one gives 409. A suggestion that can no longer be accepted stays `pending` and
-   counts toward the limit until it is rejected, withdrawn or deleted; the admin
-   screen (07-8) must mark such suggestions so reviewers reject them. The count is
-   part of the `INSERT`, so parallel requests cannot pass the limit. The `INSERT` also requires that the place of this destination still
-   has the version the editor sent and is still published. A PATCH or an unpublish
-   that wins after the version check stores no suggestion; the answer is 409. When
-   the `INSERT` matches no row, the server reads again: the limit reached, another
-   version and a draft place all give 409, each with its own code. Lists are paged
-   like the other admin lists.
-8. **Isolation.** Every read and write names the destination. A suggestion id from
-   another destination is the same 404 as a missing one. So is a suggestion of the
-   same destination that the caller may not read.
-9. **Never public.** No public route returns a suggestion or its existence.
-10. **Personal data.** A suggestion stores role ids, never an email. Every suggestion,
-    pending ones included, is deleted 24 months after it was sent. D-17 covers audit
-    rows only, so this limit is part of D-28. The job must work before real editors
-    use the system.
+1. **Authorization and PATCH.** “Creator” means `places.created_by` equals the
+   actor's role id; a place with no creator is admin-only when published. The route
+   guard accepts `editor` and `admin`, but captures the role at request entry
+   (`apps/api/src/middleware/auth.ts:158-179`); every mutation must revalidate a
+   live `editor_roles` row in the destination in SQL. No handler may deny or grant
+   a role-dependent write based only on a stale `Principal.role`. A revoked
+   creator, editor, author, or admin cannot commit. A role promoted or demoted
+   during the request is authorized using its live role at mutation time. The
+   denial log remains the
+   structured `auth_forbidden` log, without email.
+
+   For PATCH, look up and present the destination-scoped place first (the route
+   returns 404 for a missing or unpresentable row; `apps/api/src/routes/v1/admin/places.ts:243-249`).
+   On a published place, require live creator or admin before version, reviewed
+   field, publishability, or no-op checks; drafts retain the same-destination
+   editor scope. The versioned `UPDATE` must also carry the live authorization
+   predicate. A draft published between read and write gives a non-creator editor
+   403, and gives its creator/admin 409 because the version moved.
+
+   On a zero-row PATCH, re-read the role and place and classify in this order:
+   revoked role → 403; missing/unpresentable place → 404; published place with
+   neither live creator nor admin → 403; stale version → 409; ineligible or
+   otherwise differing result → 422; otherwise an authorized identical write is
+   200 with the stored row and no version bump or audit row. The existing repository
+   deliberately returns this no-op as `changed: []` (`packages/db/src/place-writes.ts:626-642`);
+   its write-token audit is conditional on a changed row (`packages/db/src/place-writes.ts:586-624`).
+   A no-op is never a bypass for authorization. Published results must remain
+   publishable against live data. Existing PATCH constraints remain: `slug`
+   collision → 409 `conflict`, unknown category → 422 `unprocessable`, invalid
+   `source_url` → 400 `bad_request` (`packages/db/src/place-writes.ts:355-372`).
+
+2. **Suggestion creation.** The POST body uses the PATCH shape and the version the
+   editor saw, but rejects `reviewed`, `reviewed_fields`, unknown fields, and an
+   empty diff with 400. Missing or unpresentable places return 404. A live creator
+   or admin gets 409 `direct_edit_allowed` before draft/version/diff/limit
+   classification. A live non-creator editor may create only against a published
+   place and matching version. The atomic `INSERT ... SELECT` requires the scoped
+   published place and expected version, `places.created_by IS NULL OR
+   places.created_by != :actorId`, a live `editor_roles` row with `role = 'editor'`,
+   and fewer than 20 pending suggestions for that destination and author. On a
+   zero-row insert, classify in this order: revoked role 403; missing/unpresentable
+   place 404; live admin or creator 409 `direct_edit_allowed`; draft 409
+   `place_not_published`; stale version 409 `conflict`; pending count at least 20
+   gives 409 `suggestion_limit_reached`.
+
+   Validate before storing: unknown/foreign category, future `checked_at`, or an
+   otherwise unpublishable result → 422; invalid `source_url` → 400; a currently
+   taken `slug` → 409 `conflict`. Accept repeats the unique check at commit time to
+   catch a later collision. Creation writes no `content_audit` row.
+
+   The per-field translation rule uses the effective flag
+   `entry.machineTranslatedFields?.[field] ?? entry.machineTranslated`. If a
+   locale's `name` or `summary` text is unchanged, its sent effective flag must
+   equal the stored effective flag even if the sibling field changes; otherwise
+   return 400 and store nothing. For example, fixing a French name to
+   `machineTranslated: false` while retaining a translated summary requires
+   `machineTranslated: true` and
+   `machineTranslatedFields: { name: false, summary: true }`. The field structure
+   is defined in `packages/core/src/domain.ts:88-105`.
+
+3. **Stored diff.** Store only changed fields in `patch` and their pre-write values
+   in `base`. Each top-level field (`slug`, `category_id`, `lat`, `lng`, `source`,
+   `source_url`, `checked_at`, `license`) is one typed unit: strings and finite
+   numbers compare by `===` with `-0` normalized to `0`; `checked_at` compares by
+   epoch milliseconds, not ISO spelling, and is stored as epoch milliseconds.
+   `content` is split by locale and field (`name` or `summary`), storing the field's
+   text and effective translation flag. Unchanged sibling fields are omitted. If a
+   locale was absent, store `base: null` for that locale and both fields in `patch`.
+   No-op suggestions, including equivalent ISO timestamps and `-0`/`0`, are 400.
+
+4. **Accept conflict and merge.** The strict JSON body is `{ version }` with a
+   positive integer. For every stored non-content field, compare the current typed
+   value with the typed value in `base`; any difference gives 409 `field_conflict`.
+   For each localized content field, if `base` says the locale was absent, the
+   locale must still be absent; otherwise the locale must still exist and that
+   field's text must equal `base`. Text and presence are compared for content, but
+   the current translation flag is ignored, so a flag-only review does not block
+   acceptance. Every conflict leaves the suggestion pending.
+
+   Apply only stored fields onto the current place, preserving concurrent edits to
+   other fields, locales, and sibling text/flags. For each applied content field,
+   set the suggested text and flag; recompute `machineTranslated = nameFlag ||
+   summaryFlag`, include `machineTranslatedFields` only when the field flags differ,
+   and omit it when they match. This follows the canonical normalization in
+   `packages/db/src/place-writes.ts:172-192`.
+
+   Place update, audit insert, audit guard, suggestion update, and suggestion guard
+   are one D1 `batch`, in that order. Statement 1 updates only the destination-
+   scoped, published place at the expected version; it sets `version + 1` and a
+   unique `write_token`, and requires live creator/admin authorization, a live
+   pending suggestion for that place and destination, and live publishability.
+   Statement 2 inserts the audit row immediately after the place update, only when
+   that update changed one row. It uses `entity_type = 'place'`, `action = 'update'`,
+   route `POST /v1/admin/destinations/:slug/suggestions/:id/accept`, `editor =
+   'redacted'` (or an identity form only after D-17 approval), and `actor_role`
+   from live `editor_roles`, never the request-time `who.role` snapshot currently
+   used by `packages/db/src/place-audit.ts:104-109`. Its before/after summaries
+   contain versions, changed column names and changed locale codes only, never
+   content text or emails. Statement 3 guards the audit. Statement 4 marks the
+   still-pending suggestion `accepted`, with `decided_by_role_id`, `decided_at`,
+   and the place's matching `write_token`. Statement 5 rolls back unless both the
+   place token and the accepted suggestion decision match this batch.
+
+   On a zero-row place update, write nothing and classify in this order: revoked
+   role → 403; suggestion missing or unreadable under live permissions → 404;
+   readable but not decidable (editor who is neither creator nor admin) → 403;
+   already decided → 409 `suggestion_already_decided`; place missing or
+   unpresentable → 404; draft → 409 `place_not_published`; stale version → 409
+   `conflict`; any base conflict → 409 `field_conflict`; otherwise live result
+   ineligible → 422 `unprocessable`. Preflight uses the same order. A successful
+   accept returns the updated place at version + 1. There is no successful no-op
+   accept: a stored value already equal to `patch` differs from `base` and conflicts;
+   a repeated accept is already decided.
+
+   Map SQL constraints without committing any part of the batch: slug UNIQUE
+   collision → 409 `conflict`; category FK failure → 422 `unprocessable`;
+   `source_url` CHECK failure → 400 `bad_request`. The suggestion stays pending
+   and no audit row remains on every failure.
+
+5. **Reject and withdraw.** Both require JSON bodies and change only
+   `place_suggestions`; they are allowed whether the linked place is published or
+   draft, regardless of its version or other fields, and write no audit row. Reject
+   accepts `{}` or `{ reason }`, where `reason` is one of `outdated`, `inaccurate`,
+   `duplicate`, `incomplete`, `off_topic`, or `other`; free text/unknown values are
+   400. Withdraw accepts only `{}`. Both successful routes return the updated
+   suggestion including pseudonymous `author_role_id` and `decided_by_role_id`.
+
+   Reject changes a pending suggestion only when the live actor is the place
+   creator or admin, setting `status = 'rejected'`, optional reason,
+   `decided_by_role_id`, and `decided_at`. Withdraw changes a pending suggestion
+   only when the live actor is its author, whether the live role is `editor` or
+   `admin`; set `status = 'withdrawn'`, `decided_by_role_id = author_role_id`, and
+   `decided_at`. Re-read and classify zero-row results in this order: revoked role
+   403; missing or unreadable suggestion 404; readable but not permitted to decide
+   (author rejecting; creator/admin withdrawing another's suggestion) 403; already
+   decided 409 `suggestion_already_decided`. A deleted suggestion returns 404.
+
+6. **Limits and visibility.** There are at most 20 pending suggestions per
+   `(destination_id, author_role_id)`. Old pending suggestions still count until
+   rejected, withdrawn, or purged; the admin screen marks suggestions that cannot
+   currently be accepted. Parallel inserts cannot exceed the limit because the
+   pending count is part of the atomic insert. Lists use keyset pagination with
+   optional `status`, `limit` 1–100 (default 50), and opaque base64url `cursor`;
+   return `next_cursor`. An admin sees all destination suggestions, a creator sees
+   suggestions for their places and ones they authored, and another editor sees
+   only ones they authored.
+
+7. **Audit, isolation, and exposure.** Only writes that mutate `places` (PATCH and
+   Accept) create a `content_audit` row with `entity_type = 'place'` and
+   `action = 'update'`. Suggestion creation, rejection, withdrawal, and retention
+   deletion do not mutate published content and write no audit row. Every query is
+   destination-scoped; a foreign destination id is the same 404 as a missing id,
+   as is an unreadable suggestion. Admin write routes use `jsonWrite`
+   (`Sec-Fetch-Site: cross-site` → 403; non-JSON → 400) and return
+   `Cache-Control: private, no-store`. No public route returns a suggestion or its
+   existence. Responses and logs never contain an email.
+
+8. **Retention and personal data.** Store role ids, never an email. Keep every
+   suggestion, pending included, for 24 UTC calendar months from `created_at`; the
+   cutoff is the same month/day two years earlier, clamped to the last day of the
+   month when needed (for example, Feb 29 clamps to Feb 28), and delete strictly
+   when `created_at < cutoff`. `decided_at` never extends retention. Prune through
+   destination-scoped repository methods, not raw database access; use a
+   `(destination_id, created_at)` index, an injected clock, and the scheduled
+   handler. D-17 audit pruning remains separate: it uses `content_audit.occurred_at
+   < cutoff` and a `(destination_id, occurred_at)` index. Keep the job within D-23's
+   50-query invocation budget. The job must work before real editors use the system.
 
 ## Design
 
-Table `place_suggestions`: `id`, `destination_id`, `place_id`, `author_role_id`,
-`patch` (JSON, only the fields that differ), `base` (JSON, the same fields before
-the change), `status`
-(`pending`, `accepted`, `rejected`, `withdrawn`), `reason`, `created_at`,
-`decided_by_role_id`, `decided_at`. The foreign key is
-`(destination_id, place_id)`, so a suggestion cannot point at another
-destination's place. Role ids are not foreign keys, as with `places.created_by`.
+`place_suggestions` has `id TEXT PRIMARY KEY` (UUID),
+`destination_id TEXT NOT NULL REFERENCES destinations(id)`, `place_id TEXT NOT NULL`,
+`author_role_id TEXT NOT NULL` with a nonblank CHECK, non-empty object JSON `patch`
+and `base`, `status` in `pending | accepted | rejected | withdrawn`, optional `reason`,
+`created_at INTEGER NOT NULL`, `decided_by_role_id`, and `decided_at`. Add
+`UNIQUE(destination_id, id)` and
+`FOREIGN KEY (destination_id, place_id) REFERENCES places(destination_id, id)`;
+both FK columns are `NOT NULL`, since SQLite `MATCH SIMPLE` otherwise permits a
+NULL to bypass the composite check. Role ids are not foreign keys, as with
+`places.created_by`.
 
-Routes under `/v1/admin/destinations/:slug`:
+The reason CHECK permits only `outdated | inaccurate | duplicate | incomplete | off_topic | other`, and only for rejected rows. A decision CHECK requires pending
+rows to have no decision fields or reason; decided rows require a nonblank
+`decided_by_role_id` and positive integer `decided_at`; withdrawn rows require
+`decided_by_role_id = author_role_id`. Add destination-leading indexes on
+`(destination_id, author_role_id, status)`, `(destination_id, place_id, status)`,
+`(destination_id, status, id)`, and `(destination_id, created_at)`. SE-4 also adds
+`content_audit(destination_id, occurred_at)` for D-17 pruning.
 
-| Route | Answer |
-| --- | --- |
-| `POST /places/:placeId/suggestions` | 201 |
-| `GET /suggestions?status=&cursor=` | 200, filtered by the table above |
-| `GET /suggestions/:id` | 200 with the proposed and the current values |
-| `POST /suggestions/:id/accept` | 200 with the place |
-| `POST /suggestions/:id/reject` | 200 |
-| `POST /suggestions/:id/withdraw` | 200 |
+Add these 409 codes to `ERROR_CODES` in `packages/contracts/src/envelope.ts`:
+`direct_edit_allowed`, `place_not_published`, `suggestion_limit_reached`,
+`suggestion_already_decided`, and `field_conflict`. Stale version and slug collision
+use existing `conflict`. SE-3 adds every code to all six
+`apps/api/src/i18n/error-codes.{en,pt-BR,es,fr,nl,de}.json` catalogs, as required by
+the catalog completeness test and D-14.
 
-- **i18n:** the API returns codes, not text. The admin screen adds strings in all
-  six locales (D-14).
-- **Flags:** D-27 says published-place PATCH keeps the same-destination scope.
-  D-28 changes that if the owner approves it.
+Routes under `/v1/admin/destinations/:slug` (all use `requireRole("editor")`,
+`private, no-store`, and are registered in `ROUTE_TABLE` and `OPERATIONS`; all POST
+routes use `jsonWrite`):
+
+| Route | Request body / query | Answer |
+| --- | --- | --- |
+| `POST /places/:placeId/suggestions` | PATCH body without `reviewed`/`reviewed_fields` | 201 with created suggestion |
+| `GET /suggestions?status=&limit=&cursor=` | — | 200 with page and `next_cursor` |
+| `GET /suggestions/:id` | — | 200 with proposed `patch`/`base` and current place |
+| `POST /suggestions/:id/accept` | `{ version }` | 200 with updated place (`adminPlaceDataSchema`) |
+| `POST /suggestions/:id/reject` | `{}` or `{ reason }` | 200 with updated suggestion |
+| `POST /suggestions/:id/withdraw` | `{}` | 200 with updated suggestion |
+
+The API returns error codes, not localized prose. SE-3 adds all new error-code keys
+to all six catalogs; 07-8 adds admin UI strings in all six locales. D-27 records the
+current published-place PATCH scope; D-28 proposes replacing it if the owner
+approves.

@@ -181,10 +181,12 @@
    exists. Media registration without license and attribution is 422. Editing
    a translated field can clear its review flag through either PATCH option
    in [translation review](#translation-review). Editing the default locale
-   leaves other locales flagged until reviewed. Every write runs in one
-   `batch` with its `content_audit` row (redacted editor marker, route, before and
-   after summary, source), so a write without an audit row cannot commit and
-   an audit row without its write cannot exist. Contact fields on
+   leaves other locales flagged until reviewed. Every write that mutates place
+   content runs in one `batch` with its `content_audit` row (redacted editor
+   marker, route, before and after summary, source), so a content write without an
+   audit row cannot commit and an audit row without its write cannot exist. D-28
+   suggestion creation, rejection, withdrawal, and retention deletion change
+   only suggestion state and write no `content_audit` row. Contact fields on
    `local_services` publish only when `contact_consent` and
    `publish_contact` are both true
    ([APPROVAL-LIST.md:38-41](../../security/APPROVAL-LIST.md#L38)). Unknown
@@ -200,8 +202,14 @@
    see [D-27](../../../planning/decisions.md#d-27-phase-07-api-choices-settled-by-senior-agreement).
    If the owner approves D-28, [suggested edits](../phase-07-suggested-edits/spec.md)
    replace this PATCH scope.
-   A stale version gives 409; a zero-row
-   result gives 404; neither writes an audit row. The audit insert runs in
+   When a versioned `UPDATE` matches no row, no audit row is written; the
+   repository classifies the zero-row result from a destination-scoped re-read:
+   a revoked role or other authorization denial → 403; otherwise a missing row
+   → 404, stale version → 409, ineligible published result → 422, and an
+   authorized identical write at the current version → 200 no-op without a
+   version bump or audit row. Under D-28, a non-owner/non-admin on published
+   PATCH is an authorization denial. The audit
+   insert runs in
    the same `batch` and is conditional on the mutation having changed a row
    (for example `INSERT ... SELECT ... WHERE changes() > 0`; the stand-in and
    the workerd parity run both prove it). Atomicity uses `batch` only; D1 has
