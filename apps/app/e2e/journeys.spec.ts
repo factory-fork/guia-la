@@ -54,6 +54,24 @@ test("home to list to detail and back", async ({ page }) => {
   await expect(page.getByTestId("places-list").last()).toBeVisible();
 });
 
+test("place rows fill the list width, so dividers and tap areas line up", async ({
+  page,
+}) => {
+  await page.goto("/en/places");
+  const list = page.getByTestId("places-list");
+  await expect(list).toBeVisible();
+  const listWidth = (await list.boundingBox())?.width ?? 0;
+  expect(listWidth).toBeGreaterThan(0);
+  for (const place of en) {
+    // The link is the tap area; its child draws the divider.
+    const link = list.locator(`a[href="/en/places/${place.slug}"]`);
+    for (const box of [link, link.locator("> *").first()]) {
+      const width = (await box.boundingBox())?.width ?? 0;
+      expect(Math.abs(width - listWidth), place.slug).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("every locale list renders all fixture places", async ({ page }) => {
   for (const locale of ["pt-BR", "es", "fr", "nl", "de"] as const) {
     await page.goto(`/${locale}/places`);

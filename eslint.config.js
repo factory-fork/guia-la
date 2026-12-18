@@ -210,6 +210,26 @@ export default defineConfig(
       },
     },
   },
+  // Dedicated app builds must not pull every destination into the bundle.
+  // Tests may use the all-fixtures registry; production source uses /profile.
+  {
+    files: ["apps/app/src/**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+    ignores: ["**/*.{test,spec}.{js,jsx,mjs,cjs,ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@guia-la/fixtures",
+              message:
+                "Import @guia-la/fixtures/profile so Metro bundles only the selected destination.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: [
       "packages/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",

@@ -166,8 +166,8 @@ blocker is not evidence
 
 - The prerequisite says preview deploys work
   ([phase-05.md:18](../../../planning/src/phases/phase-05.md#L18)), but the
-  Cloudflare and Expo tokens are not created
-  ([credentials.md:16-17,38](../../pipeline/credentials.md#L16)). This plan
+  Cloudflare token is not created
+  ([credentials.md:17](../../pipeline/credentials.md#L17)). This plan
   uses `pnpm s1`, links the report without a preview URL, and records the
   native deferral.
 - D-13b was `proposed` when written; the owner approved it on 2026-12-08 ([decisions.md:117-121](../../../planning/decisions.md#L117)).

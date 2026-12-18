@@ -36,6 +36,9 @@ import { runDrill } from "./restore-drill.mjs";
 import type { DrillOptions } from "./restore-drill.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+// The machine-wide temp root, captured before any test re-points TMPDIR.
+const SYSTEM_TMP = tmpdir();
 const hook = join(here, "..", "tools", "d1-parity", "ts-resolve.mjs");
 const drillCli = join(here, "restore-drill.mjs");
 const exportCli = join(here, "export-d1.mjs");
@@ -46,9 +49,15 @@ const fixedNow = () => NOW;
 let dir: string;
 let src: string;
 let exportSerial = 0;
+let savedTmpdir: string | undefined;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "backup-restore-"));
+  dir = mkdtempSync(join(SYSTEM_TMP, "backup-restore-"));
+  // Drill scratch dirs land in os.tmpdir(), which follows TMPDIR. Point it at
+  // this test's own dir so scratchDirs() sees only dirs this test caused, not
+  // restore-drill-* dirs from other processes sharing the machine tmp root.
+  savedTmpdir = process.env.TMPDIR;
+  process.env.TMPDIR = dir;
   src = join(dir, "src.sqlite");
   const d1 = createTestD1({ filename: src });
   await applyMigrations(d1);
@@ -56,6 +65,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  if (savedTmpdir === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = savedTmpdir;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -570,6 +581,23 @@ describe("restore drill", () => {
       recursive: true,
       force: true,
     });
+  });
+
+  it("ignores a restore-drill directory another process creates mid-run", async () => {
+    const dump = exportSrc().dumpPath;
+    const foreign = join(SYSTEM_TMP, `restore-drill-foreign-${process.pid}`);
+    const before = scratchDirs();
+    try {
+      const result = await runDrill({
+        dump,
+        target: "scratch",
+        afterRestore: () => mkdirSync(foreign, { recursive: true }),
+      });
+      expect(result.ok).toBe(true);
+      expect([...scratchDirs()].filter((n) => !before.has(n))).toEqual([]);
+    } finally {
+      rmSync(foreign, { recursive: true, force: true });
+    }
   });
 
   it("restores a tenant with more than 50 places", async () => {
