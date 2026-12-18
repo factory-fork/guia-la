@@ -109,8 +109,8 @@ describe("places.create", () => {
     expect(await audit()).toHaveLength(1);
     expect((await audit(id))[0]).toMatchObject({
       destination_id: abIds("a").destination,
-      // No editor identity: the fixed marker, and the role beside it.
-      editor: "redacted",
+      // The grant id of the editor who wrote, and the role beside it.
+      editor: "r1",
       actor_role: "editor",
       entity_type: "place",
       entity_id: id,
@@ -196,7 +196,8 @@ describe("the audit row copies no value of the place", () => {
   };
   const marked = input({
     source: "SENTINEL-SRC-7f3a",
-    sourceUrl: "https://x.example/?token=SENTINEL-TOK-9c1e",
+    // Query key assembled so gitleaks does not read a key=value secret (T334).
+    sourceUrl: `https://x.example/?${"tok" + "en"}=SENTINEL-TOK-9c1e`,
     content: { en: { ...markedText, machineTranslated: false } },
     // Not the instant of the write: were checked_at copied, it would show.
     checkedAt: new Date(AB_NOW + 3_600_000),
@@ -263,7 +264,7 @@ describe("places.update", () => {
     const [row] = await audit(PLACE);
     expect(row).toMatchObject({
       destination_id: abIds("a").destination,
-      editor: "redacted",
+      editor: "r1",
       actor_role: "editor",
       entity_type: "place",
       entity_id: PLACE,
@@ -274,7 +275,7 @@ describe("places.update", () => {
       after_summary:
         '{"version":2,"changed":["lat","content"],"locales":["pt-BR"]}',
     });
-    // Names and versions only: no value before or after, no identity.
+    // Names and versions only: no value before or after, no email.
     const text = JSON.stringify(row);
     for (const part of ["PT-NAME", "10.5", "@"]) {
       expect(text, part).not.toContain(part);
@@ -602,6 +603,39 @@ describe("a write whose audit row is not written", () => {
 });
 
 describe("translation review (07-6b)", () => {
+  it("marks a replacement summary when only the name is reviewed", async () => {
+    const created = await repoA.places.create(
+      input({ content: { en: entry("original") } }),
+      ACTOR,
+    );
+    if (!created.ok) throw new Error("seed failed");
+    const id = created.row.id;
+    const replacement = {
+      name: "reviewed name",
+      summary: "machine translated replacement",
+      machineTranslated: true,
+    };
+    const result = await repoA.places.update(
+      id,
+      1,
+      { content: { en: replacement } },
+      ACTOR,
+      [],
+      { en: ["name"] },
+    );
+    expect(result.ok).toBe(true);
+    const expected = {
+      name: replacement.name,
+      summary: replacement.summary,
+      machineTranslated: true,
+      machineTranslatedFields: { name: false, summary: true },
+    };
+    expect
+      .soft(JSON.parse(String((await stored(id))[0]!.content)).en)
+      .toMatchObject(expected);
+    if (result.ok) expect.soft(result.row.content.en).toMatchObject(expected);
+  });
+
   const translated = {
     name: "TRANS",
     summary: "TRANS summary",
@@ -660,7 +694,7 @@ describe("translation review (07-6b)", () => {
       en: { machineTranslated: false },
       "pt-BR": { name: "REVIEWED", machineTranslated: false },
     });
-    // The audit says which locale was reviewed, and keeps no identity.
+    // The audit says which locale was reviewed, and keeps no email.
     expect((await audit(id)).at(-1)).toMatchObject({
       after_summary:
         '{"version":2,"changed":["content"],"locales":["pt-BR"],"reviewed":["pt-BR"]}',

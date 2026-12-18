@@ -9,7 +9,7 @@ import { main, parseArgs, scanSource } from "./quarantine.mjs";
  */
 
 const TODAY = "2026-12-02";
-const MARK = "// quarantine: #7 since 2026-12-01 until 2026-12-08";
+const MARK = "// quarantine: #7 since 2026-12-01 until 2026-12-07";
 const kinds = (src: string, file = "a.test.ts") =>
   scanSource(src, file, TODAY).map((f) => f.kind);
 
@@ -111,12 +111,12 @@ describe("marker recognition", () => {
   });
   it("still catches a marker typed without the colon", () => {
     const src =
-      "// quarantine #7 since 2026-12-01 until 2026-12-08\nit.skip('a', () => {});";
+      "// quarantine #7 since 2026-12-01 until 2026-12-07\nit.skip('a', () => {});";
     expect(kinds(src)).toContain("malformed");
   });
   it("rejects issue #0", () => {
     const src =
-      "// quarantine: #0 since 2026-12-01 until 2026-12-08\nit.skip('a', () => {});";
+      "// quarantine: #0 since 2026-12-01 until 2026-12-07\nit.skip('a', () => {});";
     expect(kinds(src)).toContain("malformed");
   });
 });

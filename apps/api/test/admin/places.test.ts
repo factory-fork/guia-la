@@ -95,7 +95,7 @@ describe("POST /v1/admin/destinations/:slug/places", () => {
     });
   });
 
-  it("writes exactly one audit row: the role, the route pattern and the instant, never the editor", async () => {
+  it("writes exactly one audit row: the grant id, the role, the route pattern and the instant, never the email", async () => {
     const w = await world();
     const created = await adminPost(w, "cotijuba", EDITORS.a, placeBody());
     const { data } = await body(created);
@@ -103,7 +103,7 @@ describe("POST /v1/admin/destinations/:slug/places", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       destination_id: "d-a",
-      editor: "redacted",
+      editor: "role-a-editor",
       actor_role: "editor",
       entity_type: "place",
       entity_id: data.id,
@@ -123,13 +123,28 @@ describe("POST /v1/admin/destinations/:slug/places", () => {
     }
   });
 
+  it("no column of the audit row holds the editor's email", async () => {
+    const w = await world();
+    expect(
+      (await adminPost(w, "cotijuba", EDITORS.a, placeBody())).status,
+    ).toBe(201);
+    const rows = await auditRows(w);
+    expect(rows).toHaveLength(1);
+    // The grant id is what identifies the editor, column by column.
+    expect(rows[0]?.editor).toBe("role-a-editor");
+    for (const [column, value] of Object.entries(rows[0]!)) {
+      expect(String(value), column).not.toContain(EDITORS.a);
+      expect(String(value), column).not.toContain("@");
+    }
+  });
+
   it("an admin of the destination creates too, and is audited as admin", async () => {
     const w = await world();
     expect(
       (await adminPost(w, "cotijuba", EDITORS.adminA, placeBody())).status,
     ).toBe(201);
     expect(await auditRows(w)).toMatchObject([
-      { actor_role: "admin", editor: "redacted", action: "create" },
+      { actor_role: "admin", editor: "role-a-admin", action: "create" },
     ]);
   });
 
@@ -788,7 +803,7 @@ describe("PATCH /v1/admin/destinations/:slug/places/:placeId", () => {
       destination_id: "d-a",
       entity_id: UUID.a.draft,
       action: "update",
-      editor: "redacted",
+      editor: "role-a-editor",
       actor_role: "editor",
       route: "PATCH /v1/admin/destinations/:slug/places/:placeId",
       occurred_at: FIXED_NOW.getTime(),

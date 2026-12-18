@@ -16,9 +16,19 @@ const { getDefaultConfig } = require("expo/metro-config");
 const {
   withStorybook,
 } = require("@storybook/react-native/metro/withStorybook");
+const {
+  createFixtureProfileResolver,
+} = require("./fixture-profile-resolver.cjs");
 
 const enabled = process.env.STORYBOOK_ENABLED === "true";
 const defaultConfig = getDefaultConfig(__dirname);
+
+// Issue #113: only the selected profile's static JSON imports enter a
+// dedicated build. Phase 06 owns full profile composition and may replace
+// this fixture-only selector with generated static imports.
+defaultConfig.resolver.resolveRequest = createFixtureProfileResolver(
+  process.env.APP_VARIANT,
+);
 
 if (!enabled) {
   const routeFile = path.join(__dirname, "src", "app", "storybook.tsx");

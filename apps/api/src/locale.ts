@@ -1,4 +1,7 @@
-import { contentEntrySchema } from "@guia-la/core";
+import {
+  contentEntrySchema,
+  machineTranslatedFieldsSchema,
+} from "@guia-la/core";
 import type { Locale } from "@guia-la/core";
 import type { LocalizedValue } from "@guia-la/contracts";
 
@@ -31,7 +34,11 @@ function fieldOf(content: unknown, locale: Locale, field: Field) {
   const mt = entry?.machineTranslated;
   if (typeof text !== "string" || text.length === 0) return null;
   if (typeof mt !== "boolean") return null;
-  return { value: text, machineTranslated: mt };
+  const flags = machineTranslatedFieldsSchema
+    .optional()
+    .safeParse(entry?.machineTranslatedFields);
+  if (!flags.success) return null;
+  return { value: text, machineTranslated: flags.data?.[field] ?? mt };
 }
 
 /**
