@@ -9,7 +9,7 @@
 "Owner" means the editor whose role id is in `places.created_by`. A place with no
 `created_by` has no owner, so only an admin decides.
 
-| Action | Owner | Admin | Other editor, same destination | Other destination |
+| Action | Owner | Admin | Other editor, same destination | No role for the destination in the URL |
 | --- | --- | --- | --- | --- |
 | PATCH a draft place | yes | yes | yes (unchanged) | 403 |
 | PATCH a published place | yes | yes | 403 | 403 |
@@ -20,6 +20,9 @@
 
 An owner or admin who tries to suggest gets 409: they edit directly. So does anyone
 who suggests on a draft, because every editor of the destination can edit it.
+The last column is about the destination in the URL. A caller with a role there who
+names a suggestion id of another destination gets 404 (requirement 8), as with the
+place routes.
 Rights are checked when the action runs, not when the suggestion was sent.
 
 ## Requirements
@@ -32,16 +35,19 @@ Rights are checked when the action runs, not when the suggestion was sent.
    publish would refuse gives 422 and writes nothing. Accept uses the same check.
 3. **Sending a suggestion.** The request has the same shape and validation as PATCH,
    including the place `version` the editor saw; another version gives 409.
-   `reviewed` and `reviewed_fields` are refused, and so is unchanged text that only
-   clears a machine-translated flag: marking a translation as reviewed is for people
-   who edit directly. Unknown fields are refused.
+   `reviewed` and `reviewed_fields` are refused. The flag check is per field, not
+   per request: a field whose text is unchanged must carry its stored
+   machine-translated flag, even when another field of the same locale changes.
+   Otherwise the answer is 400 and nothing is stored. So a fix to the French name
+   cannot mark the unchanged French summary as reviewed: that is for people who edit
+   directly. Unknown fields are refused.
 4. **What is stored.** The server compares the request with the stored place and
    keeps only the fields that differ, each with its value before and after. Each
    top-level field is one unit, except `content`. There the unit is one field of one
    locale, for example the French name, together with its machine-translated flag.
    A locale that did not exist is recorded as absent. PATCH needs the name and the
    summary of a locale together, so a fix to the French name also carries the French
-   summary; the unchanged summary is not stored. If nothing differs, the answer is
+   summary; the unchanged summary, with its flag as stored, is not stored. If nothing differs, the answer is
    400.
 5. **Accept.** The request carries the place `version` the reviewer saw.
    - Another version gives 409.
@@ -54,12 +60,18 @@ Rights are checked when the action runs, not when the suggestion was sent.
      summary. The locale's machine-translated flag is true while either of its
      fields is still marked, as in the Phase 07 spec.
    - Place update, audit row and the suggestion's new status are one `batch`. The
-     place `UPDATE` also requires that the place is published, that the actor may
-     edit it, and that this suggestion is still `pending` for this place and
-     destination.
+     place `UPDATE` also requires the expected place version, that the place is
+     published, that the actor may edit it, and that this suggestion is still
+     `pending` for this place and destination.
+   - The place `UPDATE` also checks that the result can be published against live
+     data, as PATCH does: the destination's default locale can change without a new
+     place version, so a check before the batch is not enough.
    - The suggestion `UPDATE` runs only if the place now carries this batch's
-     `write_token`. If the place `UPDATE` matched no row, nothing changes, the
-     suggestion stays pending and the answer is 409.
+     `write_token`. If the place `UPDATE` matched no row, nothing changes: the
+     suggestion stays pending and no audit row is written. The server then reads the
+     place again. A new version, a draft place or a decided suggestion gives 409. A
+     place at the expected version that is still published gives 422: the result
+     cannot be published.
    - A last guard, with the same `write_token` condition, makes the batch fail if the
      place changed and the suggestion did not become `accepted`. A status update that
      matches no row is not an SQL error, so the guard must check for it.
@@ -71,7 +83,9 @@ Rights are checked when the action runs, not when the suggestion was sent.
    fixed list, never free text.
 7. **Limits.** At most 20 pending suggestions per editor and destination; the next
    one gives 409. The count is part of the `INSERT`, so parallel requests cannot pass
-   the limit. Lists are paged like the other admin lists.
+   the limit. The `INSERT` also requires that the place of this destination still
+   has the version the editor sent and is still published. A PATCH or an unpublish
+   that wins after the version check stores no suggestion; the answer is 409. Lists are paged like the other admin lists.
 8. **Isolation.** Every read and write names the destination. A suggestion id from
    another destination is the same 404 as a missing one. So is a suggestion of the
    same destination that the caller may not read.
