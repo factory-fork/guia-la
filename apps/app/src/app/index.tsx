@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Heading, Text, ThemeProvider, useTheme } from "@guia-la/ui";
 
 import { Screen } from "@/components/screen";
-import type { FixtureDestinationKey } from "@/config/env";
+import type { DestinationKey } from "@/config/env";
 import { getAppConfig } from "@/config/runtime";
 import { fixtureFlagProvider, type WidgetFlags } from "@/data/flag-fixture";
 import { registry } from "@/generated/registry";
@@ -85,7 +85,7 @@ function Content({
   defaultDestination,
   showPicker,
 }: {
-  defaultDestination: FixtureDestinationKey;
+  defaultDestination: DestinationKey;
   showPicker: boolean;
 }) {
   const { t } = useTranslation();
@@ -99,10 +99,10 @@ function Content({
     () => defaultDestination,
   );
   const [chosenDestination, setChosenDestination] =
-    useState<FixtureDestinationKey>();
+    useState<DestinationKey>();
   const destination = chosenDestination ?? browserDestination;
   const [loadedFlags, setLoadedFlags] = useState<{
-    destination: FixtureDestinationKey;
+    destination: DestinationKey;
     flags: WidgetFlags;
   }>();
 
@@ -134,7 +134,7 @@ function Content({
       ? applyWidgetFlags(destinationWidgets, loadedFlags.flags)
       : destinationWidgets;
 
-  function chooseDestination(selected: FixtureDestinationKey) {
+  function chooseDestination(selected: DestinationKey) {
     saveDestination(browserDestinationStorage, selected);
     const url = new URL(window.location.href);
     if (url.searchParams.has("d")) {
