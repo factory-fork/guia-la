@@ -45,6 +45,24 @@ interface Document {
 
 const parse = () => JSON.parse(stableJson(buildOpenApi())) as Document;
 
+it("documents nonempty reviewed_fields with unique field arrays", () => {
+  const schemas = parse().components.schemas as Record<
+    string,
+    {
+      properties?: Record<
+        string,
+        {
+          minProperties?: number;
+          additionalProperties?: { uniqueItems?: boolean };
+        }
+      >;
+    }
+  >;
+  const reviewed = schemas.AdminPlaceUpdateBody?.properties?.reviewed_fields;
+  expect.soft(reviewed?.minProperties).toBe(1);
+  expect.soft(reviewed?.additionalProperties?.uniqueItems).toBe(true);
+});
+
 /** The parameters of one operation, by path template and method. */
 function parameters(doc: Document, path: string): Parameter[] {
   return doc.paths[path]?.get?.parameters ?? [];
@@ -118,6 +136,36 @@ function digitStrings(maxDigits: number): string[] {
 }
 
 describe("OpenAPI document", () => {
+  it("constrains locale translation flags to match the field flags", () => {
+    const content = parse().components.schemas.AdminPlaceContent as {
+      additionalProperties?: { oneOf?: unknown[] };
+    };
+    expect(content.additionalProperties?.oneOf).toEqual([
+      { not: { required: ["machineTranslatedFields"] } },
+      {
+        required: ["machineTranslatedFields"],
+        properties: {
+          machineTranslated: { const: false },
+          machineTranslatedFields: {
+            properties: { name: { const: false }, summary: { const: false } },
+          },
+        },
+      },
+      {
+        required: ["machineTranslatedFields"],
+        properties: {
+          machineTranslated: { const: true },
+          machineTranslatedFields: {
+            anyOf: [
+              { properties: { name: { const: true } } },
+              { properties: { summary: { const: true } } },
+            ],
+          },
+        },
+      },
+    ]);
+  });
+
   it("matches the committed openapi.json", async () => {
     // -u creates the file on a clean generation run.
     if (process.env.API_GENERATE !== "1") {
@@ -466,9 +514,14 @@ describe("OpenAPI document", () => {
     expect(update?.required).toEqual(["version"]);
     expect(update?.additionalProperties).toBe(false);
     // Every field a create takes, a patch may send - plus the version it
-    // guards and the locales it reviewed (07-6b).
+    // guard and the whole-locale and field-level review options.
     expect(Object.keys(update?.properties ?? {}).sort()).toEqual(
-      [...(create?.required ?? []), "version", "reviewed"].sort(),
+      [
+        ...(create?.required ?? []),
+        "version",
+        "reviewed",
+        "reviewed_fields",
+      ].sort(),
     );
   });
 });

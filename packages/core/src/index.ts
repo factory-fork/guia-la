@@ -2,6 +2,31 @@
 // the TypeScript .js -> .ts mapping, while vite/vitest and tsc resolve
 // extensionless sources fine.
 export { SLUG_PATTERN, isSlug } from "./slug";
+export { destinations } from "./destinations";
+export type { DestinationRegistryEntry } from "./destinations";
+export {
+  parseBoatSchedules,
+  parseDestinationDataset,
+  parseTideSeries,
+} from "./fixture-loader";
+export type {
+  DestinationFixtureFiles,
+  DestinationFixtureLoader,
+} from "./fixture-loader";
+export {
+  APP_VARIANTS,
+  DEFAULT_DESTINATION_ID,
+  DESTINATION_IDS,
+  appVariantSchema,
+  destinationDefinitions,
+  destinationForVariant,
+  destinationIdSchema,
+} from "./identity";
+export type {
+  AppVariant,
+  DestinationDefinition,
+  DestinationKey,
+} from "./identity";
 export {
   CATEGORY_IDS,
   UI_LOCALES,
@@ -9,7 +34,9 @@ export {
   contentEntrySchema,
   destinationSchema,
   localeSchema,
+  machineTranslatedFieldsSchema,
   placeSchema,
+  reviewedFieldsSchema,
 } from "./domain";
 export type {
   Category,
@@ -20,6 +47,7 @@ export type {
   Locale,
   Place,
   Result,
+  ReviewedFields,
 } from "./domain";
 export { resolveContent } from "./content";
 export type { ResolvedContent } from "./content";

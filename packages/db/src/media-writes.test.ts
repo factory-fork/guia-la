@@ -85,7 +85,7 @@ describe("media.create", () => {
     expect(await audit()).toMatchObject([
       {
         destination_id: abIds("a").destination,
-        editor: "redacted",
+        editor: "r1",
         actor_role: "editor",
         entity_type: "media",
         entity_id: row?.id,
@@ -96,6 +96,19 @@ describe("media.create", () => {
       },
     ]);
     expect(JSON.stringify(await audit())).not.toContain("@");
+  });
+
+  it("two editors writing on one place leave two audit rows with their own ids", async () => {
+    await expect(repoA.media.create(input(), ACTOR)).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(
+      repoA.media.create(input({ storageKey: "media/outra.jpg" }), {
+        ...ACTOR,
+        actorId: "r3",
+      }),
+    ).resolves.toMatchObject({ ok: true });
+    expect((await audit()).map((row) => row.editor)).toEqual(["r1", "r3"]);
   });
 
   it("a place of another destination is unknown_place, and nothing is written", async () => {

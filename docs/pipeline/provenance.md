@@ -1,0 +1,129 @@
+# Web preview provenance
+
+Phase 04, PR 04-2. Each same-repository pull request gets one public,
+non-production web preview of its static export, served from the Cloudflare
+Worker `guia-la-preview`. Fork pull requests and Dependabot pull requests
+get none.
+
+## URL pattern
+
+The preview name is `pr-<number>`, for example `pr-12`. The deploy step
+runs `wrangler preview --name pr-12 --json` and takes `preview.urls[0]`
+from its output; it never builds the URL itself. It accepts only an https
+URL on a `*.workers.dev` host with no path, query, port or credentials, and
+reports that URL to the job summary and to `GITHUB_OUTPUT` as `url=`.
+
+## live-commit.json
+
+The build job stamps the export before it is uploaded: stamp writes
+`live-commit.json` containing `{"commit":"<head sha>"}`. After deploying,
+the deploy step polls `<preview url>/live-commit.json` (no-store, up to
+about 90 s plus one last attempt, 3 s apart) until it names the head SHA, then checks that
+`<preview url>/en/places/` returns 200 with a body containing `<html`.
+A preview still serving an older commit, or one that cannot be reached,
+fails the job instead of
+being reported as fresh.
+
+## Lifecycle
+
+- Opened, pushed to, or reopened: the build job exports the head commit,
+  stamps it, runs `pnpm bundle:scan` and `pnpm credentials:check`, and the
+  deploy job updates preview `pr-<number>` in place. A failed build leaves
+  the previous preview untouched. A push to a PR with a merge conflict
+  starts no workflow, so
+  its preview keeps the old commit until the conflict is resolved.
+- Closed (merged or not): the remove job deletes preview `pr-<number>`.
+  A preview that does not exist is success, not an error. Remove has its
+  own concurrency group per PR, so a late deploy cannot displace it.
+  After a real delete it reads the PR again: a reopen during the delete
+  fails the remove job instead of ending green.
+- Daily sweep: GitHub runs no pull_request workflow for a PR with a
+  merge conflict, so closing such a PR would leave its preview online.
+  A daily sweep job therefore deletes previews of same-repository PRs
+  closed in the last 14 days. The sweep is best effort: it covers the
+  last 14 days; if it fails or is disabled for longer, a preview can
+  stay. Manual recovery, run by the owner:
+  `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+  One failed delete does not stop the others, but the sweep job then
+  fails with one line per failed PR.
+- Publishing is gated by the `WEB_PREVIEW_ENABLED` repository variable.
+  While it is not `true`, build and deploy skip (deploy checks the
+  variable itself, so re-running only that job respects the switch).
+  Turning the switch off stops publishing; previews of open PRs stay
+  online until the PR closes. A deploy that already started can
+  still publish, so check that no deploy is queued or running. Remove and the sweep still run; the
+  sweep runs daily after merge even with the switch off, and if the
+  token may not delete Previews, the sweep is red, and so is the remove
+  job on close.
+
+## Trusted code and stale runs
+
+- Build checks out the PR head and runs the app's code with no secret.
+  Deploy, remove and the sweep check out the default branch instead:
+  their tooling, `wrangler.jsonc` and bundle scan are trusted code, the
+  downloaded export is data, and they restore no pnpm cache. A change to
+  the preview tooling takes effect only after it is merged. Deploy
+  re-runs the bundle scan on the downloaded export with its own env
+  before deploying.
+- Right before deploying or deleting, the tool re-reads the PR from the
+  GitHub API. Deploy continues only if the PR is open at the head SHA it
+  was built from; remove only if the PR is closed. Otherwise (or if the
+  answer cannot be read) the run fails as obsolete and Wrangler is not
+  called. After Wrangler ran, deploy reads the PR again, after the smoke
+  checks and before it reports the URL: if the PR closed meanwhile it
+  deletes the preview itself and fails as obsolete (or fails saying the
+  preview may still be online if that delete fails); if it moved to
+  another SHA it fails as obsolete without deleting, and the newer run
+  updates the preview. That check is a preflight, not a lock: a push in
+  the short gap after the last check can still leave a green result for
+  the older commit, and the newer run then updates the preview or fails.
+  A reopen during the sweep or a close delete can lose its preview: both
+  read the PR again after a real delete and report a reopen as a failed
+  job. Re-running an old run by hand can cancel a newer build or replace
+  a newer deploy that is still waiting, and a PR closed and reopened at
+  the same commit while a deploy finishes can leave that old run green
+  without a preview until the reopened run deploys. Re-run all jobs of
+  the latest run to recover in every case (the export artifact lives
+  1 day).
+- Smoke checks never follow redirects and time out after 10 s: a
+  redirect or any status other than 200 is not a pass.
+
+## Limits
+
+- There is no automatic stale marker until PR 04-3: nothing yet marks a
+  preview URL stale on the PR when a newer run supersedes it.
+- A green delete job does not prove the URL is gone: remove does not
+  poll the URL after deleting.
+- Anyone with write access can edit a workflow on a branch and so reach
+  repository secrets. That residual risk stays; it is why the Cloudflare
+  token is limited to this one preview Worker (`guia-la-preview`).
+
+## Why Workers Previews, not Expo Hosting
+
+The owner created the `guia-la-preview` Worker and a token scoped to it on
+2026-12-16, so previews deploy to the same kind of target as production
+will, with an explicit per-PR name that a later job can delete. Expo
+Hosting previews are the documented fallback if Workers Previews do not
+behave as described above; choosing them would need a separate Expo-side
+link and would not give this explicit delete. One deploy target per
+environment stays the rule: previews go only to this Worker, under their
+`pr-<number>` names, and are labelled non-production in every summary.
+
+## Worker setting
+
+The Worker `guia-la-preview` must have Preview URLs enabled (Cloudflare
+dashboard: the Worker, Settings, Domains & Routes). `preview_urls` in
+`wrangler.jsonc` takes effect only on `wrangler deploy`, not on
+`wrangler preview`. With the setting off, Wrangler creates the preview
+without a URL and the deploy job fails with "wrangler preview output has no
+preview url".
+
+## Current state
+
+The owner approved preview deploys on #110 and enabled them on 2026-12-16.
+The first live deploy ran on #111 (run 49937364028): the first attempt
+failed because Preview URLs were off; the second served the pull request's
+commit at `https://pr-111-guia-la-preview.mangadl.workers.dev`. A push updated
+it (run 49939490661), closing the pull request made the URL answer 404 (run
+49939782426), and reopening brought it back (run 49939933068). The daily sweep
+has not run yet.

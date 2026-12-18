@@ -121,7 +121,7 @@ async function seedOnePlace(db: D1Like): Promise<void> {
 const PLACE_UPDATE =
   "UPDATE places SET source = ?, version = version + 1 WHERE destination_id = ? AND id = ? AND version = ? AND source IS NOT ? RETURNING id";
 const PLACE_AUDIT =
-  "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary) SELECT null, p.destination_id, 'redacted', 'https://redacted.invalid', 1, 'redacted', ?, 'place', p.id, 'update', 1, ?, ?, ? FROM places p WHERE p.destination_id = ? AND p.id = ? AND p.version = ? AND changes() = 1";
+  "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary) SELECT null, p.destination_id, 'redacted', 'https://redacted.invalid', 1, 'r1', ?, 'place', p.id, 'update', 1, ?, ?, ? FROM places p WHERE p.destination_id = ? AND p.id = ? AND p.version = ? AND changes() = 1";
 const PLACE_GUARD =
   "SELECT json_extract('a place write carried no audit row', '$') FROM places WHERE (places.destination_id = ? AND places.id = ? AND places.version = ? AND NOT EXISTS (SELECT 1 FROM content_audit WHERE content_audit.destination_id = ? AND content_audit.entity_type = ? AND content_audit.entity_id = ? AND json_valid(content_audit.after_summary) AND json_extract(content_audit.after_summary, '$.version') = ?))";
 
@@ -177,7 +177,7 @@ function publishWrite(db: D1Like, token: string) {
       .bind(token),
     db
       .prepare(
-        "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary, write_token) SELECT null, p.destination_id, 'redacted', 'https://redacted.invalid', 1, 'redacted', 'editor', 'place', p.id, 'publish', 1, 'POST /v1/admin/places', '{\"version\":1,\"status\":\"draft\"}', '{\"version\":2,\"status\":\"published\",\"changed\":[\"status\"]}', ? FROM places p WHERE p.destination_id = 'a' AND p.id = 'p' AND p.version = 2 AND changes() = 1",
+        "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary, write_token) SELECT null, p.destination_id, 'redacted', 'https://redacted.invalid', 1, 'r1', 'editor', 'place', p.id, 'publish', 1, 'POST /v1/admin/places', '{\"version\":1,\"status\":\"draft\"}', '{\"version\":2,\"status\":\"published\",\"changed\":[\"status\"]}', ? FROM places p WHERE p.destination_id = 'a' AND p.id = 'p' AND p.version = 2 AND changes() = 1",
       )
       .bind(token),
     db
@@ -198,7 +198,7 @@ function mediaWrite(db: D1Like, token: string, id: string) {
       .bind(id),
     db
       .prepare(
-        "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary, write_token) SELECT null, m.destination_id, 'redacted', 'https://redacted.invalid', 1, 'redacted', 'editor', 'media', m.id, 'create', 1, 'POST /v1/admin/places', null, '{\"status\":\"draft\"}', ? FROM media m WHERE m.destination_id = 'a' AND m.id = ? AND changes() = 1",
+        "INSERT INTO content_audit (id, destination_id, source, source_url, checked_at, editor, actor_role, entity_type, entity_id, action, occurred_at, route, before_summary, after_summary, write_token) SELECT null, m.destination_id, 'redacted', 'https://redacted.invalid', 1, 'r1', 'editor', 'media', m.id, 'create', 1, 'POST /v1/admin/places', null, '{\"status\":\"draft\"}', ? FROM media m WHERE m.destination_id = 'a' AND m.id = ? AND changes() = 1",
       )
       .bind(token, id),
     db
