@@ -30,4 +30,4 @@ The specification lists the rules and the tests that must prove them.
 
 ## Consequences
 
-If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted strictly when `created_at` is earlier than the cutoff 24 UTC calendar months after creation; a decision does not extend retention. D-17 covers audit rows only, so this limit needs its own approval.
+If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted once 24 UTC calendar months have passed since their `created_at`; a decision does not extend retention. D-17 covers audit rows only, so this limit needs its own approval.
