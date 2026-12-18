@@ -212,6 +212,45 @@ export function buildOpenApi(): OpenApiDocument {
   }
   const schemas: Record<string, unknown> = { ...converted.schemas };
 
+  // Zod refinements are not emitted by its JSON Schema converter.
+  const content = schemas.AdminPlaceContent as {
+    additionalProperties: { oneOf?: unknown[] };
+  };
+  content.additionalProperties.oneOf = [
+    { not: { required: ["machineTranslatedFields"] } },
+    {
+      required: ["machineTranslatedFields"],
+      properties: {
+        machineTranslated: { const: false },
+        machineTranslatedFields: {
+          properties: { name: { const: false }, summary: { const: false } },
+        },
+      },
+    },
+    {
+      required: ["machineTranslatedFields"],
+      properties: {
+        machineTranslated: { const: true },
+        machineTranslatedFields: {
+          anyOf: [
+            { properties: { name: { const: true } } },
+            { properties: { summary: { const: true } } },
+          ],
+        },
+      },
+    },
+  ];
+  const update = schemas.AdminPlaceUpdateBody as {
+    properties: {
+      reviewed_fields: {
+        minProperties?: number;
+        additionalProperties: { uniqueItems?: boolean };
+      };
+    };
+  };
+  update.properties.reviewed_fields.minProperties = 1;
+  update.properties.reviewed_fields.additionalProperties.uniqueItems = true;
+
   const paths: Record<string, Record<string, unknown>> = {};
   // Widened to Operation: `security` exists on the protected entries only.
   const operations: Record<string, Operation> = OPERATIONS;
