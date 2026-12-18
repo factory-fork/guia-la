@@ -68,7 +68,7 @@ describe("places.publish", () => {
     ]);
     expect(await audit(abIds("a").place)).toMatchObject([
       {
-        editor: "redacted",
+        editor: "r1",
         actor_role: "admin",
         entity_type: "place",
         action: "publish",
