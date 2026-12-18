@@ -16,7 +16,7 @@
 #   0      the iteration passed
 #   other  Maestro's exit status for a failed flow
 #   other  pm clear's exit status when the state could not be cleared
-#   90     adb failed while waiting for the app process to exit
+#   90     adb failed or the device shell reported an unexpected pidof status
 #   91     the app process was still alive after 20 polls
 # A preparation failure (pm clear, 90 or 91) records 0 seconds, skips Maestro
 # for that iteration and continues with the next one.
@@ -63,19 +63,28 @@ for ((i = 1; i <= REPEAT; i++)); do
   fi
 
   # pm clear kills the process asynchronously: wait until pidof reports it
-  # gone, at most 20 polls 0.5 s apart. The marker (rc=$?) tells "no process"
-  # (rc=1) apart from a failed adb call, which prints no marker: an adb error
-  # must never read as a clean start.
+  # gone, at most 20 polls 0.5 s apart. The marker line (rc=$?) tells "no
+  # process" (status exactly 1) apart from a failed adb call or any other
+  # pidof status, which prints no marker or a different one: those must never
+  # read as a clean start. Only the last ^rc=[0-9]+$ line counts, so stray
+  # output cannot fake a status; adb may terminate lines with CRLF.
   prep_code=""
   for ((poll = 1; poll <= 20; poll++)); do
     if ! out=$(adb shell "pidof $APP_ID; echo rc=\$?"); then
       prep_code=90
       break
     fi
-    case "$out" in
-      *rc=1*) break ;; # the process is gone
-      *rc=0*) ;;       # still alive
-      *) prep_code=90; break ;; # no marker: adb did not answer
+    pidof_rc=""
+    while IFS= read -r line; do
+      line="${line%$'\r'}"
+      if [[ "$line" =~ ^rc=([0-9]+)$ ]]; then
+        pidof_rc="${BASH_REMATCH[1]}"
+      fi
+    done <<< "$out"
+    case "$pidof_rc" in
+      1) break ;; # the process is gone
+      0) ;;       # still alive
+      *) prep_code=90; break ;; # no marker or an unexpected pidof status
     esac
     if [ "$poll" -eq 20 ]; then
       prep_code=91
