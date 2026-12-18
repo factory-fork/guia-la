@@ -1,10 +1,7 @@
 import cotijuba from "../../../../destinations/cotijuba/destination";
 import serra from "../../../../destinations/serra/destination";
 
-import {
-  destinationForVariant,
-  type DestinationKey,
-} from "../config/env";
+import { destinationForVariant, type DestinationKey } from "../config/env";
 
 export const DESTINATION_STORAGE_KEY = "guia.la.destination";
 
@@ -31,9 +28,7 @@ export function selectDestinationWidgets<T>(
   );
 }
 
-export function destinationTheme(
-  destination: DestinationKey,
-): DestinationKey {
+export function destinationTheme(destination: DestinationKey): DestinationKey {
   return destination;
 }
 

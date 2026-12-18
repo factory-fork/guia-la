@@ -98,8 +98,7 @@ function Content({
         : defaultDestination,
     () => defaultDestination,
   );
-  const [chosenDestination, setChosenDestination] =
-    useState<DestinationKey>();
+  const [chosenDestination, setChosenDestination] = useState<DestinationKey>();
   const destination = chosenDestination ?? browserDestination;
   const [loadedFlags, setLoadedFlags] = useState<{
     destination: DestinationKey;
