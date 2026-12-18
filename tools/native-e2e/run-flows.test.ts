@@ -49,8 +49,20 @@ function writeExecutable(path: string, content: string): void {
  * - alive: prints a pid and rc=0
  * - adb-error: exits non-zero (adb itself failed)
  * - no-marker: exits 0 but prints no rc= line
+ * - rc-127: rc=127 (pidof itself is missing on the device)
+ * - rc-10: rc=10 (a status that merely starts with "1")
+ * - rc-1x: rc=1x (the status is not a number)
+ * - gone-crlf: rc=1 terminated by CRLF, as adb may print it
  */
-type PollOutcome = "gone" | "alive" | "adb-error" | "no-marker";
+type PollOutcome =
+  | "gone"
+  | "alive"
+  | "adb-error"
+  | "no-marker"
+  | "rc-127"
+  | "rc-10"
+  | "rc-1x"
+  | "gone-crlf";
 
 interface RunOptions {
   repeat: string;
@@ -120,6 +132,10 @@ function runFlows({
       '    alive) echo "4242"; echo "rc=0"; exit 0 ;;',
       '    adb-error) echo "adb: device offline" >&2; exit 1 ;;',
       '    no-marker) echo "4242"; exit 0 ;;',
+      '    rc-127) echo "rc=127"; exit 0 ;;',
+      '    rc-10) echo "rc=10"; exit 0 ;;',
+      '    rc-1x) echo "rc=1x"; exit 0 ;;',
+      '    gone-crlf) printf "rc=1\\r\\n"; exit 0 ;;',
       "  esac",
       "fi",
       "exit 0",
@@ -379,6 +395,46 @@ describe("run-flows.sh launch preparation", () => {
       installCall(result),
       clearCall(),
       pollCall(),
+    ]);
+  });
+
+  it.each<PollOutcome>(["rc-127", "rc-10", "rc-1x"])(
+    "records 90 for the unexpected pidof status %s and skips Maestro",
+    (outcome) => {
+      const result = runFlows({ repeat: "2", polls: [outcome, "gone"] });
+
+      expect(result.status).toBe(1);
+      expect(result.results).toEqual([
+        "run\tresult\tseconds\texit",
+        "1\tfail\t0\t90",
+        expect.stringMatching(/^2\tpass\t\d+\t0$/),
+      ]);
+      // The first iteration stops after one poll and runs no Maestro; the
+      // second starts clean and runs.
+      expect(result.calls).toEqual([
+        installCall(result),
+        clearCall(),
+        pollCall(),
+        clearCall(),
+        pollCall(),
+        maestroCall(result, 2),
+      ]);
+    },
+  );
+
+  it("treats a CRLF-terminated rc=1 as the process being gone", () => {
+    const result = runFlows({ repeat: "1", polls: ["gone-crlf"] });
+
+    expect(result.status).toBe(0);
+    expect(result.results).toEqual([
+      "run\tresult\tseconds\texit",
+      expect.stringMatching(/^1\tpass\t\d+\t0$/),
+    ]);
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      pollCall(),
+      maestroCall(result, 1),
     ]);
   });
 });
