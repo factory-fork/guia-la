@@ -347,7 +347,7 @@ account or plan is activated.
 - **`it.todo` is not a skip**: no marker needed (pending Phase 08 traps).
   `.only` always fails.
 - **Measured at $0, no workflow edit.** `pnpm ci:fast-gate-stats` reads
-  `gh run list`/`gh run view`; budgets.md quotes the 2026-12-02 numbers.
+  `gh run list`/`gh run view`; budgets.md quotes the 2026-12-17 numbers.
 - **Needs a recorded owner approval before merge** (the protocol binds agents).
 
 ## CI quarantine report follow-up

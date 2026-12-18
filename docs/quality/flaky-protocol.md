@@ -82,7 +82,15 @@ in the RC checklist:
 1. The app opens to the first screen without a crash.
 2. The destination renders (name, content and places list).
 3. A place detail opens and shows its content.
+4. The release candidate itself installs.
+5. Portuguese, and one language switch.
+6. A shared link opens the right place.
+7. First launch offline, and recovery.
+8. Slow connectivity.
+
+Run them on a low-end Android phone. A check for a feature that does not exist
+yet is marked not applicable, never passed.
 
 Always manual at RC, per [review.md:101](../../planning/review.md#L101): GPS
 accuracy, offline map packs, share sheets and WhatsApp previews, and
-low-memory devices. The owner approves this list.
+low-memory devices. The owner approved this list on 2026-12-17 ([#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)): "I approve the three checks, on a low-end Android phone, plus: install the release candidate itself, Portuguese and one language switch, a shared link that opens the right place, first launch offline and recovery, and slow connectivity. Checks for features that do not exist yet are marked not applicable, never passed." Items 4 to 8 and the device and not-applicable rules above are the owner's additions from that comment.

@@ -16,13 +16,13 @@ The required check is the `Fast gate` job in
 | --- | --- |
 | `secrets` | trufflehog secret scan |
 | `docs` | `./scripts/check.sh`, generated HTML committed |
-| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; credential-prompt check; D1 parity and Worker smoke on workerd (only when D1 paths or the workerd pin change, always on push to main); Expo pins; dependency audit |
+| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; credential-prompt check; D1 parity and Worker smoke on workerd (on a PR only when their path filter matches: D1 paths, the lockfile, the workspace file, `ci.yml`, `scheduled.yml`, or a `package.json` that pins a workerd runtime; always on push to main); Expo pins; dependency audit |
 | `codeql` | CodeQL for `actions` and `javascript-typescript` (two matrix legs) |
 | `gitleaks` | gitleaks secret scan: the PR range on pull requests, the full history on push |
 | `dependency-review` | new dependencies with a high or critical advisory. Required on both events: it reports "not applicable" on pushes and on PRs with no manifest or lockfile change, and does not skip |
 | `e2e` | Playwright journeys on the web export, and the test report |
 
-The a11y and visual jobs are not in `needs` and are not required. The table
+The `needs` list is `[secrets, gitleaks, dependency-review, docs, workspace, codeql, e2e]`. The a11y and visual jobs are not in `needs` and are not required. The table
 is kept by hand. `tools/quality-budgets/stats.test.ts` only fails if the job
 ids and names in `stats.mjs` drift from the workflow; update this table with
 any change to `needs`.
@@ -110,9 +110,14 @@ Either route lifts the deferral; the flow then lands as its own PR.
 
 ## Owner approvals
 
-- The real-device smoke list for RC: app opens, destination renders, a place
-  detail opens ([phase-05.md:73](../../planning/src/phases/phase-05.md#L73)).
-- The prototype-or-defer route: route A, route B, or keep the deferral.
+Both approved 2026-12-17 in the [#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989).
+
+- The real-device smoke list for RC: approved, with additions; the list is in
+  [flaky-protocol.md](flaky-protocol.md#real-device-smoke-list-for-rc).
+- The prototype-or-defer route: the owner wrote "I authorize the $0 prototype,
+  option B: build on the GitHub runner, Android emulator, one Maestro flow run
+  20 times. It stays non-required on pull requests. No paid plan." The flow is
+  not built yet; this section does not claim it is.
 
 ## Activation trigger
 
