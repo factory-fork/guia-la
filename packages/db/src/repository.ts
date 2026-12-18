@@ -69,16 +69,16 @@ export interface PlaceCreateInput {
 export type PlacePatch = Partial<PlaceCreateInput>;
 
 /**
- * Who wrote, where and when. The audit row keeps the role, the route pattern
- * and the instant, never the editor's identity: the owner has not approved
- * storing it (approval-list item 13), so the editor column is a fixed marker.
+ * Who wrote, where and when. The audit row keeps the grant id in its editor
+ * column (owner approval: PR #75), with the role, the route pattern and the
+ * instant; never the editor's email or a hash of one.
  */
 export interface WriteActor {
   role: "editor" | "admin";
   /**
    * The editor_roles.id of the grant: a pseudonymous key, linkable to the
-   * email in that table. It is stored as places.created_by (owner approval
-   * pending) and never written to the audit row.
+   * email in that table. It is stored as places.created_by and as the audit
+   * row's editor (owner approval: PR #75), never as the email itself.
    */
   actorId: string;
   /** The route pattern, never the requested path. */
