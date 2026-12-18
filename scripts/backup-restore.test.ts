@@ -36,6 +36,9 @@ import { runDrill } from "./restore-drill.mjs";
 import type { DrillOptions } from "./restore-drill.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+// The machine-wide temp root, captured before any test re-points TMPDIR.
+const SYSTEM_TMP = tmpdir();
 const hook = join(here, "..", "tools", "d1-parity", "ts-resolve.mjs");
 const drillCli = join(here, "restore-drill.mjs");
 const exportCli = join(here, "export-d1.mjs");
@@ -570,6 +573,23 @@ describe("restore drill", () => {
       recursive: true,
       force: true,
     });
+  });
+
+  it("ignores a restore-drill directory another process creates mid-run", async () => {
+    const dump = exportSrc().dumpPath;
+    const foreign = join(SYSTEM_TMP, `restore-drill-foreign-${process.pid}`);
+    const before = scratchDirs();
+    try {
+      const result = await runDrill({
+        dump,
+        target: "scratch",
+        afterRestore: () => mkdirSync(foreign, { recursive: true }),
+      });
+      expect(result.ok).toBe(true);
+      expect([...scratchDirs()].filter((n) => !before.has(n))).toEqual([]);
+    } finally {
+      rmSync(foreign, { recursive: true, force: true });
+    }
   });
 
   it("restores a tenant with more than 50 places", async () => {
