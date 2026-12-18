@@ -58,6 +58,16 @@ const documents = parseAllDocuments(flowRaw).map((document) => document.toJS());
 const config = documents[0] as { appId?: string };
 const commands = documents[1] as unknown[];
 
+interface LaunchAppOptions {
+  clearState?: boolean;
+  stopApp?: boolean;
+}
+
+const launch = commands.find(
+  (command) =>
+    typeof command === "object" && command !== null && "launchApp" in command,
+) as { launchApp: LaunchAppOptions } | undefined;
+
 describe(".maestro/smoke.yaml", () => {
   it("is a config document plus a command list", () => {
     expect(documents).toHaveLength(2);
@@ -68,6 +78,15 @@ describe(".maestro/smoke.yaml", () => {
   it("targets the preview app id", () => {
     // Split on purpose: appId is la.guia.app plus the preview suffix.
     expect(config.appId).toBe("la.guia.app." + "preview");
+  });
+
+  it("launches without clearing state or force-stopping", () => {
+    // run-flows.sh clears the app state before each iteration and waits for
+    // the process to exit. Doing it inside launchApp races Android's task
+    // cleanup against the launch and can kill the freshly started process.
+    expect(launch).toBeDefined();
+    expect(launch?.launchApp.clearState).toBe(false);
+    expect(launch?.launchApp.stopApp).toBe(false);
   });
 
   it("waits for the language picker", () => {

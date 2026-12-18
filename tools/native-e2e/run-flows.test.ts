@@ -46,6 +46,8 @@ interface RunOptions {
   repeat: string;
   /** Make the fake `maestro` exit 1 on this call number (1-based). */
   failOnCall?: number;
+  /** APP_ID passed to the script; null leaves it unset. */
+  appId?: string | null;
 }
 
 interface RunResult {
@@ -56,26 +58,42 @@ interface RunResult {
   results: string[] | null;
   /** OUT_DIR the script was pointed at. */
   outDir: string;
-  /** One line per `maestro` call with its arguments, or null when none ran. */
+  /** One line per adb or maestro call, in order, or null when none ran. */
   calls: string[] | null;
 }
 
-function runFlows({ repeat, failOnCall }: RunOptions): RunResult {
+function runFlows({
+  repeat,
+  failOnCall,
+  appId = "la.guia.app.preview",
+}: RunOptions): RunResult {
   const temp = mkdtempSync(join(tmpdir(), "native-e2e-"));
   tempDirs.push(temp);
   const bin = join(temp, "bin");
   mkdirSync(bin);
 
-  writeExecutable(join(bin, "adb"), "#!/usr/bin/env bash\nexit 0\n");
+  // Every call from both binaries lands in one log, in order, so a test can
+  // check what ran before what.
+  const callsLog = join(temp, "calls");
+  writeExecutable(
+    join(bin, "adb"),
+    [
+      "#!/usr/bin/env bash",
+      `printf '%s\\n' "$*" >> "${callsLog}"`,
+      // No process: pidof exits non-zero when the app is not running.
+      'if [ "$1" = "shell" ] && [ "$2" = "pidof" ]; then exit 1; fi',
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
 
   const counter = join(temp, "maestro-calls");
-  const callsLog = join(temp, "maestro-args");
   writeExecutable(
     join(bin, "maestro"),
     [
       "#!/usr/bin/env bash",
-      `counter="${counter}"`,
       `printf '%s\\n' "$*" >> "${callsLog}"`,
+      `counter="${counter}"`,
       "n=0",
       '[ -f "$counter" ] && n=$(cat "$counter")',
       "n=$((n + 1))",
@@ -97,6 +115,9 @@ function runFlows({ repeat, failOnCall }: RunOptions): RunResult {
     FLOW: join(temp, "smoke.yaml"),
     REPEAT: repeat,
   };
+  if (appId !== null) {
+    env.APP_ID = appId;
+  }
   for (const key of Object.keys(env)) {
     if (key.startsWith("GIT_")) delete env[key];
   }
@@ -165,7 +186,9 @@ describe("run-flows.sh iterations", () => {
     const result = runFlows({ repeat: "2" });
 
     expect(result.status).toBe(0);
-    const calls = result.calls ?? [];
+    const calls = (result.calls ?? []).filter((call) =>
+      call.startsWith("test "),
+    );
     expect(calls).toHaveLength(2);
     for (const [index, call] of calls.entries()) {
       const runDir = join(result.outDir, `run-${index + 1}`);
@@ -173,5 +196,33 @@ describe("run-flows.sh iterations", () => {
       expect(call).toContain(`--debug-output ${runDir}`);
       expect(call).toContain("--flatten-debug-output");
     }
+  });
+});
+
+describe("run-flows.sh app state", () => {
+  it("clears the app state before every iteration", () => {
+    const result = runFlows({ repeat: "2" });
+
+    expect(result.status).toBe(0);
+    // Ignore the install and the pidof polls: the clear and the Maestro run
+    // must alternate, clear first, for every iteration.
+    const calls = (result.calls ?? []).filter(
+      (call) => !call.startsWith("install ") && !call.includes("pidof"),
+    );
+    expect(calls).toHaveLength(4);
+    for (const index of [0, 2]) {
+      expect(calls[index]).toBe("shell pm clear la.guia.app.preview");
+    }
+    for (const index of [1, 3]) {
+      expect(calls[index]).toMatch(/^test /);
+    }
+  });
+
+  it("requires APP_ID", () => {
+    const result = runFlows({ repeat: "1", appId: null });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("APP_ID");
+    expect(result.results).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, parseAllDocuments } from "yaml";
 
 /**
  * Static checks for .github/workflows/native-e2e.yml (Phase 05, task 8).
@@ -24,6 +24,15 @@ const workflowPath = join(
 
 const raw = readFileSync(workflowPath, "utf8");
 const workflow = parseYaml(raw) as Record<string, unknown>;
+
+// The flow is the source of truth for the app id: the workflow must clear
+// exactly the app Maestro launches.
+const flowConfig = parseAllDocuments(
+  readFileSync(
+    join(import.meta.dirname, "..", "..", ".maestro", "smoke.yaml"),
+    "utf8",
+  ),
+)[0]?.toJS() as { appId?: string } | undefined;
 
 interface Step {
   name?: string;
@@ -178,6 +187,15 @@ describe("native-e2e.yml hygiene", () => {
     const env = prebuild?.[1].env ?? {};
     expect(env.APP_ENV).toBe("preview");
     expect(env.APP_VARIANT).toBe("flagship");
+  });
+
+  it("clears the app id the smoke flow launches", () => {
+    const emulator = allSteps().find(([, step]) =>
+      step.uses?.startsWith("reactivecircus/android-emulator-runner@"),
+    )?.[1];
+
+    expect(emulator).toBeDefined();
+    expect(emulator?.env?.APP_ID).toBe(flowConfig?.appId);
   });
 
   it("installs a pinned Maestro zip after a checksum", () => {
