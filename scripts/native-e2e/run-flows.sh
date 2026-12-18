@@ -37,7 +37,9 @@ for ((i = 1; i <= REPEAT; i++)); do
   code=0
   maestro test "$FLOW" \
     --format junit --output "$OUT_DIR/run-$i.xml" \
-    --debug-output "$OUT_DIR/run-$i" || code=$?
+    --test-output-dir "$OUT_DIR/run-$i" \
+    --debug-output "$OUT_DIR/run-$i" \
+    --flatten-debug-output || code=$?
   seconds=$(( $(date +%s) - start ))
 
   if [ "$code" -eq 0 ]; then
