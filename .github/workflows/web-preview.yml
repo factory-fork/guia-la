@@ -1,0 +1,239 @@
+# Web preview per pull request (Phase 04, PR 04-2).
+#
+# Trigger policy: this workflow listens to pull_request opened, synchronize,
+# reopened and closed, plus a daily schedule for the sweep job. Every PR job
+# runs only for a pull request whose head repository is this repository,
+# never when github.actor is dependabot[bot], and never when the PR author
+# is dependabot[bot] (a person closing a Dependabot PR must not trigger a
+# token job either). The sweep job runs only on the schedule. Concurrency
+# is per job, with no workflow-level group: build cancels its superseded
+# run per PR, deploy queues on one live group per PR, and remove has its
+# own group per PR, so a late deploy cannot displace a pending remove.
+# No Cloudflare change is cancelled halfway, and the sweep queues alone.
+#
+# The switch: build and deploy run only when the repository variable
+# WEB_PREVIEW_ENABLED is "true" (deploy checks it itself too, so re-running
+# only that job respects the switch). The owner sets that variable to
+# approve preview deploys. Turning the switch off stops publishing;
+# previews of open PRs stay online until the PR closes. A deploy
+# that already started can still publish; check that none is running. The remove and
+# sweep jobs deliberately do not check the switch, and the sweep runs
+# daily after merge even with the switch off.
+#
+# Trusted code only in token jobs: build checks out the PR head and runs the
+# app's own code (expo export, scans) without the token. Deploy, remove and
+# sweep check out the repository default branch instead, never the PR head:
+# their tooling (preview.mjs, wrangler.jsonc, the bundle scan) and config
+# come from trusted code on the default branch, and the downloaded export
+# artifact is treated as data. Those jobs also restore no pnpm cache, so a
+# cache written by PR code is never restored where a token is held. A change
+# to the preview tooling takes effect only after it is merged. The token
+# appears only in the env of the named steps that need it (deploy's
+# require-env, bundle re-scan and deploy steps; remove's and sweep's single
+# step), and github.token is passed only to the step that re-reads the PR.
+#
+# Cleanup: the close (remove) job deletes the preview. The daily sweep
+# is best effort: it covers PRs closed in the last 14 days; if it fails
+# or is disabled for longer, a preview can stay. Manual recovery, run by
+# the owner: `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+# The sweep runs daily after merge even with the switch off; if the
+# token may not delete Previews, the sweep is red, and so is the remove
+# job on close. A push to a PR with
+# a merge conflict starts no workflow, so its preview keeps the old
+# commit until the conflict is resolved. Closing such a PR also
+# starts no workflow; the sweep covers it within 14 days instead.
+# Before deploying or deleting, the tool re-reads the PR from the GitHub
+# API; after Wrangler ran, deploy reads it again after the smoke checks.
+# That check is a preflight, not a lock: a push in the short gap after the
+# last check can still leave a green result for the older commit, and the
+# newer run then updates the preview or fails. A deploy that finds the PR
+# closed afterwards deletes the preview itself. After a real delete, the
+# remove job and the sweep read the PR again: a reopen during that delete
+# is a failed remove job, not a green one. A PR closed and reopened at
+# the same commit while a deploy finishes can still leave that old run
+# green without a preview until the reopened run deploys. Re-running an
+# old run by hand can cancel a newer build or replace a newer deploy that
+# is still waiting (one pending job per concurrency group). Re-run all
+# jobs of the latest run to recover in every case (the export artifact
+# lives 1 day). An unreadable answer also fails. The
+# deploy job re-runs the bundle scan on the downloaded export with its
+# own env before deploying. There is no
+# automatic stale marker until PR 04-3, and a green delete job
+# does not prove the URL is gone (delete is not polled). Remaining
+# limit: anyone with write access can edit a workflow on a branch
+# and so reach repository secrets; that is why the Cloudflare token
+# is limited to this one preview Worker.
+#
+# Each deploy updates preview pr-<number> in place on the guia-la-preview
+# Worker; live-commit.json inside the export names the commit being served,
+# and the deploy step polls it before reporting the URL. A failed build
+# leaves the previous preview serving its old commit untouched.
+# See docs/pipeline/provenance.md.
+
+name: Web preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the web export
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: web-preview-build-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Export web
+        run: pnpm export:web
+      - name: Stamp the export with the head commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node tools/web-preview/preview.mjs stamp apps/app/dist "$HEAD_SHA"
+      - name: Scan the bundle for secrets
+        run: pnpm bundle:scan
+      - name: Check no credential prompt is on the exported pages
+        run: pnpm credentials:check
+      - name: Upload the export for the deploy job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-preview-dist
+          path: apps/app/dist
+          # The export keeps images under assets/__node_modules/.pnpm/;
+          # upload-artifact skips hidden files unless this is set.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  deploy:
+    name: Deploy the PR preview
+    needs: build
+    if: github.event_name == 'pull_request' && vars.WEB_PREVIEW_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: web-preview-live-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the preview tool
+        run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
+      - name: Download the scanned export
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-preview-dist
+          path: apps/app/dist
+      - name: Require the Cloudflare env names
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/require-env.sh CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+      - name: Re-scan the downloaded bundle with this job's env
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/bundle-scan/bundle-scan.mjs
+      - name: Deploy the preview
+        id: deploy
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/web-preview/preview.mjs deploy
+
+  remove:
+    name: Delete the PR preview
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: web-preview-remove-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the preview tool
+        run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
+      - name: Delete the preview
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/web-preview/preview.mjs remove
+
+  sweep:
+    name: Sweep previews of recently closed PRs
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: web-preview-sweep
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the preview tool
+        run: pnpm install --frozen-lockfile --filter @guia-la/web-preview
+      - name: Sweep closed-PR previews
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/web-preview/preview.mjs sweep
