@@ -45,12 +45,12 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | PATCH, either state: `slug` collision | 409 `conflict` | 0 | no |
 | PATCH, either state: unknown/foreign category or published result not eligible against live data | 422 `unprocessable` | 0 | no |
 | Suggestion POST: live non-creator `editor`, published place, matching version, non-empty diff, valid constraints, fewer than 20 pending | 201 | 1 `place_suggestions` (`pending`) | no |
-| Suggestion POST: live creator or admin, regardless of draft/version/diff/limit | 409 `direct_edit_allowed` | 0 | no |
+| Suggestion POST: live creator or admin, valid request schema, regardless of draft/version/diff/limit | 409 `direct_edit_allowed` | 0 | no |
 | Suggestion POST: live non-creator editor, draft place | 409 `place_not_published` | 0 | no |
 | Suggestion POST: live non-creator editor, stale version | 409 `conflict` | 0 | no |
 | Suggestion POST: live non-creator editor, zero-row insert whose re-read shows no listed failure (a predicate flipped back) | 409 `conflict` (retryable) | 0 | no |
 | Suggestion POST: live non-creator editor, 20 pending suggestions | 409 `suggestion_limit_reached` | 0 | no |
-| Suggestion POST: live non-creator editor, no-op, bad per-field flag, `reviewed`, `reviewed_fields`, unknown field, or invalid body | 400 `bad_request` | 0 | no |
+| Suggestion POST: any live role, machine-translated flag on the default-locale entry, `reviewed`, `reviewed_fields`, unknown field, wrong type, or malformed body (schema first); or live non-creator editor, no-op or bad per-field flag | 400 `bad_request` | 0 | no |
 | Suggestion POST: live non-creator editor, category missing/foreign or result unpublishable/future `checked_at` | 422 `unprocessable` | 0 | no |
 | Suggestion POST: live non-creator editor, invalid `source_url` | 400 `bad_request` | 0 | no |
 | Suggestion POST: live non-creator editor, `slug` already taken | 409 `conflict` | 0 | no |
@@ -124,34 +124,41 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    A no-op is never a bypass for authorization. Published results must remain
    publishable against live data. A PATCH audit row records `actor_role` from the
    live `editor_roles` row at the mutation, never the request-time `who.role`
-   snapshot (`packages/db/src/place-audit.ts:109-120`), matching Requirement 4 and
+   snapshot that `packages/db/src/place-audit.ts:112` writes today; SE-1 changes
+   that insert so PATCH audit rows use the live role, matching Requirement 4 and
    plan SE-1 test 8. Existing PATCH constraints remain: `slug`
    collision → 409 `conflict`, unknown category → 422 `unprocessable`, invalid
    `source_url` → 400 `bad_request` (`packages/db/src/place-writes.ts:355-372`).
 
 2. **Suggestion creation.** The POST body uses the PATCH shape and the version the
-   editor saw, but rejects `reviewed`, `reviewed_fields`, unknown fields, and an
-   empty diff with 400. Missing or unpresentable places return 404. A live creator
-   or admin gets 409 `direct_edit_allowed` before draft/version/diff/limit
-   classification; that 409 is final for the request, while a demotion before
-   preflight lets the request continue to the atomic `INSERT`, which rechecks the
-   live role. A live non-creator editor may create only against a published
-   place and matching version. The atomic `INSERT ... SELECT` requires the scoped
-   published place and expected version, `places.created_by IS NULL OR
-   places.created_by != :actorId`, a live `editor_roles` row with `role = 'editor'`,
-   and fewer than 20 pending suggestions for that destination and author. On a
-   zero-row insert, classify in this order: revoked role 403; missing/unpresentable
-   place 404; live admin or creator 409 `direct_edit_allowed`; draft 409
-   `place_not_published`; stale version 409 `conflict`; pending count at least 20
-   gives 409 `suggestion_limit_reached`; if the re-read finds none of these (a
-   predicate flipped back, such as a restored default locale or a reversed
-   demotion), 409 `conflict` (retryable), never 201.
+   editor saw, and reuses PATCH's destination-aware request validator
+   (`packages/contracts/src/admin-place.ts:120-138`), including the default-locale
+   refinement: a machine-translated flag on the default-locale entry is
+   400. It also rejects `reviewed`, `reviewed_fields`, unknown fields, and an
+   empty diff with 400. Request-schema validation runs first, as for PATCH, so a
+   bad body is 400 even for a creator or admin, before the 409
+   `direct_edit_allowed` check. Missing or unpresentable places return 404. A live
+   creator or admin with a valid body gets 409 `direct_edit_allowed` before
+   draft/version/diff/limit classification; that 409 is final for the request,
+   while a demotion before preflight lets the request continue to the atomic
+   `INSERT`, which rechecks the live role. A live non-creator editor may create
+   only against a published place and matching version. The atomic `INSERT ...
+   SELECT` requires the scoped published place and expected version,
+   `places.created_by IS NULL OR places.created_by != :actorId`, a live
+   `editor_roles` row with `role = 'editor'`, and fewer than 20 pending
+   suggestions for that destination and author. On a zero-row insert, classify in
+   this order: revoked role 403; missing/unpresentable place 404; live admin or
+   creator 409 `direct_edit_allowed`; draft 409 `place_not_published`; stale
+   version 409 `conflict`; pending count at least 20 gives 409
+   `suggestion_limit_reached`; if the re-read finds none of these (a predicate
+   flipped back, such as a reversed demotion), 409 `conflict` (retryable), never
+   201.
 
    The `INSERT` enforces only the scoped published place, expected version, live
-   non-creator `editor` role, and the pending limit. Destination default locale,
-   category existence, and `slug` uniqueness are advisory at POST: validate them
-   at request time (unknown/foreign category, future `checked_at`, or an
-   otherwise unpublishable result → 422; invalid `source_url` → 400; a currently
+   non-creator `editor` role, and the pending limit. Row and live-data checks are
+   advisory at POST: validate them at request time (unknown/foreign category,
+   future `checked_at`, or an otherwise unpublishable result, including
+   default-locale publishability → 422; invalid `source_url` → 400; a currently
    taken `slug` → 409 `conflict`), knowing they may go stale. Accept guarantees
    them against live data: a stale suggestion then gets 422 (ineligible result,
    missing category) or 409 `conflict` (taken slug) and stays pending. Creation
@@ -202,8 +209,9 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    that update changed one row. It uses `entity_type = 'place'`, `action = 'update'`,
    route `POST /v1/admin/destinations/:slug/suggestions/:id/accept`, the live
    actor's `editor_roles.id` in `editor` as PATCH does, and `actor_role` from
-   live `editor_roles`, never the request-time `who.role` snapshot
-   (`packages/db/src/place-audit.ts:109-120`). Its before/after summaries
+   live `editor_roles`, never the request-time `who.role` snapshot: it uses the
+   same `packages/db/src/place-audit.ts` insert SE-1 changes (today it writes
+   `who.role` at `:112`). Its before/after summaries
    contain versions, changed column names and changed locale codes only, never
    content text or emails. Statement 3 guards the audit. Statement 4 marks the
    still-pending, destination-scoped suggestion `accepted`, with

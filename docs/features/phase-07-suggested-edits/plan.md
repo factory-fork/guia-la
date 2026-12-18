@@ -19,10 +19,13 @@ expectations that let a non-owner editor PATCH a published place to the D-28
 
 1. Non-owner, non-admin editor PATCH on a published place → **403 `forbidden`**,
    0 rows written, no audit row, structured `auth_forbidden` log emitted.
-2. Non-owner editor PATCH on a published place with a **stale version**, a **bad
-   `reviewed` locale**, an **unpublishable** change, or an **identical no-op** patch
-   → **403 `forbidden`** in every case (authorization runs before version,
-   `reviewed`, eligibility, and no-op).
+2. Non-owner, non-admin editor PATCH on a published place with a **stale
+   version**, a **valid body naming a review locale neither stored nor
+   supplied**, an **unpublishable** change, or an **identical no-op** patch →
+   **403 `forbidden`** in every case (authorization runs before version,
+   reviewed-locale, eligibility, and no-op). A **malformed `reviewed`/
+   `reviewed_fields` shape** is **400 `bad_request`** even for a non-owner editor
+   (request-schema validation runs first).
 3. Published place with `created_by IS NULL`: editor → **403**, admin → **200** with
    an audit row.
 4. Admin who is not the creator PATCH on a published place → **200**, version
@@ -89,8 +92,9 @@ expectations that let a non-owner editor PATCH a published place to the D-28
 5. Per-field flags: fixing `fr.name` (`false`) on an MT locale with
    `machineTranslatedFields: { name: false, summary: true }` stores only `fr.name`
    and succeeds; clearing unchanged `fr.summary`'s flag gives 400 and stores
-   nothing; sending `reviewed` or `reviewed_fields` gives 400; default-locale MT
-   gives 400.
+   nothing; sending `reviewed` or `reviewed_fields` gives 400; a
+   machine-translated default-locale entry gives 400 for any live role, before
+   the creator/admin 409 `direct_edit_allowed`.
 6. POST validation: foreign/unknown `category_id` → 422; future `checked_at` →
    422; `source_url` failing the SQLite CHECK → 400; an already-taken suggested
    `slug` → 409 `conflict`.
@@ -116,8 +120,8 @@ expectations that let a non-owner editor PATCH a published place to the D-28
      `pending`, and Accept returns **422** (category, default locale) or **409
      `conflict`** (slug).
    - **Zero-row `INSERT` with no visible failure** (a predicate flipped back:
-     default locale restored, temporary demotion reversed) → **409 `conflict`**
-     (retryable), nothing stored, never 201.
+     temporary demotion reversed) → **409 `conflict`** (retryable), nothing
+     stored, never 201.
    - Creation writes **0** `content_audit` rows.
 
 **Accept repository tests:**
