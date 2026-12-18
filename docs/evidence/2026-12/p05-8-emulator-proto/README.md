@@ -36,13 +36,17 @@ GitHub reruns rebuilt the APK and booted a fresh emulator.
 | [50228131869](https://github.com/luandro/guia-la/actions/runs/50228131869) (2) | bfaaaa2 | 11 min 11 s | 4 min 9 s | 93 s | pass 37, pass 32, pass 26, pass 20, pass 19 | 5/5 |
 
 Job times come from the Actions API (`started_at` to `completed_at`).
-Iteration seconds come from each run's `results.tsv`. The boot column runs
-from the E2E job start to the emulator runner's "Emulator booted" log line,
-so it includes KVM setup, the APK download and the Maestro install.
+Iteration seconds come from each run's `results.tsv`. Its exit column is 0
+for a pass, Maestro's exit status for a failed flow, `pm clear`'s exit status
+when preparation failed, 90 when adb failed while waiting for the app process
+to exit, and 91 when the process was still alive after 20 polls. A
+preparation failure records 0 seconds. The boot column runs from the E2E job
+start to the emulator runner's "Emulator booted" log line, so it includes KVM
+setup, the APK download and the Maestro install.
 
-- **Flow iterations:** 20 in total, 18 passed and 2 failed. That is a 10%
-  failure rate, and both failures were flakes: the same build passed the
-  other iterations.
+- **Flow iterations:** 20 in total, 18 passed and 2 failed. The same build
+  passed the other iterations. One failure was a Maestro launch race
+  (classified below); the other has no captured cause (unclassified).
 - **Passing iteration time:** 13 to 37 s.
 - **Runner minutes, completed workflow runs:** 15.3 to 20.7 minutes each
   (build plus E2E jobs), about 71 minutes for the four. The failed config run
@@ -79,8 +83,9 @@ The reason comes from the Maestro cli-2.14.0 source:
   The cost is $0.
 - **Clears ran:** the attempt 1 job log shows 11 `Success` lines, one from
   `adb install` and one from each of the 10 `pm clear` calls.
-- **Limits:** 0 failures in 20 runs is a small sample. It shows the failure
-  rate fell; it does not prove the race can never happen. Each run
+- **Limits:** 0 failures in 20 runs is a small sample. Observed failures went
+  from 2/20 to 0/20 across a small number of emulator boots (4 before, 2
+  after); it does not prove the race can never happen. Each run
   booted one emulator and ran 10 iterations, against 5 in the first
   measurement. Commit 67293f4 is the temporary twin on top of 30d0c83; the
   app, flow and script are those of 30d0c83.

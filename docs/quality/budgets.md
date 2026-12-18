@@ -81,15 +81,21 @@ the app on the runner, at $0 with no secrets, and runs the flow on an Android
 emulator. It runs only on a manual dispatch and the weekly schedule, never per
 pull request, and it is not a required check.
 
+The scheduled run is one batch of 20 iterations. The job fails if any
+iteration fails. A batch with more than 1 failed iteration exceeds the owner's
+threshold and triggers the quarantine protocol
+([flaky-protocol.md](flaky-protocol.md)).
+
 The phase acceptance item stays unchecked
 ([phase-05.md:209](../../planning/src/phases/phase-05.md#L209)). This is a
 measured prototype, not a pass. Three items are still open:
 
 - **The flake rate is measured against an owner threshold.** Before the launch fix, 18 of
-  20 iterations passed. Both failures were flakes at the first checkpoint, and
-  the one with logs was a Maestro launch race, not an app defect. After the
-  fix, which clears app state before Maestro launches the app, 20 of 20
-  passed. That is a small sample
+  20 iterations passed. Both stopped at the first checkpoint. The one with
+  logs was a Maestro launch race, not an app defect; the other has no captured
+  cause (unclassified). After the fix, which clears app state before Maestro
+  launches the app, 20 of 20 passed. Observed failures went from 2/20 to 0/20
+  across a small number of emulator boots (4 before, 2 after)
   ([simulators.md](../pipeline/simulators.md#phase-05-outcome-prototype-measured-decision-pending),
   [evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). The owner set
   the threshold on 2026-12-18 (Owner approvals below).
@@ -103,7 +109,10 @@ measured prototype, not a pass. Three items are still open:
 - **A. EAS build.** Not taken. The owner chose route B.
 - **B. $0 prototype on a runner build.** Taken on 2026-12-17 and measured on
   2026-12-18 (above). A workflow run costs 15 to 21 runner minutes, which is
-  free while the repository is public.
+  free while the repository is public. The weekly batch of 20 is estimated at
+  about 18 to 31 minutes (build 11 to 16.5, emulator boot 1.5 to 2, 16 to 37 s
+  per passing iteration, failing iterations about 72 s). It is an estimate,
+  not measured.
 
 ## Owner approvals
 
