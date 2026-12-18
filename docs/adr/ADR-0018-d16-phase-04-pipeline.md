@@ -24,7 +24,7 @@ The Phase 04 plan listed owner decisions needed before work could start. The pha
 
 ## Decision
 
-See the register entry D-16: weekly and manual native cadence; Android device plus iOS simulator builds; the fast gate becomes required after three green PRs; a $0 ceiling with an 80% alert as a `budget` GitHub issue; Workers previews on the `luandro` Cloudflare account, with Expo Hosting as the fallback; a free Expo organization; owner-created secrets; and a standing approval for Phase 04 workflow PRs that both seniors approve, excluding secrets, deploys, branch protection, account linkage and paid plans. Since 2026-12-11, agent merges follow D-24 (ADR-0026) instead, including its stop list.
+See the register entry D-16: weekly and manual native cadence; Android device plus iOS simulator builds; the fast gate becomes required after three green PRs; a $0 ceiling with an 80% alert as a `budget` GitHub issue; Workers previews on the `luandro` Cloudflare account, with Expo Hosting as the fallback; a free Expo organization (exception for this app, approved by the owner on PR #96: the project `@luandro/guiala` on the owner's personal account); owner-created secrets; and a standing approval for Phase 04 workflow PRs that both seniors approve, excluding secrets, deploys, branch protection, account linkage and paid plans. Since 2026-12-11, agent merges follow D-24 (ADR-0026) instead, including its stop list.
 
 ## Evidence
 
@@ -32,4 +32,4 @@ Owner answers in the Claude Code session on 2026-12-01. Expo free-plan limits: [
 
 ## Consequences
 
-Phase 04 work can start without a per-PR owner approval for workflow changes. Owner actions remain: create the Expo organization, add the tokens, and change branch protection.
+Phase 04 work can start without a per-PR owner approval for workflow changes. Owner actions remain: add the Cloudflare token and change branch protection. `EXPO_TOKEN` exists, and the Expo organization is not needed for this app (see the exception above).

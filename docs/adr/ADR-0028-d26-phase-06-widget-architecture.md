@@ -32,7 +32,7 @@ settled by senior agreement under D-25 (PR #92). The 12 answers, as corrected, a
 - A web-only flagship switcher demo is in scope as 06-6b. The choice persists in `localStorage` and a `?d=<slug>` URL parameter wins over it. The native picker waits for Phase 10. D-07 stays `proposed`.
 - Phase 06 uses a fixture flag provider with the same shape as `destinationDataSchema.flags` in `packages/contracts/src/destination.ts` (a record of booleans), served by `GET /v1/destinations/:slug` in `apps/api/src/routes/v1/destinations.ts`. No new endpoint is defined in Phase 06. Phases 07 and 08 reconcile.
 - Boundary enforcement is ESLint only for v1, including the existing `no-restricted-syntax` rules in `eslint.config.js` for dynamic imports. Dependency-cruiser is not added. Unit 06-5b is dropped unless a gap is found.
-- S5 stays blocked until `extra.eas.projectId` is set in `apps/app/app.config.ts` (`eas init` is pending) and a native build route is available. `EXPO_TOKEN` exists as a GitHub secret (created 2026-12-12), but that alone is not a build route. No cloud spend without the owner under D-08.
+- S5 stays blocked until `extra.eas.projectId` is set in `apps/app/app.config.ts` (`eas init` was pending on 2026-12-12) and a native build route is available. `EXPO_TOKEN` exists as a GitHub secret (created 2026-12-12), but that alone is not a build route. No cloud spend without the owner under D-08. Update 2026-12-15: `extra.eas.projectId` is set in `apps/app/app.config.ts` and EAS builds run, both since 2026-12-15 (#96). S5 has not run; it still depends on 06-4a and owner approval of any cloud build.
 
 ## Evidence
 

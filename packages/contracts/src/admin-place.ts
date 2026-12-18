@@ -2,7 +2,12 @@
 // a destination, and the writes on a place. A write never names the
 // destination, the id, the status or the version it creates at: those belong
 // to the path and to the server, so the bodies are strict and refuse them.
-import { contentEntrySchema, isBlank, localeSchema } from "@guia-la/core";
+import {
+  contentEntrySchema,
+  isBlank,
+  localeSchema,
+  reviewedFieldsSchema,
+} from "@guia-la/core";
 import type { Locale } from "@guia-la/core";
 import { z } from "zod";
 
@@ -69,7 +74,8 @@ export type AdminPlaceCreateInput = z.input<typeof adminPlaceCreateBodySchema>;
  * holds and at least one field to set. `reviewed` names the locales whose
  * translation the editor checked: a reviewed locale the body does not send
  * loses its machine_translated flag, and a locale cannot be both reviewed and
- * sent with machineTranslated true (07-6b round 1).
+ * sent with machineTranslated true (07-6b round 1). `reviewed_fields`
+ * clears only the named fields, even when the same locale includes new text.
  */
 export const adminPlaceUpdateBodySchema = z
   .strictObject({
@@ -84,6 +90,7 @@ export const adminPlaceUpdateBodySchema = z
     license: nonBlank.optional(),
     content: adminPlaceContentSchema.optional(),
     reviewed: z.array(localeSchema).max(6).optional(),
+    reviewed_fields: reviewedFieldsSchema.optional(),
   })
   .refine(
     (body) => Object.keys(body).some((key) => key !== "version"),
