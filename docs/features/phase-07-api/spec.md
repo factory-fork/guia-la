@@ -226,8 +226,8 @@
    rows store the pseudonymous `editor_roles.id` in `editor` (D-17 amendment,
    2026-12-17); `source` and `source_url` keep the fixed `redacted` markers.
    D-17 approves a
-   24-month retention policy; pruning remains unbuilt. Adding identity is
-   human-only (item 13), as recorded in [human-todo.md](../../human-todo.md#phase-07-api).
+   24-month retention policy; pruning remains unbuilt. Adding further
+   identity fields is human-only (item 13), as recorded in [human-todo.md](../../human-todo.md#phase-07-api).
 
 8. **Ingestion (07-9).** `TideProvider` is an interface
    (`fetch(station, window) -> Result`) in the API package, with a
