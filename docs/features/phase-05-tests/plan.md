@@ -238,8 +238,8 @@ release variant embeds the bundle and is signed with the template's debug
 keystore.
 
 Still deferred: iOS, because the approval covers the Android emulator only.
-Whether the flow becomes a gate also waits: the owner decides if the
-measured rate is acceptable ([budgets.md](../../quality/budgets.md#native-e2e)). The task 8
+The owner set the S13 threshold on 2026-12-18 (at most 1 failure in 20 after
+the fix); the flow is still not a gate ([budgets.md](../../quality/budgets.md#native-e2e)). The task 8
 acceptance item stays unchecked until then.
 
 ## 05-4 notes: what the E2E cannot test yet

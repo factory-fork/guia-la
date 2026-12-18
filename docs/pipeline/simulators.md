@@ -90,9 +90,8 @@ minutes, build included. That is $0 while the repository is public.
 
 Still open:
 
-- **Whether the measured rate is acceptable is an owner decision.** Phase 05
-  set no threshold. The weekly run is evidence only until the owner decides;
-  it is not a gate. Each weekly run adds one iteration to the sample.
+- **Threshold (owner, 2026-12-18, [PR #129](https://github.com/luandro/guia-la/pull/129#issuecomment-7837070136)):** "the weekly Android emulator smoke (S13) may fail at most 1 in 20 runs (5%) after the launch-race fix; above that, use the quarantine protocol". The re-measure after the fix,
+  0 of 20 failed, is within it; the first measurement (2 of 20, before the fix) would not be.
 - **iOS stays deferred.** The owner's approval covers the Android emulator
   only, and no iOS simulator build or flow has run.
 - The Phase 05 acceptance item for task 8 stays unchecked until the owner
