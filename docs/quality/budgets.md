@@ -67,7 +67,7 @@ skips ([flaky-protocol.md](flaky-protocol.md#what-counts-as-a-skip)).
 
 ## Native E2E
 
-native E2E prototype measured on Android — S13 10% (2/20), not a gate; owner decision pending
+native E2E prototype measured on Android — S13 2/20 failed before the launch fix, 0/20 after; not a gate; owner decision pending
 
 Task 8's prototype ran under the owner's route B approval
 ([PR #52](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)).
@@ -81,9 +81,11 @@ The phase acceptance item stays unchecked
 ([phase-05.md:209](../../planning/src/phases/phase-05.md#L209)). This is a
 measured prototype, not a pass. Three items are still open:
 
-- **The flake rate needs an owner decision.** 18 of 20 iterations passed,
-  so 10% failed. Both failures were flakes at the first checkpoint; the one
-  with logs was a Maestro launch race, not an app defect
+- **The flake rate needs an owner decision.** Before the launch fix, 18 of
+  20 iterations passed. Both failures were flakes at the first checkpoint, and
+  the one with logs was a Maestro launch race, not an app defect. After the
+  fix, which clears app state before Maestro launches the app, 20 of 20
+  passed. That is a small sample
   ([simulators.md](../pipeline/simulators.md#phase-05-outcome-prototype-measured-decision-pending),
   [evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). Phase 05
   set no acceptable threshold.
@@ -103,8 +105,8 @@ measured prototype, not a pass. Three items are still open:
 
 - The real-device smoke list for RC is approved (PR #52, 2026-12-17).
 - Route B is approved (PR #52, 2026-12-17).
-- **Pending:** whether a 10% Android flake rate is acceptable, or whether the
-  launch race must be fixed and measured again first. Making the run a
+- **Pending:** whether the measured Android flake rate is acceptable: 2 of
+  20 before the launch fix, 0 of 20 after. Making the run a
   required or per-PR check would need a separate owner decision.
 
 ## Activation trigger

@@ -224,8 +224,12 @@ PR 05-8 lands that prototype and the S13 measurement:
   `workflow_dispatch` and a weekly schedule only (D-16, review §8.4). It is
   not a required check. `tools/native-e2e/workflow.test.ts` pins these
   properties.
-- S13 on Android: 18 of 20 iterations passed, so 10% failed. Both failures
-  were flakes, and the one with logs was a Maestro launch race
+- S13 on Android, first measurement: 18 of 20 iterations passed. Both
+  failures were flakes, and the one with logs was a Maestro launch race:
+  `launchApp` with `clearState` killed the just-started process.
+- Launch fix: `run-flows.sh` now clears state with `pm clear` before each
+  iteration and waits for the process to exit. `launchApp` runs without
+  `clearState` or `stopApp`. Second measurement: 20 of 20 passed
   ([evidence](../../evidence/2026-12/p05-8-emulator-proto/README.md)).
 
 Why a release build instead of a debug one: a debug APK loads JavaScript from
@@ -234,8 +238,8 @@ release variant embeds the bundle and is signed with the template's debug
 keystore.
 
 Still deferred: iOS, because the approval covers the Android emulator only.
-Whether the flow becomes a gate also waits: the owner decides if 10% is
-acceptable ([budgets.md](../../quality/budgets.md#native-e2e)). The task 8
+Whether the flow becomes a gate also waits: the owner decides if the
+measured rate is acceptable ([budgets.md](../../quality/budgets.md#native-e2e)). The task 8
 acceptance item stays unchecked until then.
 
 ## 05-4 notes: what the E2E cannot test yet

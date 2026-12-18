@@ -34,7 +34,7 @@ Source for all three: [pricing](https://expo.dev/pricing), plain text at [pricin
 | Id | Question | Status |
 | --- | --- | --- |
 | S12 | Real EAS build minutes per workflow | **First samples (PR #96 and PR #108).** Submit to finish, queue time included: Android `development` 20 and 13 minutes, iOS `development-simulator` 8 and 13 minutes. Two builds each, so not a trend. |
-| S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Measured on Android, 2026-12-18 (PR 05-8 prototype).** 20 iterations of `.maestro/smoke.yaml`: 18 passed, 2 failed (10%). Both failures were flakes at the first checkpoint; the one with logs was a Maestro `launchApp` race, not an app defect. Each workflow run took 15 to 21 runner minutes, build included, at $0 ([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). iOS is not measured. |
+| S13 | Flake rate of a Maestro smoke flow on the GitHub Actions emulator | **Measured on Android, 2026-12-18 (PR 05-8 prototype).** Before the launch fix: 18 of 20 iterations of `.maestro/smoke.yaml` passed, 2 failed (10%). The failure with logs was a Maestro `launchApp` race, not an app defect. After the fix (state cleared in `run-flows.sh`, `launchApp` without `clearState` or `stopApp`): 20 of 20 passed. A workflow run took 15 to 21 runner minutes before and about 18 after, build included, at $0 ([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). iOS is not measured. |
 
 Phase 05 can measure both without spending money:
 
@@ -71,20 +71,28 @@ What exists now:
   (Wednesday 06:41 UTC). It never runs per pull request or per push (review
   §8.4), and it is not a required check.
 
-S13 on Android: 18 of 20 iterations passed, so 10% failed. Both failures were
-flakes: the app never left the splash screen. The failure with full logs was a
-Maestro `launchApp` with `clearState` race. The new app process was killed
-25 ms after it started, so the failure was not in the app
-([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)). A workflow
-run takes 15 to 21 runner minutes, build included. That is $0 while the
-repository is public.
+S13 on Android was measured twice
+([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md)):
+
+1. **Before the launch fix: 18 of 20 passed, so 10% failed.** Both failures
+   were flakes: the app never left the splash screen. The failure with full
+   logs was a Maestro race. `launchApp` with `clearState` runs `pm clear`,
+   then `am force-stop`, then the launch, back to back. Android's task cleanup
+   killed the new app process 25 ms after it started, so the app did not fail.
+2. **After the launch fix: 20 of 20 passed.** `scripts/native-e2e/run-flows.sh`
+   now runs `pm clear` before each iteration and waits until the app process
+   is gone. The flow's `launchApp` sets `clearState: false` and
+   `stopApp: false`.
+
+Zero failures in 20 runs is a small sample. It does not prove the race is
+gone; it shows the failure rate fell. A workflow run takes 15 to 21 runner
+minutes, build included. That is $0 while the repository is public.
 
 Still open:
 
-- **Whether 10% is acceptable is an owner decision.** Phase 05 set no
-  threshold. The weekly run is evidence only until the owner decides; it is
-  not a gate. A possible next step is to make app launch resistant to that
-  race and measure again. That step is not taken here.
+- **Whether the measured rate is acceptable is an owner decision.** Phase 05
+  set no threshold. The weekly run is evidence only until the owner decides;
+  it is not a gate. Each weekly run adds one iteration to the sample.
 - **iOS stays deferred.** The owner's approval covers the Android emulator
   only, and no iOS simulator build or flow has run.
 - The Phase 05 acceptance item for task 8 stays unchecked until the owner

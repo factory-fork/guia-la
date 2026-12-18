@@ -18,11 +18,14 @@ therefore used a temporary twin,
 [native-e2e-s13-temp.yml.txt](native-e2e-s13-temp.yml.txt). It is identical
 apart from four lines: the name, a push trigger limited to this branch, a
 per-run concurrency group, and `repeat` defaulting to 5. It was archived here,
-outside `.github/workflows`, before the PR was marked ready. Each workflow run
+outside `.github/workflows`, before the PR was marked ready. The second
+measurement used the same method with
+[native-e2e-s13-temp-2.yml.txt](native-e2e-s13-temp-2.yml.txt), where `repeat`
+defaults to 10. Each workflow run
 built the APK once, booted one emulator and ran the flow 5 times. The
 GitHub reruns rebuilt the APK and booted a fresh emulator.
 
-## Results
+## First measurement: before the launch fix
 
 | Workflow run (attempt) | Commit | Build job | E2E job | Job start to "Emulator booted" | Flow iterations (seconds) | Result |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -48,7 +51,41 @@ so it includes KVM setup, the APK download and the Maestro install.
   (screenshots and logs now reach the artifact). The app, flow and emulator
   were the same.
 
-## Flake classification
+## Second measurement: after the launch fix
+
+The fix was in commits 7e80417 (tests, red first) and 30d0c83.
+
+- `scripts/native-e2e/run-flows.sh` runs `adb shell pm clear la.guia.app.preview`
+  before each iteration. It then polls `pidof` until the app process is gone.
+  This preparation is not counted in the iteration seconds.
+- `.maestro/smoke.yaml` launches with `clearState: false` and
+  `stopApp: false`.
+
+The reason comes from the Maestro cli-2.14.0 source:
+
+- `Orchestra.kt` `launchAppCommand` runs `clearAppState`, which is
+  `pm clear`, then sets permissions.
+- It then calls `launchApp` with `stopIfRunning` defaulting to true, which
+  runs `am force-stop` (`AndroidDriver.kt`) right before the launch.
+
+| Workflow run (attempt) | Commit | Build job | E2E job | Job start to "Emulator booted" | Flow iterations (seconds) | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| [50234962435](https://github.com/luandro/guia-la/actions/runs/50234962435) (1) | 67293f4 | 12 min 8 s | 5 min 38 s | 96 s | 33, 27, 26, 22, 20, 18, 17, 17, 17, 17 | 10/10 |
+| [50234962435](https://github.com/luandro/guia-la/actions/runs/50234962435) (2) | 67293f4 | 12 min 11 s | 5 min 36 s | 108 s | 33, 23, 23, 21, 19, 18, 16, 17, 17, 17 | 10/10 |
+
+- **Flow iterations:** 20 in total, 20 passed.
+- **Passing iteration time:** 16 to 33 s.
+- **Runner minutes:** about 17.8 per workflow run, about 36 for the two.
+  The cost is $0.
+- **Clears ran:** the attempt 1 job log shows 11 `Success` lines, one from
+  `adb install` and one from each of the 10 `pm clear` calls.
+- **Limits:** 0 failures in 20 runs is a small sample. It shows the failure
+  rate fell; it does not prove the race can never happen. Each run
+  booted one emulator and ran 10 iterations, against 5 in the first
+  measurement. Commit 67293f4 is the temporary twin on top of 30d0c83; the
+  app, flow and script are those of 30d0c83.
+
+## Flake classification (first measurement)
 
 Both failures stopped at checkpoint 1: `Assertion is false: "Choose your
 language" is visible` after the 60 s wait, about 71 s per iteration.
