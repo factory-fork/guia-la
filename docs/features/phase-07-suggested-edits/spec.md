@@ -10,12 +10,6 @@
 
 ## Open questions (settle before SE-1)
 
-a. **Accept batch success detection.** Statements 4–5 in Requirement 4 refer
-   to a `write_token` on the suggestion, but the suggestion schema has no token
-   column. Options: add a decision token column, or detect success via the place
-   row carrying this batch's token plus the suggestion's decided state. Must be
-   settled with a parity test where statement 1 matches zero rows and neither
-   the audit nor the suggestion changes.
 b. **Suggestion POST preconditions that can change without the place version
    changing** (destination default locale, category existence, slug
    uniqueness): either enforce them in the INSERT and classify zero-row
@@ -26,9 +20,11 @@ b. **Suggestion POST preconditions that can change without the place version
 Read each row with the authorization and precedence rules in Requirements 1–7.
 “Rows” counts application rows, with audit rows shown separately. A failed write
 stores or deletes no application row and writes no audit row. Every HTTP result
-below is destination-scoped; authorization uses the current `editor_roles` row at
+below is destination-scoped; each published-place PATCH and each suggestion write
+(create, accept, reject, withdraw) authorizes from the current `editor_roles` row at
 the mutation, not only the role snapshot made by `requireRole` at request entry
-(`apps/api/src/middleware/auth.ts:158-179`). The auth middleware returns 401 for
+(`apps/api/src/middleware/auth.ts:158-179`). Publish and unpublish keep today's
+request-time role check and are out of scope for D-28. The auth middleware returns 401 for
 an invalid Access identity and 403 when the destination role is absent
 (`apps/api/src/middleware/auth.ts:110-189`); write-route fetch-site and content-
 type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
@@ -87,11 +83,14 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 1. **Authorization and PATCH.** “Creator” means `places.created_by` equals the
    actor's role id; a place with no creator is admin-only when published. The route
    guard accepts `editor` and `admin`, but captures the role at request entry
-   (`apps/api/src/middleware/auth.ts:158-179`); every mutation must revalidate a
+   (`apps/api/src/middleware/auth.ts:158-179`); each published-place PATCH and
+   each suggestion write (create, accept, reject, withdraw) must revalidate a
    live `editor_roles` row in the destination in SQL. No handler may deny or grant
    a role-dependent write based only on a stale `Principal.role`. A revoked
-   creator, editor, author, or admin cannot commit. A role promoted or demoted
-   during the request is authorized using its live role at mutation time. The
+   creator, editor, author, or admin cannot commit. Preflight reads the live
+   role: a fresh live denial (403 or 404) is final for that request, while a
+   promotion that lands before preflight is honored. The guarded SQL still
+   rechecks the role, so a revocation or demotion after preflight is caught. The
    denial log remains the
    structured `auth_forbidden` log, without email.
 
@@ -100,8 +99,11 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    On a published place, require live creator or admin before version, reviewed
    field, publishability, or no-op checks; drafts retain the same-destination
    editor scope. The versioned `UPDATE` must also carry the live authorization
-   predicate. A draft published between read and write gives a non-creator editor
-   403, and gives its creator/admin 409 because the version moved.
+   predicate. That creator/admin check is a fresh live preflight: its 403 is
+   final for the request, a promotion before it is honored, and a demotion or
+   revocation after it is caught by the `UPDATE`'s predicate. A draft published
+   between read and write gives a non-creator editor 403, and gives its
+   creator/admin 409 because the version moved.
 
    On a zero-row PATCH, re-read the role and place and classify in this order:
    revoked role → 403; missing/unpresentable place → 404; published place with
@@ -184,10 +186,13 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    used by `packages/db/src/place-audit.ts:104-109`. Its before/after summaries
    contain versions, changed column names and changed locale codes only, never
    content text or emails. Statement 3 guards the audit. Statement 4 marks the
-   still-pending suggestion `accepted`, with `decided_by_role_id`, `decided_at`,
-   and the place's matching `write_token`. Statement 5 rolls back unless both the
-   place token and the accepted suggestion decision match this batch (open
-   question a).
+   still-pending, destination-scoped suggestion `accepted`, with
+   `decided_by_role_id` and `decided_at`; its `WHERE` also requires that the
+   scoped place now carries this batch's `write_token`, so no token column is
+   needed on the suggestion. Statement 5 guards the batch: if the place carries
+   this batch's token but the matching audit row or the accepted suggestion
+   decision is missing, it rolls back. If statement 1 matched zero rows, nothing
+   else writes, and the request goes to the normal zero-row classification below.
 
    On a zero-row place update, write nothing and classify in this order: revoked
    role → 403; suggestion missing or unreadable under live permissions → 404;
@@ -195,7 +200,10 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    already decided → 409 `suggestion_already_decided`; place missing or
    unpresentable → 404; draft → 409 `place_not_published`; stale version → 409
    `conflict`; any base conflict → 409 `field_conflict`; otherwise live result
-   ineligible → 422 `unprocessable`. Preflight uses the same order. A successful
+   ineligible → 422 `unprocessable`. Preflight uses the same order and reads the
+   live role: a fresh denial there (403/404) is final for the request, a
+   promotion that lands before it is honored, and the guarded batch still
+   rechecks the role for a revocation or demotion after it. A successful
    accept returns the updated place at version + 1. There is no successful no-op
    accept: a stored value already equal to `patch` differs from `base` and conflicts;
    a repeated accept is already decided.

@@ -33,10 +33,12 @@ expectations that let a non-owner editor PATCH a published place to the D-28
    **draft** place (both real change and no-op) → **403**, 0 rows, no audit row.
 7. **Admin demoted to `editor`** between read and `UPDATE` on another's published
    place (both real change and no-op) → **403**, 0 rows, no audit row.
-8. **Admin who is the creator demoted to `editor`** between read and `UPDATE` on
-   their own published place → **200**, audit row records live
-   `actor_role = 'editor'`. Conversely, an editor promoted to admin before the
-   mutation can PATCH another's published place (200, live `actor_role = 'admin'`).
+8. **Admin who is the creator demoted to `editor`** between preflight and `UPDATE`
+   on their own published place → **200**, audit row records live
+   `actor_role = 'editor'`. Conversely, an editor promoted to admin before
+   preflight can PATCH another's published place (200, live
+   `actor_role = 'admin'`); a promotion after a preflight 403 does not change
+   that response.
 9. **Draft published between read and `UPDATE`**: non-owner editor gets **403**;
    owner/admin gets **409**. Neither writes a row or audit row.
 10. **Zero-row fallback completeness:**
@@ -109,7 +111,8 @@ expectations that let a non-owner editor PATCH a published place to the D-28
    `actor_role`, no content text or emails), and marks the suggestion `accepted`
    (`decided_by_role_id`, `decided_at`). Silencing/erasing the audit row or
    silencing the suggestion status update triggers the guard and rolls back all
-   statements.
+   statements. A zero-row place update writes no audit row and no suggestion
+   decision, and the request gets the normal 403/404/409/422 classification.
 9. Concurrency races:
    - Two parallel accepts on the same suggestion → exactly one wins (200), the
      other gets **409 `suggestion_already_decided`**, place version bumps once, one
@@ -160,8 +163,9 @@ expectations that let a non-owner editor PATCH a published place to the D-28
       `forbidden`**, nothing written.
     - **Admin demoted to `editor`** and is creator → **200**, audit row records
       live `actor_role = 'editor'`.
-    - **Editor promoted to `admin`** between read and batch → **200** when the
-      suggestion is otherwise valid and pending.
+    - **Editor promoted to `admin`** before preflight → **200** when the
+      suggestion is otherwise valid and pending; a promotion after a preflight
+      denial does not change that 403/404 response.
 
 **Reject and withdraw repository tests:**
 
@@ -178,7 +182,8 @@ expectations that let a non-owner editor PATCH a published place to the D-28
       Withdraw; demoted admin who is not creator but is author → **403** on Reject;
       demoted admin who is creator but not author → **403** on Withdraw.
     - Demoted admin who is creator can still Reject (**200**); an editor promoted
-      to admin before Reject can Reject a pending suggestion (**200**).
+      to admin before preflight can Reject a pending suggestion (**200**), and a
+      promotion after a preflight denial does not change that 403/404 response.
     - Readable but not decidable: author calling Reject → **403**; creator/admin
       who is not author calling Withdraw → **403**.
     - Unreadable (other editor or foreign destination id) → **404**.

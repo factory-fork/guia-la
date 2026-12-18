@@ -22,7 +22,7 @@ Any editor of a destination can change a published place, and the change is publ
 
 ## Decision
 
-The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each mutation rechecks the actor's live destination role, so a revoked role cannot write. Signed-in editors only.
+The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each published-place PATCH and each suggestion write (create, accept, reject, withdraw) rechecks the actor's live destination role, so a revoked role cannot write; publish and unpublish keep today's request-time role check and are out of scope for D-28. Signed-in editors only.
 
 ## Evidence
 
