@@ -12,18 +12,30 @@ Maestro was `cli-2.14.0`. The flow was `.maestro/smoke.yaml`.
 
 ## How the runs were triggered
 
-`native-e2e.yml` runs only on `workflow_dispatch` and a weekly schedule, and
-`workflow_dispatch` works only once the file is on `main`. The measurement
-therefore used a temporary twin,
-[native-e2e-s13-temp.yml.txt](native-e2e-s13-temp.yml.txt). It is identical
-apart from four lines: the name, a push trigger limited to this branch, a
-per-run concurrency group, and `repeat` defaulting to 5. It was archived here,
-outside `.github/workflows`, before the PR was marked ready. The second
-measurement used the same method with
-[native-e2e-s13-temp-2.yml.txt](native-e2e-s13-temp-2.yml.txt), where `repeat`
-defaults to 10. Each workflow run
-built the APK once, booted one emulator and ran the flow 5 times. The
-GitHub reruns rebuilt the APK and booted a fresh emulator.
+`native-e2e.yml` runs only on `workflow_dispatch` and a weekly schedule.
+`workflow_dispatch` works only once the file is on `main`, so each measurement
+used a temporary twin with a push trigger. Each twin matched
+`native-e2e.yml` at the commit it ran on, not the final head:
+
+- [native-e2e-s13-temp.yml.txt](native-e2e-s13-temp.yml.txt) ran on 4d47022,
+  5ec144f and bfaaaa2 (first measurement). It differed from that commit's
+  `native-e2e.yml` in four places: the name, a push trigger for this branch,
+  a per-run concurrency group, and `repeat` defaulting to 5. It predates
+  `APP_ID`, so restoring it against the current `run-flows.sh` exits 2 until
+  `APP_ID` is added.
+- [native-e2e-s13-temp-2.yml.txt](native-e2e-s13-temp-2.yml.txt) ran on
+  67293f4, which is 30d0c83 plus the twin (second measurement). It had the
+  same four differences, with `repeat` defaulting to 10.
+- `native-e2e-verify-temp.yml` sits on the throwaway branch
+  `p05-8-verify-e506e81` (67771b0, which is e506e81 plus the twin). It has the
+  same four differences, with `repeat` defaulting to 10. It was never on this
+  PR's branch.
+
+The final head differs from the first two twins in ways the twins did not
+exercise: the APK is downloaded by artifact id, the launch guard checks the
+exact `pidof` status, and the schedule defaults to 20 iterations. The
+verification below exercises the first two. No run has used the weekly
+default of 20.
 
 ## First measurement: before the launch fix
 
@@ -89,6 +101,41 @@ The reason comes from the Maestro cli-2.14.0 source:
   booted one emulator and ran 10 iterations, against 5 in the first
   measurement. Commit 67293f4 is the temporary twin on top of 30d0c83; the
   app, flow and script are those of 30d0c83.
+
+## Verification at e506e81
+
+Run [50328780134](https://github.com/luandro/guia-la/actions/runs/50328780134)
+was on the throwaway branch `p05-8-verify-e506e81` (67771b0). The PR comment
+with the details is
+[#issuecomment-7846032669](https://github.com/luandro/guia-la/pull/129#issuecomment-7846032669).
+
+| Attempt | Jobs | Key log lines | Result |
+| --- | --- | --- | --- |
+| 1 (fresh run) | build 16 min 8 s, emulator 4 min 47 s | `artifact-ids: 17241538821`, `Artifact download completed successfully.` | `Maestro smoke flow: 10/10 run(s) passed` (14 to 27 s each) |
+| 2 (emulator job rerun alone) | emulator only; the build was not rerun | Same `artifact-ids: 17241538821`, `Artifact download completed successfully.`, then `An error occurred while preparing SDK package Android Emulator: Premature EOF.` and `error: could not connect to TCP port 5554: Connection refused` | Infrastructure failure before any iteration; no smoke result |
+| 3 (failed job rerun) | emulator only, 5 min 36 s | Same artifact id downloaded | `Maestro smoke flow: 10/10 run(s) passed` (16 to 34 s each) |
+
+- **Download path:** attempt 1 downloaded the APK by id from a fresh build.
+  Attempts 2 and 3 reused the attempt 1 build's artifact without rebuilding.
+- **Launch guard:** all 20 iterations reached Maestro. At e506e81 that
+  happens only after the device shell prints exactly `rc=1`; anything else
+  records code 90 or 91 and skips Maestro.
+- These 20 iterations are verification, not part of the S13 counts above.
+  The attempt 2 failure belongs to the emulator setup class described in
+  [simulators.md](../../../pipeline/simulators.md).
+
+## Test runs (red, then green)
+
+Each change below was committed as a failing test first. Output comes from
+`VITEST_MAX_WORKERS=3 pnpm vitest run tools/native-e2e`.
+
+| Red commit | Red run | Green commit | Green run |
+| --- | --- | --- | --- |
+| bda5db1 (first tests) | `Test Files  3 failed (3)`, `Tests  5 failed (5)` (ENOENT for missing files, exit 127) | 2b3c15a | `Tests  23 passed (23)` |
+| 830caed (per-run Maestro artifacts) | `AssertionError: expected 'test …' to contain '--test-output-dir …'`, `Tests  1 failed \| 23 passed (24)` | bfaaaa2 | `Tests  24 passed (24)` |
+| 7e80417 (state cleared outside launchApp) | `FAIL … clears the app id the smoke flow launches`, `Tests  4 failed \| 24 passed (28)` | 30d0c83 | `Tests  28 passed (28)` |
+| 2c71d28 (weekly batch, artifact id, fail-closed guard, REPEAT) | `FAIL … runs a batch of 20 on the weekly schedule`, `FAIL … exposes the uploaded APK's artifact id from the build job`, `FAIL … downloads the APK by artifact id, not by name`, `Tests  19 failed \| 26 passed (45)` | deab46e | `Tests  45 passed (45)` |
+| 9eae9f2 (exact pidof status) | `× records 90 for the unexpected pidof status rc-127 and skips Maestro`, the same for `rc-10` and `rc-1x`, `Tests  3 failed \| 46 passed (49)` | e506e81 | `Tests  49 passed (49)` |
 
 ## Flake classification (first measurement)
 

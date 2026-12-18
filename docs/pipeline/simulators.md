@@ -90,6 +90,14 @@ iteration fails. A batch with more than 1 failed iteration exceeds the owner's
 threshold and triggers the quarantine protocol
 ([flaky-protocol.md](../quality/flaky-protocol.md)).
 
+Emulator setup failures are a separate infrastructure class. One example is
+`An error occurred while preparing SDK package Android Emulator: Premature EOF`,
+seen on run 50328780134 attempt 2. It happens before any iteration starts, so
+it is not a smoke iteration result and does not count toward the owner's
+threshold. A scheduled run that hits it is rerun once. It is reported
+separately from the iteration counts
+([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md#verification-at-e506e81)).
+
 Zero failures in 20 runs is a small sample. It does not prove the race is
 gone. Observed failures went from 2/20 to 0/20 across a small number of
 emulator boots (4 before, 2 after). A workflow run takes 15 to 21 runner
