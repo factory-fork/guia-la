@@ -5,10 +5,10 @@ import {
   destinationForVariant,
   destinationIdSchema,
 } from "@guia-la/core/identity";
-import type { AppVariant, DestinationId } from "@guia-la/core/identity";
+import type { AppVariant, DestinationKey } from "@guia-la/core/identity";
 
 export { appVariantSchema, destinationForVariant };
-export type { AppVariant, DestinationId };
+export type { AppVariant, DestinationKey };
 
 /**
  * App environment contract (task 02-7): both variables are required at

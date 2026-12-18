@@ -25,7 +25,7 @@ export {
 export type {
   AppVariant,
   DestinationDefinition,
-  DestinationId,
+  DestinationKey,
 } from "./identity";
 export {
   CATEGORY_IDS,

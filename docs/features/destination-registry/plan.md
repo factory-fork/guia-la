@@ -69,3 +69,17 @@
   Cotijuba exported 53 HTML routes with 7 `fx-cotijuba-` ids and no
   `fx-serra-` id; Serra exported 41 HTML routes with 5 `fx-serra-` ids and no
   `fx-cotijuba-` id.
+
+## Rebase onto main (594 commits, #113 follow-up)
+
+After the PR opened, main introduced a branded `DestinationId` in
+`packages/db` (guarded by `db-boundary/no-raw-db`) and added the required
+`timeZone` field to `destinationSchema`. Resolutions:
+
+- Core's identity union is now `DestinationKey` (and the registry is keyed by
+  it), so the name `DestinationId` belongs only to the db tenant handle.
+- `timeZone` joined the identity registry, and the registry test builds its raw
+  destination from it, so identity metadata still has one source.
+- Main's `SLUG_PATTERN` export was kept alongside the registry exports.
+
+`pnpm check` after the rebase: 181 test files, 3149 tests passed.

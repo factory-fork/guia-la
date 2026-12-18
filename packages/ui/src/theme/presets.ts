@@ -1,7 +1,7 @@
 import {
   DEFAULT_DESTINATION_ID,
   DESTINATION_IDS,
-  type DestinationId,
+  type DestinationKey,
 } from "@guia-la/core/identity";
 
 import type {
@@ -199,12 +199,12 @@ export const serraPreset: ThemePreset = {
 const PRESETS_BY_DESTINATION = {
   cotijuba: cotijubaPreset,
   serra: serraPreset,
-} satisfies Record<DestinationId, ThemePreset>;
+} satisfies Record<DestinationKey, ThemePreset>;
 
 /** Registry a provider (or a Phase 06 destination manifest) resolves against. */
 export const themePresets = Object.fromEntries(
   DESTINATION_IDS.map((id) => [id, PRESETS_BY_DESTINATION[id]]),
-) as Record<DestinationId, ThemePreset>;
+) as Record<DestinationKey, ThemePreset>;
 
 export const DEFAULT_PRESET_ID = DEFAULT_DESTINATION_ID;
 

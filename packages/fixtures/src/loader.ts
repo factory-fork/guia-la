@@ -2,7 +2,7 @@ import {
   DESTINATION_IDS,
   type BoatSchedule,
   type DestinationData,
-  type DestinationId,
+  type DestinationKey,
   type Result,
   type TideSeries,
 } from "@guia-la/core";
@@ -15,7 +15,7 @@ import * as serraProfile from "./profiles/serra";
 export const PROFILE_BY_DESTINATION = {
   cotijuba: cotijubaProfile,
   serra: serraProfile,
-} satisfies Record<DestinationId, FixtureProfile>;
+} satisfies Record<DestinationKey, FixtureProfile>;
 
 /**
  * All-fixtures API for tests and tools. Production app code must import
@@ -31,7 +31,7 @@ const AVAILABLE_TIDES = PROFILES.filter(
   (profile) => profile.fixtureFiles.tides !== undefined,
 ).map((profile) => profile.destinationId);
 
-export type { DestinationId } from "@guia-la/core/identity";
+export type { DestinationKey } from "@guia-la/core/identity";
 
 /** Load and validate one destination from the all-fixtures test registry. */
 export function loadDestination(id: string): Result<DestinationData> {

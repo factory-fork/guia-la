@@ -10,22 +10,32 @@ import { z } from "zod";
  * visual tokens are still supplied by their owning packages.
  */
 export const destinationDefinitions = [
-  { id: "cotijuba", name: "Cotijuba", defaultLocale: "pt-BR" },
-  { id: "serra", name: "Serra Vidraça", defaultLocale: "pt-BR" },
+  {
+    id: "cotijuba",
+    name: "Cotijuba",
+    defaultLocale: "pt-BR",
+    timeZone: "America/Belem",
+  },
+  {
+    id: "serra",
+    name: "Serra Vidraça",
+    defaultLocale: "pt-BR",
+    timeZone: "America/Sao_Paulo",
+  },
 ] as const;
 
 export type DestinationDefinition = (typeof destinationDefinitions)[number];
-export type DestinationId = DestinationDefinition["id"];
+export type DestinationKey = DestinationDefinition["id"];
 
 export const DESTINATION_IDS = destinationDefinitions.map(
   (definition) => definition.id,
-) as [DestinationId, ...DestinationId[]];
+) as [DestinationKey, ...DestinationKey[]];
 
 export const DEFAULT_DESTINATION_ID = destinationDefinitions[0].id;
 
 export const destinationIdSchema = z.enum(DESTINATION_IDS);
 
-export type AppVariant = "flagship" | `${DestinationId}-web`;
+export type AppVariant = "flagship" | `${DestinationKey}-web`;
 
 export const APP_VARIANTS = [
   "flagship",
@@ -35,11 +45,11 @@ export const APP_VARIANTS = [
 export const appVariantSchema = z.enum(APP_VARIANTS);
 
 /** APP_VARIANT selects the one destination a build serves. */
-export function destinationForVariant(variant: AppVariant): DestinationId {
+export function destinationForVariant(variant: AppVariant): DestinationKey {
   if (variant === "flagship") return DEFAULT_DESTINATION_ID;
   const id = variant.slice(0, -"-web".length);
   if ((DESTINATION_IDS as readonly string[]).includes(id)) {
-    return id as DestinationId;
+    return id as DestinationKey;
   }
   // The type makes this unreachable for valid callers; retain a runtime guard
   // for plain JavaScript consumers such as Metro configuration.

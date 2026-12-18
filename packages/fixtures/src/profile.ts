@@ -2,7 +2,7 @@ import type {
   BoatSchedule,
   DestinationData,
   DestinationFixtureFiles,
-  DestinationId,
+  DestinationKey,
   DestinationRegistryEntry,
   Result,
   TideSeries,
@@ -14,7 +14,7 @@ export interface ProfileFixtureFiles extends DestinationFixtureFiles {
 }
 
 export interface FixtureProfile {
-  readonly destinationId: DestinationId;
+  readonly destinationId: DestinationKey;
   readonly fixtureFiles: ProfileFixtureFiles;
   loadDestination(id: string): Result<DestinationData>;
   loadBoats(id: string): Result<BoatSchedule[]>;

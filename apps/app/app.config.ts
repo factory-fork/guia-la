@@ -5,7 +5,7 @@ import type { ExpoConfig } from "expo/config";
 import {
   appVariantSchema,
   destinationForVariant,
-  type DestinationId,
+  type DestinationKey,
 } from "@guia-la/core/identity";
 
 /**
@@ -81,7 +81,7 @@ const destinationId = destinationForVariant(appVariant);
 const SPLASH_BACKGROUND = {
   cotijuba: { light: "#F7F3E8", dark: "#0C1F1B" },
   serra: { light: "#F4F2ED", dark: "#14181F" },
-} as const satisfies Record<DestinationId, { light: string; dark: string }>;
+} as const satisfies Record<DestinationKey, { light: string; dark: string }>;
 
 const splashBackground = SPLASH_BACKGROUND[destinationId];
 

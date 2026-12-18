@@ -7,16 +7,17 @@ import {
   appVariantSchema,
   destinationForVariant,
   destinationIdSchema,
-  type DestinationId,
+  type DestinationKey,
 } from "./identity.js";
 
-function rawDestination(id: DestinationId) {
+function rawDestination(id: DestinationKey) {
   const definition = destinations[id];
   return {
     destination: {
       id: definition.id,
       name: definition.name,
       defaultLocale: definition.defaultLocale,
+      timeZone: definition.timeZone,
       locales: [definition.defaultLocale],
       source: "synthetic",
     },

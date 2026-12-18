@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 
-import type { DestinationData, DestinationId, Result } from "@guia-la/core";
+import type { DestinationData, DestinationKey, Result } from "@guia-la/core";
 import { loadDestination } from "@guia-la/fixtures/profile";
 
 import {
@@ -15,7 +15,7 @@ import {
  * destination this build serves was chosen by APP_VARIANT at config time.
  */
 
-export function currentFixtureDestinationKey(): FixtureDestinationKey {
+export function currentFixtureDestinationKey(): DestinationKey {
   // Primary: whatever app.config.ts computed, baked in via expo.extra.
   const parsed = appExtraSchema.safeParse(Constants.expoConfig?.extra);
   if (parsed.success) {

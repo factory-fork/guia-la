@@ -5,7 +5,7 @@ import {
 import {
   destinationDefinitions,
   type DestinationDefinition,
-  type DestinationId,
+  type DestinationKey,
 } from "./identity";
 
 export type DestinationRegistryEntry<
@@ -33,7 +33,7 @@ export const destinations = Object.fromEntries(
     defineDestination(definition),
   ]),
 ) as {
-  [Id in DestinationId]: DestinationRegistryEntry<
+  [Id in DestinationKey]: DestinationRegistryEntry<
     Extract<DestinationDefinition, { id: Id }>
   >;
 };
