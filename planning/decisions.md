@@ -34,6 +34,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner, lifting only the single D-24 rule each item names; human-only cases still escalate | approved (owner, 2026-12-12) | 00 |
 | D-26 | Phase 06 widget architecture: settled answers 1 to 12 for the widget contract, generator, routes, strings, flags and S5 spike | proposed (settled by senior agreement under D-25 (PR #92)) | 06 |
 | D-27 | Phase 07 API choices settled by senior agreement | proposed (settled by senior agreement under D-25) | 07 |
+| D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest | proposed | 07 |
 
 ---
 
@@ -233,6 +234,6 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 ## D-28: Suggested edits for published places
 - **Status:** proposed
 - **Decision:** the creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. A suggestion stores the role ids of its author and of the person who decided it, never an email, and is deleted 24 months after it was sent. Signed-in editors only; suggestions from visitors need a separate owner decision. If approved, this replaces the published-place PATCH choice in D-27.
-- **Needs the owner:** approval-list item 3 (authorization), and item 13 (personal data) for the role ids in suggestions, their 24-month limit, and `places.created_by`, which the rule depends on.
+- **Needs the owner:** approval-list item 3 (authorization), and item 13 (personal data) for the role ids in suggestions, their 24-month limit, and the role id that `places.created_by` already stores on creation (07-6b), which the rule depends on.
 - **Spec:** [phase-07-suggested-edits](../docs/features/phase-07-suggested-edits/spec.md)
 - **Reversal cost:** low before the migration; medium after it.

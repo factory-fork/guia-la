@@ -179,7 +179,7 @@ Source: [plan.md](features/phase-07-api/plan.md). Agents keep building locally w
       recorded junior run was on Node v22.22.3 (24 passed). No run on Node 24.13.0
       is recorded in this repo. `.github/workflows/ci.yml` now runs parity on
       Node 24 from `.nvmrc` (#81).
-- [ ] **Human-only (item 13):** 07-6b: approve storing `places.created_by` as `editor_roles.id` (a pseudonymous id, linkable to the email in that table) for the ownership rule (approval-list item 13 territory). The audit row still stores no identity.
+- [ ] **Human-only (item 13):** 07-6b: approve the existing storage of `places.created_by` as `editor_roles.id` (a pseudonymous id, linkable to the email in that table), written on creation since 07-6b (`packages/db/src/place-writes.ts`), and its use by the ownership rule and D-28 (approval-list item 13 territory). The audit row still stores no identity.
 - [ ] **Human-only (item 3):** 07-6b: decide whether published-place PATCH should adopt publish's creator-or-admin rule instead of the current same-destination editor scope. This would change authorization scope. D-28 proposes an answer: the creator or an admin edits, other editors suggest ([spec](features/phase-07-suggested-edits/spec.md)).
 - [ ] **Human-only (item 13):** D-28: approve storing the role ids of a suggestion's author and of the person who decided it, and deleting every suggestion 24 months after it was sent.
 - [ ] 07-6b: re-run `pnpm test:parity` on Node 24.13.0. #75 merged 2026-12-11 (UTC). The

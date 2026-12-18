@@ -1,8 +1,8 @@
 # Spec: suggested edits for published places
 
 - **Intent:** [intent.md](intent.md)
-- **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it replaces the
-  published-place PATCH choice in D-27.
+- **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it
+  replaces the published-place PATCH choice in D-27.
 
 ## Who may do what
 
@@ -27,10 +27,16 @@ Rights are checked when the action runs, not when the suggestion was sent.
 
 ## Requirements
 
-1. **PATCH.** On a published place, an editor who is not the owner gets 403
-   `forbidden`. Ownership is checked before the version, as publish does. The rule is
-   also in the `WHERE` of the `UPDATE`. A place published between the read and the
-   write has a new version, so that request gets 409 and changes nothing.
+1. **PATCH.** On a published place, PATCH is allowed only if the caller is the owner
+   or an admin of the destination; anyone else gets 403 `forbidden`. A place with no
+   owner is admin only. The routes use `requireRole("editor")`, which admins also
+   pass, so this check is separate from the route guard. It runs before the version
+   check, as publish does, and the same predicate (owner or admin of this
+   destination) is in the `WHERE` of the `UPDATE`. A place published between the
+   read and the write has a new version, so that request gets 409 and changes
+   nothing. When the `UPDATE` matches no row, a re-read gives 403 if the caller is
+   no longer the owner or an admin, and otherwise the existing PATCH answers (409
+   for another version, 422 for a result that cannot be published).
 2. **Published rows stay publishable.** This already works for PATCH: a result that
    publish would refuse gives 422 and writes nothing. Accept uses the same check.
 3. **Sending a suggestion.** The request has the same shape and validation as PATCH,
@@ -47,8 +53,8 @@ Rights are checked when the action runs, not when the suggestion was sent.
    locale, for example the French name, together with its machine-translated flag.
    A locale that did not exist is recorded as absent. PATCH needs the name and the
    summary of a locale together, so a fix to the French name also carries the French
-   summary; the unchanged summary, with its flag as stored, is not stored. If nothing differs, the answer is
-   400.
+   summary; the unchanged summary, with its flag as stored, is not stored. If nothing
+   differs, the answer is 400.
 5. **Accept.** The request carries the place `version` the reviewer saw.
    - Another version gives 409.
    - If a stored field no longer has its value from before the suggestion, the
@@ -66,12 +72,21 @@ Rights are checked when the action runs, not when the suggestion was sent.
    - The place `UPDATE` also checks that the result can be published against live
      data, as PATCH does: the destination's default locale can change without a new
      place version, so a check before the batch is not enough.
+   - A successful accept writes the place as PATCH does: the version goes up by one
+     and the place gets this batch's `write_token`. The answer carries the new
+     version, so a PATCH or an accept that holds the old version gets 409.
    - The suggestion `UPDATE` runs only if the place now carries this batch's
      `write_token`. If the place `UPDATE` matched no row, nothing changes: the
-     suggestion stays pending and no audit row is written. The server then reads the
-     place again. A new version, a draft place or a decided suggestion gives 409. A
-     place at the expected version that is still published gives 422: the result
-     cannot be published.
+     suggestion stays unchanged and no audit row is written. The server then reads
+     the suggestion and the place again and answers with the first that applies:
+     1. The suggestion is gone (for example, deleted by the 24-month job) or the
+        caller may not read it: 404, as in requirement 8.
+     2. The caller may no longer decide it (no longer the owner or an admin): 403
+        if they can still read it, as in the table.
+     3. The suggestion is no longer `pending`: 409.
+     4. The place has another version than the request, or is a draft: 409.
+     5. A stored field no longer has its value from before the suggestion: 409.
+     6. Otherwise the result cannot be published against live data: 422.
    - A last guard, with the same `write_token` condition, makes the batch fail if the
      place changed and the suggestion did not become `accepted`. A status update that
      matches no row is not an SQL error, so the guard must check for it.
@@ -79,13 +94,19 @@ Rights are checked when the action runs, not when the suggestion was sent.
      follows the audit identity rule in force: the role only, or also the role id
      once the owner approves that change.
 6. **Reject and withdraw.** They change only the suggestion, and only while it is
-   `pending`. A second decision gives 409. A reject may carry a short reason from a
-   fixed list, never free text.
+   `pending`. The `UPDATE` also requires the caller's right: owner or admin for
+   reject, the author for withdraw. If it matches no row, the server reads the
+   suggestion again: gone or not readable gives 404; readable but not the caller's
+   to decide gives 403; already decided gives 409. So a second decision gives 409.
+   A reject may carry a short reason from a fixed list, never free text.
 7. **Limits.** At most 20 pending suggestions per editor and destination; the next
    one gives 409. The count is part of the `INSERT`, so parallel requests cannot pass
    the limit. The `INSERT` also requires that the place of this destination still
    has the version the editor sent and is still published. A PATCH or an unpublish
-   that wins after the version check stores no suggestion; the answer is 409. Lists are paged like the other admin lists.
+   that wins after the version check stores no suggestion; the answer is 409. When
+   the `INSERT` matches no row, the server reads again: the limit reached, another
+   version and a draft place all give 409, each with its own code. Lists are paged
+   like the other admin lists.
 8. **Isolation.** Every read and write names the destination. A suggestion id from
    another destination is the same 404 as a missing one. So is a suggestion of the
    same destination that the caller may not read.

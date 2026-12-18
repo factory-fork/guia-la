@@ -348,7 +348,10 @@ human-only actions.
 - Translation review: **Settled under D-25 (pending senior review):** describe
   review at locale-entry level, clearing the flag for name and summary together
   — the stored contract has one flag per locale
-  ([place.ts](../../../packages/contracts/src/place.ts)).
+  ([place.ts](../../../packages/contracts/src/place.ts)). Later changes made review
+  per field: each entry now has `machineTranslatedFields` beside the locale flag
+  ([domain.ts](../../../packages/core/src/domain.ts)), and admin PATCH takes
+  `reviewed_fields` (see above). `reviewed` still clears a whole locale.
 - Ingest scheduling: **Settled under D-25 (pending senior review):** retain
   midnight America/Belem and `0 3 * * *` locally — the plan records the tested
   conversion; configuring a cloud trigger remains human-only (item 11).

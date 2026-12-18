@@ -16,8 +16,9 @@
 - **Out of scope:** suggestions from visitors. They need a separate owner
   decision about spam and personal data.
 - **Owner approval needed before merge of any code:** approval-list item 3
-  (authorization); item 13 for storing `places.created_by`, which the ownership rule
-  depends on; item 13 for the role ids a suggestion stores and their 24-month limit.
+  (authorization); item 13 for the role id that `places.created_by` already stores
+  on creation (07-6b, `packages/db/src/place-writes.ts`) and for its use by the
+  ownership rule; item 13 for the role ids a suggestion stores and their 24-month limit.
 - **Open questions:**
   1. Media: any editor of the destination can register media for a published
      place today. Media starts as `draft`. Whoever builds the route that
