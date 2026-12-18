@@ -110,6 +110,14 @@ expectations that let a non-owner editor PATCH a published place to the D-28
    - **Creator** or **admin** at preflight attempting POST returns **409
      `direct_edit_allowed`**, final for the request.
    - Missing, foreign-destination, or unpresentable place returns **404**.
+   - **Advisory-then-stale:** a 201 POST whose category is then deleted, whose
+     `slug` is then taken by another place, or whose destination default locale
+     then changes. Accept rechecks each against live data: the suggestion stays
+     `pending`, and Accept returns **422** (category, default locale) or **409
+     `conflict`** (slug).
+   - **Zero-row `INSERT` with no visible failure** (a predicate flipped back:
+     default locale restored, temporary demotion reversed) → **409 `conflict`**
+     (retryable), nothing stored, never 201.
    - Creation writes **0** `content_audit` rows.
 
 **Accept repository tests:**

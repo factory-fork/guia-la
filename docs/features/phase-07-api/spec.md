@@ -182,9 +182,11 @@
    a translated field can clear its review flag through either PATCH option
    in [translation review](#translation-review). Editing the default locale
    leaves other locales flagged until reviewed. Every write that mutates place
-   content runs in one `batch` with its `content_audit` row (redacted editor
-   marker, route, before and after summary, source), so a content write without an
-   audit row cannot commit and an audit row without its write cannot exist. D-28
+   content runs in one `batch` with its `content_audit` row (the pseudonymous
+   `editor_roles.id` in `editor` per the D-17 amendment, route, before and after
+   summary, and the redacted `source`/`source_url` markers), so a content write
+   without an audit row cannot commit and an audit row without its write cannot
+   exist. D-28
    suggestion creation, rejection, withdrawal, and retention deletion change
    only suggestion state and write no `content_audit` row. Contact fields on
    `local_services` publish only when `contact_consent` and

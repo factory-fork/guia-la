@@ -4,18 +4,11 @@
 - **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it
   replaces the published-place PATCH choice in D-27.
 - **Status:** proposed with D-28. Not implementable until D-28 status is
-  approved and the open questions below are settled. The owner decided items 3
+  approved. The owner decided items 3
   and 13 on 2026-12-17
   ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475));
   D-28 and ADR-0030 stay proposed until the owner records it. Implementation
   will use the decision table as a test oracle (one table-driven test per row).
-
-## Open questions (settle before SE-1)
-
-a. **Suggestion POST preconditions that can change without the place version
-   changing** (destination default locale, category existence, slug
-   uniqueness): either enforce them in the INSERT and classify zero-row
-   outcomes, or declare them advisory at POST and guaranteed only at Accept.
 
 ## Write decision table
 
@@ -37,7 +30,7 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | Any protected request, missing/invalid/expired Access JWT | 401 `unauthorized` | 0 | no |
 | Any protected route, no live role for URL destination or wrong URL destination | 403 `forbidden` | 0 | no |
 | Any write, `Sec-Fetch-Site: cross-site` | 403 `forbidden` | 0 | no |
-| Any write, non-JSON body, malformed JSON, or invalid request schema | 400 `bad_request` | 0 | no |
+| Any write, non-JSON body, malformed JSON, or invalid request schema (wrong types, unknown fields, malformed `reviewed`/`reviewed_fields` shape) | 400 `bad_request` | 0 | no |
 | Any write, role revoked after `requireRole` but before mutation | 403 `forbidden` | 0 | no |
 | Valid request, scoped place/suggestion id is missing/foreign/unreadable, or its stored place cannot be presented, while actor still has a live destination role | 404 `not_found` | 0 | no |
 | PATCH draft: any live destination editor/admin, current version, valid changed fields | 200 | 1 `places` (`version + 1`, `write_token`) | yes, 1 `content_audit` |
@@ -45,16 +38,17 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | PATCH draft: stale version; or authorized owner/admin races with draft→published | 409 `conflict` | 0 | no |
 | PATCH published: live creator or admin, current version, valid changed fields | 200 | 1 `places` (`version + 1`, `write_token`) | yes, 1 `content_audit` |
 | PATCH published: live creator or admin, current version, identical publishable values | 200 no-op | 0; version unchanged | no |
-| PATCH published: live editor who is neither creator nor admin, including `created_by IS NULL` | 403 `forbidden` (even if stale, malformed `reviewed`, unpublishable, or no-op) | 0 | no |
+| PATCH published: live editor who is neither creator nor admin, including `created_by IS NULL` | 403 `forbidden` (even if stale, a valid body names an unstored/unsupplied review locale, unpublishable, or no-op) | 0 | no |
 | PATCH draft→published race: live non-creator editor | 403 `forbidden` | 0 | no |
 | PATCH, either state: authorized actor with stale version; or published place becomes draft before write | 409 `conflict` | 0 | no |
-| PATCH, either state: invalid request/reviewed field or `source_url` CHECK | 400 `bad_request` | 0 | no |
+| PATCH, either state, authorized actor: review locale not stored or supplied, or `source_url` CHECK | 400 `bad_request` | 0 | no |
 | PATCH, either state: `slug` collision | 409 `conflict` | 0 | no |
 | PATCH, either state: unknown/foreign category or published result not eligible against live data | 422 `unprocessable` | 0 | no |
 | Suggestion POST: live non-creator `editor`, published place, matching version, non-empty diff, valid constraints, fewer than 20 pending | 201 | 1 `place_suggestions` (`pending`) | no |
 | Suggestion POST: live creator or admin, regardless of draft/version/diff/limit | 409 `direct_edit_allowed` | 0 | no |
 | Suggestion POST: live non-creator editor, draft place | 409 `place_not_published` | 0 | no |
 | Suggestion POST: live non-creator editor, stale version | 409 `conflict` | 0 | no |
+| Suggestion POST: live non-creator editor, zero-row insert whose re-read shows no listed failure (a predicate flipped back) | 409 `conflict` (retryable) | 0 | no |
 | Suggestion POST: live non-creator editor, 20 pending suggestions | 409 `suggestion_limit_reached` | 0 | no |
 | Suggestion POST: live non-creator editor, no-op, bad per-field flag, `reviewed`, `reviewed_fields`, unknown field, or invalid body | 400 `bad_request` | 0 | no |
 | Suggestion POST: live non-creator editor, category missing/foreign or result unpublishable/future `checked_at` | 422 `unprocessable` | 0 | no |
@@ -110,6 +104,14 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    between read and write gives a non-creator editor 403, and gives its
    creator/admin 409 because the version moved.
 
+   D-28 moves authorization ahead only of the row-dependent checks (whether a
+   review locale is stored or supplied, version, diff, and publishability);
+   request-schema validation still runs first. Malformed JSON, wrong types,
+   unknown fields, and a malformed `reviewed`/`reviewed_fields` shape are 400
+   before the place lookup and the creator/admin check. A valid body that names
+   a review locale neither stored nor supplied is row-dependent: 403 for an
+   unauthorized published PATCH, 400 for an authorized one.
+
    On a zero-row PATCH, re-read the role and place and classify in this order:
    revoked role → 403; missing/unpresentable place → 404; published place with
    neither live creator nor admin → 403; stale version → 409; ineligible or
@@ -136,13 +138,19 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    zero-row insert, classify in this order: revoked role 403; missing/unpresentable
    place 404; live admin or creator 409 `direct_edit_allowed`; draft 409
    `place_not_published`; stale version 409 `conflict`; pending count at least 20
-   gives 409 `suggestion_limit_reached`.
+   gives 409 `suggestion_limit_reached`; if the re-read finds none of these (a
+   predicate flipped back, such as a restored default locale or a reversed
+   demotion), 409 `conflict` (retryable), never 201.
 
-   Validate before storing: unknown/foreign category, future `checked_at`, or an
+   The `INSERT` enforces only the scoped published place, expected version, live
+   non-creator `editor` role, and the pending limit. Destination default locale,
+   category existence, and `slug` uniqueness are advisory at POST: validate them
+   at request time (unknown/foreign category, future `checked_at`, or an
    otherwise unpublishable result → 422; invalid `source_url` → 400; a currently
-   taken `slug` → 409 `conflict` (open question a). Accept repeats the unique
-   check at commit time to catch a later collision. Creation writes no
-   `content_audit` row.
+   taken `slug` → 409 `conflict`), knowing they may go stale. Accept guarantees
+   them against live data: a stale suggestion then gets 422 (ineligible result,
+   missing category) or 409 `conflict` (taken slug) and stays pending. Creation
+   writes no `content_audit` row.
 
    The per-field translation rule uses the effective flag
    `entry.machineTranslatedFields?.[field] ?? entry.machineTranslated`. If a
