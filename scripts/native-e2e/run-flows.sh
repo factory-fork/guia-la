@@ -4,6 +4,7 @@
 #
 # Env:
 #   APK_PATH  release APK installed once before the loop
+#   APP_ID    application id whose state is cleared before every iteration
 #   OUT_DIR   where results.tsv, the JUnit XML and the debug output go
 #   FLOW      the Maestro flow file
 #   REPEAT    1..20 iterations (default 1)
@@ -19,7 +20,7 @@ if ! [[ "$REPEAT" =~ ^[0-9]+$ ]] || [ "$REPEAT" -lt 1 ] || [ "$REPEAT" -gt 20 ];
   exit 2
 fi
 
-for name in APK_PATH OUT_DIR FLOW; do
+for name in APK_PATH APP_ID OUT_DIR FLOW; do
   if [ -z "${!name:-}" ]; then
     echo "error: $name is required" >&2
     exit 2
@@ -33,6 +34,27 @@ printf 'run\tresult\tseconds\texit\n' > "$OUT_DIR/results.tsv"
 passes=0
 
 for ((i = 1; i <= REPEAT; i++)); do
+  # Clear the state here, not inside launchApp: Maestro's own clear and
+  # force-stop race Android's task cleanup against the launch, which can kill
+  # the freshly started process. A failed clear is recorded, not fatal.
+  clear_code=0
+  adb shell pm clear "$APP_ID" || clear_code=$?
+  if [ "$clear_code" -ne 0 ]; then
+    printf '%s\t%s\t%s\t%s\n' "$i" fail 0 "$clear_code" >> "$OUT_DIR/results.tsv"
+    continue
+  fi
+
+  # pm clear kills the process asynchronously: wait until pidof prints
+  # nothing, at most 20 polls 0.5 s apart. A process that lingers anyway will
+  # show up in the iteration's result.
+  for ((poll = 1; poll <= 20; poll++)); do
+    if [ -z "$(adb shell pidof "$APP_ID" 2>/dev/null || true)" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+
+  # The preparation above is not part of the measured iteration.
   start=$(date +%s)
   code=0
   maestro test "$FLOW" \

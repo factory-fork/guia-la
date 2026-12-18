@@ -121,6 +121,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           APK_PATH: ${{ runner.temp }}/apk/app-release.apk
+          APP_ID: la.guia.app.preview
           # Empty on the schedule, so it falls back to one run.
           REPEAT: ${{ inputs.repeat || '1' }}
           OUT_DIR: ${{ runner.temp }}/native-e2e
