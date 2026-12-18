@@ -4,19 +4,31 @@
 #
 # Env:
 #   APK_PATH  release APK installed once before the loop
-#   APP_ID    application id whose state is cleared before every iteration
+#   APP_ID    Android package id whose state is cleared before every iteration
 #   OUT_DIR   where results.tsv, the JUnit XML and the debug output go
 #   FLOW      the Maestro flow file
-#   REPEAT    1..20 iterations (default 1)
+#   REPEAT    canonical decimal 1..20 iterations (default 1)
 #
 # A failed iteration is recorded, not fatal: the loop always finishes so the
 # flake rate has a denominator. Exit 0 only when every iteration passed.
+#
+# results.tsv exit column:
+#   0      the iteration passed
+#   other  Maestro's exit status for a failed flow
+#   other  pm clear's exit status when the state could not be cleared
+#   90     adb failed while waiting for the app process to exit
+#   91     the app process was still alive after 20 polls
+# A preparation failure (pm clear, 90 or 91) records 0 seconds, skips Maestro
+# for that iteration and continues with the next one.
 set -euo pipefail
 
 REPEAT="${REPEAT:-1}"
 
-if ! [[ "$REPEAT" =~ ^[0-9]+$ ]] || [ "$REPEAT" -lt 1 ] || [ "$REPEAT" -gt 20 ]; then
-  echo "error: REPEAT must be an integer from 1 to 20 (got '$REPEAT')" >&2
+# Canonical decimal only, checked before any arithmetic: 08, 00001 or an
+# oversized digit string would pass a numeric comparison and then break the
+# loop arithmetic (octal) or overflow it.
+if ! [[ "$REPEAT" =~ ^([1-9]|1[0-9]|20)$ ]]; then
+  echo "error: REPEAT must be a decimal integer from 1 to 20 (got '$REPEAT')" >&2
   exit 2
 fi
 
@@ -26,6 +38,12 @@ for name in APK_PATH APP_ID OUT_DIR FLOW; do
     exit 2
   fi
 done
+
+# APP_ID is passed to the device shell, so accept only an Android package id.
+if ! [[ "$APP_ID" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+  echo "error: APP_ID must be an Android package id (got '$APP_ID')" >&2
+  exit 2
+fi
 
 mkdir -p "$OUT_DIR"
 adb install -r "$APK_PATH"
@@ -44,15 +62,31 @@ for ((i = 1; i <= REPEAT; i++)); do
     continue
   fi
 
-  # pm clear kills the process asynchronously: wait until pidof prints
-  # nothing, at most 20 polls 0.5 s apart. A process that lingers anyway will
-  # show up in the iteration's result.
+  # pm clear kills the process asynchronously: wait until pidof reports it
+  # gone, at most 20 polls 0.5 s apart. The marker (rc=$?) tells "no process"
+  # (rc=1) apart from a failed adb call, which prints no marker: an adb error
+  # must never read as a clean start.
+  prep_code=""
   for ((poll = 1; poll <= 20; poll++)); do
-    if [ -z "$(adb shell pidof "$APP_ID" 2>/dev/null || true)" ]; then
+    if ! out=$(adb shell "pidof $APP_ID; echo rc=\$?"); then
+      prep_code=90
+      break
+    fi
+    case "$out" in
+      *rc=1*) break ;; # the process is gone
+      *rc=0*) ;;       # still alive
+      *) prep_code=90; break ;; # no marker: adb did not answer
+    esac
+    if [ "$poll" -eq 20 ]; then
+      prep_code=91
       break
     fi
     sleep 0.5
   done
+  if [ -n "$prep_code" ]; then
+    printf '%s\t%s\t%s\t%s\n' "$i" fail 0 "$prep_code" >> "$OUT_DIR/results.tsv"
+    continue
+  fi
 
   # The preparation above is not part of the measured iteration.
   start=$(date +%s)
