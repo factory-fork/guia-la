@@ -3,7 +3,7 @@ import serra from "../../../../destinations/serra/destination";
 
 import {
   destinationForVariant,
-  type FixtureDestinationKey,
+  type DestinationKey,
 } from "../config/env";
 
 export const DESTINATION_STORAGE_KEY = "guia.la.destination";
@@ -17,12 +17,12 @@ export const browserDestinationStorage: DestinationStorage = {
   setItem: (key, value) => window.localStorage.setItem(key, value),
 };
 
-function isDestination(value: string | null): value is FixtureDestinationKey {
+function isDestination(value: string | null): value is DestinationKey {
   return value === "cotijuba" || value === "serra";
 }
 
 export function selectDestinationWidgets<T>(
-  destination: FixtureDestinationKey,
+  destination: DestinationKey,
   registry: Readonly<Record<string, T>>,
 ): Readonly<Record<string, T>> {
   const ids = new Set<string>(destinations[destination].widgets);
@@ -32,14 +32,14 @@ export function selectDestinationWidgets<T>(
 }
 
 export function destinationTheme(
-  destination: FixtureDestinationKey,
-): FixtureDestinationKey {
+  destination: DestinationKey,
+): DestinationKey {
   return destination;
 }
 
 export function saveDestination(
   storage: DestinationStorage,
-  destination: FixtureDestinationKey,
+  destination: DestinationKey,
 ): void {
   try {
     storage.setItem(DESTINATION_STORAGE_KEY, destination);
@@ -51,7 +51,7 @@ export function saveDestination(
 export function initialDestination(
   storage: DestinationStorage,
   search: string,
-): FixtureDestinationKey {
+): DestinationKey {
   const requested = new URLSearchParams(search).get("d");
   if (isDestination(requested)) return requested;
 
