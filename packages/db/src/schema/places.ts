@@ -43,7 +43,7 @@ export const places = sqliteTable(
     categoryId: text("category_id").notNull(),
     lat: real("lat").notNull(),
     lng: real("lng").notNull(),
-    /** Per-locale { name, summary, machineTranslated }, as core's Place.content. */
+    /** Per-locale content with optional field flags, as in core's Place.content. */
     content: text("content", { mode: "json" })
       .$type<Partial<Record<Locale, ContentEntry>>>()
       .notNull(),

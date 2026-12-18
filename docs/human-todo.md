@@ -1,6 +1,6 @@
 # Human to-do
 
-Last reconciled with GitHub: 2026-12-11.
+Last reconciled with GitHub: 2026-12-17.
 
 Items only the owner can do. Agents add rows here and keep working; they do not
 wait. Check a row off when done and note the date. Approvals must be a comment
@@ -20,11 +20,17 @@ are what is still left for the owner to do.
 
 ## Phase 05 PRs waiting on the owner
 
-- [ ] #51: approve the 3 new visual baseline PNGs (root, list, detail pages).
-      #51 merged 2026-12-11. Owner approval of the PNGs is not recorded on the PR.
-- [ ] #52: approve the quality-budgets and flaky-test protocol. #52 merged
-      2026-12-11. Owner approval is not recorded on the PR. `docs/quality/budgets.md`
-      still lists unchosen owner approval options.
+- [x] #51: approve the 3 new visual baseline PNGs (root, list, detail pages).
+      (done 2026-12-17, [#112 comment](https://github.com/luandro/guia-la/pull/112#issuecomment-7819064931):
+      "I looked at the three page baselines and approve them: root.png and
+      en-place-detail.png as merged in #51, and en-places-list.png as updated in
+      this PR at head 9621c77d5e49a088755c69d534a4e0a07bcab43b." #51 merged
+      2026-12-11; #112 merged 2026-12-17.)
+- [x] #52: approve the quality-budgets and flaky-test protocol. (done 2026-12-17,
+      [#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989); see "Owner approvals of
+      2026-12-17" below. #52 merged 2026-12-11. The owner wrote that the job
+      table and measurements in `docs/quality/budgets.md` "are to be updated";
+      that update is not done by this record.)
 - [x] #54: governance approval; post the exact comment
       `gitleaks-config-approved dd5aef6c325f6726d69e0f0410444547f3595b04`; enable
       the Dependency graph (Settings, Code security) so Dependency review stops
@@ -33,8 +39,57 @@ are what is still left for the owner to do.
       artifact. (done 2026-12-11, #55. Owner approval on the PR chose upload on
       fork PRs too, with 7 day retention.)
 - [ ] #56: review the red/green evidence. #56 merged 2026-12-11 under D-24. No
-      owner review is recorded on the PR. `docs/quality/red-green-demo.md` still
+      owner review is recorded on the PR (checked 2026-12-17). `docs/quality/red-green-demo.md` still
       marks the CI gitleaks demo pending after #54.
+
+## Owner approvals of 2026-12-17
+
+Quoted from the owner's comments. Each approval covers only what it says.
+
+- [#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989), "Owner approval (decisions 2026-12-17)":
+  - Quality budgets: "I approve the Fast gate target of under 10 minutes and the
+    coverage by failure class in docs/quality/budgets.md. Its job table and
+    measurements are to be updated."
+  - Flaky-test protocol: "I approve docs/quality/flaky-protocol.md with two
+    stricter rules: a quarantine lasts at most 7 calendar days counting both
+    ends, and a failing test may never be turned into a TODO."
+  - Native end-to-end tests: "I authorize the $0 prototype, option B: build on
+    the GitHub runner, Android emulator, one Maestro flow run 20 times. It stays
+    non-required on pull requests. No paid plan."
+  - Real-device list for release candidates: "I approve the three checks, on a
+    low-end Android phone, plus: install the release candidate itself,
+    Portuguese and one language switch, a shared link that opens the right
+    place, first launch offline and recovery, and slow connectivity. Checks for
+    features that do not exist yet are marked not applicable, never passed."
+- [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819062653), item 13: "I approve storing
+  places.created_by as editor_roles.id, for the ownership rule only. Role ids are
+  never reused, ownership never moves by itself when an email is added again,
+  and places without an owner are managed by an admin."
+- [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475), items 3 and 13: the audit log
+  stores the pseudonymous editor_roles.id, "never the email or a hash of it",
+  rows kept 24 months (D-17), "and the job that deletes older rows must work
+  before real editors use the system". Published places: "edits work like
+  'Suggest an edit' on Google Maps. The creator of a place and the admins of its
+  destination edit it directly. Any other editor of that destination sends a
+  suggestion, and the public page changes only when the creator or an admin
+  accepts it. A suggestion stores the role id of its author and of the person
+  who decided it, and is deleted 24 months after it was sent. This covers
+  signed-in editors only. Suggestions from visitors would be a separate
+  decision."
+- [#72 comment](https://github.com/luandro/guia-la/pull/72#issuecomment-7819064184), item 7: "I approve the
+  db-boundary lint exception for readAccessConfig as built: in the Worker entry,
+  env may be its single direct argument, for the named import from
+  ./auth/access-config only."
+- [#112 comment](https://github.com/luandro/guia-la/pull/112#issuecomment-7819064931), visual baselines: "root.png
+  and en-place-detail.png as merged in #51, and en-places-list.png as updated in
+  this PR at head 9621c77d5e49a088755c69d534a4e0a07bcab43b. The agent may merge
+  this PR once both seniors say MERGE and CI is green."
+- [#120 comment](https://github.com/luandro/guia-la/pull/120#issuecomment-7824812101), item 13: "the agent may merge
+  this PR once both seniors say MERGE at its head and CI is green." (#120 is
+  still open on 2026-12-17.)
+
+Dependency graph: `gh api repos/luandro/guia-la/dependency-graph/sbom` exits 0
+on 2026-12-17, so the setting is on (see the #54 row above).
 
 ## Merge checklist (2026-12-07)
 
@@ -84,19 +139,69 @@ Instruction and workflow files (governance):
       patch releases broke it on every branch for three days. (done 2026-12-11,
       D-19 in `planning/decisions.md`; #81 in `.github/workflows/ci.yml` and
       `.github/workflows/scheduled.yml`. D-19 chose a daily run plus a run when a
-      manifest or lockfile changes.)
-- [x] D-13b (no visitor accounts): approved by the owner on 2026-12-08; the credential check serves it with D-13a.
+      manifest or lockfile changes. Settled by #81, commit 3233b70: the per-PR
+      run is path-filtered in `ci.yml` and main runs it daily in
+      `scheduled.yml`. Checked 2026-12-17: the daily run has failed on Expo
+      patch drift 4 times since 12-13 (latest run 50055973579); #119 fixes the
+      current drift.)
+- [x] D-13b (no visitor accounts): approved by the owner on 2026-12-08 (`planning/decisions.md`); the credential check serves it with D-13a. Evidence: #53, #81 (`ci.yml:159` runs `pnpm credentials:check`), #82.
 - [x] Record in `planning/decisions.md`: negation suppression removed in the
       credential check (#53); #54 approval by head-SHA comment instead of a label.
-      (done 2026-12-11, #80, D-20 in `planning/decisions.md`)
-- [x] D-04 (Workers + Hono + D1 + R2): approved by the owner on 2026-12-08; staging CPU/D1 measurements still pending.
+      (done 2026-12-11, #80, D-20 in `planning/decisions.md`, approved by the owner 2026-12-08)
+- [x] D-04 (Workers + Hono + D1 + R2): approved by the owner on 2026-12-08 (`planning/decisions.md`). The follow-up (staging Worker CPU p95, D1 Free limits) stays open under Phase 07 because it needs staging.
 
 ## Accounts, secrets and settings (Phase 04 and later)
 
-- [ ] `EXPO_TOKEN` and `eas init` (EAS build jobs fail only for want of the token).
-- [ ] Cloudflare API token (Workers preview deploys, and Phase 07 staging D1/R2).
-- [ ] Make the Fast gate a required check (branch protection).
-- [ ] Remove the stale CodeQL default-setup configuration in Security settings.
+- [x] `EXPO_TOKEN` and the EAS project link. (done 2026-12-15, #96: `@luandro/guiala`.
+      `docs/pipeline/credentials.md` (lines 16, 19, 38) records the token as created 2026-12-12 and the EAS project as linked; do not run `eas init`. First Android EAS build submitted 2026-12-17 via workflow_dispatch run 50188244997 (EAS build e3367a0c-4d34-49f0-b16f-f3997bd0d71a); result pending on EAS.)
+- [x] Cloudflare API token for Workers preview deploys only. (done 2026-12-16:
+      account API token, Editor on the single Worker `guia-la-preview`, plus
+      the `CLOUDFLARE_ACCOUNT_ID` repository variable. Phase 07 staging D1/R2
+      still needs its own owner approvals below.)
+- [x] Approve preview deploys. (done 2026-12-16, owner comment on #110)
+- [x] Set `WEB_PREVIEW_ENABLED` to `true` (repository variable). (done
+      2026-12-16.) When it is not `true`, the web preview build and deploy
+      jobs skip; turning the switch off stops publishing, and previews
+      of open PRs stay online until the PR closes. A deploy that
+      already started can still publish, so check that none is queued or
+      running. The remove job still
+      deletes previews on PR close, and the sweep runs daily after
+      merge even with the switch off; it is best effort, covers the
+      last 14 days, and if it fails or is disabled for longer a preview
+      can stay. Manual recovery, run by the owner:
+      `cd tools/web-preview && pnpm exec wrangler preview delete --name pr-<n>`.
+      If the token may not delete Previews, the sweep is red and so is
+      the remove job on close. A push to
+      a PR with a merge conflict starts no workflow, so
+      its preview keeps the old commit until the conflict is resolved.
+      Remove has its own concurrency group, so a late deploy cannot
+      displace it. The PR check before a deploy or delete is a
+      preflight, not a lock: a push in the short gap after the last
+      check can still leave a green result for the older commit, and
+      the newer run then updates the preview or fails; a deploy that
+      finds the PR closed afterwards deletes the preview itself. A
+      reopen during the sweep or a close delete can lose its preview:
+      both read the PR again after a real delete and fail the job
+      instead of ending green. Re-running an old run by hand can cancel
+      a newer build or replace a newer deploy that is still waiting,
+      and a close and reopen at the same commit while a deploy finishes
+      can leave that run green without a preview until the reopened run
+      deploys. Re-run all jobs of the latest run to recover in every
+      case (the export artifact lives 1 day).
+      There is no automatic stale
+      marker until PR 04-3, and a green delete job does not prove the
+      URL is gone. Remaining limit: anyone with write access can edit
+      a workflow on a branch and so reach repository secrets, which is
+      why the token is limited to the one preview Worker. A change to
+      the preview tooling takes effect only after it is merged.
+- [ ] Make the Fast gate a required check (branch protection), after #119
+      (Expo SDK 58 patch versions) merges (D-16). Checked 2026-12-17: #119 is
+      open; the required checks are still "Secret scan (trufflehog)" and
+      "Docs checks".
+- [ ] Revoke the possibly leaked `gho_` GitHub token (owner only; the value is
+      not recorded here).
+- [ ] Check the guia.la domain (owner only).
+- [x] Remove the stale CodeQL default-setup configuration in Security settings. (done, checked 2026-12-17: `gh api repos/luandro/guia-la/code-scanning/default-setup` reports "not-configured".)
 - [ ] Board task T297: rotate the legacy Cotiju WorldTides and StormGlass keys (D-12).
 
 ## Phase 07 (API)
@@ -110,10 +215,16 @@ Source: [plan.md](features/phase-07-api/plan.md). Agents keep building locally w
 - [x] Confirm roles live in D1 (`editor_roles`) with Cloudflare Access as
       authentication only. Record the auth and role-scope approval. (done
       2026-12-11, D-09 in `planning/decisions.md`; #79 and #80)
-- [ ] **Human-only (item 13):** approve storing editor identity in audit rows and
-      its form. The 24 month retention is approved in D-17 in
-      `planning/decisions.md` (#80 merged 2026-12-11). D-17 says no identity form
-      is approved. As built, rows store `redacted`.
+- [x] **Human-only (item 13):** approve storing editor identity in audit rows and
+      its form. (approved 2026-12-17, [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475):
+      "each audit row stores the pseudonymous editor_roles.id of the editor who
+      made the change, never the email or a hash of it. Rows are kept 24 months
+      (D-17), and the job that deletes older rows must work before real editors
+      use the system." The D-17 record is the PR for branch
+      `d17-audit-identity`, which waits for #120. As built on main, rows still
+      store `redacted`; #120 is open.)
+- [ ] Audit-row retention deletion job must work before real editors use the
+      system (condition in the 2026-12-17 audit approval above).
 - [x] Provide the Serra timezone. Approve the Serra boat and tide fixture choice.
       (done 2026-12-11, D-21 in `planning/decisions.md` and #80. D-21 chose
       `America/Sao_Paulo` and a synthetic mountain fixture with no boats or tides.)
@@ -133,15 +244,17 @@ Source: [plan.md](features/phase-07-api/plan.md). Agents keep building locally w
 - [ ] 07-10: run the `d1 export` virtual-table refusal demo on a scratch remote D1.
 - [ ] 07-10: Time Travel stays an incident recovery path, never the drill.
 - [ ] 07-5: after creating the Access application, set the Worker bindings `ACCESS_TEAM_DOMAIN` (the team's full origin, which is the token's `iss`, e.g. `https://<team>.cloudflareaccess.com`, no trailing slash) and `ACCESS_AUD` (the application's audience tag). Until both are set, every `/v1/admin` route answers 401 and public routes are unaffected.
-- [ ] **Human-only (item 7):** 07-5: sign off the db-boundary lint exception for `readAccessConfig` (`tools/eslint-rules/db-boundary.mjs`: in the Worker entry, `env` may be the single direct argument of `readAccessConfig`, for a named import of `./auth/access-config` only). It is a guardrail change on a hard PR.
+- [x] **Human-only (item 7):** (approved 2026-12-17, [#72 comment](https://github.com/luandro/guia-la/pull/72#issuecomment-7819064184): "env may be its single direct argument, for the named import from ./auth/access-config only.") 07-5: sign off the db-boundary lint exception for `readAccessConfig` (`tools/eslint-rules/db-boundary.mjs`: in the Worker entry, `env` may be the single direct argument of `readAccessConfig`, for a named import of `./auth/access-config` only). It is a guardrail change on a hard PR.
 - [x] 07-6a: a place slug in a write body may be 200 characters, but every path validator takes 100, so a longer slug cannot be looked up by slug. Pick one limit. (Resolved in round 2: one shared slug validator, 100 characters; see the 07-6a round 2 note in `docs/features/phase-07-api/plan.md`.)
 - [x] 07-6a: the admin draft list holds at most 1000 places; a longer list is refused with a 500. Confirm, or ask for paging. (Paging replaced it in round 2: see the 07-6a round 2 note in `docs/features/phase-07-api/plan.md`.)
 - [ ] 07-6a: re-run `pnpm test:parity` on Node 24.13.0. #74 merged 2026-12-11 (UTC). The
       recorded junior run was on Node v22.22.3 (24 passed). No run on Node 24.13.0
       is recorded in this repo. `.github/workflows/ci.yml` now runs parity on
       Node 24 from `.nvmrc` (#81).
-- [ ] **Human-only (item 13):** 07-6b: approve storing `places.created_by` as `editor_roles.id` (a pseudonymous id, linkable to the email in that table) for the ownership rule (approval-list item 13 territory). The audit row still stores no identity.
-- [ ] **Human-only (item 3):** 07-6b: decide whether published-place PATCH should adopt publish's creator-or-admin rule instead of the current same-destination editor scope. This would change authorization scope.
+- [x] **Human-only (item 13):** 07-6b: approve storing `places.created_by` as `editor_roles.id` (a pseudonymous id, linkable to the email in that table) for the ownership rule (approval-list item 13 territory). The audit row still stores no identity (true at the time; the D-17 amendment of 2026-12-17 later stores the editor_roles.id in audit rows). (approved 2026-12-17, [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819062653): "for the ownership rule only. Role ids are never reused, ownership never moves by itself when an email is added again, and places without an owner are managed by an admin.")
+- [x] **Human-only (item 3):** 07-6b: decide whether published-place PATCH should adopt publish's creator-or-admin rule instead of the current same-destination editor scope. This would change authorization scope. (decided 2026-12-17, [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475): published places use suggested edits; the creator and the destination's admins edit directly, other editors of that destination send a suggestion. Not built yet; see the comment for the retention and scope limits.)
+- [ ] Set D-28 and ADR-0030 status to approved (owner decided items 3 and 13 on #75: https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475)
+- [x] Item 13 (D-28 suggestions): store the author's and decider's `editor_roles` ids, never an email; delete suggestions 24 months after they were sent; signed-in editors only (decided 2026-12-17, [#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475)).
 - [ ] 07-6b: re-run `pnpm test:parity` on Node 24.13.0. #75 merged 2026-12-11 (UTC). The
       recorded run was on Node v22.22.3 (30 passed). No run on Node 24.13.0 is
       recorded in this repo. `.github/workflows/ci.yml` now runs parity on Node 24

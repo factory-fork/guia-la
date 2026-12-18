@@ -135,7 +135,7 @@ export function mediaWrites(o: Orm, owner: string) {
           o.insert(s.contentAudit).select(sql`
             SELECT ${sql`null`}, ${s.media.destinationId}, 'redacted', 'https://redacted.invalid', ${
               who.at
-            }, 'redacted', ${who.role}, 'media', ${s.media.id}, 'create', ${
+            }, ${who.editor}, ${who.role}, 'media', ${s.media.id}, 'create', ${
               who.at
             }, ${who.route}, null, '{"status":"draft"}', ${token}
               FROM ${s.media}
