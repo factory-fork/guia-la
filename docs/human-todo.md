@@ -139,16 +139,21 @@ Instruction and workflow files (governance):
       patch releases broke it on every branch for three days. (done 2026-12-11,
       D-19 in `planning/decisions.md`; #81 in `.github/workflows/ci.yml` and
       `.github/workflows/scheduled.yml`. D-19 chose a daily run plus a run when a
-      manifest or lockfile changes.)
-- [x] D-13b (no visitor accounts): approved by the owner on 2026-12-08; the credential check serves it with D-13a.
+      manifest or lockfile changes. Settled by #81, commit 3233b70: the per-PR
+      run is path-filtered in `ci.yml` and main runs it daily in
+      `scheduled.yml`. Checked 2026-12-17: the daily run has failed on Expo
+      patch drift 4 times since 12-13 (latest run 50055973579); #119 fixes the
+      current drift.)
+- [x] D-13b (no visitor accounts): approved by the owner on 2026-12-08 (`planning/decisions.md`); the credential check serves it with D-13a. Evidence: #53, #81 (`ci.yml:159` runs `pnpm credentials:check`), #82.
 - [x] Record in `planning/decisions.md`: negation suppression removed in the
       credential check (#53); #54 approval by head-SHA comment instead of a label.
-      (done 2026-12-11, #80, D-20 in `planning/decisions.md`)
-- [x] D-04 (Workers + Hono + D1 + R2): approved by the owner on 2026-12-08; staging CPU/D1 measurements still pending.
+      (done 2026-12-11, #80, D-20 in `planning/decisions.md`, approved by the owner 2026-12-08)
+- [x] D-04 (Workers + Hono + D1 + R2): approved by the owner on 2026-12-08 (`planning/decisions.md`). The follow-up (staging Worker CPU p95, D1 Free limits) stays open under Phase 07 because it needs staging.
 
 ## Accounts, secrets and settings (Phase 04 and later)
 
-- [x] `EXPO_TOKEN` and the EAS project link. (done 2026-12-15, #96: `@luandro/guiala`)
+- [x] `EXPO_TOKEN` and the EAS project link. (done 2026-12-15, #96: `@luandro/guiala`.
+      `docs/pipeline/credentials.md` (lines 16, 19, 38) records the token as created 2026-12-12 and the EAS project as linked; do not run `eas init`. First Android EAS build submitted 2026-12-17 via workflow_dispatch run 50188244997 (EAS build e3367a0c-4d34-49f0-b16f-f3997bd0d71a); result pending on EAS.)
 - [x] Cloudflare API token for Workers preview deploys only. (done 2026-12-16:
       account API token, Editor on the single Worker `guia-la-preview`, plus
       the `CLOUDFLARE_ACCOUNT_ID` repository variable. Phase 07 staging D1/R2
@@ -196,7 +201,7 @@ Instruction and workflow files (governance):
 - [ ] Revoke the possibly leaked `gho_` GitHub token (owner only; the value is
       not recorded here).
 - [ ] Check the guia.la domain (owner only).
-- [ ] Remove the stale CodeQL default-setup configuration in Security settings.
+- [x] Remove the stale CodeQL default-setup configuration in Security settings. (done, checked 2026-12-17: `gh api repos/luandro/guia-la/code-scanning/default-setup` reports "not-configured".)
 - [ ] Board task T297: rotate the legacy Cotiju WorldTides and StormGlass keys (D-12).
 
 ## Phase 07 (API)
