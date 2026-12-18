@@ -1,8 +1,9 @@
 # Plan: suggested edits for published places
 
 Each unit is its own hard PR, with its failing tests committed first (D-15). No
-unit merges before the owner approval named in [intent.md](intent.md). D-28 and
-ADR-0030 remain proposed; D-27 and other decision statuses do not change.
+unit merges before D-28 is approved (the owner decided items 3 and 13 on
+2026-12-17, [intent.md](intent.md)). D-28 and ADR-0030 remain proposed; D-27 and
+other decision statuses do not change.
 
 ## SE-1 — Published-place PATCH authorization, live roles, and zero-row fallback
 
@@ -54,6 +55,11 @@ expectations that let a non-owner editor PATCH a published place to the D-28
     editor PATCH on draft place (200); existing 422 ineligible published PATCH;
     existing 409 stale/slug collision and 422 unknown category; wrong-destination
     place id → 404; no-role/wrong-URL-destination → 403.
+13. **Live-role SQL recheck scope:** the live `editor_roles` predicate guards
+    every place PATCH, draft and published (a revoked editor's draft PATCH is 403
+    with 0 rows even with no published transition), and every suggestion write
+    (create, accept, reject, withdraw). Publish and unpublish keep today's
+    request-time role check and are out of scope; their behavior does not change.
 
 ## SE-2 — Migration and repository for `place_suggestions`
 
@@ -95,12 +101,14 @@ expectations that let a non-owner editor PATCH a published place to the D-28
    - PATCH (version bump) or unpublish between version check and `INSERT` stores
      nothing and returns `conflict` / `place_not_published` (409).
    - **Revoked editor** between read and `INSERT` stores nothing and returns **403**.
-   - **Editor promoted to `admin`** between read and `INSERT` stores nothing and
-     returns **409 `direct_edit_allowed`**.
-   - **Admin demoted to `editor`** between read and `INSERT`: the live editor may
-     create a valid suggestion (201) unless they are the creator.
-   - **Creator** or **admin** attempting `INSERT` returns **409
-     `direct_edit_allowed`**.
+   - **Editor promoted to `admin`** between preflight and `INSERT` stores nothing
+     and returns **409 `direct_edit_allowed`**.
+   - **Admin demoted to `editor` before preflight**: the request continues to the
+     `INSERT`, and the live editor creates a valid suggestion (201) unless they
+     are the creator. A demotion after a preflight **409 `direct_edit_allowed`**
+     does not reopen the request: that 409 is final.
+   - **Creator** or **admin** at preflight attempting POST returns **409
+     `direct_edit_allowed`**, final for the request.
    - Missing, foreign-destination, or unpresentable place returns **404**.
    - Creation writes **0** `content_audit` rows.
 
@@ -125,6 +133,10 @@ expectations that let a non-owner editor PATCH a published place to the D-28
      place unchanged, 0 audit rows.
    - After Accept bumps the place version, a subsequent PATCH or Accept holding
      the old version gets **409**.
+   - Zero-row place update whose fallback re-read finds every condition now
+     satisfied (a predicate flipped back: default locale restored, a temporary
+     demotion reversed) → **409 `conflict`** (retryable), place and suggestion
+     unchanged, 0 audit rows; never 200 without a write.
 10. Field-level conflict and merge rules, covering all field types:
     - **Non-content typed fields:** changing `lat`, `lng`, `category_id`, `slug`,
       `source`, `source_url`, `checked_at`, or `license` via direct PATCH before

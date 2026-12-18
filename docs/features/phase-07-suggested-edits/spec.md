@@ -3,14 +3,16 @@
 - **Intent:** [intent.md](intent.md)
 - **Decision:** [D-28](../../../planning/decisions.md), proposed. If approved, it
   replaces the published-place PATCH choice in D-27.
-- **Status:** proposed with D-28. Not implementable until the owner approves
-  D-28 (approval-list items 3 and 13) and the open questions below are settled;
-  implementation will use the decision table as a test oracle (one
-  table-driven test per row).
+- **Status:** proposed with D-28. Not implementable until D-28 status is
+  approved and the open questions below are settled. The owner decided items 3
+  and 13 on 2026-12-17
+  ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475));
+  D-28 and ADR-0030 stay proposed until the owner records it. Implementation
+  will use the decision table as a test oracle (one table-driven test per row).
 
 ## Open questions (settle before SE-1)
 
-b. **Suggestion POST preconditions that can change without the place version
+a. **Suggestion POST preconditions that can change without the place version
    changing** (destination default locale, category existence, slug
    uniqueness): either enforce them in the INSERT and classify zero-row
    outcomes, or declare them advisory at POST and guaranteed only at Accept.
@@ -20,9 +22,10 @@ b. **Suggestion POST preconditions that can change without the place version
 Read each row with the authorization and precedence rules in Requirements 1–7.
 “Rows” counts application rows, with audit rows shown separately. A failed write
 stores or deletes no application row and writes no audit row. Every HTTP result
-below is destination-scoped; each published-place PATCH and each suggestion write
-(create, accept, reject, withdraw) authorizes from the current `editor_roles` row at
-the mutation, not only the role snapshot made by `requireRole` at request entry
+below is destination-scoped; each place PATCH (draft or published) and each
+suggestion write (create, accept, reject, withdraw) authorizes from the current
+`editor_roles` row at the mutation, not only the role snapshot made by
+`requireRole` at request entry
 (`apps/api/src/middleware/auth.ts:158-179`). Publish and unpublish keep today's
 request-time role check and are out of scope for D-28. The auth middleware returns 401 for
 an invalid Access identity and 403 when the destination role is absent
@@ -62,6 +65,7 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | Accept: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
 | Accept: revoked actor, even if creator, admin, or author | 403 `forbidden` | 0 | no |
 | Accept: suggestion decided; draft place; stale version; typed/text/presence conflict | 409 `suggestion_already_decided` / `place_not_published` / `conflict` / `field_conflict`, respectively | 0; suggestion stays pending when applicable | no |
+| Accept: zero-row place update whose fallback re-read finds every condition now satisfied (a predicate flipped back: default locale restored, a temporary demotion reversed) | 409 `conflict` (retryable) | 0 | no |
 | Accept: place missing/unpresentable; suggestion deleted or unreadable | 404 `not_found` | 0 | no |
 | Accept: live result ineligible or category FK fails | 422 `unprocessable` | 0; suggestion stays pending | no |
 | Accept: `slug` UNIQUE collision | 409 `conflict` | 0; suggestion stays pending | no |
@@ -81,11 +85,12 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 ## Requirements
 
 1. **Authorization and PATCH.** “Creator” means `places.created_by` equals the
-   actor's role id; a place with no creator is admin-only when published. The route
+   actor's role id; a place with no creator is admin-only when published, while a
+   draft with no creator follows the same-destination editor scope. The route
    guard accepts `editor` and `admin`, but captures the role at request entry
-   (`apps/api/src/middleware/auth.ts:158-179`); each published-place PATCH and
-   each suggestion write (create, accept, reject, withdraw) must revalidate a
-   live `editor_roles` row in the destination in SQL. No handler may deny or grant
+   (`apps/api/src/middleware/auth.ts:158-179`); each place PATCH (draft or
+   published) and each suggestion write (create, accept, reject, withdraw) must
+   revalidate a live `editor_roles` row in the destination in SQL. No handler may deny or grant
    a role-dependent write based only on a stale `Principal.role`. A revoked
    creator, editor, author, or admin cannot commit. Preflight reads the live
    role: a fresh live denial (403 or 404) is final for that request, while a
@@ -121,7 +126,9 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    editor saw, but rejects `reviewed`, `reviewed_fields`, unknown fields, and an
    empty diff with 400. Missing or unpresentable places return 404. A live creator
    or admin gets 409 `direct_edit_allowed` before draft/version/diff/limit
-   classification. A live non-creator editor may create only against a published
+   classification; that 409 is final for the request, while a demotion before
+   preflight lets the request continue to the atomic `INSERT`, which rechecks the
+   live role. A live non-creator editor may create only against a published
    place and matching version. The atomic `INSERT ... SELECT` requires the scoped
    published place and expected version, `places.created_by IS NULL OR
    places.created_by != :actorId`, a live `editor_roles` row with `role = 'editor'`,
@@ -133,9 +140,9 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 
    Validate before storing: unknown/foreign category, future `checked_at`, or an
    otherwise unpublishable result → 422; invalid `source_url` → 400; a currently
-   taken `slug` → 409 `conflict`. Accept repeats the unique check at commit time to
-   catch a later collision. Creation writes no `content_audit` row (open
-   question b).
+   taken `slug` → 409 `conflict` (open question a). Accept repeats the unique
+   check at commit time to catch a later collision. Creation writes no
+   `content_audit` row.
 
    The per-field translation rule uses the effective flag
    `entry.machineTranslatedFields?.[field] ?? entry.machineTranslated`. If a
@@ -180,10 +187,10 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    pending suggestion for that place and destination, and live publishability.
    Statement 2 inserts the audit row immediately after the place update, only when
    that update changed one row. It uses `entity_type = 'place'`, `action = 'update'`,
-   route `POST /v1/admin/destinations/:slug/suggestions/:id/accept`, `editor =
-   'redacted'` (or an identity form only after D-17 approval), and `actor_role`
-   from live `editor_roles`, never the request-time `who.role` snapshot currently
-   used by `packages/db/src/place-audit.ts:104-109`. Its before/after summaries
+   route `POST /v1/admin/destinations/:slug/suggestions/:id/accept`, the live
+   actor's `editor_roles.id` in `editor` as PATCH does, and `actor_role` from
+   live `editor_roles`, never the request-time `who.role` snapshot
+   (`packages/db/src/place-audit.ts:109-120`). Its before/after summaries
    contain versions, changed column names and changed locale codes only, never
    content text or emails. Statement 3 guards the audit. Statement 4 marks the
    still-pending, destination-scoped suggestion `accepted`, with
@@ -200,8 +207,11 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    already decided → 409 `suggestion_already_decided`; place missing or
    unpresentable → 404; draft → 409 `place_not_published`; stale version → 409
    `conflict`; any base conflict → 409 `field_conflict`; otherwise live result
-   ineligible → 422 `unprocessable`. Preflight uses the same order and reads the
-   live role: a fresh denial there (403/404) is final for the request, a
+   ineligible → 422 `unprocessable`. If the re-read instead finds every condition
+   satisfied (a predicate flipped back: default locale restored, a temporary
+   demotion reversed), return 409 `conflict` (retryable) and write nothing; a
+   zero-row update is never answered 200. Preflight uses the same order and reads
+   the live role: a fresh denial there (403/404) is final for the request, a
    promotion that lands before it is honored, and the guarded batch still
    rechecks the role for a revocation or demotion after it. A successful
    accept returns the updated place at version + 1. There is no successful no-op
@@ -305,5 +315,4 @@ routes use `jsonWrite`):
 
 The API returns error codes, not localized prose. SE-3 adds all new error-code keys
 to all six catalogs; 07-8 adds admin UI strings in all six locales. D-27 records the
-current published-place PATCH scope; D-28 proposes replacing it if the owner
-approves.
+current published-place PATCH scope; D-28 replaces it if D-28 is approved.

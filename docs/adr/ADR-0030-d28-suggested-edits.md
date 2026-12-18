@@ -1,7 +1,7 @@
 # ADR-0030. Suggested edits for published places
 
 - **Decision register:** D-28
-- **Status:** proposed
+- **Status:** proposed — owner decided items 3 and 13 on 2026-12-17 ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475)); status stays proposed until the owner records it.
 - **Date:** 2026-12-17
 - **Deciders:** owner
 - **Phase gate:** 07
@@ -22,7 +22,7 @@ Any editor of a destination can change a published place, and the change is publ
 
 ## Decision
 
-The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each published-place PATCH and each suggestion write (create, accept, reject, withdraw) rechecks the actor's live destination role, so a revoked role cannot write; publish and unpublish keep today's request-time role check and are out of scope for D-28. Signed-in editors only.
+The creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each place PATCH (draft or published) and each suggestion write (create, accept, reject, withdraw) rechecks the actor's live destination role, so a revoked role cannot write; publish and unpublish keep today's request-time role check and are out of scope for D-28. Signed-in editors only.
 
 ## Evidence
 
@@ -30,4 +30,4 @@ The specification lists the rules and the tests that must prove them.
 
 ## Consequences
 
-If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted once 24 UTC calendar months have passed since their `created_at`; a decision does not extend retention. D-17 covers audit rows only, so this limit needs its own approval.
+If approved, this replaces the published-place PATCH choice in D-27. Suggestions store role ids, which are pseudonymous personal data, and are deleted once 24 UTC calendar months have passed since their `created_at`; a decision does not extend retention. D-17 covers audit rows only; the owner decided the 24-month limit with item 13 on 2026-12-17.
