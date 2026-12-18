@@ -81,4 +81,4 @@ in the RC checklist:
 
 Always manual at RC, per [review.md:101](../../planning/review.md#L101): GPS
 accuracy, offline map packs, share sheets and WhatsApp previews, and
-low-memory devices. The owner approves this list.
+low-memory devices. The owner approved this list on 2026-12-17 ([#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989)): "I approve the three checks, on a low-end Android phone, plus: install the release candidate itself, Portuguese and one language switch, a shared link that opens the right place, first launch offline and recovery, and slow connectivity. Checks for features that do not exist yet are marked not applicable, never passed." The owner's extra checks are not listed above yet.
