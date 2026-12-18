@@ -47,12 +47,13 @@ export function createFixtureLoader(
       if (
         actual.id !== definition.id ||
         actual.name !== definition.name ||
-        actual.defaultLocale !== definition.defaultLocale
+        actual.defaultLocale !== definition.defaultLocale ||
+        actual.timeZone !== definition.timeZone
       ) {
         return {
           ok: false,
           error: {
-            message: `fixture identity mismatch for registry destination "${definition.id}" (${definition.name}/${definition.defaultLocale}): received "${actual.id}" (${actual.name}/${actual.defaultLocale})`,
+            message: `fixture identity mismatch for registry destination "${definition.id}" (${definition.name}/${definition.defaultLocale}/${definition.timeZone}): received "${actual.id}" (${actual.name}/${actual.defaultLocale}/${actual.timeZone})`,
           },
         };
       }

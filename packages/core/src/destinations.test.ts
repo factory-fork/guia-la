@@ -68,6 +68,19 @@ describe("destination registry", () => {
     },
   );
 
+  it("rejects a fixture whose only difference is the time zone", () => {
+    const raw = rawDestination("cotijuba");
+    const result = destinations.cotijuba.fixtureLoader.loadDestination({
+      ...raw,
+      destination: { ...raw.destination, timeZone: "America/Sao_Paulo" },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.message).toMatch(/America\/Sao_Paulo/);
+      expect(result.error.message).toMatch(/America\/Belem/);
+    }
+  });
+
   it("rejects another destination's fixture identity", () => {
     const result = destinations.cotijuba.fixtureLoader.loadDestination(
       rawDestination("serra"),
