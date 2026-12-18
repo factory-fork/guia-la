@@ -223,7 +223,9 @@
    the workerd parity run both prove it). Atomicity uses `batch` only; D1 has
    no interactive transaction, and the stand-in rejects one. Media registered
    in destination A against a place id of destination B is refused. Audit
-   rows hold the fixed `redacted` editor marker and role. D-17 approves a
+   rows store the pseudonymous `editor_roles.id` in `editor` (D-17 amendment,
+   2026-12-17); `source` and `source_url` keep the fixed `redacted` markers.
+   D-17 approves a
    24-month retention policy; pruning remains unbuilt. Adding identity is
    human-only (item 13), as recorded in [human-todo.md](../../human-todo.md#phase-07-api).
 

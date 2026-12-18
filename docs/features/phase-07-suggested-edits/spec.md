@@ -7,7 +7,7 @@
   approved. The owner decided items 3
   and 13 on 2026-12-17
   ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475));
-  D-28 and ADR-0030 stay proposed until the owner records it. Implementation
+  D-28 and ADR-0030 stay proposed until the owner sets D-28 to approved. Implementation
   will use the decision table as a test oracle (one table-driven test per row).
 
 ## Write decision table
@@ -31,7 +31,7 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | Any protected route, no live role for URL destination or wrong URL destination | 403 `forbidden` | 0 | no |
 | Any write, `Sec-Fetch-Site: cross-site` | 403 `forbidden` | 0 | no |
 | Any write, non-JSON body, malformed JSON, or invalid request schema (wrong types, unknown fields, malformed `reviewed`/`reviewed_fields` shape) | 400 `bad_request` | 0 | no |
-| Any write, role revoked after `requireRole` but before mutation | 403 `forbidden` | 0 | no |
+| Any D-28 write (place PATCH or suggestion write), role revoked after `requireRole` but before mutation | 403 `forbidden` | 0 | no |
 | Valid request, scoped place/suggestion id is missing/foreign/unreadable, or its stored place cannot be presented, while actor still has a live destination role | 404 `not_found` | 0 | no |
 | PATCH draft: any live destination editor/admin, current version, valid changed fields | 200 | 1 `places` (`version + 1`, `write_token`) | yes, 1 `content_audit` |
 | PATCH draft: any live destination editor/admin, current version, identical publishable values | 200 no-op | 0; version unchanged | no |
@@ -68,10 +68,12 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
 | Reject: live author-editor who is not creator/admin | 403 `forbidden` | 0 | no |
 | Reject: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
 | Reject: revoked actor; already-decided suggestion; invalid reason | 403 / 409 `suggestion_already_decided` / 400 `bad_request` | 0 | no |
+| Reject: zero-row update whose re-read finds a live authorized actor and a still-pending suggestion (a predicate flipped back) | 409 `conflict` (retryable) | 0 | no |
 | Withdraw: live author (`editor` or `admin`), pending suggestion, place published or draft | 200 | 1 `place_suggestions` (`withdrawn`) | no |
 | Withdraw: live creator/admin who is not author | 403 `forbidden` | 0 | no |
 | Withdraw: live editor who cannot read the suggestion | 404 `not_found` | 0 | no |
 | Withdraw: revoked author; already-decided suggestion | 403 `forbidden` / 409 `suggestion_already_decided` | 0 | no |
+| Withdraw: zero-row update whose re-read finds a live authorized actor and a still-pending suggestion (a predicate flipped back) | 409 `conflict` (retryable) | 0 | no |
 | Retention job: matching expired suggestions | Internal success; delete only rows with `created_at < cutoff` | Matching `place_suggestions` rows only | no |
 | Retention job: suggestions at or newer than cutoff | Internal success; no-op | 0 | no |
 | List/read suggestions: admin sees all; creator sees own-place and own-authored suggestions; other editor sees own-authored only | 200 when readable; 403 with no live URL role; 404 for an unreadable scoped suggestion | 0 | no |
@@ -120,7 +122,10 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    deliberately returns this no-op as `changed: []` (`packages/db/src/place-writes.ts:626-642`);
    its write-token audit is conditional on a changed row (`packages/db/src/place-writes.ts:586-624`).
    A no-op is never a bypass for authorization. Published results must remain
-   publishable against live data. Existing PATCH constraints remain: `slug`
+   publishable against live data. A PATCH audit row records `actor_role` from the
+   live `editor_roles` row at the mutation, never the request-time `who.role`
+   snapshot (`packages/db/src/place-audit.ts:109-120`), matching Requirement 4 and
+   plan SE-1 test 8. Existing PATCH constraints remain: `slug`
    collision → 409 `conflict`, unknown category → 422 `unprocessable`, invalid
    `source_url` → 400 `bad_request` (`packages/db/src/place-writes.ts:355-372`).
 
@@ -247,7 +252,10 @@ type guards return 403/400 (`apps/api/src/routes/v1/admin/shared.ts:27-39`).
    `decided_at`. Re-read and classify zero-row results in this order: revoked role
    403; missing or unreadable suggestion 404; readable but not permitted to decide
    (author rejecting; creator/admin withdrawing another's suggestion) 403; already
-   decided 409 `suggestion_already_decided`. A deleted suggestion returns 404.
+   decided 409 `suggestion_already_decided`. If the re-read instead finds a live
+   authorized actor and a still-pending suggestion (a predicate flipped back),
+   return 409 `conflict` (retryable), write nothing, and never answer 200. A deleted
+   suggestion returns 404.
 
 6. **Limits and visibility.** There are at most 20 pending suggestions per
    `(destination_id, author_role_id)`. Old pending suggestions still count until

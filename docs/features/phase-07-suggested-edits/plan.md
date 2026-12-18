@@ -209,6 +209,12 @@ expectations that let a non-owner editor PATCH a published place to the D-28
     - Unreadable (other editor or foreign destination id) → **404**.
     - Already decided (`accepted`, `rejected`, or `withdrawn`, including repeat
       call) → **409 `suggestion_already_decided`**.
+    - Reject zero-row fallback whose re-read finds a live authorized creator/admin
+      and the suggestion still `pending` (a predicate flipped back) → **409
+      `conflict`** (retryable), suggestion stays `pending`, never 200.
+    - Withdraw zero-row fallback whose re-read finds a live authorized author and
+      the suggestion still `pending` (a predicate flipped back) → **409
+      `conflict`** (retryable), suggestion stays `pending`, never 200.
     - Deleted suggestion → **404**.
 16. Visibility and keyset pagination: list filters by role (admin sees all,
     creator sees own-place and own-authored suggestions, other editor sees only

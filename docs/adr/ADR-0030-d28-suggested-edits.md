@@ -1,7 +1,7 @@
 # ADR-0030. Suggested edits for published places
 
 - **Decision register:** D-28
-- **Status:** proposed — owner decided items 3 and 13 on 2026-12-17 ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475)); status stays proposed until the owner records it.
+- **Status:** proposed — owner decided items 3 and 13 on 2026-12-17 ([#75 comment](https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475)); status stays proposed until the owner sets D-28 to approved.
 - **Date:** 2026-12-17
 - **Deciders:** owner
 - **Phase gate:** 07
