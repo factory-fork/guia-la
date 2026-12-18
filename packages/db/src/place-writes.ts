@@ -444,7 +444,8 @@ export function placeWrites(
               status: "draft",
               version: 1,
               // The grant that made the write (07-6b): pseudonymous, and
-              // linkable to the email in editor_roles. Never in the audit row.
+              // linkable to the email in editor_roles. The audit row's editor
+              // holds the same id (owner approval: PR #75), never the email.
               createdBy: str(actor.actorId, "actorId"),
               writeToken: token,
             })
