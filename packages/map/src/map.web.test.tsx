@@ -16,6 +16,7 @@ class FakeMap {
   handlers = new Map<string, Handler[]>();
   sources: Array<[string, unknown]> = [];
   layers: unknown[] = [];
+  styles: unknown[] = [];
   removed = false;
   constructor(options: Record<string, unknown>) {
     this.options = options;
@@ -27,6 +28,14 @@ class FakeMap {
   }
   emit(event: string, payload?: unknown) {
     for (const handler of this.handlers.get(event) ?? []) handler(payload);
+  }
+  setStyle(style: unknown) {
+    this.styles.push(style);
+    this.sources = [];
+    this.layers = [];
+  }
+  getSource(id: string) {
+    return this.sources.find(([sourceId]) => sourceId === id)?.[1];
   }
   addSource(id: string, source: unknown) {
     this.sources.push([id, source]);
@@ -159,11 +168,37 @@ describe("web MapView", () => {
     };
     render({ ...base, lines: [line] });
     expect(maps[0]!.sources).toHaveLength(0);
-    act(() => maps[0]!.emit("load"));
+    act(() => maps[0]!.emit("style.load"));
     expect(maps[0]!.sources).toEqual([
       ["guia-la-line-0", { type: "geojson", data: line }],
     ]);
     expect(maps[0]!.layers).toHaveLength(1);
+  });
+
+  it("keeps trail lines when the remote style fails to load", () => {
+    const line = {
+      type: "LineString",
+      coordinates: [
+        [-43.9, -19.9],
+        [-43.91, -19.91],
+      ],
+    };
+    const onTilesUnavailable = vi.fn();
+    render({ ...base, lines: [line], onTilesUnavailable });
+    act(() => maps[0]!.emit("error", { error: new Error("style 503") }));
+    expect(onTilesUnavailable).toHaveBeenCalledTimes(1);
+    expect(maps[0]!.styles).toEqual([{ version: 8, sources: {}, layers: [] }]);
+    act(() => maps[0]!.emit("style.load"));
+    expect(maps[0]!.sources).toEqual([
+      ["guia-la-line-0", { type: "geojson", data: line }],
+    ]);
+  });
+
+  it("keeps the remote style when only tiles fail after it loaded", () => {
+    render(base);
+    act(() => maps[0]!.emit("style.load"));
+    act(() => maps[0]!.emit("error", { error: new Error("tile 503") }));
+    expect(maps[0]!.styles).toEqual([]);
   });
 
   it("tells the caller when tiles fail and keeps markers usable", () => {
