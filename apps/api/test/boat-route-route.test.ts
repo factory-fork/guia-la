@@ -104,6 +104,10 @@ describe("boats/routes/:routeId", () => {
     expect(JSON.stringify(serra.body)).not.toMatch(/SEED-A|seed-A/);
   });
 
+  it("the seeded route id other suites hardcode is this derivation", async () => {
+    expect(await routeA()).toBe("r-3306191e662d0acf");
+  });
+
   it("an unknown destination is 404", async () => {
     const { res } = await getAt(path("nowhere", await routeA()));
     expect(res.status).toBe(404);
