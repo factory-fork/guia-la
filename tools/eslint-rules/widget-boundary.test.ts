@@ -145,11 +145,7 @@ describe("widget boundary lint", () => {
       WIDGET,
       ['import "react";', 'import "react-native";'].join("\n"),
     ],
-    [
-      "React in a widget test",
-      WIDGET_TEST,
-      'import { act } from "react";',
-    ],
+    ["React in a widget test", WIDGET_TEST, 'import { act } from "react";'],
   ])(
     "allows %s",
     async (_name, file, source) => {
