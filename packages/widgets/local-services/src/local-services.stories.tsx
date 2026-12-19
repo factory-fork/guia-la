@@ -1,5 +1,3 @@
-import { ThemeProvider } from "@guia-la/ui";
-
 import en from "../locales/en.json";
 import { LocalServicesScreen } from "./screen";
 
@@ -10,13 +8,9 @@ export default {
 };
 export const Empty = {
   render: () => (
-    <ThemeProvider>
-      <LocalServicesScreen
-        state="empty"
-        t={(key) =>
-          strings[key.split(".").at(-1) as keyof typeof strings] ?? key
-        }
-      />
-    </ThemeProvider>
+    <LocalServicesScreen
+      state="empty"
+      t={(key) => strings[key.split(".").at(-1) as keyof typeof strings] ?? key}
+    />
   ),
 };
