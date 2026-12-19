@@ -25,6 +25,10 @@ export type {
   PlaceWriteFailure,
   PlaceWriteResult,
   Repository,
+  ServiceCreateInput,
+  ServicePatch,
+  ServiceWriteFailure,
+  ServiceWriteResult,
   Status,
   WriteActor,
 } from "./repository";
