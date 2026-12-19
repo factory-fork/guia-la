@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { externalMapLinks } from "./external-links.js";
+import { externalMapLinks } from "./external-links";
 
 describe("externalMapLinks", () => {
   it("builds geo, Google and Apple links with an encoded label", () => {
