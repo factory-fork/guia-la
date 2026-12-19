@@ -12,6 +12,8 @@ import { createElement, useEffect, useRef } from "react";
 
 import { type MapViewProps, mapViewPropsSchema } from "./contract.js";
 
+const EMPTY_STYLE = { version: 8 as const, sources: {}, layers: [] };
+
 export type WebMapViewProps = MapViewProps & {
   /** Called once when the style or tiles fail to load. */
   onTilesUnavailable?: () => void;
@@ -37,16 +39,27 @@ export function MapView(props: WebMapViewProps) {
       attributionControl: { customAttribution: parsed.tiles.attribution },
     });
 
+    // If the remote style never loads (offline, host down), switch to an
+    // empty local style so locally supplied trail lines still draw; the
+    // basemap degrades on its own (phase 08 spec).
+    let styleLoaded = false;
+    let fellBack = false;
     let reported = false;
     map.on("error", () => {
+      if (!styleLoaded && !fellBack) {
+        fellBack = true;
+        map.setStyle(EMPTY_STYLE);
+      }
       if (reported) return;
       reported = true;
       handlers.current.onTilesUnavailable?.();
     });
 
-    map.on("load", () => {
+    map.on("style.load", () => {
+      styleLoaded = true;
       (parsed.lines ?? []).forEach((line, index) => {
         const id = `guia-la-line-${index}`;
+        if (map.getSource(id)) return;
         map.addSource(id, { type: "geojson", data: line });
         map.addLayer({
           id,

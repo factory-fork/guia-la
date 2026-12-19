@@ -11,7 +11,8 @@ The map contract for guia.la widgets (D-05, phase 08 task 1).
 - `map.web.tsx` — the MapLibre web adapter (`maplibre-gl` 6.19.0). Interactive
   mode only; it renders no text of its own and calls `onTilesUnavailable` once
   if the style or tiles fail, so the widget shows its localized notice while
-  markers stay usable.
+  markers stay usable. If the remote style never loads, it switches to an empty
+  local style so trail lines still draw.
 
 ## Modes
 
