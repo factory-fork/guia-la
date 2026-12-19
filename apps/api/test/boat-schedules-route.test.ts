@@ -97,7 +97,7 @@ describe("boats/schedules", () => {
     });
   });
 
-  it("every stored schedule malformed is schedule_invalid, never empty", async () => {
+  it("a malformed row is dropped and logged; good rows are still listed", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const w = await world();
     await seedRows(w.stand, w.b, "boatSchedules", [
