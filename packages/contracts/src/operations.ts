@@ -24,7 +24,19 @@ import {
   adminMediaCreateBodySchema,
   adminMediaResponseSchema,
 } from "./admin-media";
-import { boatParamsSchema, boatQuerySchema, boatResponseSchema } from "./boats";
+import {
+  boatRouteParamsSchema,
+  boatRouteQuerySchema,
+  boatRouteResponseSchema,
+  boatScheduleListParamsSchema,
+  boatScheduleListQuerySchema,
+  boatScheduleListResponseSchema,
+} from "./boat-schedules";
+import {
+  boatNextResponseSchema,
+  boatParamsSchema,
+  boatQuerySchema,
+} from "./boats";
 import {
   destinationParamsSchema,
   destinationQuerySchema,
@@ -104,7 +116,26 @@ export const OPERATIONS = {
     path: "/v1/destinations/:slug/boats/next",
     params: boatParamsSchema,
     query: boatQuerySchema,
-    response: boatResponseSchema,
+    // The default shape, or the provenance shape for ?provenance=1 (08-3a).
+    response: boatNextResponseSchema,
+    errors: [400, 404, 500],
+  },
+  // 08-3a: every route with its current and upcoming schedules.
+  listBoatSchedules: {
+    method: "GET",
+    path: "/v1/destinations/:slug/boats/schedules",
+    params: boatScheduleListParamsSchema,
+    query: boatScheduleListQuerySchema,
+    response: boatScheduleListResponseSchema,
+    errors: [400, 404, 500],
+  },
+  // 08-3a: one route's schedules and its next seven local days.
+  getBoatRoute: {
+    method: "GET",
+    path: "/v1/destinations/:slug/boats/routes/:routeId",
+    params: boatRouteParamsSchema,
+    query: boatRouteQuerySchema,
+    response: boatRouteResponseSchema,
     errors: [400, 404, 500],
   },
   getTides: {
