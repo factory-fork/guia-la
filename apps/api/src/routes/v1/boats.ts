@@ -2,6 +2,7 @@ import {
   OPERATIONS,
   boatDataSchema,
   boatProvenanceDataSchema,
+  departureProvenanceSchema,
 } from "@guia-la/contracts";
 import type { BoatData, BoatProvenanceData } from "@guia-la/contracts";
 import { Hono } from "hono";
@@ -56,12 +57,21 @@ function provenanceOf(row: unknown): Provenance | null {
   ) {
     return null;
   }
-  return {
+  const provenance = {
     source,
     source_url: sourceUrl,
     checked_at: checkedAt.toISOString(),
     license,
   };
+  // The database's URL check is looser than the contract's z.url() (it
+  // accepts "https://%20"): a row the contract rejects has no provenance.
+  const { shape } = departureProvenanceSchema;
+  const valid =
+    shape.source.safeParse(provenance.source).success &&
+    shape.source_url.safeParse(provenance.source_url).success &&
+    shape.checked_at.safeParse(provenance.checked_at).success &&
+    shape.license.safeParse(provenance.license).success;
+  return valid ? provenance : null;
 }
 
 async function publishedSchedules(scope: Scope): Promise<{
@@ -116,8 +126,21 @@ export function boatRoutes() {
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
     const withProvenance = query.data.provenance === "1";
-    const { rows, schedules, provenance, truncated } =
-      await publishedSchedules(scope);
+    const read = await publishedSchedules(scope);
+    const { rows, provenance, truncated } = read;
+    let schedules = read.schedules;
+    if (withProvenance) {
+      // A departure is never sent without its provenance: schedules whose
+      // stored provenance fails the contract are left out (and logged).
+      schedules = schedules.filter((s) => {
+        if (provenance.has(s.id)) return true;
+        console.error("response row dropped", {
+          category: "contract_violation",
+          kind: "boat_schedule_provenance",
+        });
+        return false;
+      });
+    }
     // The clock is read after the reads: the answer and its freshness both
     // describe the moment of the response, not the start of the request.
     const now = instantOf(c);
