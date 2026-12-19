@@ -53,15 +53,20 @@ const OSMF_TILE_HOST = "tile.openstreetmap.org";
 
 function isOsmfTileHost(url: string): boolean {
   // No DOM lib here, so read the authority by hand; z.url() already checked
-  // the shape. Strip any userinfo and port before comparing hosts.
+  // the shape and normalized it. Strip userinfo, port and trailing dots.
   const authority = /^[a-z]+:\/\/([^/?#]*)/i.exec(url)?.[1] ?? "";
-  const host = authority.replace(/^.*@/, "").replace(/:\d*$/, "").toLowerCase();
+  const host = authority
+    .replace(/^.*@/, "")
+    .replace(/:\d*$/, "")
+    .replace(/\.+$/, "")
+    .toLowerCase();
   return host === OSMF_TILE_HOST || host.endsWith(`.${OSMF_TILE_HOST}`);
 }
 
 export const tileSourceSchema = z.object({
   styleUrl: z
-    .url({ protocol: /^https$/ })
+    // normalize decodes percent-encoding and lowercases the host first.
+    .url({ protocol: /^https$/, normalize: true })
     .refine((url) => !isOsmfTileHost(url), {
       message: "tile.openstreetmap.org is not allowed (OSMF tile policy)",
     }),

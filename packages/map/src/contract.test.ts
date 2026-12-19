@@ -126,6 +126,25 @@ describe("tileSourceSchema", () => {
       { ...tiles, styleUrl: "https://a.tile.openstreetmap.org/style.json" },
       "OSMF tile subdomain",
     ],
+    [
+      { ...tiles, styleUrl: "https://%74ile.openstreetmap.org/style.json" },
+      "percent-encoded OSMF host",
+    ],
+    [
+      { ...tiles, styleUrl: "https://tile.openstreetmap.org./style.json" },
+      "OSMF host with a trailing dot",
+    ],
+    [
+      { ...tiles, styleUrl: "https://TILE.OpenStreetMap.org/style.json" },
+      "OSMF host in mixed case",
+    ],
+    [
+      {
+        ...tiles,
+        styleUrl: "https://user@tile.openstreetmap.org:443/style.json",
+      },
+      "OSMF host behind userinfo and port",
+    ],
   ])("rejects %s", (value) => {
     expect(tileSourceSchema.safeParse(value).success).toBe(false);
   });
