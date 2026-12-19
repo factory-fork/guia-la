@@ -1,4 +1,4 @@
-import type { TileSource } from "./contract.js";
+import type { TileSource } from "./contract";
 
 /**
  * OpenFreeMap "Liberty" style: the pilot tile source the owner chose on

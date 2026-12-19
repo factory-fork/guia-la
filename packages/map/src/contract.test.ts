@@ -8,7 +8,7 @@ import {
   mapModes,
   mapViewPropsSchema,
   tileSourceSchema,
-} from "./contract.js";
+} from "./contract";
 
 const cotijuba = { lat: -1.236, lng: -48.558 };
 

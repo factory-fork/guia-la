@@ -10,7 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Map as MapLibreMap, Marker } from "maplibre-gl";
 import { createElement, useEffect, useRef } from "react";
 
-import { type MapViewProps, mapViewPropsSchema } from "./contract.js";
+import { type MapViewProps, mapViewPropsSchema } from "./contract";
 
 const EMPTY_STYLE = { version: 8 as const, sources: {}, layers: [] };
 

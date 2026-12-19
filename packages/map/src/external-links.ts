@@ -1,4 +1,4 @@
-import { type LatLng, latLngSchema } from "./contract.js";
+import { type LatLng, latLngSchema } from "./contract";
 
 export interface ExternalMapLinks {
   /** Android intent URI; opens the user's chosen maps app. */

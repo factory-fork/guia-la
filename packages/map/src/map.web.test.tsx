@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tileSourceSchema } from "./contract.js";
-import { openFreeMapLiberty } from "./tile-sources.js";
+import { tileSourceSchema } from "./contract";
+import { openFreeMapLiberty } from "./tile-sources";
 
 type Handler = (event?: unknown) => void;
 
@@ -74,7 +74,7 @@ vi.mock("maplibre-gl", () => ({
 }));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 
-const { MapView } = await import("./map.web.js");
+const { MapView } = await import("./map.web");
 
 const farol = { id: "praia-do-farol", position: { lat: -1.23, lng: -48.55 } };
 const vai = { id: "vai-quem-quer", position: { lat: -1.26, lng: -48.54 } };
