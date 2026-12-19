@@ -27,7 +27,13 @@ const limitSchema = z
  */
 export const boatQuerySchema = z.strictObject({
   limit: limitSchema.optional(),
-  provenance: z.literal("1").optional(),
+  provenance: z
+    .literal("1")
+    .meta({
+      description:
+        "Send 1 to add each departure's schedule provenance; any other value is a 400.",
+    })
+    .optional(),
 });
 
 export const departureSchema = z.strictObject({
