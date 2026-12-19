@@ -34,8 +34,10 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
     const today = localParts(now, zone).date;
 
     let data: BoatScheduleListData;
-    const usable = schedules.some((s) => provenance.has(s.id));
-    if (truncated || (rows > 0 && !usable)) {
+    // Only schedules with provenance the contract accepts take part, before
+    // validity is weighed, so an expired record cannot mask unusable ones.
+    const usable = schedules.filter((s) => provenance.has(s.id));
+    if (truncated || (rows > 0 && usable.length === 0)) {
       // Too many rows to read, or no stored schedule both well formed and
       // carrying provenance the contract accepts.
       data = {
@@ -46,7 +48,7 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
         valid_until: null,
       };
     } else {
-      const result = await scheduleList(schedules, provenance, today);
+      const result = await scheduleList(usable, provenance, today);
       data = { ...result, timezone: zone };
     }
     const checked = boatScheduleListDataSchema.safeParse(data);

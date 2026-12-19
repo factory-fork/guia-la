@@ -176,6 +176,47 @@ describe("boats/schedules", () => {
     spy.mockRestore();
   });
 
+  it("an expired schedule cannot hide that the current one is unusable", async () => {
+    // Expired with good provenance, current with provenance the contract
+    // rejects: nothing listable remains, so the answer is unavailable.
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const dest = await seedDestination(w.stand, {
+      id: "d-mask",
+      slug: "so-mask",
+      name: "SEED-MASK destination",
+      defaultLocale: "en",
+      locales: ["en"],
+      timeZone: "America/Belem",
+    });
+    const row = (id: string, validUntil: string, sourceUrl: string) => ({
+      id,
+      routeFrom: "SEED-MASK pier " + id,
+      routeTo: "SEED-MASK island",
+      operator: "SEED-MASK op",
+      daysOfWeek: 127,
+      departures: ["10:15"],
+      exceptions: [],
+      validFrom: "2026-01-05",
+      validUntil,
+      source: "seed-mask",
+      sourceUrl,
+      checkedAt: new Date("2026-11-01T00:00:00Z"),
+      license: "CC-BY-4.0",
+      status: "published" as const,
+    });
+    await seedRows(w.stand, dest, "boatSchedules", [
+      row("mask-old", "2026-11-30", "https://example.invalid/mask"),
+      row("mask-now", "2026-12-31", "https://%20"),
+    ]);
+    const res = await w.get("/v1/destinations/so-mask/boats/schedules");
+    expect(res.status).toBe(200);
+    const data = boatScheduleListResponseSchema.parse(await res.json()).data;
+    expect(data.data_available).toBe(false);
+    expect(maxAge(res)).toBeLessThanOrEqual(15);
+    spy.mockRestore();
+  });
+
   it.each(["?limit=1", "?at=2026-12-31", "?provenance=1", "?__proto__=1"])(
     "bad query %s is 400 no-store",
     async (q) => {
