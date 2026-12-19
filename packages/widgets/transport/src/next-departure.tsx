@@ -82,11 +82,28 @@ export function NextDepartureCard({ data, t, locale }: NextDepartureCardProps) {
       {rest.length > 0 ? (
         <>
           <Heading level={3}>{t(k("next.later"))}</Heading>
-          {rest.map((d) => (
-            <Text key={d.departs_at + d.schedule_id} variant="bodySmall">
-              {dayLabel(d, t, locale) + " · " + d.local_time + " · " + route(d)}
-            </Text>
-          ))}
+          {rest.flatMap((d) => {
+            const key = d.departs_at + d.schedule_id;
+            const line = provenanceLine(d, t, locale, data.timezone);
+            const row = (
+              <Text key={key} variant="bodySmall">
+                {dayLabel(d, t, locale) +
+                  " · " +
+                  d.local_time +
+                  " · " +
+                  route(d)}
+              </Text>
+            );
+            // Each record keeps its own source and checked date (spec 08).
+            return line === null
+              ? [row]
+              : [
+                  row,
+                  <Text key={key + ":source"} variant="caption">
+                    {line}
+                  </Text>,
+                ];
+          })}
         </>
       ) : null}
     </Card>
