@@ -12,19 +12,23 @@ spec, non-goals and vocabulary in [SPEC.md](SPEC.md).
 - **pre-commit** (runs the checks + trufflehog on commit)
 - **trufflehog** and **jq** (used by the pre-commit hooks)
 
-If `corepack enable` cannot fetch pnpm (for example `EAI_AGAIN` reaching
-registry.npmjs.org on some cloud machines) while `npm` itself can reach the
-registry, install the pinned version into your home directory instead:
+If pnpm cannot be fetched through Corepack (for example `EAI_AGAIN` reaching
+registry.npmjs.org on some cloud machines, either during `corepack enable` or
+the first time a `pnpm` command runs) while `npm` itself can reach the
+registry, install the pinned version into its own prefix instead:
 
 ```bash
-npm install --prefix "$HOME/.local" -g pnpm@12.8.1
-export PATH="$HOME/.local/bin:$PATH"   # put it ahead of any Corepack shim
-pnpm -v                                # must print the packageManager version
+npm install --prefix "$HOME/.local/pnpm" -g pnpm@12.8.1
+export PATH="$HOME/.local/pnpm/bin:$PATH"   # ahead of any Corepack shim
+command -v pnpm                             # must be $HOME/.local/pnpm/bin/pnpm
+pnpm -v                                     # must print the packageManager version
 ```
 
-This touches only `$HOME/.local`; it does not replace Node, npm or other
-global tools. If an old Corepack `pnpm` shim still answers first, check
-`command -v pnpm` and fix the PATH order rather than deleting the shim.
+The dedicated prefix keeps it clear of an existing Corepack `pnpm` shim (in
+`$HOME/.local/bin` or Node's own `bin`), so npm does not stop on a file that
+already exists, and it does not replace Node, npm or other global tools. If
+`command -v pnpm` still names a shim, fix the PATH order rather than deleting
+the shim.
 
 ## Clean-clone reproduction
 
