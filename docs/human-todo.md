@@ -263,6 +263,18 @@ Source: [plan.md](features/phase-07-api/plan.md). Agents keep building locally w
 - [ ] **Human-only (item 3):** 07-12 O3: a platform-wide cost view needs a separate platform role (roles are per destination). Not built.
 - [ ] 07-14: set `CF_PLAN = "paid"` and add the `RATE_LIMITER` binding only after the account moves to Workers Paid (both need a recorded owner yes; until then the var is absent and the code reads Free, and the rate limit is a no-op).
 
+## Phase 08 (visitor widgets)
+
+- [ ] S6 phone test (08-1a, needs EAS builds under D-08). Steps are in
+      `docs/spikes/S6.md` ("What the owner needs to run"): on a scratch branch an
+      agent adds `@maplibre/maplibre-react-native@11.5.1` and a throwaway demo
+      screen; you run one `development` EAS build for Android (iOS when 04b is
+      active), create an offline pack for Cotijuba (z10 to z15), switch to
+      airplane mode, restart and record whether the map, attribution and markers
+      still show. Waits on the two failing phase 06 EAS check builds. If it
+      fails, the fallback is the static map plus external maps links (review A4).
+      The native map adapter (08-1c) starts after this result.
+
 ## Phase 09 (migration and field pilot)
 
 Source: the Phase 09 planning packet in PR #106
