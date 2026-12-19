@@ -110,6 +110,25 @@ export {
   servicePhoneSchema,
 } from "./local-service";
 export type { LocalServiceData, ServiceContact } from "./local-service";
+export {
+  adminServiceCreateBody,
+  adminServiceCreateBodySchema,
+  adminServiceDataSchema,
+  adminServiceListParamsSchema,
+  adminServiceListQuerySchema,
+  adminServiceListResponseSchema,
+  adminServiceParamsSchema,
+  adminServiceQuerySchema,
+  adminServiceResponseSchema,
+  adminServiceUpdateBody,
+  adminServiceUpdateBodySchema,
+  serviceEmailSchema,
+} from "./admin-service";
+export type {
+  AdminServiceCreateInput,
+  AdminServiceData,
+  AdminServiceUpdateInput,
+} from "./admin-service";
 export type {
   BuildInfo,
   CacheClass,

@@ -6,7 +6,7 @@ import {
 } from "@guia-la/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IDS, world } from "./seed.test-helper";
+import { IDS, SERVICE, world } from "./seed.test-helper";
 import type { World } from "./seed.test-helper";
 
 // 08-5: the local services directory. Synthetic rows only: every phone is a
@@ -198,7 +198,7 @@ describe("GET /v1/destinations/:slug/services", () => {
     const b = localServiceListResponseSchema.parse(
       await (await w.get("/v1/destinations/serra/services")).json(),
     );
-    expect(b.data.map((s) => s.id)).toEqual(["sb-joao", "sb-moto"]);
+    expect(b.data.map((s) => s.id)).toEqual(["sb-joao", SERVICE.b]);
     expect(JSON.stringify(b)).not.toContain("SEED-A");
   });
 

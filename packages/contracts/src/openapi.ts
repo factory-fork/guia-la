@@ -26,6 +26,13 @@ import {
   adminMediaDataSchema,
   adminMediaResponseSchema,
 } from "./admin-media";
+import {
+  adminServiceCreateBodySchema,
+  adminServiceDataSchema,
+  adminServiceListResponseSchema,
+  adminServiceResponseSchema,
+  adminServiceUpdateBodySchema,
+} from "./admin-service";
 import { boatDataSchema, boatResponseSchema, departureSchema } from "./boats";
 import {
   destinationDataSchema,
@@ -108,6 +115,12 @@ const COMPONENTS: { id: string; schema: z.ZodType }[] = [
   { id: "AdminCostTotals", schema: adminCostTotalsSchema },
   { id: "AdminCostData", schema: adminCostDataSchema },
   { id: "AdminCostResponse", schema: adminCostResponseSchema },
+  // 08-5c: the editor routes of local services.
+  { id: "AdminServiceData", schema: adminServiceDataSchema },
+  { id: "AdminServiceResponse", schema: adminServiceResponseSchema },
+  { id: "AdminServiceListResponse", schema: adminServiceListResponseSchema },
+  { id: "AdminServiceCreateBody", schema: adminServiceCreateBodySchema },
+  { id: "AdminServiceUpdateBody", schema: adminServiceUpdateBodySchema },
 ];
 
 /**

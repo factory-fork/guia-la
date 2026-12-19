@@ -1,0 +1,180 @@
+// 08-5c: the editor service routes end to end. An editor records a service
+// and the person's consent, the public directory shows the contact only once
+// consent, the editor's choice and publication all hold, and a withdrawal
+// takes the number off the public route in the same write.
+import {
+  adminServiceListResponseSchema,
+  adminServiceResponseSchema,
+  localServiceResponseSchema,
+} from "@guia-la/contracts";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { TOKEN } from "../auth/route.test-helper";
+import { EDITORS, SERVICE, world } from "../seed.test-helper";
+import type { World } from "../seed.test-helper";
+import { serviceBody } from "./services.test-helper";
+
+let w: World;
+beforeEach(async () => {
+  w = await world();
+});
+
+const BASE = "/v1/admin/destinations/cotijuba/services";
+
+async function send(
+  path: string,
+  method: string,
+  email: string,
+  body?: unknown,
+): Promise<Response> {
+  return w.get(path, {
+    method,
+    headers: {
+      [TOKEN]: await w.token(email),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+async function created(over: Record<string, unknown> = {}) {
+  const res = await send(BASE, "POST", EDITORS.a, serviceBody("a", over));
+  const text = await res.text();
+  expect(res.status, text).toBe(201);
+  return adminServiceResponseSchema.parse(JSON.parse(text)).data;
+}
+
+const publicOf = async (slug: string) =>
+  w.get(`/v1/destinations/cotijuba/services/${slug}`);
+
+describe("editor service routes (08-5c)", () => {
+  it("records a service and the consent decision, and shows the contact publicly only once published", async () => {
+    const service = await created({
+      contact_phone: "(00) 0000-0042",
+      contact_consent: true,
+      publish_contact: true,
+    });
+    expect(service).toMatchObject({
+      status: "draft",
+      version: 1,
+      contact_phone: "(00) 0000-0042",
+      contact_consent: true,
+      publish_contact: true,
+    });
+    // A draft is not on the public directory at all.
+    expect((await publicOf("novo-servico")).status).toBe(404);
+    const published = await send(
+      `${BASE}/${service.id}/publish`,
+      "POST",
+      EDITORS.a,
+      { version: 1 },
+    );
+    expect(published.status, await published.clone().text()).toBe(200);
+    const visible = localServiceResponseSchema.parse(
+      await (await publicOf("novo-servico")).json(),
+    );
+    expect(visible.data.contact).toEqual({
+      phone: "(00) 0000-0042",
+      email: null,
+    });
+  });
+
+  it("takes the number off the public route when consent is withdrawn, and keeps it for the editor", async () => {
+    const service = await created({
+      contact_phone: "(00) 0000-0042",
+      contact_consent: true,
+      publish_contact: true,
+    });
+    await send(`${BASE}/${service.id}/publish`, "POST", EDITORS.a, {
+      version: 1,
+    });
+    const withdrawn = await send(`${BASE}/${service.id}`, "PATCH", EDITORS.a, {
+      version: 2,
+      contact_consent: false,
+    });
+    const body = adminServiceResponseSchema.parse(await withdrawn.json());
+    expect(body.data).toMatchObject({
+      contact_consent: false,
+      publish_contact: false,
+      contact_phone: "(00) 0000-0042",
+      version: 3,
+    });
+    const visible = localServiceResponseSchema.parse(
+      await (await publicOf("novo-servico")).json(),
+    );
+    expect(visible.data.contact).toBeNull();
+    // Publishing the contact again without consent is refused.
+    const refused = await send(`${BASE}/${service.id}`, "PATCH", EDITORS.a, {
+      version: 3,
+      publish_contact: true,
+    });
+    expect(refused.status).toBe(422);
+  });
+
+  it("audits every write with the editor's grant id and changed column names only", async () => {
+    const service = await created({
+      contact_phone: "(00) 0000-0042",
+    });
+    await send(`${BASE}/${service.id}`, "PATCH", EDITORS.a, {
+      version: 1,
+      contact_consent: true,
+    });
+    const rows = (
+      await w.stand
+        .prepare(
+          "SELECT editor, action, entity_type, after_summary FROM content_audit WHERE entity_id = ? ORDER BY id",
+        )
+        .bind(service.id)
+        .all()
+    ).results as Record<string, string>[];
+    expect(rows.map((r) => [r.action, r.editor, r.entity_type])).toEqual([
+      ["create", "role-a-editor", "local_service"],
+      ["update", "role-a-editor", "local_service"],
+    ]);
+    expect(JSON.parse(rows[1]!.after_summary!)).toEqual({
+      version: 2,
+      changed: ["contact_consent"],
+    });
+    expect(JSON.stringify(rows)).not.toContain("0000-0042");
+  });
+
+  it("lets only the creator or an admin change the state, and keeps each destination apart", async () => {
+    // The world's Cotijuba service was created by editor A.
+    const asAdmin = await send(
+      `${BASE}/${SERVICE.a}/unpublish`,
+      "POST",
+      EDITORS.adminA,
+      { version: 1 },
+    );
+    expect(asAdmin.status).toBe(200);
+    const other = await send(
+      `/v1/admin/destinations/serra/services/${SERVICE.a}`,
+      "GET",
+      EDITORS.b,
+    );
+    expect(other.status).toBe(404);
+  });
+
+  it("lists every service, drafts included, a page at a time", async () => {
+    await created({ slug: "s-1" });
+    await created({ slug: "s-2" });
+    const first = adminServiceListResponseSchema.parse(
+      await (await send(`${BASE}?limit=2`, "GET", EDITORS.a)).json(),
+    );
+    expect(first.data).toHaveLength(2);
+    expect(first.next_cursor).not.toBeNull();
+    const next = adminServiceListResponseSchema.parse(
+      await (
+        await send(
+          `${BASE}?limit=2&cursor=${first.next_cursor!}`,
+          "GET",
+          EDITORS.a,
+        )
+      ).json(),
+    );
+    expect(next.next_cursor).toBeNull();
+    const all = [...first.data, ...next.data];
+    expect(all.map((s) => s.slug).sort()).toEqual(["mototaxi", "s-1", "s-2"]);
+    expect(all.some((s) => s.status === "draft")).toBe(true);
+  });
+});

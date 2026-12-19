@@ -19,7 +19,8 @@ import {
   UUID,
 } from "../admin/places.test-helper";
 import { TOKEN } from "../auth/route.test-helper";
-import { EDITORS, IDS } from "../seed.test-helper";
+import { serviceBody } from "../admin/services.test-helper";
+import { EDITORS, IDS, SERVICE } from "../seed.test-helper";
 import type { World } from "../seed.test-helper";
 import {
   adminMedia,
@@ -31,6 +32,86 @@ import {
 } from "../admin/writes.test-helper";
 
 const text = async (res: Response) => JSON.stringify(await res.json());
+
+/**
+ * 08-5c: one A/B check for an editor service route. Anonymous is 401; each
+ * editor's own call succeeds and never shows the other destination; another
+ * destination's service id under the caller's own slug is the same 404 as a
+ * missing one; and a role for the other destination is 403.
+ */
+async function serviceRouteAB(
+  w: World,
+  method: string,
+  suffix: string,
+  body: (t: "a" | "b") => unknown,
+  idKeyed: boolean,
+) {
+  const call = async (
+    slug: string,
+    id: string,
+    email: string | undefined,
+    payload: unknown,
+  ) =>
+    w.get(
+      `/v1/admin/destinations/${slug}/services` +
+        (idKeyed ? `/${id}` : "") +
+        suffix,
+      {
+        method,
+        headers: {
+          ...(email === undefined ? {} : { [TOKEN]: await w.token(email) }),
+          ...(payload === undefined
+            ? {}
+            : { "content-type": "application/json" }),
+        },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      },
+    );
+  for (const [slug, id] of [
+    ["cotijuba", SERVICE.a],
+    ["serra", SERVICE.b],
+  ] as const) {
+    expect((await call(slug, id, undefined, body("a"))).status, slug).toBe(401);
+  }
+  if (idKeyed) {
+    for (const [slug, id, email] of [
+      ["cotijuba", SERVICE.b, EDITORS.a],
+      ["serra", SERVICE.a, EDITORS.b],
+    ] as const) {
+      const res = await call(
+        slug,
+        id,
+        email,
+        body(slug === "cotijuba" ? "a" : "b"),
+      );
+      expect(res.status, `${slug}/${id}`).toBe(404);
+      expect(await text(res)).not.toMatch(/SEED-/);
+    }
+  }
+  for (const [slug, id, email] of [
+    ["cotijuba", SERVICE.a, EDITORS.b],
+    ["serra", SERVICE.b, EDITORS.a],
+    ["serra", SERVICE.b, EDITORS.adminA],
+  ] as const) {
+    const res = await call(
+      slug,
+      id,
+      email,
+      body(slug === "cotijuba" ? "a" : "b"),
+    );
+    expect(res.status, `${email} on ${slug}`).toBe(403);
+    expect(await text(res)).not.toMatch(/SEED-/);
+  }
+  const a = await call("cotijuba", SERVICE.a, EDITORS.a, body("a"));
+  const b = await call("serra", SERVICE.b, EDITORS.b, body("b"));
+  expect(a.status, "A " + method + suffix).toBeLessThan(400);
+  expect(b.status, "B " + method + suffix).toBeLessThan(400);
+  const [ta, tb] = [await text(a), await text(b)];
+  expect(ta).not.toMatch(/SEED-B/);
+  expect(ta).not.toContain(SERVICE.b);
+  expect(tb).not.toMatch(/SEED-A/);
+  expect(tb).not.toContain(SERVICE.a);
+}
 
 export const AB_CASES: Record<string, (w: World) => Promise<void>> = {
   "GET /v1/admin/destinations/:slug/whoami": async (w) => {
@@ -144,10 +225,12 @@ export const AB_CASES: Record<string, (w: World) => Promise<void>> = {
     const b = await text(
       await w.get("/v1/destinations/serra/services/mototaxi"),
     );
-    expect(a).toContain("sa-moto");
-    expect(a).not.toMatch(/SEED-B|sb-moto/);
-    expect(b).toContain("sb-moto");
-    expect(b).not.toMatch(/SEED-A|sa-moto/);
+    expect(a).toContain(SERVICE.a);
+    expect(a).not.toMatch(/SEED-B/);
+    expect(a).not.toContain(SERVICE.b);
+    expect(b).toContain(SERVICE.b);
+    expect(b).not.toMatch(/SEED-A/);
+    expect(b).not.toContain(SERVICE.a);
   },
   "GET /v1/destinations/:slug/places": async (w) => {
     const [ta, tb] = [
@@ -202,6 +285,24 @@ export const AB_CASES: Record<string, (w: World) => Promise<void>> = {
 
   // 07-6a: the admin place routes. The same slug "editor-rascunho" is a draft
   // in both destinations; each row is tagged SEED-A or SEED-B.
+  "GET /v1/admin/destinations/:slug/services": (w) =>
+    serviceRouteAB(w, "GET", "", () => undefined, false),
+  "POST /v1/admin/destinations/:slug/services": (w) =>
+    serviceRouteAB(w, "POST", "", (t) => serviceBody(t), false),
+  "GET /v1/admin/destinations/:slug/services/:serviceId": (w) =>
+    serviceRouteAB(w, "GET", "", () => undefined, true),
+  "PATCH /v1/admin/destinations/:slug/services/:serviceId": (w) =>
+    serviceRouteAB(
+      w,
+      "PATCH",
+      "",
+      () => ({ version: 1, license: "CC0-1.0" }),
+      true,
+    ),
+  "POST /v1/admin/destinations/:slug/services/:serviceId/publish": (w) =>
+    serviceRouteAB(w, "POST", "/publish", () => ({ version: 1 }), true),
+  "POST /v1/admin/destinations/:slug/services/:serviceId/unpublish": (w) =>
+    serviceRouteAB(w, "POST", "/unpublish", () => ({ version: 1 }), true),
   "GET /v1/admin/destinations/:slug/places": async (w) => {
     await seedAdminPlaces(w);
     // Anonymous is 401 on both destinations, before any row is read.

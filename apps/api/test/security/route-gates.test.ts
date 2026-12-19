@@ -12,7 +12,7 @@ import { createApp } from "../../src/app";
 import { mountedRoutes, ROUTE_TABLE } from "../../src/route-table";
 import { seedAdminPlaces, UUID } from "../admin/places.test-helper";
 import { FORBIDDEN, TOKEN, fingerprint } from "../auth/route.test-helper";
-import { EDITORS, world } from "../seed.test-helper";
+import { EDITORS, SERVICE, world } from "../seed.test-helper";
 
 const TOKEN_HEADER = TOKEN;
 /**
@@ -37,6 +37,7 @@ const concrete = (path: string): string =>
     .replace(":slug", "cotijuba")
     .replace(":placeSlug", "praia")
     .replace(":serviceSlug", "mototaxi")
+    .replace(":serviceId", SERVICE.a)
     .replace(":placeId", UUID.a.draft);
 
 /** A success envelope: the shared meta contract and a data member. */

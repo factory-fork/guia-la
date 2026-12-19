@@ -90,7 +90,13 @@ type HandWrittenIds =
   | "publishAdminPlace"
   | "unpublishAdminPlace"
   | "registerAdminMedia"
-  | "getAdminCost";
+  | "getAdminCost"
+  | "listAdminServices"
+  | "createAdminService"
+  | "getAdminService"
+  | "updateAdminService"
+  | "publishAdminService"
+  | "unpublishAdminService";
 
 type Success<T> = Extract<T, { ok: true }>;
 type DataOf<K extends keyof ApiClient> = Success<
@@ -222,8 +228,10 @@ describe("client type drift", () => {
     expectTypeOf<OperationId>().toEqualTypeOf<HandWrittenIds>();
     expect(Object.keys(operations).sort()).toEqual([
       "createAdminPlace",
+      "createAdminService",
       "getAdminCost",
       "getAdminPlace",
+      "getAdminService",
       "getAdminWhoami",
       "getDestination",
       "getLocalService",
@@ -232,12 +240,16 @@ describe("client type drift", () => {
       "getPlace",
       "getTides",
       "listAdminPlaces",
+      "listAdminServices",
       "listLocalServices",
       "listPlaces",
       "publishAdminPlace",
+      "publishAdminService",
       "registerAdminMedia",
       "unpublishAdminPlace",
+      "unpublishAdminService",
       "updateAdminPlace",
+      "updateAdminService",
     ] satisfies HandWrittenIds[]);
   });
 
@@ -255,6 +267,12 @@ describe("client type drift", () => {
       "publishAdminPlace",
       "unpublishAdminPlace",
       "registerAdminMedia",
+      "listAdminServices",
+      "createAdminService",
+      "getAdminService",
+      "updateAdminService",
+      "publishAdminService",
+      "unpublishAdminService",
       "getAdminCost",
     ]);
     for (const id of secured) {

@@ -42,6 +42,23 @@ export const ROUTE_TABLE: RouteRow[] = [
     tenancy: "scoped",
     cacheClass: "private-no-store",
   },
+  // 08-5c: the editor routes of local services.
+  ...(
+    [
+      ["GET", "/v1/admin/destinations/:slug/services"],
+      ["POST", "/v1/admin/destinations/:slug/services"],
+      ["GET", "/v1/admin/destinations/:slug/services/:serviceId"],
+      ["PATCH", "/v1/admin/destinations/:slug/services/:serviceId"],
+      ["POST", "/v1/admin/destinations/:slug/services/:serviceId/publish"],
+      ["POST", "/v1/admin/destinations/:slug/services/:serviceId/unpublish"],
+    ] as const
+  ).map(([method, path]) => ({
+    method,
+    path,
+    auth: "editor" as const,
+    tenancy: "scoped" as const,
+    cacheClass: "private-no-store" as const,
+  })),
   // 07-12: the cost report is for an admin of the path's destination.
   {
     method: "GET",
