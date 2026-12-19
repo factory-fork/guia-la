@@ -89,6 +89,15 @@ const GENERATED_WIDGET_FILES = [
   `apps/app/src/app/\\[locale\\]/(widgets)/widgets/*/**/${SOURCE_FILES}`,
 ];
 
+// Dedicated app builds import @guia-la/fixtures/profile, never the barrel
+// that holds every destination. Two blocks below restate this path, because
+// a later block's no-restricted-imports options replace an earlier block's.
+const APP_FIXTURES_PATH = {
+  name: "@guia-la/fixtures",
+  message:
+    "Import @guia-la/fixtures/profile so Metro bundles only the selected destination.",
+};
+
 const restrictModules = (regex, message) => ({
   "no-restricted-imports": [
     "error",
@@ -219,13 +228,7 @@ export default defineConfig(
       "no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "@guia-la/fixtures",
-              message:
-                "Import @guia-la/fixtures/profile so Metro bundles only the selected destination.",
-            },
-          ],
+          paths: [APP_FIXTURES_PATH],
         },
       ],
     },
@@ -359,6 +362,30 @@ export default defineConfig(
     files: [`apps/app/**/${SOURCE_FILES}`],
     ignores: GENERATED_WIDGET_FILES,
     rules: restrictModules(WIDGET_PACKAGE, APP_IMPORT_MESSAGE),
+  },
+  // Restate the fixture path beside the widget pattern for app production
+  // source, or the block above would drop it there.
+  {
+    files: [`apps/app/src/**/${SOURCE_FILES}`],
+    ignores: [
+      ...GENERATED_WIDGET_FILES,
+      "**/*.{test,spec}.{js,jsx,mjs,cjs,ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [APP_FIXTURES_PATH],
+          patterns: [
+            {
+              regex: WIDGET_PACKAGE,
+              caseSensitive: true,
+              message: APP_IMPORT_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: GENERATED_WIDGET_FILES,
