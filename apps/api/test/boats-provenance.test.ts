@@ -6,8 +6,8 @@ import {
   boatProvenanceResponseSchema,
   boatResponseSchema,
 } from "@guia-la/contracts";
-import { seedRows } from "@guia-la/db/test-support";
-import { describe, expect, it } from "vitest";
+import { seedDestination, seedRows } from "@guia-la/db/test-support";
+import { describe, expect, it, vi } from "vitest";
 
 import { world } from "./seed.test-helper";
 
@@ -109,6 +109,90 @@ describe("boats/next provenance", () => {
       reason: "schedule_expired",
       departures: [],
     });
+  });
+
+  it("a schedule whose stored provenance fails the contract is left out, not a 500", async () => {
+    // The database's URL check accepts "https://%20" (columns.ts says so);
+    // the contract's z.url() does not.
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    await seedRows(w.stand, w.a, "boatSchedules", [
+      {
+        id: "ba-bad-url",
+        routeFrom: "SEED-A bad pier",
+        routeTo: "SEED-A bad island",
+        operator: "SEED-A bad op",
+        daysOfWeek: 127,
+        departures: ["10:15"],
+        exceptions: [],
+        validFrom: "2026-01-05",
+        validUntil: "2026-12-31",
+        source: "seed-A-bad",
+        sourceUrl: "https://%20",
+        checkedAt: new Date("2026-10-15T12:00:00.000Z"),
+        license: "CC0-1.0",
+        status: "published",
+      },
+    ]);
+    const res = await w.get(BASE + "?provenance=1&limit=20");
+    expect(res.status).toBe(200);
+    const body = boatProvenanceResponseSchema.parse(await res.json());
+    if (!body.data.data_available) throw new Error("unreachable");
+    const ids = new Set(body.data.departures.map((d) => d.schedule_id));
+    expect(ids).toEqual(new Set(["ba-1"]));
+    expect(spy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ category: "contract_violation" }),
+    );
+    spy.mockRestore();
+  });
+
+  it("with no schedule carrying valid provenance the answer is schedule_invalid", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const fresh = await seedDestination(w.stand, {
+      id: "d-bad",
+      slug: "so-ruins",
+      name: "SEED-BAD destination",
+      defaultLocale: "en",
+      locales: ["en"],
+      timeZone: "America/Belem",
+    });
+    await seedRows(w.stand, fresh, "boatSchedules", [
+      {
+        id: "bad-only",
+        routeFrom: "SEED-BAD pier",
+        routeTo: "SEED-BAD island",
+        operator: "SEED-BAD op",
+        daysOfWeek: 127,
+        departures: ["10:15"],
+        exceptions: [],
+        validFrom: "2026-01-05",
+        validUntil: "2026-12-31",
+        source: "seed-bad",
+        sourceUrl: "https://%20",
+        checkedAt: new Date("2026-10-15T12:00:00.000Z"),
+        license: "CC0-1.0",
+        status: "published",
+      },
+    ]);
+    const only = await w.get(
+      "/v1/destinations/so-ruins/boats/next?provenance=1",
+    );
+    expect(only.status).toBe(200);
+    expect(
+      boatProvenanceResponseSchema.parse(await only.json()).data,
+    ).toMatchObject({
+      data_available: false,
+      reason: "schedule_invalid",
+      departures: [],
+    });
+    // Without the flag the same row still serves its departure.
+    const plain = await w.get("/v1/destinations/so-ruins/boats/next");
+    expect(boatResponseSchema.parse(await plain.json()).data).toMatchObject({
+      data_available: true,
+    });
+    spy.mockRestore();
   });
 
   it.each([
