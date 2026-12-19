@@ -54,6 +54,11 @@ describe("widget boundary lint", () => {
     ],
     ["testing import from production", WIDGET, 'import "@guia-la/testing";'],
     ["node:fs import from production", WIDGET, 'import "node:fs";'],
+    [
+      "all-destinations fixture import from app source",
+      APP,
+      'import "@guia-la/fixtures";',
+    ],
   ])(
     "flags %s",
     async (_name, file, source) => {
