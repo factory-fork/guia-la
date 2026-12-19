@@ -5,7 +5,23 @@
       "empty": "Kein Verkehr verfügbar",
       "error": "Verkehr konnte nicht geladen werden",
       "offline": "Verkehr ist offline nicht verfügbar",
-      "title": "Verkehr"
+      "title": "Verkehr",
+      "next": {
+        "heading": "Nächstes Boot",
+        "noneToday": "Heute keine Boote mehr",
+        "nextService": "Nächste Abfahrt: {{date}}",
+        "noneScheduled": "In den nächsten Tagen sind keine Boote geplant",
+        "later": "Später",
+        "expired": "Dieser Fahrplan endete am {{date}}",
+        "invalid": "Der Fahrplan kann gerade nicht angezeigt werden"
+      },
+      "day": {
+        "today": "Heute",
+        "tomorrow": "Morgen"
+      },
+      "route": "{{from}} → {{to}}",
+      "operator": "Betrieben von {{operator}}",
+      "provenance": "Quelle: {{source}} · geprüft am {{date}}"
     }
   }
 }

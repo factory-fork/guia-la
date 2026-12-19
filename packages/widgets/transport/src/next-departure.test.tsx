@@ -109,9 +109,16 @@ describe("NextDepartureCard", () => {
   it("without provenance in the payload shows no source line", () => {
     const plain = {
       ...nextToday,
-      departures: nextToday.departures.map(
-        ({ source, source_url, checked_at, license, ...d }) => d,
-      ),
+      departures: nextToday.departures.map((d) => {
+        const plainDeparture: Record<string, unknown> = { ...d };
+        for (const key of ["source", "source_url", "checked_at", "license"]) {
+          delete plainDeparture[key];
+        }
+        return plainDeparture as Omit<
+          typeof d,
+          "source" | "source_url" | "checked_at" | "license"
+        >;
+      }),
     };
     const s = text(plain);
     expect(s).toContain("14:00");
