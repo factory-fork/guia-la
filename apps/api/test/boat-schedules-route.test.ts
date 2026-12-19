@@ -2,7 +2,7 @@
 // Cotijuba (Belem) with a Mon-Fri 07:30/21:30 schedule valid to 2026-12-31 and
 // a draft, and Serra with its own. FIXED_NOW is Sunday 2026-12-06 09:00 local.
 import { boatScheduleListResponseSchema } from "@guia-la/contracts";
-import { seedRows } from "@guia-la/db/test-support";
+import { seedDestination, seedRows } from "@guia-la/db/test-support";
 import { describe, expect, it, vi } from "vitest";
 
 import { routeIdOf } from "../src/boat-schedules";
@@ -128,6 +128,51 @@ describe("boats/schedules", () => {
       expect.any(String),
       expect.objectContaining({ category: "contract_violation" }),
     );
+    spy.mockRestore();
+  });
+
+  it("a schedule whose provenance fails the contract is dropped, not a 500", async () => {
+    // The database accepts "https://%20" as a URL; the contract does not.
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const bad = (id: string, slug: string) => ({
+      id,
+      routeFrom: "SEED-" + slug + " bad pier",
+      routeTo: "SEED-" + slug + " bad island",
+      operator: "SEED-" + slug + " op",
+      daysOfWeek: 127,
+      departures: ["10:15"],
+      exceptions: [],
+      validFrom: "2026-01-05",
+      validUntil: "2026-12-31",
+      source: "seed-bad",
+      sourceUrl: "https://%20",
+      checkedAt: new Date("2026-11-01T00:00:00Z"),
+      license: "CC-BY-4.0",
+      status: "published" as const,
+    });
+    await seedRows(w.stand, w.a, "boatSchedules", [bad("ba-bad", "A")]);
+    const res = await w.get(BASE);
+    expect(res.status).toBe(200);
+    const body = boatScheduleListResponseSchema.parse(await res.json());
+    if (!body.data.data_available) throw new Error("unreachable");
+    expect(body.data.routes.map((r) => r.route_from)).toEqual(["SEED-A pier"]);
+
+    // A destination whose only schedule is unusable is schedule_invalid.
+    const only = await seedDestination(w.stand, {
+      id: "d-bad",
+      slug: "so-ruins",
+      name: "SEED-BAD destination",
+      defaultLocale: "en",
+      locales: ["en"],
+      timeZone: "America/Belem",
+    });
+    await seedRows(w.stand, only, "boatSchedules", [bad("bad-only", "BAD")]);
+    const res2 = await w.get("/v1/destinations/so-ruins/boats/schedules");
+    expect(res2.status).toBe(200);
+    expect(
+      boatScheduleListResponseSchema.parse(await res2.json()).data,
+    ).toMatchObject({ data_available: false, reason: "schedule_invalid" });
     spy.mockRestore();
   });
 

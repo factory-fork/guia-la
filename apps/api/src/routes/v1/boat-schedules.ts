@@ -39,8 +39,10 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
     const today = localParts(now, zone).date;
 
     let data: BoatScheduleListData;
-    if (truncated || (rows > 0 && schedules.length === 0)) {
-      // Too many rows to read, or every stored schedule malformed.
+    const usable = schedules.some((s) => provenance.has(s.id));
+    if (truncated || (rows > 0 && !usable)) {
+      // Too many rows to read, or no stored schedule both well formed and
+      // carrying provenance the contract accepts.
       data = {
         data_available: false,
         reason: "schedule_invalid",
