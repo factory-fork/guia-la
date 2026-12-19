@@ -1,6 +1,8 @@
 // Published boat-schedule reads shared by the boat routes (07-4b, 08-3a):
 // bounded paging, malformed rows dropped and logged, record provenance kept
 // beside each parsed schedule.
+import { departureProvenanceSchema } from "@guia-la/contracts";
+
 import type { Provenance } from "./boat-schedules";
 import { parseSchedule } from "./boats";
 import type { Schedule } from "./boats";
@@ -31,12 +33,21 @@ export function provenanceOf(row: unknown): Provenance | null {
   ) {
     return null;
   }
-  return {
+  const provenance = {
     source,
     source_url: sourceUrl,
     checked_at: checkedAt.toISOString(),
     license,
   };
+  // The database's URL check is looser than the contract's z.url() (it
+  // accepts "https://%20"): a row the contract rejects has no provenance.
+  const { shape } = departureProvenanceSchema;
+  const valid =
+    shape.source.safeParse(provenance.source).success &&
+    shape.source_url.safeParse(provenance.source_url).success &&
+    shape.checked_at.safeParse(provenance.checked_at).success &&
+    shape.license.safeParse(provenance.license).success;
+  return valid ? provenance : null;
 }
 
 export async function publishedSchedules(scope: Scope): Promise<{

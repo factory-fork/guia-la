@@ -266,12 +266,19 @@ export async function routeDetail(
     const date = addDays(today, i);
     const departures: RouteDay["departures"] = [];
     let exception = false;
+    // One conversion per wall time on this date, however many schedules
+    // share it (as nextDepartures does).
+    const converted = new Map<string, Date | null>();
     for (const s of live) {
       if (date >= s.validFrom && date <= s.validUntil) {
         if (s.exceptions.some((e) => e.date === date)) exception = true;
       }
       for (const time of timesOnDate(s, date)) {
-        const at = localInstant(date, time, zone);
+        let at = converted.get(time);
+        if (at === undefined) {
+          at = localInstant(date, time, zone);
+          converted.set(time, at);
+        }
         if (at === null) {
           console.error("departure skipped", {
             category: "nonexistent_local_time",
