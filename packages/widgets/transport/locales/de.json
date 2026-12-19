@@ -21,7 +21,29 @@
       },
       "route": "{{from}} → {{to}}",
       "operator": "Betrieben von {{operator}}",
-      "provenance": "Quelle: {{source}} · geprüft am {{date}}"
+      "provenance": "Quelle: {{source}} · geprüft am {{date}}",
+      "schedules": {
+        "heading": "Fahrpläne",
+        "empty": "Noch keine Fahrpläne veröffentlicht",
+        "validUntil": "Bis {{date}}",
+        "startsOn": "Ab {{date}}",
+        "changes": "Anstehende Änderungen: {{count}}"
+      },
+      "detail": {
+        "heading": "Diese Woche",
+        "noService": "Kein Verkehr",
+        "changed": "Geänderter Fahrplan",
+        "departed": "abgefahren"
+      },
+      "weekday": {
+        "mon": "Mo",
+        "tue": "Di",
+        "wed": "Mi",
+        "thu": "Do",
+        "fri": "Fr",
+        "sat": "Sa",
+        "sun": "So"
+      }
     }
   }
 }

@@ -21,7 +21,29 @@
       },
       "route": "{{from}} → {{to}}",
       "operator": "Uitgevoerd door {{operator}}",
-      "provenance": "Bron: {{source}} · gecontroleerd op {{date}}"
+      "provenance": "Bron: {{source}} · gecontroleerd op {{date}}",
+      "schedules": {
+        "heading": "Dienstregelingen",
+        "empty": "Nog geen dienstregelingen gepubliceerd",
+        "validUntil": "Tot {{date}}",
+        "startsOn": "Vanaf {{date}}",
+        "changes": "Komende wijzigingen: {{count}}"
+      },
+      "detail": {
+        "heading": "Deze week",
+        "noService": "Geen dienst",
+        "changed": "Gewijzigde dienstregeling",
+        "departed": "vertrokken"
+      },
+      "weekday": {
+        "mon": "ma",
+        "tue": "di",
+        "wed": "wo",
+        "thu": "do",
+        "fri": "vr",
+        "sat": "za",
+        "sun": "zo"
+      }
     }
   }
 }

@@ -21,7 +21,29 @@
       },
       "route": "{{from}} → {{to}}",
       "operator": "Operado por {{operator}}",
-      "provenance": "Fuente: {{source}} · verificado el {{date}}"
+      "provenance": "Fuente: {{source}} · verificado el {{date}}",
+      "schedules": {
+        "heading": "Horarios",
+        "empty": "Aún no hay horarios publicados",
+        "validUntil": "Hasta el {{date}}",
+        "startsOn": "Empieza el {{date}}",
+        "changes": "Cambios previstos: {{count}}"
+      },
+      "detail": {
+        "heading": "Esta semana",
+        "noService": "Sin servicio",
+        "changed": "Horario modificado",
+        "departed": "ya salió"
+      },
+      "weekday": {
+        "mon": "lun",
+        "tue": "mar",
+        "wed": "mié",
+        "thu": "jue",
+        "fri": "vie",
+        "sat": "sáb",
+        "sun": "dom"
+      }
     }
   }
 }
