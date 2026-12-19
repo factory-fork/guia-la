@@ -109,8 +109,8 @@ describe("places.create", () => {
     expect(await audit()).toHaveLength(1);
     expect((await audit(id))[0]).toMatchObject({
       destination_id: abIds("a").destination,
-      // No editor identity: the fixed marker, and the role beside it.
-      editor: "redacted",
+      // The grant id of the editor who wrote, and the role beside it.
+      editor: "r1",
       actor_role: "editor",
       entity_type: "place",
       entity_id: id,
@@ -264,7 +264,7 @@ describe("places.update", () => {
     const [row] = await audit(PLACE);
     expect(row).toMatchObject({
       destination_id: abIds("a").destination,
-      editor: "redacted",
+      editor: "r1",
       actor_role: "editor",
       entity_type: "place",
       entity_id: PLACE,
@@ -275,7 +275,7 @@ describe("places.update", () => {
       after_summary:
         '{"version":2,"changed":["lat","content"],"locales":["pt-BR"]}',
     });
-    // Names and versions only: no value before or after, no identity.
+    // Names and versions only: no value before or after, no email.
     const text = JSON.stringify(row);
     for (const part of ["PT-NAME", "10.5", "@"]) {
       expect(text, part).not.toContain(part);
@@ -694,7 +694,7 @@ describe("translation review (07-6b)", () => {
       en: { machineTranslated: false },
       "pt-BR": { name: "REVIEWED", machineTranslated: false },
     });
-    // The audit says which locale was reviewed, and keeps no identity.
+    // The audit says which locale was reviewed, and keeps no email.
     expect((await audit(id)).at(-1)).toMatchObject({
       after_summary:
         '{"version":2,"changed":["content"],"locales":["pt-BR"],"reviewed":["pt-BR"]}',

@@ -310,7 +310,7 @@ function scan(text, file, today) {
       add(c.line, "malformed", `quarantine #${issue} has an impossible date`);
     } else if (u < s) {
       add(c.line, "malformed", `quarantine #${issue} ends before it starts`);
-    } else if ((u - s) / 86400000 > MAX_DAYS) {
+    } else if ((u - s) / 86400000 + 1 > MAX_DAYS) {
       add(
         c.line,
         "malformed",

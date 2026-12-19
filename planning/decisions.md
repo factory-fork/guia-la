@@ -23,7 +23,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-14 | i18n from day one: UI in en, pt-BR, es, fr, nl, de; localized content with marked fallback | approved — owner, 2026-11-22; i18n library is chosen by a Phase 02 spike | 02 |
 | D-15 | Guardrails first, TDD, AI-native SDLC artifacts (intent/spec/plan, REVIEW.md, verifier, evals) | approved — owner, 2026-11-22 | 00 |
 | D-16 | Phase 04 pipeline: native build cadence, previews, checks, free-tier spend and owner-controlled secrets | approved — by the owner on 2026-12-01 (Claude Code session, recorded on the PR that adds this entry) | 04 |
-| D-17 | Audit log retention and identity: 24-month retention policy (pruning not built); the editor-identity form is open (Access email or keyed hash) and not implemented (as built: `redacted`); no visitor personal data | approved (owner, 2026-12-08) | 07 |
+| D-17 | Audit log retention and identity: 24-month retention policy (pruning not built; pruning required before real editors); audit rows store the pseudonymous `editor_roles.id` (owner, 2026-12-17, PR #75; built in PR #120); no visitor personal data | approved (owner, 2026-12-08) | 07 |
 | D-18 | Accepted Access auth risks: JWT replay until `exp` + 60 s clock skew; JWKS 5 min cache, 1 h stale grace; 8 h session intended (owner to-do, not set yet) | approved (owner, 2026-12-08) | 07 |
 | D-19 | Test gate: `node:sqlite` per PR; workerd parity per PR by path and weekly with the backup drill; expo `deps:check` daily | approved (owner, 2026-12-08) | 05/07 |
 | D-20 | Governance records: a head-SHA owner comment is approval; the credential lint has no negation suppression | approved (owner, 2026-12-08) | 00 |
@@ -34,6 +34,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-25 | Senior-agreement decisions: under D-24, two seniors can settle listed questions without the owner, lifting only the single D-24 rule each item names; human-only cases still escalate | approved (owner, 2026-12-12) | 00 |
 | D-26 | Phase 06 widget architecture: settled answers 1 to 12 for the widget contract, generator, routes, strings, flags and S5 spike | proposed (settled by senior agreement under D-25 (PR #92)) | 06 |
 | D-27 | Phase 07 API choices settled by senior agreement | proposed (settled by senior agreement under D-25) | 07 |
+| D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest; every place PATCH and suggestion write rechecks the live role | proposed | 07 |
 
 ---
 
@@ -155,10 +156,10 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 
 ## D-17 — Audit log identity and retention
 - **Status:** approved — by the owner on 2026-12-08; the recorded approval is the owner's comment, naming the approved head SHA, on the PR that adds this entry, posted before it merges
-- **Decision:** the retention policy for audit rows is 24 months (enforcement pending: no pruning job yet). The owner approved the retention only; no editor-identity form is approved. No visitor personal data is stored.
+- **Decision:** the retention policy for audit rows is 24 months (enforcement pending: no pruning job yet). No visitor personal data is stored.
+- **Amendment (2026-12-17, PR #75):** each audit row stores the pseudonymous `editor_roles.id` of the editor who made the change, never the email or a hash of it. The job that deletes rows older than 24 months must work before real editors use the system. Owner approval: https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475.
 - **What an audit row holds** (`content_audit` in [packages/db/src/schema/admin.ts](https://github.com/luandro/guia-la/blob/e7e67c7a046a95a09aea2e9f894c538459633f56/packages/db/src/schema/admin.ts#L36)): destination id; source and source URL; `checked_at` and `occurred_at` instants; `editor` and `actor_role`; entity type and id; action (`create`, `update`, `publish`, `unpublish`, `delete`); route; short before/after summaries; write token. The summaries hold versions and changed column names, never content text or an address (07-6a).
-- **As built:** 07-6a writes the fixed marker `redacted` in `editor` ([place-audit.ts:17](https://github.com/luandro/guia-la/blob/e7e67c7a046a95a09aea2e9f894c538459633f56/packages/db/src/place-audit.ts#L17)), so no identity is stored today; 07-6b stores `places.created_by` as the pseudonymous `editor_roles.id`. Storing an identity in audit rows is an open follow-up, not an approved change.
-- **Open (owner):** whether to store an identity at all, and if so its form: the raw Access email or a keyed hash (the 07-6a spec names both). The implementation is pending.
+- **As built:** 07-6a wrote the fixed marker `redacted` in `editor` ([place-audit.ts:17](https://github.com/luandro/guia-la/blob/e7e67c7a046a95a09aea2e9f894c538459633f56/packages/db/src/place-audit.ts#L17)); PR #120 makes place and media audit rows store the editor's `editor_roles.id` instead, and rows written before it keep `redacted`. 07-6b stores `places.created_by` as the same pseudonymous id. The `source` and `source_url` columns still hold the `redacted` markers.
 - **Open:** the job that prunes or archives rows after 24 months is not built. Approval-list item 13 still governs the telemetry side.
 
 ## D-18 — Accepted Access auth risks
@@ -226,6 +227,13 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Note:** settled by senior agreement under D-25
 - **Decision:** the lasting Phase 07 API choices are:
   - Wrangler's `d1_migrations` is the remote migration record; the local test runner owns `migrations_log`. Remote execution remains human-only (item 11).
-  - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3).
+  - Published-place PATCH retains the existing same-destination editor scope, without publish's creator-or-admin restriction. Validate the resulting published row's publish eligibility and consent conditions atomically with the versioned mutation; reject invalid edits. Add red-first regression and concurrency tests. Changing authorization scope is an owner option (item 3); D-28 proposes that change and replaces this choice if approved.
   - Key tide fetch status by destination, source and station, and read the matching station's status, so one station's success cannot hide another's failure. Add a migration and red-first multi-station and parity tests before relying on it.
 - **Reversal cost:** low before implementation; medium after migration or write-path changes ship.
+
+## D-28: Suggested edits for published places
+- **Status:** proposed
+- **Decision:** the creator of a published place and the admins of its destination edit it directly. Any other editor of that destination sends a suggestion, and the public page changes only when the creator or an admin accepts it. Draft places keep the same-destination editor scope. Each place PATCH (draft or published) and each suggestion write (create, accept, reject, withdraw) rechecks the actor's live destination role, so a revoked role cannot write; publish and unpublish keep today's request-time role check and are out of scope for D-28. A suggestion stores the role ids of its author and of the person who decided it, never an email, and is deleted once 24 UTC calendar months have passed since its `created_at`; a decision does not extend retention. Signed-in editors only; suggestions from visitors need a separate owner decision. If approved, this replaces the published-place PATCH choice in D-27.
+- **Needs the owner:** Owner decided items 3 and 13 on 2026-12-17 (https://github.com/luandro/guia-la/pull/75#issuecomment-7819063475); status stays proposed until the owner sets D-28 to approved.
+- **Spec:** [phase-07-suggested-edits](../docs/features/phase-07-suggested-edits/spec.md)
+- **Reversal cost:** low before the migration; medium after it.

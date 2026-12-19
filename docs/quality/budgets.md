@@ -16,10 +16,13 @@ The required check is the `Fast gate` job in
 | --- | --- |
 | `secrets` | trufflehog secret scan |
 | `docs` | `./scripts/check.sh`, generated HTML committed |
-| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; Expo pins; dependency audit |
+| `workspace` | hook regression tests; format, lint, typecheck, i18n, brand colours, quarantine expiry, tests; S1 export plus bundle scan; credential-prompt check; D1 parity and Worker smoke on workerd (on a PR only when their path filter matches: D1 paths, the lockfile, the workspace file, `ci.yml`, `scheduled.yml`, or a `package.json` that pins a workerd runtime; always on push to main); Expo pins; dependency audit |
 | `codeql` | CodeQL for `actions` and `javascript-typescript` (two matrix legs) |
+| `gitleaks` | gitleaks secret scan: the PR range on pull requests, the full history on push |
+| `dependency-review` | new dependencies with a high or critical advisory. Required on both events: it reports "not applicable" on pushes and on PRs with no manifest or lockfile change, and does not skip |
+| `e2e` | Playwright journeys on the web export, and the test report |
 
-The a11y and visual jobs are not in `needs` and are not required. The table
+The `needs` list is `[secrets, gitleaks, dependency-review, docs, workspace, codeql, e2e]`. The a11y and visual jobs are not in `needs` and are not required. The table
 is kept by hand. `tools/quality-budgets/stats.test.ts` only fails if the job
 ids and names in `stats.mjs` drift from the workflow; update this table with
 any change to `needs`.
@@ -30,17 +33,18 @@ Target: the Fast gate finishes in under 10 minutes
 ([review.md:90-101](../../planning/review.md#L90)). A run over the target is a
 defect in the gate, not a reason to drop a job.
 
-Measured 2026-12-02 on the last 20 `ci.yml` runs (5 on main, 15 on pull
+Measured 2026-12-17 on the last 20 `ci.yml` runs (2 on main, 18 on pull
 requests; none excluded), wall clock from the first fast job start to the Fast
 gate end, on the free `ubuntu-latest` runner at $0:
 
 | Sample | n | p50 | p95 | max |
 | --- | --- | --- | --- | --- |
-| all | 20 | 88 s | 96 s | 97 s |
-| push to main | 5 | 83 s | 90 s | 90 s |
-| pull request | 15 | 88 s | 97 s | 97 s |
+| all | 20 | 161 s | 188 s | 197 s |
+| push to main | 2 | 163 s | 177 s | 177 s |
+| pull request | 18 | 159 s | 197 s | 197 s |
 
-p95 is about 1.6 minutes, well inside the 10-minute target. Percentiles use
+p95 is about 3.1 minutes, inside the 10-minute target. It was 96 s on
+2026-12-02. Look for the cause if p95 stays above 5 minutes. Percentiles use
 nearest rank. Reproduce with `pnpm ci:fast-gate-stats 20` (needs `gh` auth);
 the maths and job selection live in
 [tools/quality-budgets/stats.mjs](../../tools/quality-budgets/stats.mjs). Runs
@@ -60,7 +64,7 @@ authoritative list is [traps.md](traps.md); this is the summary.
 | Boat ignores weekday mask or validity window | `legacy-64-boat-validity` | pending, Phase 08 |
 | `navigator.onLine` gates navigation | `legacy-66-offline-nav` | active |
 | Locale catalog missing a rendered key | `d14-missing-translation-key` | active |
-| Hardcoded user-facing string | `d14-hardcoded-string` | active (fixture; gate lands with 05-7) |
+| Hardcoded user-facing string | `d14-hardcoded-string` | active |
 
 Two of six classes are pending and are `it.todo` plus an absence guard, not
 skips ([flaky-protocol.md](flaky-protocol.md#what-counts-as-a-skip)).
@@ -106,9 +110,14 @@ Either route lifts the deferral; the flow then lands as its own PR.
 
 ## Owner approvals
 
-- The real-device smoke list for RC: app opens, destination renders, a place
-  detail opens ([phase-05.md:73](../../planning/src/phases/phase-05.md#L73)).
-- The prototype-or-defer route: route A, route B, or keep the deferral.
+Both approved 2026-12-17 in the [#52 comment](https://github.com/luandro/guia-la/pull/52#issuecomment-7819061989).
+
+- The real-device smoke list for RC: approved, with additions; the list is in
+  [flaky-protocol.md](flaky-protocol.md#real-device-smoke-list-for-rc).
+- The prototype-or-defer route: the owner wrote "I authorize the $0 prototype,
+  option B: build on the GitHub runner, Android emulator, one Maestro flow run
+  20 times. It stays non-required on pull requests. No paid plan." The flow is
+  not built yet; this section does not claim it is.
 
 ## Activation trigger
 
