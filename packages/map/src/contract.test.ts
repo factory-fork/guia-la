@@ -22,7 +22,7 @@ describe("latLngSchema", () => {
     expect(latLngSchema.safeParse(cotijuba).success).toBe(true);
   });
 
-  it.each([
+  it.each<[unknown, string]>([
     [{ lat: 91, lng: 0 }, "latitude above 90"],
     [{ lat: -91, lng: 0 }, "latitude below -90"],
     [{ lat: 0, lng: 181 }, "longitude above 180"],
@@ -62,7 +62,7 @@ describe("lineStringSchema", () => {
     expect(lineStringSchema.safeParse(line).success).toBe(true);
   });
 
-  it.each([
+  it.each<[unknown, string]>([
     [{ type: "LineString", coordinates: [[-43.9, -19.9]] }, "one position"],
     [{ type: "Point", coordinates: [-43.9, -19.9] }, "wrong type"],
     [
@@ -149,14 +149,17 @@ describe("mapViewPropsSchema", () => {
   });
 
   it("accepts static mode without a tile source", () => {
-    const { tiles: _omit, ...rest } = props;
-    const parsed = mapViewPropsSchema.safeParse({ ...rest, mode: "static" });
+    const parsed = mapViewPropsSchema.safeParse({
+      ...props,
+      mode: "static",
+      tiles: undefined,
+    });
     expect(parsed.success).toBe(true);
   });
 
   it("requires a tile source in interactive mode", () => {
-    const { tiles: _omit, ...rest } = props;
-    expect(mapViewPropsSchema.safeParse(rest).success).toBe(false);
+    const parsed = mapViewPropsSchema.safeParse({ ...props, tiles: undefined });
+    expect(parsed.success).toBe(false);
   });
 
   it.each([
