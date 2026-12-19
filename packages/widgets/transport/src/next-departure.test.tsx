@@ -75,6 +75,31 @@ describe("NextDepartureCard", () => {
     expect(s).toContain("Tue, Dec 8");
   });
 
+  it("shows each following boat's own source and checked date", () => {
+    const [first, second, third] = nextToday.departures;
+    if (!first || !second || !third) throw new Error("sample changed");
+    const s = text({
+      ...nextToday,
+      departures: [
+        first,
+        {
+          ...second,
+          source: "Synthetic Ferry Co. timetable",
+          checked_at: "2026-11-20T12:00:00.000Z",
+        },
+        third,
+      ],
+    });
+    expect(s).toContain(
+      "Source: Synthetic Ferry Co. timetable · checked Nov 20, 2026",
+    );
+    // The first and third boats keep their own line.
+    expect(
+      s.split("Source: Synthetic River Line timetable · checked Nov 1, 2026")
+        .length - 1,
+    ).toBe(2);
+  });
+
   it("never labels tomorrow's first boat as today's", () => {
     const s = text(nextTomorrow);
     expect(s).toContain("No more boats today");
