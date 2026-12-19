@@ -2,7 +2,9 @@
 // seven local days of service, exceptions applied, computed for an instant in
 // the destination's zone. America/Belem is UTC-3 with no DST.
 import { boatRouteDataSchema } from "@guia-la/contracts";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import * as boats from "../src/boats";
 
 import { routeDetail, routeIdOf } from "../src/boat-schedules";
 import type { Provenance } from "../src/boat-schedules";
@@ -30,6 +32,9 @@ const sched = (id: string, over: Partial<Schedule> = {}): Schedule => ({
 const prov = (...ids: string[]) => new Map(ids.map((id) => [id, PROV]));
 // Sunday 2026-12-06 09:00 local.
 const SUNDAY = new Date("2026-12-06T12:00:00Z");
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const detail = async (
   schedules: Schedule[],
@@ -202,5 +207,26 @@ describe("routeDetail", () => {
       reason: "schedule_invalid",
       valid_until: null,
     });
+  });
+
+  it("converts each local date and time once, however many schedules share it", async () => {
+    // Codex review on #166: 1,000 schedules with the same two times did
+    // 14,000 conversions where 14 were needed.
+    const spy = vi.spyOn(boats, "localInstant");
+    const many = Array.from({ length: 1000 }, (_v, i) =>
+      sched("s" + String(i).padStart(4, "0"), {
+        daysOfWeek: 127,
+        departures: ["07:30", "21:30"],
+      }),
+    );
+    const { data } = await routeDetail(
+      many,
+      prov(...many.map((s) => s.id)),
+      SUNDAY,
+      ZONE,
+    );
+    if (!data.data_available) throw new Error("unreachable");
+    expect(data.days[1]!.departures).toHaveLength(2000);
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(14);
   });
 });
