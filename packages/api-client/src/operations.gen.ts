@@ -30,6 +30,13 @@ export const operations = {
     query: [],
     body: false,
   },
+  getBoatRoute: {
+    method: "GET",
+    path: "/v1/destinations/{slug}/boats/routes/{routeId}",
+    params: ["slug", "routeId"],
+    query: [],
+    body: false,
+  },
   getDestination: {
     method: "GET",
     path: "/v1/destinations/{slug}",
@@ -48,7 +55,7 @@ export const operations = {
     method: "GET",
     path: "/v1/destinations/{slug}/boats/next",
     params: ["slug"],
-    query: ["limit"],
+    query: ["limit", "provenance"],
     body: false,
   },
   getPlace: {
@@ -70,6 +77,13 @@ export const operations = {
     path: "/v1/admin/destinations/{slug}/places",
     params: ["slug"],
     query: ["limit", "cursor"],
+    body: false,
+  },
+  listBoatSchedules: {
+    method: "GET",
+    path: "/v1/destinations/{slug}/boats/schedules",
+    params: ["slug"],
+    query: [],
     body: false,
   },
   listPlaces: {
