@@ -22,6 +22,7 @@
     "deps:check": "APP_ENV=development APP_VARIANT=flagship pnpm --dir apps/app exec expo install --check",
     "compose": "node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs",
     "compose:check": "pnpm compose --check",
+    "postinstall": "node tools/compose/eas-postinstall.mjs",
     "i18n:check": "node tools/i18n-check/i18n-check.mjs",
     "check:migrations": "node tools/migration-guard/migration-guard.mjs packages/db/drizzle",
     "backup:export": "node scripts/export-d1.mjs",
