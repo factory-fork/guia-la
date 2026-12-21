@@ -12,7 +12,7 @@ import { createApp } from "../../src/app";
 import { mountedRoutes, ROUTE_TABLE } from "../../src/route-table";
 import { seedAdminPlaces, UUID } from "../admin/places.test-helper";
 import { FORBIDDEN, TOKEN, fingerprint } from "../auth/route.test-helper";
-import { EDITORS, world } from "../seed.test-helper";
+import { EDITORS, SERVICE, world } from "../seed.test-helper";
 
 const TOKEN_HEADER = TOKEN;
 /**
@@ -36,6 +36,8 @@ const concrete = (path: string): string =>
   path
     .replace(":slug", "cotijuba")
     .replace(":placeSlug", "praia")
+    .replace(":serviceSlug", "mototaxi")
+    .replace(":serviceId", SERVICE.a)
     .replace(":placeId", UUID.a.draft)
     // routeIdOf("SEED-A pier", "SEED-A island"), the seeded route (08-3a).
     .replace(":routeId", "r-3306191e662d0acf");
