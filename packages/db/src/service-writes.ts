@@ -12,7 +12,7 @@
 // refused or leave the number public. The audit row names the columns that
 // changed (contact_consent, publish_contact, contact_phone ...), never values:
 // who recorded a consent decision, and when, is in the audit trail.
-import { isBlank, UI_LOCALES } from "@guia-la/core";
+import { isBlank, isSlug, UI_LOCALES } from "@guia-la/core";
 import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -67,11 +67,27 @@ function nonBlank(value: unknown, what: string): string {
   return value;
 }
 
+/** An http(s) URL the public contract's z.url() also accepts. */
 function httpUrl(value: unknown, what: string): string {
-  if (typeof value !== "string" || !/^(?:http|https):\/\/.+$/s.test(value)) {
+  if (
+    typeof value !== "string" ||
+    !/^(?:http|https):\/\/.+$/s.test(value) ||
+    !z.url().safeParse(value).success
+  ) {
     throw bad(what);
   }
   return value;
+}
+
+/**
+ * The public contract's slug (slugSchema in packages/contracts): kebab-case
+ * ASCII, at most 100 characters, so a published service is never dropped
+ * from the directory for its slug (Codex review on #172).
+ */
+function publicSlug(value: unknown): string {
+  const slug = str(value, "slug", 100);
+  if (!isSlug(slug)) throw bad("slug");
+  return slug;
 }
 
 /** A contact value: null, or bounded non-blank text. Its shape is the API contract's to judge. */
@@ -99,7 +115,7 @@ function contentOf(value: unknown): ServiceRow["content"] {
 function checked(field: Field, value: unknown): unknown {
   switch (field) {
     case "slug":
-      return str(value, "slug", 200);
+      return publicSlug(value);
     case "placeId":
       return str(value, "placeId", 200);
     case "content":
