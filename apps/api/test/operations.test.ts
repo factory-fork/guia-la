@@ -57,6 +57,9 @@ const SAMPLE: Record<string, string> = {
   placeId: UUID.a.draft,
   // 08-5c: the editor service routes name the world's published service by UUID.
   serviceId: SERVICE.a,
+  // routeIdOf("SEED-A pier", "SEED-A island"); boat-route-route.test.ts
+  // checks the same derivation.
+  routeId: "r-3306191e662d0acf",
 };
 
 /** The world's seeded slugs make every path concrete. */
@@ -178,6 +181,39 @@ const PROBES: Record<string, Probe[]> = {
     {
       status: 500,
       path: "/v1/destinations/cotijuba/boats/next",
+      app: "database down",
+    },
+  ],
+  listBoatSchedules: [
+    {
+      status: 400,
+      path: "/v1/destinations/nowhere/boats/schedules?__unknown=1",
+    },
+    { status: 400, path: "/v1/destinations/cotijuba/boats/schedules?limit=1" },
+    { status: 404, path: "/v1/destinations/nowhere/boats/schedules" },
+    {
+      status: 500,
+      path: "/v1/destinations/cotijuba/boats/schedules",
+      app: "database down",
+    },
+  ],
+  getBoatRoute: [
+    {
+      status: 400,
+      path: "/v1/destinations/nowhere/boats/routes/r-0000000000000000?__unknown=1",
+    },
+    { status: 400, path: "/v1/destinations/cotijuba/boats/routes/not-a-route" },
+    {
+      status: 404,
+      path: "/v1/destinations/nowhere/boats/routes/r-0000000000000000",
+    },
+    {
+      status: 404,
+      path: "/v1/destinations/cotijuba/boats/routes/r-0000000000000000",
+    },
+    {
+      status: 500,
+      path: "/v1/destinations/cotijuba/boats/routes/r-0000000000000000",
       app: "database down",
     },
   ],
@@ -1135,6 +1171,7 @@ describe("operations", () => {
       ["destinations.ts", ["getDestination"]],
       ["places.ts", ["listPlaces", "getPlace"]],
       ["boats.ts", ["getNextBoats"]],
+      ["boat-schedules.ts", ["listBoatSchedules", "getBoatRoute"]],
       ["tides.ts", ["getTides"]],
       ["services.ts", ["listLocalServices", "getLocalService"]],
       ["admin/whoami.ts", ["getAdminWhoami"]],

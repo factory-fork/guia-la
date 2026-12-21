@@ -19,7 +19,7 @@ import type {
   adminPlaceUpdateBodySchema,
   boatParamsSchema,
   boatQuerySchema,
-  boatResponseSchema,
+  boatNextResponseSchema,
   buildResponseSchema,
   destinationParamsSchema,
   destinationResponseSchema,
@@ -79,6 +79,8 @@ type HandWrittenIds =
   | "listPlaces"
   | "getPlace"
   | "getNextBoats"
+  | "listBoatSchedules"
+  | "getBoatRoute"
   | "getTides"
   | "listLocalServices"
   | "getLocalService"
@@ -233,6 +235,7 @@ describe("client type drift", () => {
       "getAdminPlace",
       "getAdminService",
       "getAdminWhoami",
+      "getBoatRoute",
       "getDestination",
       "getLocalService",
       "getMetaBuild",
@@ -241,6 +244,7 @@ describe("client type drift", () => {
       "getTides",
       "listAdminPlaces",
       "listAdminServices",
+      "listBoatSchedules",
       "listLocalServices",
       "listPlaces",
       "publishAdminPlace",
@@ -305,7 +309,7 @@ describe("client type drift", () => {
       z.infer<typeof placeResponseSchema>["data"]
     >();
     expectTypeOf<DataOf<"getNextBoats">>().toEqualTypeOf<
-      z.infer<typeof boatResponseSchema>["data"]
+      z.infer<typeof boatNextResponseSchema>["data"]
     >();
     expectTypeOf<DataOf<"getTides">>().toEqualTypeOf<
       z.infer<typeof tideResponseSchema>["data"]
@@ -373,6 +377,12 @@ describe("client type drift", () => {
     >();
     expectTypeOf<DataOf<"getTides">>().toEqualTypeOf<
       z.infer<typeof OPERATIONS.getTides.response>["data"]
+    >();
+    expectTypeOf<DataOf<"getBoatRoute">>().toEqualTypeOf<
+      z.infer<typeof OPERATIONS.getBoatRoute.response>["data"]
+    >();
+    expectTypeOf<DataOf<"listBoatSchedules">>().toEqualTypeOf<
+      z.infer<typeof OPERATIONS.listBoatSchedules.response>["data"]
     >();
     expectTypeOf<DataOf<"getAdminWhoami">>().toEqualTypeOf<
       z.infer<typeof OPERATIONS.getAdminWhoami.response>["data"]

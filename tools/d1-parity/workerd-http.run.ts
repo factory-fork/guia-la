@@ -280,7 +280,9 @@ const concrete = (path: string) =>
     .replace(":placeSlug", "praia")
     .replace(":serviceSlug", "mototaxi")
     .replace(":serviceId", SERVICE_ID)
-    .replace(":placeId", PLACE_ID);
+    .replace(":placeId", PLACE_ID)
+    // routeIdOf("Smoke pier", "Smoke island"), the seeded smoke route (08-3a).
+    .replace(":routeId", "r-3b222205136f4195");
 
 const bodyOf = async (
   res: WorkerResponse,

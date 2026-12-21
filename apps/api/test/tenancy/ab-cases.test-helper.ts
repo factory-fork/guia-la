@@ -5,6 +5,8 @@ import { expect } from "vitest";
 
 import { seedEditorRole } from "@guia-la/db/test-support";
 
+import { routeIdOf } from "../../src/boat-schedules";
+
 import {
   adminGet,
   adminList,
@@ -181,6 +183,44 @@ export const AB_CASES: Record<string, (w: World) => Promise<void>> = {
     for (const id of ["d-a", "d-b"]) {
       const res = await w.get("/v1/destinations/" + id + "/boats/next");
       expect(res.status, id).toBe(404);
+    }
+  },
+  "GET /v1/destinations/:slug/boats/schedules": async (w) => {
+    const [ta, tb] = [
+      await text(await w.get("/v1/destinations/cotijuba/boats/schedules")),
+      await text(await w.get("/v1/destinations/serra/boats/schedules")),
+    ];
+    expect(ta).toContain("SEED-A");
+    expect(ta).not.toMatch(/SEED-B|seed-B|DRAFT|Sao_Paulo/);
+    expect(tb).toContain("SEED-B");
+    expect(tb).not.toMatch(/SEED-A|seed-A|DRAFT|Belem/);
+    for (const id of ["d-a", "d-b"]) {
+      const res = await w.get("/v1/destinations/" + id + "/boats/schedules");
+      expect(res.status, id).toBe(404);
+    }
+  },
+  "GET /v1/destinations/:slug/boats/routes/:routeId": async (w) => {
+    const [ra, rb] = [
+      await routeIdOf("SEED-A pier", "SEED-A island"),
+      await routeIdOf("SEED-B pier", "SEED-B island"),
+    ];
+    const ta = await text(
+      await w.get("/v1/destinations/cotijuba/boats/routes/" + ra),
+    );
+    const tb = await text(
+      await w.get("/v1/destinations/serra/boats/routes/" + rb),
+    );
+    expect(ta).toContain("SEED-A");
+    expect(ta).not.toMatch(/SEED-B|seed-B|DRAFT|Sao_Paulo/);
+    expect(tb).toContain("SEED-B");
+    expect(tb).not.toMatch(/SEED-A|seed-A|DRAFT|Belem/);
+    // Each route is not found under the other destination or a foreign id.
+    for (const p of [
+      "/v1/destinations/cotijuba/boats/routes/" + rb,
+      "/v1/destinations/serra/boats/routes/" + ra,
+      "/v1/destinations/d-a/boats/routes/" + ra,
+    ]) {
+      expect((await w.get(p)).status, p).toBe(404);
     }
   },
   "GET /v1/destinations/:slug/tides": async (w) => {
