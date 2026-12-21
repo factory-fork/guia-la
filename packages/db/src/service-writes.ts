@@ -14,6 +14,7 @@
 // who recorded a consent decision, and when, is in the audit trail.
 import { isBlank, UI_LOCALES } from "@guia-la/core";
 import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { errorText, int, str } from "./d1";
 import type { Orm } from "./d1";
@@ -142,6 +143,36 @@ function inputOf(input: ServiceCreateInput): Values {
 /** The consent rule the table enforces too: no published contact without consent. */
 const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
   !v.publishContact || v.contactConsent;
+
+/**
+ * The public contract's phone rule (servicePhoneSchema in packages/contracts
+ * local-service.ts, kept equal by apps/api/test/service-contact-parity.test.ts):
+ * one linear character class plus plain shape checks.
+ */
+function publicPhone(value: string): boolean {
+  if (value.length > 32 || !/^\+?[0-9() .-]+$/.test(value)) return false;
+  if (!/^\+?\(?[0-9]/.test(value) || !/[0-9]\)?$/.test(value)) return false;
+  if (/[ .-]{2}/.test(value)) return false;
+  const digits = value.replace(/[^0-9]/g, "").length;
+  return digits >= 6 && digits <= 15;
+}
+const publicEmail = (value: string) => z.email().safeParse(value).success;
+
+/**
+ * A contact visitors would see (consent and the editor's choice both hold)
+ * must parse as the public ServiceContact, or the directory drops the whole
+ * service (Codex review on #172). A contact nobody sees is the editor's
+ * record and is not judged here.
+ */
+export const visibleContactValid = (
+  v: Pick<
+    Values,
+    "contactConsent" | "publishContact" | "contactPhone" | "contactEmail"
+  >,
+) =>
+  !(v.contactConsent && v.publishContact) ||
+  ((v.contactPhone === null || publicPhone(v.contactPhone)) &&
+    (v.contactEmail === null || publicEmail(v.contactEmail)));
 
 /** The UI locales whose entry could serve the service: reviewed, with a name and summary. */
 function servableLocales(content: unknown): (typeof UI_LOCALES)[number][] {
@@ -343,6 +374,9 @@ async function transition(
         servableLocales(current.content).includes(destination.defaultLocale) &&
         provenanceHolds(current, who.at);
       if (!servable) return { ok: false, reason: "ineligible" };
+      if (!visibleContactValid(current)) {
+        return { ok: false, reason: "invalid_contact" };
+      }
     }
   }
   const token = crypto.randomUUID();
@@ -420,6 +454,9 @@ export function serviceWrites(
       const values = inputOf(input);
       if (!consentHolds(values)) {
         return { ok: false, reason: "consent_required" };
+      }
+      if (!visibleContactValid(values)) {
+        return { ok: false, reason: "invalid_contact" };
       }
       const who = auditActor(actor);
       const id = crypto.randomUUID();
@@ -502,6 +539,10 @@ export function serviceWrites(
       }
       if (!consentHolds(next)) {
         return { ok: false, reason: "consent_required" };
+      }
+      // Taking a contact down never waits on fixing it first.
+      if (!suppressesOnly(fields) && !visibleContactValid(next)) {
+        return { ok: false, reason: "invalid_contact" };
       }
       // A published service keeps what made it servable: a reviewed entry in
       // the destination's default locale and complete provenance. Taking a

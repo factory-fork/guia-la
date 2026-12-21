@@ -3,6 +3,7 @@ export type { RepositoryContext } from "./context";
 export { createCostLedger, utcDay } from "./cost";
 export type { CostDay, CostRange, CostTotals, RequestMeter } from "./cost";
 export { resolveDestination } from "./destination-id";
+export { visibleContactValid } from "./service-writes";
 export type { DestinationId } from "./destination-id";
 export {
   forDestination,
