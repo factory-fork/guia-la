@@ -148,6 +148,15 @@ function toPatch(body: AdminServiceUpdateInput): ServicePatch {
   return patch;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The id as stored: a UUID is matched in any case (new services store it
+ * lowercase), any other text id exactly, since local_services.id is
+ * case-sensitive text (Codex review on #173).
+ */
+const storedId = (id: string) => (UUID.test(id) ? id.toLowerCase() : id);
+
 /** A service may be published only with provenance and a reviewed default-locale entry, as a place. */
 function publishable(row: ServiceRow, defaultLocale: Locale, now: Date) {
   if (!hasDefaultEntry(row.content, defaultLocale)) return false;
@@ -179,7 +188,7 @@ async function transition(
   const parsed = operation.body.safeParse(body.value);
   if (!parsed.success) return fail(c, 400, "bad_request");
   const version = parsed.data.version;
-  const serviceId = serviceIdParam.toLowerCase();
+  const serviceId = storedId(serviceIdParam);
   const stored = await scope.repo.localServices.stored(serviceId);
   if (stored === null) return fail(c, 404, "not_found");
   const presented = presentService(stored);
@@ -307,7 +316,7 @@ export function adminServiceRoutes() {
       if (query === null || !query.ok) return fail(c, 400, "bad_request");
       const scope = await scopeFor(c, params.data.slug);
       const row = await scope.repo.localServices.stored(
-        params.data.serviceId.toLowerCase(),
+        storedId(params.data.serviceId),
       );
       if (row === null) return fail(c, 404, "not_found");
       const service = presentService(row);
@@ -335,7 +344,7 @@ export function adminServiceRoutes() {
         scope.destination.defaultLocale,
       ).safeParse(body.value);
       if (!parsed.success) return fail(c, 400, "bad_request");
-      const serviceId = params.data.serviceId.toLowerCase();
+      const serviceId = storedId(params.data.serviceId);
       const stored = await scope.repo.localServices.stored(serviceId);
       if (stored === null || presentService(stored) === null) {
         return fail(c, 404, "not_found");
