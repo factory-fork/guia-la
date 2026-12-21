@@ -143,6 +143,44 @@ function inputOf(input: ServiceCreateInput): Values {
 const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
   !v.publishContact || v.contactConsent;
 
+/** The UI locales whose entry could serve the service: reviewed, with a name and summary. */
+function servableLocales(content: unknown): (typeof UI_LOCALES)[number][] {
+  const parsed = placeContentSchema.safeParse(content);
+  if (!parsed.success) return [];
+  return UI_LOCALES.filter((locale) => {
+    const entry = parsed.data[locale];
+    return (
+      entry !== undefined &&
+      !entry.machineTranslated &&
+      !isBlank(entry.name) &&
+      !isBlank(entry.summary)
+    );
+  });
+}
+
+/** Complete provenance, checked no later than the write. */
+const provenanceHolds = (
+  v: Pick<Values, "source" | "license" | "checkedAt">,
+  at: number,
+) => !isBlank(v.source) && !isBlank(v.license) && v.checkedAt.getTime() <= at;
+
+/**
+ * The values a contact can be taken down with (Codex review on #172): a
+ * patch made only of these is never held to content eligibility, so a
+ * withdrawal of consent or a removed number always lands.
+ */
+const SUPPRESSION: Partial<Record<Field, unknown>> = {
+  contactConsent: false,
+  publishContact: false,
+  contactPhone: null,
+  contactEmail: null,
+};
+const suppressesOnly = (fields: Partial<Values>) =>
+  Object.entries(fields).every(
+    ([key, value]) =>
+      Object.hasOwn(SUPPRESSION, key) && SUPPRESSION[key as Field] === value,
+  );
+
 function valuesOf(row: ServiceRow): Values {
   return {
     slug: row.slug,
@@ -284,6 +322,29 @@ async function transition(
   const to = action === "publish" ? "published" : "draft";
   const mine =
     actor.role === "admin" ? undefined : eq(t.createdBy, actor.actorId);
+  if (action === "publish") {
+    // Only a servable draft is published (Codex review on #172). The check
+    // reads the row at expectedVersion; the version in the UPDATE below
+    // makes sure the published content is the content checked here.
+    const current = await find(serviceId);
+    if (
+      current !== null &&
+      current.version === version &&
+      current.status === "draft" &&
+      (actor.role === "admin" || current.createdBy === actor.actorId)
+    ) {
+      const [destination] = await o
+        .select({ defaultLocale: s.destinations.defaultLocale })
+        .from(s.destinations)
+        .where(eq(s.destinations.id, owner))
+        .limit(1);
+      const servable =
+        destination !== undefined &&
+        servableLocales(current.content).includes(destination.defaultLocale) &&
+        provenanceHolds(current, who.at);
+      if (!servable) return { ok: false, reason: "ineligible" };
+    }
+  }
   const token = crypto.randomUUID();
   let written: Written;
   try {
@@ -443,40 +504,30 @@ export function serviceWrites(
         return { ok: false, reason: "consent_required" };
       }
       // A published service keeps what made it servable: a reviewed entry in
-      // the destination's default locale and complete provenance.
-      const content = placeContentSchema.safeParse(next.content);
-      const eligibleLocales = content.success
-        ? UI_LOCALES.filter((locale) => {
-            const entry = content.data[locale];
-            return (
-              entry !== undefined &&
-              !entry.machineTranslated &&
-              !isBlank(entry.name) &&
-              !isBlank(entry.summary)
-            );
-          })
-        : [];
-      const hasProvenance =
-        !isBlank(next.source) &&
-        !isBlank(next.license) &&
-        next.checkedAt.getTime() <= who.at;
-      const eligible = or(
-        eq(t.status, "draft"),
-        and(
-          sql`${hasProvenance ? 1 : 0}`,
-          exists(
-            o
-              .select({ id: s.destinations.id })
-              .from(s.destinations)
-              .where(
-                and(
-                  eq(s.destinations.id, owner),
-                  inArray(s.destinations.defaultLocale, eligibleLocales),
-                ),
+      // the destination's default locale and complete provenance. Taking a
+      // contact down is exempt, so consent can always be withdrawn.
+      const eligible = suppressesOnly(fields)
+        ? sql`1`
+        : or(
+            eq(t.status, "draft"),
+            and(
+              sql`${provenanceHolds(next, who.at) ? 1 : 0}`,
+              exists(
+                o
+                  .select({ id: s.destinations.id })
+                  .from(s.destinations)
+                  .where(
+                    and(
+                      eq(s.destinations.id, owner),
+                      inArray(
+                        s.destinations.defaultLocale,
+                        servableLocales(next.content),
+                      ),
+                    ),
+                  ),
               ),
-          ),
-        ),
-      );
+            ),
+          );
       const identity = and(eq(t.destinationId, owner), eq(t.id, serviceId));
       const differs = differsFrom(next);
       const changed = WRITABLE.filter(
