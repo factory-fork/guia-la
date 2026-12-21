@@ -51,6 +51,16 @@ import {
   placeResponseSchema,
 } from "./place";
 import {
+  adminServiceCreateBodySchema,
+  adminServiceListParamsSchema,
+  adminServiceListQuerySchema,
+  adminServiceListResponseSchema,
+  adminServiceParamsSchema,
+  adminServiceQuerySchema,
+  adminServiceResponseSchema,
+  adminServiceUpdateBodySchema,
+} from "./admin-service";
+import {
   listLocalServicesParamsSchema,
   localServiceListQuerySchema,
   localServiceListResponseSchema,
@@ -258,6 +268,70 @@ export const OPERATIONS = {
     successStatus: 201,
     // 404: the place is not this destination's. 422: no license or attribution.
     errors: [400, 401, 403, 404, 422, 500],
+    security: "cfAccess",
+  },
+  // 08-5c: the editor routes of local services, on the place routes' pattern.
+  listAdminServices: {
+    method: "GET",
+    path: "/v1/admin/destinations/:slug/services",
+    params: adminServiceListParamsSchema,
+    query: adminServiceListQuerySchema,
+    response: adminServiceListResponseSchema,
+    errors: [400, 401, 403, 500],
+    security: "cfAccess",
+  },
+  createAdminService: {
+    method: "POST",
+    path: "/v1/admin/destinations/:slug/services",
+    params: adminServiceListParamsSchema,
+    query: adminServiceQuerySchema,
+    body: adminServiceCreateBodySchema,
+    response: adminServiceResponseSchema,
+    successStatus: 201,
+    // 409: the slug is taken. 422: an unknown place, or a published contact without consent.
+    errors: [400, 401, 403, 409, 422, 500],
+    security: "cfAccess",
+  },
+  getAdminService: {
+    method: "GET",
+    path: "/v1/admin/destinations/:slug/services/:serviceId",
+    params: adminServiceParamsSchema,
+    query: adminServiceQuerySchema,
+    response: adminServiceResponseSchema,
+    errors: [400, 401, 403, 404, 500],
+    security: "cfAccess",
+  },
+  updateAdminService: {
+    method: "PATCH",
+    path: "/v1/admin/destinations/:slug/services/:serviceId",
+    params: adminServiceParamsSchema,
+    query: adminServiceQuerySchema,
+    body: adminServiceUpdateBodySchema,
+    response: adminServiceResponseSchema,
+    // 409: stale version or taken slug. 422: unknown place, published contact
+    // without consent, or a published service left unservable.
+    errors: [400, 401, 403, 404, 409, 422, 500],
+    security: "cfAccess",
+  },
+  publishAdminService: {
+    method: "POST",
+    path: "/v1/admin/destinations/:slug/services/:serviceId/publish",
+    params: adminServiceParamsSchema,
+    query: adminServiceQuerySchema,
+    body: adminPlaceVersionBodySchema,
+    response: adminServiceResponseSchema,
+    // 403: an editor may change only their own service's state. 422: not publishable.
+    errors: [400, 401, 403, 404, 409, 422, 500],
+    security: "cfAccess",
+  },
+  unpublishAdminService: {
+    method: "POST",
+    path: "/v1/admin/destinations/:slug/services/:serviceId/unpublish",
+    params: adminServiceParamsSchema,
+    query: adminServiceQuerySchema,
+    body: adminPlaceVersionBodySchema,
+    response: adminServiceResponseSchema,
+    errors: [400, 401, 403, 404, 409, 500],
     security: "cfAccess",
   },
   getAdminCost: {
