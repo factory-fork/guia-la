@@ -334,6 +334,29 @@ describe("Codex review on #172, second round", () => {
     ).toEqual({ ok: false, reason: "invalid_contact" });
   });
 
+  it("takes only a public slug and source URL", async () => {
+    // Codex review on #172, third round: the public contract's slugSchema
+    // drops any other slug from the directory.
+    for (const slug of ["Moto Taxi", "moto_taxi", "-moto", "a".repeat(101)]) {
+      await expect(
+        repoA.localServices.create(input({ slug }), EDITOR),
+        slug,
+      ).rejects.toThrow(RangeError);
+    }
+    const row = await created({ slug: "a".repeat(100) });
+    await expect(
+      repoA.localServices.update(row.id, 1, { slug: "Moto Taxi" }, EDITOR),
+    ).rejects.toThrow(RangeError);
+    // The same for a source URL the public contract's z.url() rejects.
+    await expect(
+      repoA.localServices.create(
+        input({ slug: "url-ruim", sourceUrl: "http://exa mple.com" }),
+        EDITOR,
+      ),
+    ).rejects.toThrow(RangeError);
+    expect((await audit(row.id)).map((a) => a.action)).toEqual(["create"]);
+  });
+
   it("still lets an invalid legacy contact be taken down, and refuses to publish it", async () => {
     const row = await created();
     await rows(
