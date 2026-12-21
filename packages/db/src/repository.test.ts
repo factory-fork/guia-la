@@ -452,6 +452,7 @@ describe("DestinationId cannot be forged", () => {
       "resolveEditorRole",
       "resolveEditorRoleFor",
       "utcDay",
+      "visibleContactValid",
     ]);
   });
 });

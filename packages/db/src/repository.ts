@@ -154,6 +154,11 @@ export type ServiceWriteFailure =
   | "not_owner"
   /** The write would publish a contact without the person's consent. */
   | "consent_required"
+  /**
+   * The write would leave a contact visitors see that the public contract
+   * (packages/contracts local-service.ts) rejects.
+   */
+  | "invalid_contact"
   | "invalid_source_url";
 
 export type ServiceWriteResult =
