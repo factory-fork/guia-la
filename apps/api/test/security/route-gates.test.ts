@@ -36,6 +36,7 @@ const concrete = (path: string): string =>
   path
     .replace(":slug", "cotijuba")
     .replace(":placeSlug", "praia")
+    .replace(":serviceSlug", "mototaxi")
     .replace(":placeId", UUID.a.draft)
     // routeIdOf("SEED-A pier", "SEED-A island"), the seeded route (08-3a).
     .replace(":routeId", "r-3306191e662d0acf");

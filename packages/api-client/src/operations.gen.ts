@@ -44,6 +44,13 @@ export const operations = {
     query: [],
     body: false,
   },
+  getLocalService: {
+    method: "GET",
+    path: "/v1/destinations/{slug}/services/{serviceSlug}",
+    params: ["slug", "serviceSlug"],
+    query: ["locale"],
+    body: false,
+  },
   getMetaBuild: {
     method: "GET",
     path: "/v1/meta/build",
@@ -84,6 +91,13 @@ export const operations = {
     path: "/v1/destinations/{slug}/boats/schedules",
     params: ["slug"],
     query: [],
+    body: false,
+  },
+  listLocalServices: {
+    method: "GET",
+    path: "/v1/destinations/{slug}/services",
+    params: ["slug"],
+    query: ["locale", "category", "limit"],
     body: false,
   },
   listPlaces: {

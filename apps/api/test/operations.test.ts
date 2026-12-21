@@ -51,6 +51,7 @@ const mountedKeys = () => unique(mountedRoutes(createApp()).map(key));
 const SAMPLE: Record<string, string> = {
   slug: "cotijuba",
   placeSlug: "praia",
+  serviceSlug: "mototaxi",
   // The admin place routes name a place by UUID; beforeEach seeds one per destination.
   placeId: UUID.a.draft,
   // routeIdOf("SEED-A pier", "SEED-A island"); boat-route-route.test.ts
@@ -216,6 +217,27 @@ const PROBES: Record<string, Probe[]> = {
     {
       status: 500,
       path: "/v1/destinations/cotijuba/tides",
+      app: "database down",
+    },
+  ],
+  listLocalServices: [
+    { status: 400, path: "/v1/destinations/nowhere/services?__unknown=1" },
+    { status: 400, path: "/v1/destinations/cotijuba/services?limit=101" },
+    { status: 400, path: "/v1/destinations/cotijuba/services?locale=xx" },
+    { status: 404, path: "/v1/destinations/nowhere/services" },
+    {
+      status: 500,
+      path: "/v1/destinations/cotijuba/services",
+      app: "database down",
+    },
+  ],
+  getLocalService: [
+    { status: 400, path: "/v1/destinations/cotijuba/services/Not_A_Slug" },
+    { status: 404, path: "/v1/destinations/nowhere/services/mototaxi" },
+    { status: 404, path: "/v1/destinations/cotijuba/services/nope" },
+    {
+      status: 500,
+      path: "/v1/destinations/cotijuba/services/mototaxi",
       app: "database down",
     },
   ],
@@ -861,6 +883,7 @@ describe("operations", () => {
       ["boats.ts", ["getNextBoats"]],
       ["boat-schedules.ts", ["listBoatSchedules", "getBoatRoute"]],
       ["tides.ts", ["getTides"]],
+      ["services.ts", ["listLocalServices", "getLocalService"]],
       ["admin/whoami.ts", ["getAdminWhoami"]],
       [
         "admin/places.ts",

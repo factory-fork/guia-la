@@ -82,6 +82,8 @@ type HandWrittenIds =
   | "listBoatSchedules"
   | "getBoatRoute"
   | "getTides"
+  | "listLocalServices"
+  | "getLocalService"
   | "getAdminWhoami"
   | "listAdminPlaces"
   | "createAdminPlace"
@@ -227,12 +229,14 @@ describe("client type drift", () => {
       "getAdminWhoami",
       "getBoatRoute",
       "getDestination",
+      "getLocalService",
       "getMetaBuild",
       "getNextBoats",
       "getPlace",
       "getTides",
       "listAdminPlaces",
       "listBoatSchedules",
+      "listLocalServices",
       "listPlaces",
       "publishAdminPlace",
       "registerAdminMedia",
