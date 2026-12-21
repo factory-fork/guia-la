@@ -150,6 +150,65 @@ describe("editor service routes (08-5c)", () => {
     expect((await send(`${BASE}/bad%20id`, "GET", EDITORS.a)).status).toBe(400);
   });
 
+  it("keeps the case of a stored text id, and never edits its lowercase twin", async () => {
+    // Codex review on #173: text ids are case-sensitive; only a UUID is
+    // compared without case.
+    const row = (id: string, slug: string) => ({
+      id,
+      createdBy: "role-a-editor",
+      slug,
+      placeId: IDS.a.place,
+      content: {
+        en: { name: "SEED-A " + slug, summary: "s", machineTranslated: false },
+      },
+      contactPhone: null,
+      contactEmail: null,
+      contactConsent: false,
+      publishContact: false,
+      source: "seed-A",
+      sourceUrl: "https://example.invalid/A",
+      checkedAt: new Date("2026-11-01T00:00:00.000Z"),
+      license: "CC-BY-4.0",
+      status: "draft" as const,
+    });
+    await seedRows(w.stand, w.a, "localServices", [
+      row("FX-svc-002", "maiusculo"),
+      row("fx-svc-002", "minusculo"),
+    ]);
+    const upper = await send(`${BASE}/FX-svc-002`, "GET", EDITORS.a);
+    expect(upper.status, await upper.clone().text()).toBe(200);
+    expect(adminServiceResponseSchema.parse(await upper.json()).data.slug).toBe(
+      "maiusculo",
+    );
+    const patched = await send(`${BASE}/FX-svc-002`, "PATCH", EDITORS.a, {
+      version: 1,
+      license: "CC0-1.0",
+    });
+    expect(patched.status, await patched.clone().text()).toBe(200);
+    const published = await send(
+      `${BASE}/FX-svc-002/publish`,
+      "POST",
+      EDITORS.a,
+      {
+        version: 2,
+      },
+    );
+    expect(published.status, await published.clone().text()).toBe(200);
+    const twin = adminServiceResponseSchema.parse(
+      await (await send(`${BASE}/fx-svc-002`, "GET", EDITORS.a)).json(),
+    ).data;
+    expect(twin).toMatchObject({
+      license: "CC-BY-4.0",
+      version: 1,
+      status: "draft",
+    });
+    // A UUID still matches in any case.
+    expect(
+      (await send(`${BASE}/${SERVICE.a.toUpperCase()}`, "GET", EDITORS.a))
+        .status,
+    ).toBe(200);
+  });
+
   it("refuses to publish a contact the public directory would reject, as 422", async () => {
     await seedRows(w.stand, w.a, "localServices", [
       {
