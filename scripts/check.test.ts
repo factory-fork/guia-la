@@ -96,6 +96,8 @@ describe("scripts/check.sh", () => {
   it("fails without any OK line when pnpm check fails", () => {
     const { dir, path } = sandbox({ nodeModules: true, pnpmExit: 1 });
     const res = run(dir, { PATH: path });
+    // Reached pnpm check and failed there, not in an earlier docs step.
+    expect(res.lines).toContain("fake-pnpm check");
     expect(res.status).not.toBe(0);
     expect(res.stdout).not.toContain("check: OK");
   });
