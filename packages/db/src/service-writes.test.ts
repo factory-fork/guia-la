@@ -288,6 +288,74 @@ describe("Codex review on #172", () => {
   });
 });
 
+describe("Codex review on #172, second round", () => {
+  it("refuses a visible contact the public contract would reject, writing nothing", async () => {
+    // A contact visitors would see must parse as the public ServiceContact,
+    // or the directory drops the whole service.
+    expect(
+      await repoA.localServices.create(
+        input({ slug: "fone-ruim", contactPhone: "123" }),
+        EDITOR,
+      ),
+    ).toEqual({ ok: false, reason: "invalid_contact" });
+    expect(
+      await repoA.localServices.create(
+        input({ slug: "mail-ruim", contactEmail: "not-an-email" }),
+        EDITOR,
+      ),
+    ).toEqual({ ok: false, reason: "invalid_contact" });
+    const row = await created();
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        1,
+        { contactEmail: "not-an-email" },
+        EDITOR,
+      ),
+    ).toEqual({ ok: false, reason: "invalid_contact" });
+    expect((await audit(row.id)).map((a) => a.action)).toEqual(["create"]);
+    // A contact nobody sees is the editor's record, valid or not.
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        1,
+        { publishContact: false, contactPhone: "123" },
+        EDITOR,
+      ),
+    ).toMatchObject({ ok: true, row: { contactPhone: "123", version: 2 } });
+    // Publishing it again needs a valid number first.
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        2,
+        { publishContact: true },
+        EDITOR,
+      ),
+    ).toEqual({ ok: false, reason: "invalid_contact" });
+  });
+
+  it("still lets an invalid legacy contact be taken down, and refuses to publish it", async () => {
+    const row = await created();
+    await rows(
+      "UPDATE local_services SET contact_phone = 'call me' WHERE id = ?",
+      row.id,
+    );
+    d1.resetInvocation();
+    expect(await repoA.localServices.publish(row.id, 1, EDITOR)).toEqual({
+      ok: false,
+      reason: "invalid_contact",
+    });
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        1,
+        { contactPhone: null },
+        EDITOR,
+      ),
+    ).toMatchObject({ ok: true, row: { contactPhone: null, version: 2 } });
+  });
+});
+
 describe("localServices.publish and unpublish", () => {
   it("lets only the creator or an admin change the state", async () => {
     const row = await created();
