@@ -27,6 +27,13 @@ import {
   adminMediaResponseSchema,
 } from "./admin-media";
 import {
+  adminServiceCreateBodySchema,
+  adminServiceDataSchema,
+  adminServiceListResponseSchema,
+  adminServiceResponseSchema,
+  adminServiceUpdateBodySchema,
+} from "./admin-service";
+import {
   boatRouteDataSchema,
   boatRouteRefSchema,
   boatRouteResponseSchema,
@@ -62,6 +69,12 @@ import {
   placeListResponseSchema,
   placeResponseSchema,
 } from "./place";
+import {
+  localServiceDataSchema,
+  localServiceListResponseSchema,
+  localServiceResponseSchema,
+  serviceContactSchema,
+} from "./local-service";
 import { OPERATIONS } from "./operations";
 import type { Operation } from "./operations";
 import { tideDataSchema, tidePointSchema, tideResponseSchema } from "./tides";
@@ -111,6 +124,11 @@ const COMPONENTS: { id: string; schema: z.ZodType }[] = [
   { id: "TidePoint", schema: tidePointSchema },
   { id: "TideData", schema: tideDataSchema },
   { id: "TideResponse", schema: tideResponseSchema },
+  // 08-5: the local services directory.
+  { id: "ServiceContact", schema: serviceContactSchema },
+  { id: "LocalServiceData", schema: localServiceDataSchema },
+  { id: "LocalServiceResponse", schema: localServiceResponseSchema },
+  { id: "LocalServiceListResponse", schema: localServiceListResponseSchema },
   { id: "WhoamiData", schema: whoamiDataSchema },
   { id: "WhoamiResponse", schema: whoamiResponseSchema },
   // 07-6a. The locale map is shared by both write bodies and the response,
@@ -132,6 +150,12 @@ const COMPONENTS: { id: string; schema: z.ZodType }[] = [
   { id: "AdminCostTotals", schema: adminCostTotalsSchema },
   { id: "AdminCostData", schema: adminCostDataSchema },
   { id: "AdminCostResponse", schema: adminCostResponseSchema },
+  // 08-5c: the editor routes of local services.
+  { id: "AdminServiceData", schema: adminServiceDataSchema },
+  { id: "AdminServiceResponse", schema: adminServiceResponseSchema },
+  { id: "AdminServiceListResponse", schema: adminServiceListResponseSchema },
+  { id: "AdminServiceCreateBody", schema: adminServiceCreateBodySchema },
+  { id: "AdminServiceUpdateBody", schema: adminServiceUpdateBodySchema },
 ];
 
 /**
