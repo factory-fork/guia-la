@@ -219,6 +219,75 @@ describe("localServices.update", () => {
   });
 });
 
+describe("Codex review on #172", () => {
+  it("lets a consent withdrawal through on a published service that is no longer servable", async () => {
+    const row = await created();
+    await repoA.localServices.publish(row.id, 1, EDITOR);
+    // A published row that fails today's eligibility (only a machine-
+    // translated default-locale entry), as an older rule could have left it.
+    await rows(
+      "UPDATE local_services SET content = ? WHERE id = ?",
+      JSON.stringify({ en: entry("MT", true) }),
+      row.id,
+    );
+    d1.resetInvocation();
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        2,
+        { contactConsent: false },
+        EDITOR,
+      ),
+    ).toMatchObject({
+      ok: true,
+      row: { contactConsent: false, publishContact: false, version: 3 },
+    });
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        3,
+        { contactPhone: null },
+        EDITOR,
+      ),
+    ).toMatchObject({ ok: true, row: { contactPhone: null, version: 4 } });
+    // Any other edit of that row is still held to eligibility.
+    expect(
+      await repoA.localServices.update(row.id, 4, { license: "x" }, EDITOR),
+    ).toEqual({ ok: false, reason: "ineligible" });
+  });
+
+  it("refuses to publish a service that is not servable, writing nothing", async () => {
+    const mt = await created({ content: { en: entry("MT", true) } });
+    expect(await repoA.localServices.publish(mt.id, 1, EDITOR)).toEqual({
+      ok: false,
+      reason: "ineligible",
+    });
+    const noDefault = await created({
+      slug: "so-pt",
+      content: { "pt-BR": entry("PT ONLY") },
+    });
+    expect(await repoA.localServices.publish(noDefault.id, 1, ADMIN)).toEqual({
+      ok: false,
+      reason: "ineligible",
+    });
+    const future = await created({
+      slug: "futuro",
+      checkedAt: new Date(AB_NOW + 86_400_000),
+    });
+    expect(await repoA.localServices.publish(future.id, 1, EDITOR)).toEqual({
+      ok: false,
+      reason: "ineligible",
+    });
+    for (const id of [mt.id, noDefault.id, future.id]) {
+      expect(await repoA.localServices.stored(id)).toMatchObject({
+        status: "draft",
+        version: 1,
+      });
+      expect((await audit(id)).map((a) => a.action)).toEqual(["create"]);
+    }
+  });
+});
+
 describe("localServices.publish and unpublish", () => {
   it("lets only the creator or an admin change the state", async () => {
     const row = await created();
