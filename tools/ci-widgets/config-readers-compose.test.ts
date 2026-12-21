@@ -46,3 +46,26 @@ it.each([
     ).toBe(true);
   },
 );
+
+// The app package's own Expo entry points (pnpm --dir apps/app start, web,
+// android, ios, lint and the exports) read the same config, so each composes
+// the profile named by its APP_VARIANT before Expo runs.
+it("composes each app-level Expo script's own profile first", () => {
+  const app = (
+    JSON.parse(read("apps/app/package.json")) as {
+      scripts?: Record<string, string>;
+    }
+  ).scripts;
+  const expoScripts = Object.entries(app ?? {}).filter(([, script]) =>
+    /(^|\s)expo\s/.test(script),
+  );
+  expect(expoScripts.length).toBeGreaterThan(0);
+  for (const [name, script] of expoScripts) {
+    const profile = /APP_VARIANT=([a-z0-9-]+)/.exec(script)?.[1];
+    expect(profile, name).toBeDefined();
+    expect(
+      script.startsWith(`pnpm --dir ../.. compose --profile ${profile} && `),
+      `${name}: ${script}`,
+    ).toBe(true);
+  }
+});
