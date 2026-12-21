@@ -92,6 +92,7 @@ function refusedService(
     case "unknown_place":
     case "ineligible":
     case "consent_required":
+    case "invalid_contact":
       return fail(c, 422, "unprocessable");
   }
 }
