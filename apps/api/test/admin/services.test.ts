@@ -7,10 +7,11 @@ import {
   adminServiceResponseSchema,
   localServiceResponseSchema,
 } from "@guia-la/contracts";
+import { seedRows } from "@guia-la/db/test-support";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { TOKEN } from "../auth/route.test-helper";
-import { EDITORS, SERVICE, world } from "../seed.test-helper";
+import { EDITORS, IDS, SERVICE, world } from "../seed.test-helper";
 import type { World } from "../seed.test-helper";
 import { serviceBody } from "./services.test-helper";
 
@@ -109,6 +110,44 @@ describe("editor service routes (08-5c)", () => {
       publish_contact: true,
     });
     expect(refused.status).toBe(422);
+  });
+
+  it("reaches a service stored under a text id, so its contact can still be withdrawn", async () => {
+    // Codex review on #173: the column is text and the Cotijuba fixture uses
+    // ids like fx-svc-001; the editor routes must not refuse them.
+    await seedRows(w.stand, w.a, "localServices", [
+      {
+        id: "fx-svc-001",
+        createdBy: "role-a-editor",
+        slug: "texto",
+        placeId: IDS.a.place,
+        content: {
+          en: { name: "SEED-A texto", summary: "s", machineTranslated: false },
+        },
+        contactPhone: "(00) 0000-0001",
+        contactEmail: null,
+        contactConsent: true,
+        publishContact: true,
+        source: "seed-A",
+        sourceUrl: "https://example.invalid/A",
+        checkedAt: new Date("2026-11-01T00:00:00.000Z"),
+        license: "CC-BY-4.0",
+        status: "published",
+      },
+    ]);
+    const detail = await send(`${BASE}/fx-svc-001`, "GET", EDITORS.a);
+    const text = await detail.text();
+    expect(detail.status, text).toBe(200);
+    const withdrawn = await send(`${BASE}/fx-svc-001`, "PATCH", EDITORS.a, {
+      version: 1,
+      contact_consent: false,
+    });
+    expect(withdrawn.status, await withdrawn.clone().text()).toBe(200);
+    expect(
+      adminServiceResponseSchema.parse(await withdrawn.json()).data,
+    ).toMatchObject({ contact_consent: false, publish_contact: false });
+    // A path segment that is no id at all is still refused.
+    expect((await send(`${BASE}/bad%20id`, "GET", EDITORS.a)).status).toBe(400);
   });
 
   it("audits every write with the editor's grant id and changed column names only", async () => {
