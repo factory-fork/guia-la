@@ -93,9 +93,20 @@ export const adminServiceCreateBody = (defaultLocale: Locale) =>
 export const adminServiceUpdateBody = (defaultLocale: Locale) =>
   adminServiceUpdateBodySchema.refine(reviewedIn(defaultLocale), NOT_REVIEWED);
 
+/**
+ * A stored service id. local_services.id is text: new services get a UUID,
+ * and rows that already exist, such as the Cotijuba fixture's fx-svc-001,
+ * keep theirs, so an editor can still reach them (Codex review on #173).
+ */
+export const serviceIdSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
+
 /** A service as an editor sees it: the stored row, contact and flags included. */
 export const adminServiceDataSchema = z.strictObject({
-  id: z.string().min(1).max(200),
+  id: serviceIdSchema,
   slug: slugSchema,
   place_id: z.string().min(1),
   content: adminPlaceContentSchema,
@@ -114,10 +125,10 @@ export type AdminServiceData = z.infer<typeof adminServiceDataSchema>;
 
 export const adminServiceListParamsSchema = destinationParamsSchema;
 
-/** .../services/:serviceId: the slug and the service's UUID. */
+/** .../services/:serviceId: the slug and the service's stored id. */
 export const adminServiceParamsSchema = z.strictObject({
   slug: slugSchema,
-  serviceId: z.uuid(),
+  serviceId: serviceIdSchema,
 });
 
 /** GET .../services: ?limit= 1..100 (default 50) and ?cursor= the page before's next_cursor. */

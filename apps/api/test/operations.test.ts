@@ -789,7 +789,7 @@ const PROBES: Record<string, Probe[]> = {
     { status: 401, path: SERVICE_DETAIL },
     {
       status: 400,
-      path: `${SERVICES}/not-a-uuid`,
+      path: `${SERVICES}/-not-an-id`,
       as: EDITORS.a,
     },
     { status: 403, path: SERVICE_DETAIL, as: EDITORS.b },
