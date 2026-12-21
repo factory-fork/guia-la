@@ -122,6 +122,7 @@ const CASES: Record<
     },
     true,
   ],
+  "places.byIds": [(r, i) => r.places.byIds([i.place]), true],
   "places.drafts": [
     // The keyset draft page, with one draft of the destination to show.
     async (r, i) => {

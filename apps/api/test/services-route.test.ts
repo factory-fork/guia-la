@@ -202,6 +202,45 @@ describe("GET /v1/destinations/:slug/services", () => {
     expect(JSON.stringify(b)).not.toContain("SEED-A");
   });
 
+  it("reads the linked places' categories within one invocation's query budget", async () => {
+    // Codex review on #159: one place read per service would spend a D1
+    // query per row. 80 services, each linked to its own place, must still
+    // list in one request under the 50-query budget.
+    const many = Array.from({ length: 80 }, (_, n) =>
+      String(n).padStart(2, "0"),
+    );
+    await seedRows(
+      w.stand,
+      w.a,
+      "places",
+      many.map((n) => ({
+        id: "pa-many-" + n,
+        slug: "many-" + n,
+        categoryId: "moto-taxi",
+        lat: 0,
+        lng: 0,
+        content: { en: entry("SEED-A many " + n) },
+        ...prov("A", "draft"),
+      })),
+    );
+    await seedRows(
+      w.stand,
+      w.a,
+      "localServices",
+      many.map((n) =>
+        service("sa-many-" + n, "z-many-" + n, "A", "pa-many-" + n),
+      ),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await w.get("/v1/destinations/cotijuba/services?limit=100");
+    const text = await res.text();
+    expect(res.status, text).toBe(200);
+    const body = localServiceListResponseSchema.parse(JSON.parse(text));
+    expect(body.data.filter((s) => s.slug.startsWith("z-many-"))).toHaveLength(
+      80,
+    );
+  });
+
   it("refuses bad input with the error envelope", async () => {
     await expectError(
       await w.get("/v1/destinations/nowhere/services"),

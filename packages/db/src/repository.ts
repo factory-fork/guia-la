@@ -1,5 +1,16 @@
 import type { ReviewedFields } from "@guia-la/core";
-import { and, asc, desc, eq, gt, lt, lte, gte, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  lte,
+  sql,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { int, orm, str } from "./d1";
@@ -190,6 +201,14 @@ export interface Repository {
   };
   places: Omit<Slugged<PlaceRow>, "list"> & {
     list(options?: PlaceListOptions): Promise<PlaceRow[]>;
+    /**
+     * This destination's rows among `ids`, in one query (08-5: the services
+     * list reads its linked places' categories this way). At most
+     * BY_IDS_MAX ids, so the statement stays under D1's bound-parameter
+     * limit; an empty list answers [] without a query. Another
+     * destination's id is left out exactly like a missing one.
+     */
+    byIds(ids: readonly string[]): Promise<PlaceRow[]>;
     /**
      * The destination's drafts in id order, one keyset page of at most
      * `limit` rows (default 50) after the row `after` names. A page never
@@ -441,6 +460,9 @@ function slugged<T extends SluggedTable>(
   };
 }
 
+/** The most ids places.byIds takes in one call. */
+export const BY_IDS_MAX = 50;
+
 export function forDestination(
   db: D1Like,
   destinationId: DestinationId,
@@ -512,6 +534,18 @@ export function forDestination(
     },
     places: {
       ...places,
+      async byIds(ids) {
+        if (!Array.isArray(ids) || ids.length > BY_IDS_MAX) {
+          throw new RangeError("invalid ids");
+        }
+        const wanted = [...new Set(ids.map((id) => str(id, "id")))];
+        if (wanted.length === 0) return [];
+        return o
+          .select()
+          .from(s.places)
+          .where(and(mine(s.places), inArray(s.places.id, wanted)))
+          .orderBy(asc(s.places.id));
+      },
       create: writes.create,
       update: writes.update,
       publish: writes.publish,
