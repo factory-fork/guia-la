@@ -150,6 +150,33 @@ describe("editor service routes (08-5c)", () => {
     expect((await send(`${BASE}/bad%20id`, "GET", EDITORS.a)).status).toBe(400);
   });
 
+  it("refuses to publish a contact the public directory would reject, as 422", async () => {
+    await seedRows(w.stand, w.a, "localServices", [
+      {
+        id: "fx-svc-legado",
+        createdBy: "role-a-editor",
+        slug: "legado",
+        placeId: IDS.a.place,
+        content: {
+          en: { name: "SEED-A legado", summary: "s", machineTranslated: false },
+        },
+        contactPhone: "call me",
+        contactEmail: null,
+        contactConsent: true,
+        publishContact: true,
+        source: "seed-A",
+        sourceUrl: "https://example.invalid/A",
+        checkedAt: new Date("2026-11-01T00:00:00.000Z"),
+        license: "CC-BY-4.0",
+        status: "draft",
+      },
+    ]);
+    const res = await send(`${BASE}/fx-svc-legado/publish`, "POST", EDITORS.a, {
+      version: 1,
+    });
+    expect(res.status, await res.clone().text()).toBe(422);
+  });
+
   it("audits every write with the editor's grant id and changed column names only", async () => {
     const service = await created({
       contact_phone: "(00) 0000-0042",
