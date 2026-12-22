@@ -94,7 +94,10 @@ Emulator setup failures are a separate infrastructure class. One example is
 `An error occurred while preparing SDK package Android Emulator: Premature EOF`,
 seen on run 50328780134 attempt 2. It happens before any iteration starts, so
 it is not a smoke iteration result and does not count toward the owner's
-threshold. A scheduled run that hits it is rerun once. It is reported
+threshold. The workflow has no automatic retry: whoever triages the failed
+run reruns the failed job once by hand (`gh run rerun <run id> --failed`)
+within the APK artifact's 7-day retention, and reruns all jobs after that. A
+second setup failure leaves that week's batch unmeasured. It is reported
 separately from the iteration counts
 ([evidence](../evidence/2026-12/p05-8-emulator-proto/README.md#verification-at-e506e81)).
 

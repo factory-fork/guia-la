@@ -61,6 +61,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Generated widget output is git-ignored (06-4b), so compose the
+      # flagship profile before expo evaluates app.config.ts.
+      - name: Compose flagship widgets
+        run: pnpm compose --profile flagship
       # The release variant embeds the JS bundle, so the emulator needs no
       # Metro server (a debug build would need one, and expo-dev-client would
       # show its launcher instead of the app).
