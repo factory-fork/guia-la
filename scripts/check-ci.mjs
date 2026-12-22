@@ -36,12 +36,14 @@ const HINTS = {
   deps: "node_modules missing: run `pnpm install --frozen-lockfile`",
   chromium:
     "Playwright Chromium not installed: run `pnpm exec playwright install --with-deps chromium`",
+  a11yChromium:
+    "no Chromium: run `pnpm exec playwright install --with-deps chromium` or set PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
   docker:
     "no running Docker daemon (visual runs in the pinned Playwright image)",
 };
 
 /** Probes the machine for each prerequisite; "network" is tried, not probed. */
-export function probe(root) {
+export function probe(root, env = process.env) {
   const has = { network: true };
   has.deps = existsSync(join(root, "node_modules"));
   has.chromium = false;
@@ -52,6 +54,10 @@ export function probe(root) {
   } catch {
     has.chromium = false;
   }
+  // The a11y tools also accept a Chromium binary through this variable
+  // (docs/quality/a11y.md); the E2E config does not, so only they use it.
+  const override = env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  has.a11yChromium = has.chromium || Boolean(override && existsSync(override));
   has.docker = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
   return has;
 }
@@ -65,6 +71,8 @@ export function parseArgs(argv, steps = STEPS) {
     if (!value)
       throw new Error(`${flag} needs a comma-separated list of steps`);
     const picked = value.split(",").filter(Boolean);
+    if (!picked.length)
+      throw new Error(`${flag} needs a comma-separated list of steps`);
     for (const id of picked)
       if (!ids.has(id)) throw new Error(`unknown step "${id}" (see --list)`);
     return picked;
@@ -109,12 +117,27 @@ export function resolveSelection(args, steps = STEPS) {
   return steps.filter((s) => chosen.has(s.id));
 }
 
-/** The environment for every step: CI=1 as on GitHub, no inherited skips. */
+/**
+ * Variables that narrow or redirect a gate when inherited: a docs-only
+ * check.sh, or E2E pointed at another export or a single widget suite. The
+ * steps that need them set them in their own command.
+ */
+const DROPPED_ENV = [
+  "CHECK_DOCS_ONLY",
+  "PLAYWRIGHT_FLAGSHIP_EXPORT_ROOT",
+  "PLAYWRIGHT_WIDGET_EXPORT_ROOT",
+  "PLAYWRIGHT_WIDGET_PROFILE",
+  "PLAYWRIGHT_NOT_FOUND_FALLBACK",
+];
+
+/** The environment for every step: CI=1 as on GitHub, no inherited narrowing. */
 export function stepEnv(base = process.env) {
   const env = { ...base, CI: "1" };
-  delete env.CHECK_DOCS_ONLY;
+  for (const name of DROPPED_ENV) delete env[name];
   return env;
 }
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const norm = (text) => text.replace(/\s+/g, " ").trim();
 
@@ -126,7 +149,8 @@ const norm = (text) => text.replace(/\s+/g, " ").trim();
 export function driftProblems(ciDoc, steps = STEPS) {
   const problems = [];
   for (const step of steps) {
-    const local = norm(step.commands("/scratch").join("\n"));
+    // Commands are joined with ";" so each one ends at a command boundary.
+    const local = ` ${norm(step.commands("/scratch").join(" ; "))} `;
     for (const [job, names] of Object.entries(step.ci)) {
       for (const name of names) {
         const ciStep = (ciDoc.jobs?.[job]?.steps ?? []).find(
@@ -138,7 +162,11 @@ export function driftProblems(ciDoc, steps = STEPS) {
         }
         for (const line of String(ciStep.run ?? "").split("\n")) {
           const want = norm(line.replaceAll("$RUNNER_TEMP", "/scratch"));
-          if (want && !local.includes(want))
+          // Whole commands only: "pnpm test" must not match "pnpm test:parity".
+          const whole = new RegExp(
+            `(?:^|[\\s;&|({])${escapeRe(want)}(?=\\s*(?:&&|\\|\\||;|\\||>|\\)|}|$))`,
+          );
+          if (want && !whole.test(local))
             problems.push(
               `${step.id} does not run ci.yml ${job} "${name}": ${want}`,
             );

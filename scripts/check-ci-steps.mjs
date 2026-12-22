@@ -31,6 +31,7 @@ const WIDGET_PROFILES = [
  * @typedef {{ id: string, title: string, needs: string[], after?: string,
  *   ci: Record<string, string[]>, commands: (scratch: string) => string[] }} Step
  * needs: "deps" (node_modules), "chromium" (Playwright's Chromium),
+ * "a11yChromium" (that, or PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH for the a11y tools),
  * "docker" (a running Docker daemon), "network" (registry or Expo API).
  * after: a step that must have passed first; otherwise this one is skipped.
  */
@@ -144,7 +145,7 @@ export const STEPS = [
   {
     id: "a11y-storybook",
     title: "Storybook build and a11y gate",
-    needs: ["deps", "chromium"],
+    needs: ["deps", "a11yChromium"],
     ci: {
       a11y: [
         "Build Storybook (pnpm a11y needs apps/storybook/dist)",
@@ -156,7 +157,7 @@ export const STEPS = [
   {
     id: "a11y-app",
     title: "App places a11y gate",
-    needs: ["deps", "chromium"],
+    needs: ["deps", "a11yChromium"],
     ci: {
       a11y: [
         "Compose default widgets",
