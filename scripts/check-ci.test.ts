@@ -5,7 +5,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
-import { parseArgs, runSteps, summarize } from "./check-ci.mjs";
+import {
+  driftProblems,
+  parseArgs,
+  resolveSelection,
+  runSteps,
+  stepEnv,
+  summarize,
+} from "./check-ci.mjs";
 import {
   CI_ONLY_JOBS,
   CI_ONLY_WORKFLOWS,
@@ -21,7 +28,9 @@ import {
  * meaning a CI pass; (2) a mapping names a CI step that no longer exists;
  * (3) a step with a missing prerequisite reads as passed instead of skipped;
  * (4) a failure is swallowed or stops the run before the rest is reported;
- * (5) the command can rewrite visual baselines.
+ * (5) the command can rewrite visual baselines; (6) a CI command changes
+ * under the same step name; (7) an inherited CHECK_DOCS_ONLY or an --only
+ * selection turns a gate into a silent skip.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,14 +70,25 @@ describe("check:ci mirrors ci.yml", () => {
     }
   });
 
-  it("names only CI steps that exist", () => {
-    for (const [job, names] of mirrored) {
-      const present = new Set(
-        (ci.jobs[job]?.steps ?? []).map((s) => s.name ?? ""),
-      );
-      for (const n of names)
-        expect(present.has(n), `ci.yml has no ${job} step "${n}"`).toBe(true);
-    }
+  it("runs the same commands as every mirrored CI step", () => {
+    expect(driftProblems(ci)).toEqual([]);
+  });
+
+  it("notices a CI command that changed under the same step name", () => {
+    const changed = structuredClone(ci);
+    const step = changed.jobs.e2e.steps!.find(
+      (x) => x.name === "E2E journeys",
+    )!;
+    step.run = "pnpm e2e --shard 1/2";
+    expect(driftProblems(changed)).toEqual([
+      'e2e does not run ci.yml e2e "E2E journeys": pnpm e2e --shard 1/2',
+    ]);
+    const renamed = structuredClone(ci);
+    renamed.jobs.e2e.steps!.find((x) => x.name === "E2E journeys")!.name =
+      "Journeys";
+    expect(driftProblems(renamed)).toEqual([
+      'ci.yml has no e2e step "E2E journeys" (e2e)',
+    ]);
   });
 
   it("accounts for every workflow file", () => {
@@ -144,6 +164,41 @@ describe("check:ci runner", () => {
     expect(s.lines.at(-1)).toBe("check:ci: OK with skipped steps (v)");
     expect(s.code).toBe(0);
     expect(summarize(some, { strict: true }).code).toBe(1);
+  });
+
+  it("runs the docs checks on a fresh clone and skips only the workspace", () => {
+    const fresh = { deps: false, chromium: false, docker: false };
+    const { results } = go(
+      STEPS.filter((s) => s.id === "docs" || s.id === "workspace") as never,
+      [],
+      fresh,
+    );
+    expect(results.map((r) => [r.id, r.status])).toEqual([
+      ["docs", "PASS"],
+      ["workspace", "SKIP"],
+    ]);
+  });
+
+  it("drops an inherited CHECK_DOCS_ONLY and sets CI", () => {
+    const env = stepEnv({ CHECK_DOCS_ONLY: "1", PATH: "/bin" });
+    expect(env).toEqual({ CI: "1", PATH: "/bin" });
+  });
+
+  it("pulls in the earlier step that a selected step needs", () => {
+    const ids = (argv: string[]) =>
+      resolveSelection(parseArgs(argv)).map((s: { id: string }) => s.id);
+    expect(ids(["--only", "credentials"])).toEqual(["s1", "credentials"]);
+    expect(ids(["--only", "widgets-flagship-browser"])).toEqual([
+      "widgets-flagship",
+      "widgets-flagship-browser",
+    ]);
+    expect(() =>
+      resolveSelection(parseArgs(["--only", "credentials", "--skip", "s1"])),
+    ).toThrow(/needs step "s1"/);
+    expect(() => resolveSelection(parseArgs(["--skip", "s1"]))).toThrow(
+      /needs step "s1"/,
+    );
+    expect(ids(["--skip", "s1,credentials"])).not.toContain("credentials");
   });
 
   it("rejects unknown steps and arguments", () => {
