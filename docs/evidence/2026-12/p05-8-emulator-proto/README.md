@@ -31,11 +31,16 @@ used a temporary twin with a push trigger. Each twin matched
   same four differences, with `repeat` defaulting to 10. It was never on this
   PR's branch.
 
+- A second `native-e2e-verify-temp.yml` sits on the throwaway branch
+  `p05-8-verify-cfe34a7` (5203829, which is e6e4d3f plus the twin and its entry
+  in `scripts/check-ci-steps.mjs`). It differs only in the name, the push
+  trigger and the concurrency group, so it ran the weekly default of 20.
+
 The final head differs from the first two twins in ways the twins did not
 exercise: the APK is downloaded by artifact id, the launch guard checks the
-exact `pidof` status, and the schedule defaults to 20 iterations. The
-verification below exercises the first two. No run has used the weekly
-default of 20.
+exact `pidof` status, the schedule defaults to 20 iterations, and the
+flagship widgets are composed before `expo prebuild`. The two verifications
+below exercise these.
 
 ## First measurement: before the launch fix
 
@@ -124,6 +129,20 @@ with the details is
   The attempt 2 failure belongs to the emulator setup class described in
   [simulators.md](../../../pipeline/simulators.md).
 
+## Verification on current main (e6e4d3f)
+
+`main` changed after the first verification: the app config now needs
+`pnpm compose --profile flagship` before `expo prebuild`. Commit cfe34a7 adds
+that step. Run
+[51125018309](https://github.com/luandro/guia-la/actions/runs/51125018309)
+(attempt 1, 2026-12-22) exercised it on 5203829.
+
+| Jobs | Key log lines | Result |
+| --- | --- | --- |
+| build 10 min 9 s, emulator 6 min 43 s (booted 90 s after the job started) | `artifact-ids: 17576177020`, `Artifact download completed successfully.` | `Maestro smoke flow: 20/20 run(s) passed` (23, 21, 19, 18, 14, then 13 to 14 s each) |
+
+These 20 iterations are also verification, not part of the S13 counts.
+
 ## Test runs (red, then green)
 
 Each change below was committed as a failing test first. Output comes from
@@ -136,6 +155,15 @@ Each change below was committed as a failing test first. Output comes from
 | 7e80417 (state cleared outside launchApp) | `FAIL … clears the app id the smoke flow launches`, `Tests  4 failed \| 24 passed (28)` | 30d0c83 | `Tests  28 passed (28)` |
 | 2c71d28 (weekly batch, artifact id, fail-closed guard, REPEAT) | `FAIL … runs a batch of 20 on the weekly schedule`, `FAIL … exposes the uploaded APK's artifact id from the build job`, `FAIL … downloads the APK by artifact id, not by name`, `Tests  19 failed \| 26 passed (45)` | deab46e | `Tests  45 passed (45)` |
 | 9eae9f2 (exact pidof status) | `× records 90 for the unexpected pidof status rc-127 and skips Maestro`, the same for `rc-10` and `rc-1x`, `Tests  3 failed \| 46 passed (49)` | e506e81 | `Tests  49 passed (49)` |
+| b77c675 (compose step before prebuild) | `Tests  1 failed \| 51 passed (52)` | cfe34a7 | `Tests  52 passed (52)` |
+
+b77c675 also adds tests for the Gradle environment and for a failed
+`pm clear`. Those passed at once, because the behaviour already existed.
+
+Commit e6e4d3f answers an existing test on `main`:
+`scripts/check-ci.test.ts > accounts for every workflow file` failed
+(`1 failed | 14 passed`) until `native-e2e.yml` was listed as CI-only, then
+`Tests  15 passed (15)`.
 
 ## Flake classification (first measurement)
 
