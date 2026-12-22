@@ -21,7 +21,29 @@
       },
       "route": "{{from}} → {{to}}",
       "operator": "Operated by {{operator}}",
-      "provenance": "Source: {{source}} · checked {{date}}"
+      "provenance": "Source: {{source}} · checked {{date}}",
+      "schedules": {
+        "heading": "Timetables",
+        "empty": "No timetables published yet",
+        "validUntil": "Until {{date}}",
+        "startsOn": "Starts {{date}}",
+        "changes": "Upcoming changes: {{count}}"
+      },
+      "detail": {
+        "heading": "This week",
+        "noService": "No service",
+        "changed": "Changed timetable",
+        "departed": "departed"
+      },
+      "weekday": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      }
     }
   }
 }
