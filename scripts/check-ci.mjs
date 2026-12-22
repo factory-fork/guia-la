@@ -295,8 +295,9 @@ function main() {
       }).status ?? 1,
   });
   const { lines, code } = summarize(results, { strict: args.strict });
+  // The verdict stays the last line, as AGENTS.md documents.
+  console.log(`\n(scratch exports and logs: ${scratch})`);
   console.log(lines.join("\n"));
-  console.log(`(scratch exports and logs: ${scratch})`);
   process.exit(code);
 }
 
