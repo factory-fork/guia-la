@@ -60,10 +60,13 @@ The rest of `.github/workflows/ci.yml` runs locally with one command:
     pnpm check:ci --list         # steps, prerequisites, CI-only checks
     pnpm check:ci --only e2e,s1  # a subset; --skip works the same way
 
-It covers the S1 export and bundle scan, the credential check, the widget
-compose, export, exclusion and browser smokes for each profile, D1 parity
-and the workerd smoke, the Expo pin check and the dependency audit, the
-Storybook and app a11y gates, E2E and visual (compare only). It runs every
+It covers the docs checks (no dependencies needed), the hook tests and
+`pnpm check`, the S1 export and bundle scan, the credential check, the
+widget compose, export, exclusion and browser smokes for each profile, D1
+parity and the workerd smoke, the Expo pin check and the dependency audit,
+the Storybook and app a11y gates, E2E, the Vitest results page and visual
+(compare only). `--only` also runs any earlier step a selected step needs
+(a browser smoke needs its export). It runs every
 step even after one fails and ends with a summary. A step whose
 prerequisite is missing is listed as SKIPPED with the reason, and the last
 line then reads `check:ci: OK with skipped steps (...)`; only a run where

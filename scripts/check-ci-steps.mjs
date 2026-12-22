@@ -38,20 +38,29 @@ const WIDGET_PROFILES = [
 /** @type {Step[]} */
 export const STEPS = [
   {
-    id: "fast",
-    title: "Fast check (./scripts/check.sh) and committed planning HTML",
+    id: "docs",
+    title:
+      "Docs checks (./scripts/check.sh, docs half) and committed planning HTML",
+    needs: [],
+    ci: { docs: ["Run the check command", "Generated HTML is committed"] },
+    // CI's docs job runs check.sh with no node_modules, so only its docs
+    // half runs there; CHECK_DOCS_ONLY=1 gives the same split locally.
+    commands: () => [
+      "CHECK_DOCS_ONLY=1 ./scripts/check.sh",
+      "git diff --exit-code -- planning/phases planning/index.html",
+    ],
+  },
+  {
+    id: "workspace",
+    title: "Hook tests and workspace checks (pnpm check)",
     needs: ["deps"],
     ci: {
-      docs: ["Run the check command", "Generated HTML is committed"],
       workspace: [
         "Hook regression tests (pnpm present, so the format-hook case runs)",
         "Workspace checks (format, lint, typecheck, test)",
       ],
     },
-    commands: () => [
-      "./scripts/check.sh",
-      "git diff --exit-code -- planning/phases planning/index.html",
-    ],
+    commands: () => ["bash scripts/hooks/test-hooks.sh", "pnpm check"],
   },
   {
     id: "s1",
@@ -179,6 +188,17 @@ export const STEPS = [
     ],
   },
   {
+    id: "test-report",
+    title: "Vitest results page (fails when Vitest fails)",
+    needs: ["deps"],
+    ci: { e2e: ["Vitest results page"] },
+    // CI runs this even when E2E failed, and its exit status is Vitest's.
+    commands: () => [
+      `node tools/flaky-quarantine/quarantine.mjs --json test-report/quarantine.json || [ "$?" -eq 1 ]`,
+      "node tools/test-report/test-report.mjs --run --quarantine test-report/quarantine.json",
+    ],
+  },
+  {
     id: "visual",
     title: "Visual baselines, compare only (never updates them)",
     needs: ["docker"],
@@ -197,7 +217,6 @@ export const NOT_GATES = {
     "CI cache key for Chromium; not needed locally.",
   "Install Chromium":
     "prerequisite: run `pnpm exec playwright install --with-deps chromium` once; the command never installs it.",
-  "Vitest results page": "report artifact, not a gate.",
   "Link the report in the job summary": "GitHub job summary, not a gate.",
 };
 

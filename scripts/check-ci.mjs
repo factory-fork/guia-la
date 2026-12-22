@@ -3,7 +3,7 @@
 //
 //   pnpm check:ci                 every mirrored step whose prerequisites exist
 //   pnpm check:ci --list          the steps, their prerequisites and CI-only checks
-//   pnpm check:ci --only e2e,s1   just these steps
+//   pnpm check:ci --only e2e,s1   just these (plus any earlier step they need)
 //   pnpm check:ci --skip deps     all but these steps
 //   pnpm check:ci --strict        a skipped step fails the run too
 //
@@ -15,7 +15,8 @@
 //
 // Nothing here installs browsers or updates baselines: visual runs compare-only
 // and the commands run with CI=1, as on GitHub, so Vitest does not write new
-// snapshots. Native builds and credential-dependent deploys stay CI-only.
+// snapshots. An inherited CHECK_DOCS_ONLY is dropped, so the workspace step
+// cannot pass without running pnpm check. Native builds and credential-dependent deploys stay CI-only.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
@@ -78,6 +79,74 @@ export function parseArgs(argv, steps = STEPS) {
     else throw new Error(`unknown argument "${arg}"`);
   }
   return out;
+}
+
+/**
+ * The steps to run for parsed args, in CI order. --only also pulls in the
+ * earlier steps a selected step needs (a browser smoke needs its export);
+ * skipping such a step while its dependent runs is an error, because the
+ * dependent could then only be skipped.
+ */
+export function resolveSelection(args, steps = STEPS) {
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  let chosen = new Set(steps.map((s) => s.id));
+  if (args.only) {
+    chosen = new Set();
+    const add = (id) => {
+      if (chosen.has(id)) return;
+      chosen.add(id);
+      const after = byId.get(id)?.after;
+      if (after) add(after);
+    };
+    for (const id of args.only) add(id);
+  }
+  for (const id of args.skip) chosen.delete(id);
+  for (const id of chosen) {
+    const after = byId.get(id)?.after;
+    if (after && !chosen.has(after))
+      throw new Error(`step "${id}" needs step "${after}"; do not skip it`);
+  }
+  return steps.filter((s) => chosen.has(s.id));
+}
+
+/** The environment for every step: CI=1 as on GitHub, no inherited skips. */
+export function stepEnv(base = process.env) {
+  const env = { ...base, CI: "1" };
+  delete env.CHECK_DOCS_ONLY;
+  return env;
+}
+
+const norm = (text) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * Differences between ci.yml and the local steps: for every mirrored CI step,
+ * each line of its run command (with $RUNNER_TEMP read as the scratch dir)
+ * must appear in the local step's commands. Returns readable problems.
+ */
+export function driftProblems(ciDoc, steps = STEPS) {
+  const problems = [];
+  for (const step of steps) {
+    const local = norm(step.commands("/scratch").join("\n"));
+    for (const [job, names] of Object.entries(step.ci)) {
+      for (const name of names) {
+        const ciStep = (ciDoc.jobs?.[job]?.steps ?? []).find(
+          (x) => x.name === name,
+        );
+        if (!ciStep) {
+          problems.push(`ci.yml has no ${job} step "${name}" (${step.id})`);
+          continue;
+        }
+        for (const line of String(ciStep.run ?? "").split("\n")) {
+          const want = norm(line.replaceAll("$RUNNER_TEMP", "/scratch"));
+          if (want && !local.includes(want))
+            problems.push(
+              `${step.id} does not run ci.yml ${job} "${name}": ${want}`,
+            );
+        }
+      }
+    }
+  }
+  return problems;
 }
 
 /**
@@ -179,9 +248,13 @@ function main() {
     console.log(listing(has));
     return;
   }
-  const steps = STEPS.filter(
-    (s) => (!args.only || args.only.has(s.id)) && !args.skip.has(s.id),
-  );
+  let steps;
+  try {
+    steps = resolveSelection(args);
+  } catch (err) {
+    console.error(`check:ci: ${err.message}`);
+    process.exit(2);
+  }
   const scratch = mkdtempSync(join(tmpdir(), "guia-la-check-ci-"));
   const results = runSteps(steps, {
     has,
@@ -190,7 +263,7 @@ function main() {
       spawnSync("bash", ["-c", command], {
         cwd: root,
         stdio: "inherit",
-        env: { ...process.env, CI: "1" },
+        env: stepEnv(),
       }).status ?? 1,
   });
   const { lines, code } = summarize(results, { strict: args.strict });
