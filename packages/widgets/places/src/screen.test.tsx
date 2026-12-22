@@ -25,7 +25,11 @@ describe("places widget consumer", () => {
     const locales = readdirSync(localeDir)
       .filter((file) => file.endsWith(".json"))
       .map((file) => file.slice(0, -".json".length));
-    expect(locales.length).toBeGreaterThan(0);
+    // Reading the directory covers a new locale, and the pinned list keeps a
+    // deleted catalog from quietly shrinking the check.
+    expect(locales.sort()).toEqual(
+      ["en", "pt-BR", "es", "fr", "nl", "de"].sort(),
+    );
     for (const key of manifest.stringKeys) {
       expect(key.startsWith("widgets.places.")).toBe(true);
       for (const locale of locales) {

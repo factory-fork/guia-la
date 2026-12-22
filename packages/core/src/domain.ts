@@ -57,7 +57,7 @@ export const CATEGORY_IDS = [
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
-/** Category labels exist in all six locales (fixture contract). */
+/** Category labels exist for every UI locale (fixture contract). */
 export const categorySchema = z.object({
   id: z.enum(CATEGORY_IDS),
   label: z.record(localeSchema, z.string().min(1)),

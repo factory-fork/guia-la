@@ -90,20 +90,12 @@ function executeBashLocales(
     // A representative export, complete enough for the S1 script's own checks
     // (cluster shape, og:image, one h1, reciprocity): the guard must exercise
     // the script's real control flow, not skip it on the first missing file.
-    const ogLocale = {
-      en: "en_US",
-      "pt-BR": "pt_BR",
-      es: "es_ES",
-      fr: "fr_FR",
-      nl: "nl_NL",
-      de: "de_DE",
-    };
     const page = ({ locale, langs, xDefault, h1, links = [] }) =>
       [
         `<!doctype html><html lang="${locale}"><head><title>fixture</title>`,
         '<meta property="og:title" content="fixture">',
         '<meta property="og:description" content="fixture">',
-        `<meta property="og:locale" content="${ogLocale[locale]}">`,
+        `<meta property="og:locale" content="${ogLocale(locale)}">`,
         '<meta property="og:image" content="/og/default.png">',
         '<meta property="og:image:width" content="1200">',
         '<meta property="og:image:height" content="630">',

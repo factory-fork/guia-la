@@ -73,7 +73,7 @@ test("place rows fill the list width, so dividers and tap areas line up", async 
 });
 
 test("every locale list renders all fixture places", async ({ page }) => {
-  for (const locale of ["pt-BR", "es", "fr", "nl", "de"] as const) {
+  for (const locale of UI_LOCALES.filter((locale) => locale !== "en")) {
     await page.goto(`/${locale}/places`);
     const list = page.getByTestId("places-list");
     for (const place of placesFor(locale)) {
