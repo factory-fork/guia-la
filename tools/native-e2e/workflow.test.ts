@@ -201,6 +201,36 @@ describe("native-e2e.yml hygiene", () => {
     expect(env.APP_VARIANT).toBe("flagship");
   });
 
+  it("gives the Gradle build the same app env as prebuild", () => {
+    const gradle = allSteps().find(([, step]) =>
+      step.run?.includes("assembleRelease"),
+    );
+
+    // Gradle evaluates app.config.ts again; without this env run 50191310765
+    // failed with "Missing required environment variable APP_ENV".
+    expect(gradle?.[1].env?.APP_ENV).toBe("preview");
+    expect(gradle?.[1].env?.APP_VARIANT).toBe("flagship");
+  });
+
+  it("composes the flagship widgets between install and prebuild", () => {
+    const steps = jobs["build-android"].steps ?? [];
+    const install = steps.findIndex(
+      (step) => step.run === "pnpm install --frozen-lockfile",
+    );
+    const compose = steps.findIndex(
+      (step) => step.run === "pnpm compose --profile flagship",
+    );
+    const prebuild = steps.findIndex((step) =>
+      step.run?.includes("expo prebuild"),
+    );
+
+    // app.config.ts imports git-ignored generated widget output, so the
+    // compose must run after the install and before expo reads the config.
+    expect(install).toBeGreaterThan(-1);
+    expect(compose).toBeGreaterThan(install);
+    expect(prebuild).toBeGreaterThan(compose);
+  });
+
   it("clears the app id the smoke flow launches", () => {
     const emulator = allSteps().find(([, step]) =>
       step.uses?.startsWith("reactivecircus/android-emulator-runner@"),

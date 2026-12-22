@@ -458,6 +458,23 @@ describe("run-flows.sh app state", () => {
     }
   });
 
+  it("records a failed clear and skips Maestro for every iteration", () => {
+    const result = runFlows({ repeat: "2", clearCode: 3 });
+
+    expect(result.status).toBe(1);
+    expect(result.results).toEqual([
+      "run\tresult\tseconds\texit",
+      "1\tfail\t0\t3",
+      "2\tfail\t0\t3",
+    ]);
+    // Only the install and the two clears: no poll, no Maestro.
+    expect(result.calls).toEqual([
+      installCall(result),
+      clearCall(),
+      clearCall(),
+    ]);
+  });
+
   it("requires APP_ID", () => {
     const result = runFlows({ repeat: "1", appId: null });
 
