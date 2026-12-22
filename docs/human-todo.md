@@ -11,6 +11,20 @@ or review from the owner on the PR, or an entry in `planning/decisions.md`.
 This is the full list of open owner items. The sections below hold the detail
 and the history. When an item closes, check it off here and in its section.
 
+Most urgent, it holds finished work:
+
+- [ ] **0. Let finished PRs merge while the visual job is red.** D-24 lets an
+      agent merge only when GitHub reports the PR as `CLEAN`. The non-required
+      "Visual baselines" job fails on `main` because 11 Phase 08 transport
+      images were never added, so a PR that runs this job shows `UNSTABLE`.
+      This holds [#130](https://github.com/luandro/guia-la/pull/130) and
+      [#131](https://github.com/luandro/guia-la/pull/131) (both seniors said
+      MERGE), and will hold [#129](https://github.com/luandro/guia-la/pull/129).
+      Choose one:
+      - comment on each PR that agents may merge it with only that job failing; or
+      - comment on #168 or #169 that an agent may generate the 11 missing images
+        for your review (item 5). This fixes the cause for every PR.
+
 Quick decisions, each a comment or a click:
 
 - [ ] **1. Merge [#134](https://github.com/luandro/guia-la/pull/134) (D-29).**
