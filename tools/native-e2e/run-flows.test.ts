@@ -168,6 +168,7 @@ function runFlows({
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     APK_PATH: join(temp, "app.apk"),
     OUT_DIR: outDir,
+    GITHUB_STEP_SUMMARY: join(temp, "step-summary.md"),
     FLOW: join(temp, "smoke.yaml"),
     REPEAT: repeat,
   };
