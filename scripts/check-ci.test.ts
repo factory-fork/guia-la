@@ -8,6 +8,7 @@ import { parse as parseYaml } from "yaml";
 import {
   driftProblems,
   parseArgs,
+  probe,
   resolveSelection,
   runSteps,
   stepEnv,
@@ -82,6 +83,13 @@ describe("check:ci mirrors ci.yml", () => {
     step.run = "pnpm e2e --shard 1/2";
     expect(driftProblems(changed)).toEqual([
       'e2e does not run ci.yml e2e "E2E journeys": pnpm e2e --shard 1/2',
+    ]);
+    const prefix = structuredClone(ci);
+    prefix.jobs.workspace.steps!.find(
+      (x) => x.name === "D1 parity on workerd",
+    )!.run = "pnpm test";
+    expect(driftProblems(prefix)).toEqual([
+      'parity does not run ci.yml workspace "D1 parity on workerd": pnpm test',
     ]);
     const renamed = structuredClone(ci);
     renamed.jobs.e2e.steps!.find((x) => x.name === "E2E journeys")!.name =
@@ -179,9 +187,26 @@ describe("check:ci runner", () => {
     ]);
   });
 
-  it("drops an inherited CHECK_DOCS_ONLY and sets CI", () => {
-    const env = stepEnv({ CHECK_DOCS_ONLY: "1", PATH: "/bin" });
+  it("drops inherited variables that narrow or redirect a gate", () => {
+    const env = stepEnv({
+      CHECK_DOCS_ONLY: "1",
+      PLAYWRIGHT_FLAGSHIP_EXPORT_ROOT: "/elsewhere",
+      PLAYWRIGHT_WIDGET_EXPORT_ROOT: "/elsewhere",
+      PLAYWRIGHT_WIDGET_PROFILE: "flagship",
+      PLAYWRIGHT_NOT_FOUND_FALLBACK: "1",
+      PATH: "/bin",
+    });
     expect(env).toEqual({ CI: "1", PATH: "/bin" });
+  });
+
+  it("lets the a11y steps use the documented Chromium override", () => {
+    const has = probe(root, {
+      PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: process.execPath,
+    });
+    expect(has.a11yChromium).toBe(true);
+    for (const id of ["a11y-storybook", "a11y-app"])
+      expect(STEPS.find((s) => s.id === id)!.needs).toContain("a11yChromium");
+    expect(STEPS.find((s) => s.id === "e2e")!.needs).toContain("chromium");
   });
 
   it("pulls in the earlier step that a selected step needs", () => {
@@ -204,6 +229,7 @@ describe("check:ci runner", () => {
   it("rejects unknown steps and arguments", () => {
     expect(() => parseArgs(["--only", "nope"])).toThrow(/unknown step/);
     expect(() => parseArgs(["--fast"])).toThrow(/unknown argument/);
+    expect(() => parseArgs(["--only", ","])).toThrow(/needs a comma-separated/);
     expect(parseArgs(["--skip", "deps,audit"]).skip).toEqual(
       new Set(["deps", "audit"]),
     );
