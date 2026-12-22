@@ -2137,11 +2137,13 @@ describe("locale parity", () => {
 
   // A quoted command word is still a command: `'mapfile' -t 'LOCALES'` writes
   // LOCALES even though the masked scan cannot see either word.
+  // `read -a` is banned like mapfile, and unlike mapfile it exists in the
+  // Bash 3.2 macOS ships, so the execution half of this test runs everywhere.
   it("rejects a quoted Bash command word that writes LOCALES", () => {
     const source = [
       validDeclaration,
       'DEST="serra"',
-      "if [[ $DEST == serra ]]; then 'mapfile' -t 'LOCALES' <<< en; fi",
+      "if [[ $DEST == serra ]]; then 'read' -a 'LOCALES' <<< en; fi",
       "",
     ].join("\n");
     expect(() => parseBashLocales(source, "scripts/s1-assert.sh")).toThrow(
@@ -2150,15 +2152,16 @@ describe("locale parity", () => {
     expect(executeBashLocales(source)).toEqual(["en"]);
   });
 
-  // `command -- 'mapfile' ...` runs mapfile: `--` ends the wrapper's options,
+  // `command -- 'read' -a ...` runs read: `--` ends the wrapper's options,
   // so the quoted word after it is the command, not an argument. The static
   // parser must name line 3, and because the slug loop really runs, Bash
-  // execution must show the write too.
+  // execution must show the write too. `read -a` is used instead of mapfile
+  // because mapfile is missing from the Bash 3.2 macOS ships.
   it("rejects wrapper-option quoted Bash commands inside a slug loop", () => {
     const source = [
       validDeclaration,
       "slugs=$(node -e 'console.log(\"slug\")')",
-      "for slug in $slugs; do command -- 'mapfile' -t 'LOCALES' <<< en; done",
+      "for slug in $slugs; do command -- 'read' -a 'LOCALES' <<< en; done",
       "",
     ].join("\n");
     expect(() => parseBashLocales(source, "scripts/s1-assert.sh")).toThrow(
