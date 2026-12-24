@@ -6,6 +6,8 @@ describe("isBlank", () => {
   it("treats empty and whitespace-only text as blank", () => {
     expect(isBlank("")).toBe(true);
     expect(isBlank(" \t\n\u00a0")).toBe(true);
+    // NEXT LINE is whitespace in Unicode, but not for trim() or \s.
+    expect(isBlank("\u0085")).toBe(true);
   });
 
   it("treats invisible format characters as blank", () => {
