@@ -14,6 +14,18 @@ describe("isBlank", () => {
     expect(isBlank(" \u200b\u00a0")).toBe(true);
   });
 
+  it("treats soft hyphens, joiners and variation selectors as blank", () => {
+    expect(isBlank("\u00ad")).toBe(true);
+    expect(isBlank("\u200c\u200d")).toBe(true);
+    expect(isBlank("\ufe0f")).toBe(true);
+  });
+
+  it("keeps format characters that show a sign non-blank", () => {
+    expect(isBlank("\u06dd")).toBe(false);
+    expect(isBlank("\u0600")).toBe(false);
+    expect(isBlank("\u070f")).toBe(false);
+  });
+
   it("keeps text with any visible character non-blank", () => {
     expect(isBlank("\u200ba")).toBe(false);
     expect(isBlank("\u200d\ud83d\udc69\u200d\ud83d\udcbb")).toBe(false);
