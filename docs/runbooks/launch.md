@@ -51,7 +51,7 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
           "height": 1200,
           "alt": { "pt-BR": "O que a foto mostra" },
           "credit": "Quem tirou a foto",
-          "license": "Uso autorizado",
+          "license": "Direitos reservados",
           "checkedAt": "2026-12-20",
           "permissionOn": "2026-12-19"
         }
@@ -59,7 +59,7 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
       "source": "Associação de exemplo",
       "sourceUrl": "https://example.org/praias",
       "checkedAt": "2026-12-20",
-      "license": "Uso autorizado"
+      "license": "Direitos reservados"
     }
   ],
   "boats": [],
@@ -74,6 +74,14 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
 - Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken.
 - A moto-taxi's `phone` needs `phoneConsent` beside it, with `consentedAt`, `recordedBy` (a role, not a name) and `scope`. If the person changes their mind, remove `phone` and run the command again: the number leaves the site and the API at once.
 - `boats` and `services` (moto-taxi stands) can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
+
+Before you add someone's text or photo, get their permission in writing (D-11). They can send this message, with the parts in brackets filled in:
+
+> Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
+
+Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
+
+`Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
 Tides aren't in the file. Every launch loads the Brazilian Navy's printed table for Ilha do Mosqueiro (`tools/launch/tides/`), the nearest place that has one, and the site credits it. It covers 2027 only: from January 1, 2028 the site says that tides are out of date, until someone adds the next year's table, as [the notes beside it](../../tools/launch/tides/README.md) say.
 
@@ -139,13 +147,15 @@ You can run the same check any time:
 
 It brings back the version that was online before, with the places, boats and moto-taxi stands that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
 
+**After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
+
 ## If something fails
 
 | What you see | What to do |
 |---|---|
 | "You're not signed in to Cloudflare" | `pnpm launch:login` |
 | "more than one Cloudflare account" | Run the line it prints for the right account in front of the command |
-| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before |
+| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
 | "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |

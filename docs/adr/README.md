@@ -19,7 +19,7 @@ On any conflict, the register wins.
 | [ADR-0009](ADR-0009-d08-ci-build-budget.md) | D-08 | CI and build budget | approved |
 | [ADR-0010](ADR-0010-d09-editor-authentication.md) | D-09 | Editor authentication | approved (role scope confirmed 2026-12-08) |
 | [ADR-0011](ADR-0011-d10-offline-v1.md) | D-10 | Offline v1 | proposed |
-| [ADR-0012](ADR-0012-d11-licensing.md) | D-11 | Licensing | approved (code only; content license open) |
+| [ADR-0012](ADR-0012-d11-licensing.md) | D-11 | Licensing | approved for code (owner, 2026-11-21) and new content (owner, 2026-12-26); legacy content open |
 | [ADR-0013](ADR-0013-d12-legacy-key-rotation.md) | D-12 | Legacy key rotation | proposed — owner TODO (tsk #297) |
 | [ADR-0014](ADR-0014-d13a-no-account-required-to-read.md) | D-13a | No account required to read | approved |
 | [ADR-0015](ADR-0015-d13b-no-visitor-accounts-v1.md) | D-13b | No visitor accounts at all in v1 | approved (owner accepted, 2026-12-08) |
