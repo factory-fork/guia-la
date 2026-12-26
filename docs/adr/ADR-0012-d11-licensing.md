@@ -1,7 +1,7 @@
 # 12. Licensing
 
 - **Decision register:** D-11
-- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Terms for new content: proposed (2026-12-26). Rights to legacy content are still open (Phase 09 rights review)
+- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Terms for new content: approved by the owner on 2026-12-26 (the recorded approval is the owner's comment on PR #213 naming head a59bb85). Rights to legacy content are still open (Phase 09 rights review)
 - **Date:** 2026-11-21
 - **Deciders:** owner
 - **Phase gate:** 00/09
@@ -25,7 +25,7 @@ For code, the register records no named alternatives. For new content:
 
 MIT for code.
 
-Proposed for new content: only guía.la may publish it.
+For new content, only guía.la may publish it.
 
 - (a) New texts, photos and translations made for the guide keep their author's rights. The author gives guía.la written permission to publish them in the guide: on its website, in its apps and in the copy saved on a visitor's phone. Nobody else may reuse them without the author's agreement.
 - (b) The permission covers resizing, corrections and translation. Photos carry the credit their author asks for.

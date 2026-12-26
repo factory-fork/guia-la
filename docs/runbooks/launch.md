@@ -79,7 +79,7 @@ Before you add someone's text or photo, get their permission in writing (D-11). 
 
 > Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
 
-Keep the message with the content file. If they take the permission back, remove the item and run the command again.
+Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
 
 `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
@@ -147,7 +147,7 @@ You can run the same check any time:
 
 It brings back the version that was online before, with the places, boats and moto-taxi stands that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
 
-**After someone took a permission back, don't use `launch:back live`:** the version before that update still holds their text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
+**After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
 ## If something fails
 
@@ -155,7 +155,7 @@ It brings back the version that was online before, with the places, boats and mo
 |---|---|
 | "You're not signed in to Cloudflare" | `pnpm launch:login` |
 | "more than one Cloudflare account" | Run the line it prints for the right account in front of the command |
-| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before |
+| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
 | "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |

@@ -16,7 +16,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-08 | CI/build budget: all free tiers for now (no Workers Paid, no Expo Starter) | approved (owner, 2026-11-21) | 04 |
 | D-09 | Editor authentication: Cloudflare Access, configured via the `cf` CLI | approved (owner, 2026-11-21); role scope confirmed 2026-12-08 | 07 |
 | D-10 | Offline v1: Workbox shell + public JSON on web; SQLite cache on native | proposed | 08 |
-| D-11 | Licensing: MIT for code; new content is published only by guía.la, with its author's written permission | approved for code (owner, 2026-11-21); new content proposed; legacy content open | 00/09 |
+| D-11 | Licensing: MIT for code; new content is published only by guía.la, with its author's written permission | approved for code (owner, 2026-11-21) and new content (owner, 2026-12-26); legacy content open | 00/09 |
 | D-12 | Legacy app: rotate leaked third-party keys; stale-data banner | proposed — owner TODO (tsk #297), outside this repo | 01 |
 | D-13a | No account required to read public destination information | approved (master plan §01 lists it as intentionally avoided) | 07 |
 | D-13b | No visitor accounts at all in v1 | approved (owner accepted, 2026-12-08) | 07 |
@@ -114,8 +114,8 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Rationale:** legacy cached all Supabase responses for 24 h incl. authenticated (#65).
 
 ## D-11 — Licensing
-- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Terms for new content: proposed (2026-12-26). Rights to legacy content are still open (Phase 09 rights review)
-- **Terms for new content (proposed):** only guía.la may publish it.
+- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Terms for new content: approved by the owner on 2026-12-26 (the recorded approval is the owner's comment on PR #213 naming head a59bb85). Rights to legacy content are still open (Phase 09 rights review)
+- **Terms for new content:** only guía.la may publish it.
   - (a) New texts, photos and translations made for the guide keep their author's rights. The author gives guía.la written permission to publish them in the guide: on its website, in its apps and in the copy saved on a visitor's phone. Nobody else may reuse them without the author's agreement.
   - (b) The permission covers resizing, corrections and translation. Photos carry the credit their author asks for.
   - (c) An author can take the permission back. The item then leaves the site with the next content update, and a phone that saved it keeps it until it next opens the guide with a connection. Going back to an earlier version must not bring it online again.
