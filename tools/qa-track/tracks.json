@@ -1,0 +1,30 @@
+{
+  "ui": [
+    "apps/app/**",
+    "apps/storybook/**",
+    "packages/ui/**",
+    "packages/map/**",
+    "packages/widgets/**",
+    "packages/widget-sdk/**",
+    "profiles/**",
+    "destinations/**"
+  ],
+  "api": [
+    "apps/api/**",
+    "packages/db/**",
+    "tools/d1-parity/**",
+    "tools/launch/**"
+  ],
+  "ui-api": [
+    "packages/core/**",
+    "packages/contracts/**",
+    "packages/api-client/**",
+    "packages/fixtures/**",
+    "packages/testing/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.base.json",
+    ".nvmrc"
+  ]
+}
