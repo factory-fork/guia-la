@@ -586,6 +586,7 @@ describe("prChangedFiles and CLI", () => {
       },
       "base",
     );
+    mkdirSync(join(dir, "docs"), { recursive: true });
     gitIn(dir, ["mv", "packages/ui/src/OldButton.tsx", "docs/MovedButton.md"]);
     mkdirSync(join(dir, "apps/api/src"), { recursive: true });
     writeFileSync(join(dir, "apps/api/src/index.ts"), "export {};\n");
