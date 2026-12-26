@@ -129,14 +129,14 @@ As of 2026-12-08, copied verbatim from [planning/decisions.md](planning/decision
   - D-03 — S1 must pass, else the fallback returns to the owner.
   - D-05 — approved for the pilot; tile source revisited later; S6 still runs.
   - D-09 — A5 still validates the flow; magic link fallback.
-  - D-11 — code only; content license open.
+  - D-11 — code only; terms for new content proposed; legacy content rights open.
   - D-04 — owner accepted 2026-12-08; staging CPU/D1 measurements pending.
   - D-13b — owner accepted 2026-12-08.
   - D-16 to D-23 — approved; conditions in the register.
 - **D-12:** proposed — owner TODO (tsk #297, outside this repo).
 - **Proposed:** D-02, D-07, D-10.
 
-Licensing (D-11, approved for code): MIT for code. The content license is separate and still open (Phase 09 rights review).
+Licensing (D-11, approved for code): MIT for code. Proposed for new content: only guía.la may publish it, with its author's written permission. Rights to legacy content are still open (Phase 09 rights review).
 
 The register holds the full status text and conditions. Copy statuses verbatim from it. Never upgrade one.
 

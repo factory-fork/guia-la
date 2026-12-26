@@ -84,7 +84,9 @@ People and content, can start any time (Phase 09 below has the detail):
 
 - [ ] **12. Choose the Cotijuba local editor and a backup.**
 - [ ] **13. Start the source checks** for boat times and place coordinates.
-- [ ] **14. Decide content licensing** (D-11, item 9).
+- [ ] **14. Decide content licensing** (D-11, item 9). Terms for new content are
+      proposed in D-11 and wait for your approval; the rulings on legacy content
+      come with Phase 09.
 - [ ] **15. Approve the withdrawal policy, the privacy notice text and the pilot
       research terms** (item 13).
 - [ ] **16. Pick who may publish imported Places** (options a, b or c).

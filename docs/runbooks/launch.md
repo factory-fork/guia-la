@@ -51,7 +51,7 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
           "height": 1200,
           "alt": { "pt-BR": "O que a foto mostra" },
           "credit": "Quem tirou a foto",
-          "license": "Uso autorizado",
+          "license": "Direitos reservados",
           "checkedAt": "2026-12-20",
           "permissionOn": "2026-12-19"
         }
@@ -59,7 +59,7 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
       "source": "Associação de exemplo",
       "sourceUrl": "https://example.org/praias",
       "checkedAt": "2026-12-20",
-      "license": "Uso autorizado"
+      "license": "Direitos reservados"
     }
   ],
   "boats": [],
@@ -74,6 +74,12 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
 - Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken.
 - A moto-taxi's `phone` needs `phoneConsent` beside it, with `consentedAt`, `recordedBy` (a role, not a name) and `scope`. If the person changes their mind, remove `phone` and run the command again: the number leaves the site and the API at once.
 - `boats` and `services` (moto-taxi stands) can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
+
+Before you add someone's text or photo, get their permission in writing (D-11). They can send this message, with the parts in brackets filled in:
+
+> Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
+
+Keep the message with the content file. `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
 Tides aren't in the file. Every launch loads the Brazilian Navy's printed table for Ilha do Mosqueiro (`tools/launch/tides/`), the nearest place that has one, and the site credits it. It covers 2027 only: from January 1, 2028 the site says that tides are out of date, until someone adds the next year's table, as [the notes beside it](../../tools/launch/tides/README.md) say.
 
