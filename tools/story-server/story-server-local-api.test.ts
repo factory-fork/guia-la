@@ -537,7 +537,8 @@ describe("story-server CLI with localApi", () => {
     await signalWhileStarting("SIGINT");
   });
 
-  it("a process-group SIGTERM followed by the stop signal leaves no temp state", async () => {
+  /** A listening server, stopped by `send`: how it ended, with no temp state. */
+  async function stopListening(send: (pid: number) => Promise<void> | void) {
     const tmp = mkdtempSync(join(tmpdir(), "story-server-group-tmp-"));
     const child = spawn(
       process.execPath,
@@ -576,12 +577,13 @@ describe("story-server CLI with localApi", () => {
       expect(out, `no ready line; stderr: ${err}`).toContain(
         "story-server: listening on ",
       );
-      process.kill(-(child.pid as number), "SIGTERM");
-      await exited;
+      await send(child.pid as number);
+      const ended = await exited;
       const leftover = () => readdirSync(tmp);
       const waitUntil = Date.now() + 20_000;
       while (leftover().length > 0 && Date.now() < waitUntil) await sleep(100);
       expect(leftover()).toEqual([]);
+      return ended;
     } finally {
       try {
         process.kill(-(child.pid as number), "SIGKILL");
@@ -590,5 +592,20 @@ describe("story-server CLI with localApi", () => {
       }
       rmSync(tmp, { recursive: true, force: true });
     }
+  }
+
+  it("a process-group SIGTERM followed by the stop signal leaves no temp state", async () => {
+    await stopListening((pid) => {
+      process.kill(-pid, "SIGTERM");
+    });
+  });
+
+  it("a second SIGTERM does not cut the clean-up short", async () => {
+    const ended = await stopListening(async (pid) => {
+      process.kill(pid, "SIGTERM");
+      await sleep(20);
+      process.kill(pid, "SIGTERM");
+    });
+    expect(ended).toEqual({ code: 0, signal: null });
   });
 });
