@@ -79,7 +79,9 @@ Before you add someone's text or photo, get their permission in writing (D-11). 
 
 > Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
 
-Keep the message with the content file. `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
+Keep the message with the content file. If they take the permission back, remove the item and run the command again.
+
+`Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
 Tides aren't in the file. Every launch loads the Brazilian Navy's printed table for Ilha do Mosqueiro (`tools/launch/tides/`), the nearest place that has one, and the site credits it. It covers 2027 only: from January 1, 2028 the site says that tides are out of date, until someone adds the next year's table, as [the notes beside it](../../tools/launch/tides/README.md) say.
 
@@ -144,6 +146,8 @@ You can run the same check any time:
     pnpm launch:back live
 
 It brings back the version that was online before, with the places, boats and moto-taxi stands that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+
+**After someone took a permission back, don't use `launch:back live`:** the version before that update still holds their text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
 ## If something fails
 

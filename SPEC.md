@@ -129,7 +129,7 @@ As of 2026-12-08, copied verbatim from [planning/decisions.md](planning/decision
   - D-03 — S1 must pass, else the fallback returns to the owner.
   - D-05 — approved for the pilot; tile source revisited later; S6 still runs.
   - D-09 — A5 still validates the flow; magic link fallback.
-  - D-11 — code only; terms for new content proposed; legacy content rights open.
+  - D-11 — approved for code (owner, 2026-11-21); new content proposed; legacy content open.
   - D-04 — owner accepted 2026-12-08; staging CPU/D1 measurements pending.
   - D-13b — owner accepted 2026-12-08.
   - D-16 to D-23 — approved; conditions in the register.

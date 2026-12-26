@@ -29,7 +29,7 @@ Proposed for new content: only guía.la may publish it.
 
 - (a) New texts, photos and translations made for the guide keep their author's rights. The author gives guía.la written permission to publish them in the guide: on its website, in its apps and in the copy saved on a visitor's phone. Nobody else may reuse them without the author's agreement.
 - (b) The permission covers resizing, corrections and translation. Photos carry the credit their author asks for.
-- (c) An author can take the permission back. The item then leaves the site with the next content update, and a phone that saved it keeps it until it next opens the guide with a connection.
+- (c) An author can take the permission back. The item then leaves the site with the next content update, and a phone that saved it keeps it until it next opens the guide with a connection. Going back to an earlier version must not bring it online again.
 - (d) New content is not under the MIT license and stays out of this repository. Its `license` field, which visitors see, says `Direitos reservados`.
 - (e) Material from another source keeps that source's own terms, like the Brazilian Navy's tide table (CC BY-ND 3.0).
 
