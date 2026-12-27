@@ -6,31 +6,24 @@ import {
   type MapViewProps,
 } from "@guia-la/map";
 import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
-// The map library is about 300 kB compressed. It loads when this screen
-// opens, so the rest of the guide stays quick on a slow connection.
-const MapView = lazy(async () => {
-  try {
-    return { default: (await import("@guia-la/map/src/map")).MapView };
-  } catch {
-    // The signal dropped on the way: show the list of places instead.
-    return { default: NoMapView };
-  }
-});
-
-function NoMapView({ onMapUnavailable }: MapViewProps) {
-  useEffect(() => onMapUnavailable?.(), [onMapUnavailable]);
-  return null;
-}
+import { loadMap } from "./load-map";
 
 export interface MapPlace {
   slug: string;
   name: string;
   category?: string;
+  summary?: string;
   location: LatLng;
 }
+
+/** Close enough to tell a place from its neighbors. */
+const FOCUS_ZOOM = 15;
+
+/** How long the map's code may take, and then the first of the map. */
+const PATIENCE_MS = 8_000;
 
 export interface PlacesMapProps {
   places: readonly MapPlace[];
@@ -39,10 +32,18 @@ export interface PlacesMapProps {
   bounds: BBox;
   t: (key: string, options?: Record<string, string | number>) => string;
   onOpenPlace: (slug: string) => void;
+  /** The top of the page, with its one h1. */
+  header?: ReactNode;
+  /** The place to open on, by its slug. */
+  focus?: string;
+  /** A drawn map of the same places, for when the street map can't be. */
+  drawing?: ReactNode;
 }
 
 /** Hands the place to the visitor's own maps app; nothing is sent before. */
-function openInMapsApp(place: MapPlace): void {
+export function openInMapsApp(
+  place: Pick<MapPlace, "name" | "location">,
+): void {
   const links = externalMapLinks({
     position: place.location,
     label: place.name,
@@ -67,15 +68,50 @@ export function PlacesMap({
   bounds,
   t,
   onOpenPlace,
+  header,
+  focus,
+  drawing,
 }: PlacesMapProps) {
   const { tokens } = useTheme();
   const [selected, setSelected] = useState<string>();
   const [tilesDown, setTilesDown] = useState(false);
+  const [drew, setDrew] = useState(false);
+  // Nothing but pins came: the tile host is down, or says nothing.
+  const [blank, setBlank] = useState(false);
+  // The map's own code didn't come.
+  const [lost, setLost] = useState(false);
+  // This device draws no map at all.
   const [noMap, setNoMap] = useState(false);
   // The static export and the first render hold no map: there is no canvas
   // to draw on until the page is open.
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(true), []);
+  const [MapView, setMapView] = useState<ComponentType<MapViewProps>>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    loadMap().then(
+      (view) => current && setMapView(() => view),
+      () => current && setLost(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+  // A weak signal may never answer and never fail either.
+  const loaded = MapView !== undefined;
+  const waiting = !drew && !blank && !lost && !noMap;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(
+      () => (loaded ? setBlank(true) : setLost(true)),
+      PATIENCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [waiting, loaded]);
+  // The address may name the place only once the page is open.
+  useEffect(() => {
+    if (focus !== undefined) setSelected(focus);
+  }, [focus]);
+  const focused = places.find(({ slug }) => slug === focus);
 
   const place = places.find(({ slug }) => slug === selected);
   const actions = (target: MapPlace) => (
@@ -96,44 +132,67 @@ export function PlacesMap({
     </View>
   );
 
-  if (noMap) {
+  if (noMap || lost || (blank && drawing)) {
     return (
-      <ScrollView
-        testID="places-map-list"
-        contentContainerStyle={{
-          gap: tokens.spacing.lg,
-          padding: tokens.spacing.lg,
-        }}
-      >
-        <Heading level={1}>{t("widgets.places.mapTitle")}</Heading>
-        <Text>{t("widgets.places.mapUnavailable")}</Text>
-        {places.map((item) => (
-          <View key={item.slug} style={{ gap: tokens.spacing.sm }}>
-            <Heading level={2}>{item.name}</Heading>
-            {actions(item)}
-          </View>
-        ))}
+      <ScrollView testID="places-map-list">
+        {header}
+        <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
+          <Text accessibilityLiveRegion="polite">
+            {t(
+              noMap
+                ? "widgets.places.mapUnavailable"
+                : drawing
+                  ? "widgets.places.mapDrawn"
+                  : "widgets.places.mapNotLoaded",
+            )}
+          </Text>
+          {noMap ? null : (
+            <Button
+              variant="secondary"
+              label={t("widgets.places.mapRetry")}
+              accessibilityLabel={t("widgets.places.mapRetry")}
+              onPress={() => {
+                setTilesDown(false);
+                setDrew(false);
+                setBlank(false);
+                setLost(false);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          )}
+        </View>
+        {drawing}
+        <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
+          {places.map((item) => (
+            <View key={item.slug} style={{ gap: tokens.spacing.sm }}>
+              <Heading level={2}>{item.name}</Heading>
+              {actions(item)}
+            </View>
+          ))}
+        </View>
       </ScrollView>
     );
   }
 
   return (
-    <View testID="places-map" style={{ flex: 1 }}>
+    // A chosen place's card may need more room than a small phone has left.
+    <ScrollView testID="places-map" contentContainerStyle={{ flexGrow: 1 }}>
+      {header}
       <View
         style={{
-          gap: tokens.spacing.xs,
           paddingHorizontal: tokens.spacing.lg,
           paddingBottom: tokens.spacing.sm,
         }}
       >
-        <Heading level={1}>{t("widgets.places.mapTitle")}</Heading>
         <Text
           variant="bodySmall"
           accessibilityLiveRegion="polite"
           style={{ color: tokens.colors.textMuted }}
         >
           {t(
-            tilesDown ? "widgets.places.mapOffline" : "widgets.places.mapHint",
+            tilesDown || blank
+              ? "widgets.places.mapOffline"
+              : "widgets.places.mapHint",
           )}
         </Text>
       </View>
@@ -141,18 +200,18 @@ export function PlacesMap({
         role="region"
         aria-label={t("widgets.places.mapLabel", { count: places.length })}
         style={{
-          flex: 1,
+          flexGrow: 1,
           minHeight: 280,
           backgroundColor: tokens.colors.surface,
         }}
       >
-        {open ? (
-          <Suspense fallback={null}>
+        {MapView ? (
+          <View style={{ position: "absolute", inset: 0 }}>
             <MapView
               mode="interactive"
               tiles={openFreeMapLiberty}
-              center={center}
-              zoom={zoom}
+              center={focused?.location ?? center}
+              zoom={focused ? FOCUS_ZOOM : zoom}
               bounds={bounds}
               markers={places.map(({ slug, name, location }) => ({
                 id: slug,
@@ -162,9 +221,14 @@ export function PlacesMap({
               selectedId={selected}
               onMarkerPress={setSelected}
               onTilesUnavailable={() => setTilesDown(true)}
+              onMapDrawn={() => {
+                setDrew(true);
+                setBlank(false);
+              }}
+              onMapBlank={() => setBlank(true)}
               onMapUnavailable={() => setNoMap(true)}
             />
-          </Suspense>
+          </View>
         ) : null}
       </View>
       {place ? (
@@ -188,9 +252,10 @@ export function PlacesMap({
               {place.category}
             </Text>
           ) : null}
+          {place.summary ? <Text>{place.summary}</Text> : null}
           {actions(place)}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }

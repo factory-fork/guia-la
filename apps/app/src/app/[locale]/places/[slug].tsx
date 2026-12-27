@@ -1,11 +1,13 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { Link, useLocalSearchParams, type Href } from "expo-router";
 import type { Metadata } from "expo-router/server";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { resolveContent, type Locale } from "@guia-la/core";
+import { resolveContent, type Locale, type Place } from "@guia-la/core";
 import { Heading, Text, useTheme } from "@guia-la/ui";
 
+import { BackButton } from "@/components/back-button";
+import { Icon } from "@/components/icon";
 import {
   ErrorView,
   LoadingView,
@@ -13,12 +15,17 @@ import {
   OfflineHint,
   ShowingOriginalBadge,
 } from "@/components/journey-ui";
+import { LanguageLink } from "@/components/language-link";
 import { NotFoundView } from "@/components/not-found-view";
-import { PlacePhotos } from "@/components/place-photos";
+import { Picture } from "@/components/picture";
+import { coverUri, PlacePhotos } from "@/components/place-photos";
 import { PlaceSource } from "@/components/place-source";
 import { Screen } from "@/components/screen";
 import { SiteLinks } from "@/components/site-links";
+import { PlaceOnMap } from "@/components/still-map";
 import { getJourneyDataset } from "@/data/destination";
+import { DRAWN_MAPS, KIND_DRAWINGS, spotOn } from "@/data/destination-art";
+import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
@@ -29,6 +36,7 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
+import { nearby } from "@/lib/nearby";
 
 /**
  * Place detail (task 02-9): /<locale>/places/<slug> — one static page per
@@ -108,6 +116,9 @@ export default function PlaceDetail() {
   );
 }
 
+/** As wide as the page gets: on a computer it is the same column. */
+const COLUMN = 480;
+
 function DetailContent({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language as Locale;
@@ -151,60 +162,226 @@ function DetailContent({ slug }: { slug: string }) {
     dateStyle: "long",
   }).format(new Date(year, month - 1, day));
 
+  const map = DRAWN_MAPS[destination.id];
+  const { colors, radius, spacing } = tokens;
+
   return (
     <Screen>
       <OfflineHint visible={state.offline} />
       {/* Bounded ScrollView (PR #15 CodeRabbit review): on small landscape
-          screens or with enlarged text the summary, verification date and
-          back link can exceed the viewport; contentContainerStyle keeps the
-          short-content layout unchanged. */}
-      <ScrollView
-        contentContainerStyle={{
-          gap: tokens.spacing.sm,
-          padding: tokens.spacing.xl,
-        }}
-      >
-        <Heading level={1}>{content.name}</Heading>
-        {category ? (
-          <Text variant="bodySmall" style={{ color: tokens.colors.textMuted }}>
-            {category.label[locale]}
-          </Text>
-        ) : null}
-        <PlacePhotos place={place} defaultLocale={destination.defaultLocale} />
-        <Text variant="body">{content.summary}</Text>
-        <View
-          style={{
-            flexDirection: "row",
-            // Both badges are visible at once on fallback+translated
-            // content; without wrapping the second is clipped on narrow
-            // screens or at large text. The places list already wraps.
-            flexWrap: "wrap",
-            gap: tokens.spacing.md,
-            paddingTop: tokens.spacing.xs,
-          }}
-        >
-          {content.isFallback && (
-            <ShowingOriginalBadge locale={content.locale} />
+          screens or with enlarged text the page can exceed the viewport. */}
+      <ScrollView testID="place-page">
+        <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+          {coverUri(place) ? (
+            <PlacePhotos
+              place={place}
+              defaultLocale={destination.defaultLocale}
+            />
+          ) : (
+            <Picture
+              source={KIND_DRAWINGS[place.category]}
+              alt=""
+              eager
+              style={{
+                width: "100%",
+                height: "auto",
+                aspectRatio: 4 / 3,
+                borderBottomLeftRadius: radius.xl,
+                borderBottomRightRadius: radius.xl,
+              }}
+            />
           )}
-          {content.machineTranslated && <MachineTranslatedBadge />}
+          <View
+            style={{
+              position: "absolute",
+              top: spacing.lg,
+              left: spacing.lg,
+              right: spacing.lg,
+              flexDirection: "row",
+              justifyContent: "space-between",
+            }}
+          >
+            <BackButton
+              href={`/${locale}/places`}
+              label={t("common.backToList")}
+            />
+            <LanguageLink locale={locale} />
+          </View>
+          <View style={{ gap: spacing.xl, padding: spacing.lg }}>
+            <View style={{ gap: spacing.sm }}>
+              {category ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                  }}
+                >
+                  <Icon
+                    name={place.category}
+                    color={colors.textMuted}
+                    size={22}
+                  />
+                  <Text variant="label" style={{ color: colors.textMuted }}>
+                    {category.label[locale]}
+                  </Text>
+                </View>
+              ) : null}
+              <Heading level={1}>{content.name}</Heading>
+              <Text variant="body">{content.summary}</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  // Both badges are visible at once on fallback+translated
+                  // content; without wrapping the second is clipped on narrow
+                  // screens or at large text.
+                  flexWrap: "wrap",
+                  gap: spacing.md,
+                }}
+              >
+                {content.isFallback && (
+                  <ShowingOriginalBadge locale={content.locale} />
+                )}
+                {content.machineTranslated && <MachineTranslatedBadge />}
+              </View>
+            </View>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: spacing.sm,
+              }}
+            >
+              <Link
+                href={`/${locale}/widgets/places?place=${place.slug}` as Href}
+                asChild
+              >
+                <Pressable
+                  testID="see-on-map"
+                  style={action(tokens, colors.bar)}
+                >
+                  <Icon name="map" color={colors.onBar} size={22} />
+                  <Text variant="label" style={{ color: colors.onBar }}>
+                    {t("places.onMap")}
+                  </Text>
+                </Pressable>
+              </Link>
+              <Pressable
+                testID="directions"
+                accessibilityRole="button"
+                onPress={() =>
+                  registry.places.openInMapsApp({
+                    name: content.name,
+                    location: place.location,
+                  })
+                }
+                style={action(tokens, colors.highlight)}
+              >
+                <Icon name="go" color={colors.onHighlight} size={22} />
+                <Text variant="label" style={{ color: colors.onHighlight }}>
+                  {t("places.directions")}
+                </Text>
+              </Pressable>
+            </View>
+            {map && spotOn(map, place.location) ? (
+              <View style={{ gap: spacing.md }}>
+                <Heading level={2}>{t("places.where")}</Heading>
+                <PlaceOnMap map={map} name={destination.name} place={place} />
+                <Text variant="caption" style={{ color: colors.textMuted }}>
+                  {t("home.mapCredit", { credit: map.credit })}
+                </Text>
+              </View>
+            ) : null}
+            <Nearby
+              places={nearby(place, state.data.places)}
+              locale={locale}
+              defaultLocale={destination.defaultLocale}
+            />
+            <View
+              style={{
+                paddingTop: spacing.md,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+              }}
+            >
+              <Text variant="caption" style={{ color: colors.textMuted }}>
+                {t("places.verifiedAt", { date: verified })}
+              </Text>
+              <PlaceSource place={place} />
+              <Link href={`/${locale}/places`} asChild>
+                <Pressable style={linkTargetStyle(tokens)}>
+                  <Text variant="label" style={{ color: colors.primary }}>
+                    {t("common.backToList")}
+                  </Text>
+                </Pressable>
+              </Link>
+              <SiteLinks
+                locale={locale}
+                placeName={content.name}
+                contact={destination.contact}
+              />
+            </View>
+          </View>
         </View>
-        <Text variant="caption" style={{ color: tokens.colors.textMuted }}>
-          {t("places.verifiedAt", { date: verified })}
-        </Text>
-        <PlaceSource place={place} />
-        <Link href={`/${locale}/places`} asChild>
-          <Pressable style={linkTargetStyle(tokens)}>
-            <Text variant="label" style={{ color: tokens.colors.primary }}>
-              {t("common.backToList")}
-            </Text>
-          </Pressable>
-        </Link>
-        <SiteLinks
-          locale={locale}
-          placeName={content.name}
-          contact={destination.contact}
-        />
       </ScrollView>
     </Screen>
+  );
+}
+
+/** One of the two buttons under a place's text. */
+const action = (
+  tokens: ReturnType<typeof useTheme>["tokens"],
+  backgroundColor: string,
+) =>
+  ({
+    ...StyleSheet.flatten(linkTargetStyle(tokens)),
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: tokens.spacing.sm,
+    paddingHorizontal: tokens.spacing.lg,
+    borderRadius: tokens.radius.full,
+    backgroundColor,
+  }) as const;
+
+/** The places closest to this one, each with its picture. */
+function Nearby({
+  places,
+  locale,
+  defaultLocale,
+}: {
+  places: readonly Place[];
+  locale: Locale;
+  defaultLocale: Locale;
+}) {
+  const { t } = useTranslation();
+  const { tokens } = useTheme();
+  const { radius, spacing } = tokens;
+  if (places.length === 0) return null;
+  return (
+    <View testID="nearby" style={{ gap: spacing.md }}>
+      <Heading level={2}>{t("places.nearby")}</Heading>
+      <View style={{ flexDirection: "row", gap: spacing.md }}>
+        {places.map((place) => (
+          <Link
+            key={place.id}
+            href={`/${locale}/places/${place.slug}` as Href}
+            asChild
+          >
+            <Pressable style={{ flex: 1, gap: spacing.xs }}>
+              <Picture
+                source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
+                alt=""
+                style={{ width: "100%", height: 112, borderRadius: radius.lg }}
+              />
+              <Text variant="label">
+                {resolveContent(place, locale, defaultLocale).name}
+              </Text>
+            </Pressable>
+          </Link>
+        ))}
+      </View>
+    </View>
   );
 }

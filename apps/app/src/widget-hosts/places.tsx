@@ -1,19 +1,22 @@
-import type { ComponentType } from "react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import type { ComponentType, ReactNode } from "react";
 
 import { resolveContent, type Locale } from "@guia-la/core";
 
-import { BackToPlaces } from "@/components/back-to-places";
 import {
   EmptyView,
   ErrorView,
   LoadingView,
   OfflineHint,
 } from "@/components/journey-ui";
+import { KindChips, kindsOf, PlacesTop } from "@/components/places-top";
 import { Screen } from "@/components/screen";
+import { StillMap } from "@/components/still-map";
 import { getAppConfig } from "@/config/runtime";
+import { DRAWN_MAPS } from "@/data/destination-art";
 import { MAP_AREAS, type MapArea } from "@/data/map-area";
 import { useDestination } from "@/hooks/use-destination";
+import { useKind } from "@/hooks/use-kind";
 import { LocaleProvider } from "@/i18n/provider";
 
 type Translate = (
@@ -29,10 +32,14 @@ export interface PlacesWidget {
         slug: string;
         name: string;
         category?: string;
+        summary?: string;
         location: { lat: number; lng: number };
       }[];
       t: Translate;
       onOpenPlace: (slug: string) => void;
+      header?: ReactNode;
+      focus?: string;
+      drawing?: ReactNode;
     }
   >;
 }
@@ -44,7 +51,7 @@ export interface PlacesHostProps {
 }
 
 /**
- * The map screen: every place of the places list as a pin. It reads the same
+ * The map, the other view of the places list (issue #221): every place of the places list as a pin. It reads the same
  * bundled dataset as the list, so it needs no request of its own and the two
  * can never disagree.
  */
@@ -52,7 +59,6 @@ export default function PlacesHost(props: PlacesHostProps) {
   return (
     <LocaleProvider locale={props.locale}>
       <Screen testID="places-host">
-        <BackToPlaces locale={props.locale} t={props.t} />
         <HostBody {...props} />
       </Screen>
     </LocaleProvider>
@@ -61,6 +67,8 @@ export default function PlacesHost(props: PlacesHostProps) {
 
 function HostBody({ locale, t, widget }: PlacesHostProps) {
   const router = useRouter();
+  const { place } = useLocalSearchParams<{ place?: string }>();
+  const [asked, pick] = useKind();
   const { state, retry } = useDestination();
   if (state.status === "loading") return <LoadingView />;
   if (state.status === "empty") return <EmptyView />;
@@ -69,20 +77,62 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   }
   if (!state.data) return null;
   const { destination, categories, places } = state.data;
+  const kind =
+    kindsOf({ categories, places }).find(({ id }) => id === asked)?.id ?? null;
+  const shown = places.filter(
+    ({ category }) => kind === null || category === kind,
+  );
+  const { destinationId } = getAppConfig();
+  const drawn = DRAWN_MAPS[destinationId];
   return (
     <>
       <OfflineHint visible={state.offline} />
       <widget.PlacesMap
-        {...MAP_AREAS[getAppConfig().destinationId]}
+        {...MAP_AREAS[destinationId]}
         t={t}
-        places={places.map((place) => ({
-          slug: place.slug,
-          name: resolveContent(place, locale, destination.defaultLocale).name,
-          category: categories.find(({ id }) => id === place.category)?.label[
-            locale
-          ],
-          location: place.location,
-        }))}
+        header={
+          <>
+            <PlacesTop
+              title={t("widgets.places.mapTitle")}
+              view="map"
+              kind={kind}
+            />
+            <KindChips
+              categories={categories}
+              places={places}
+              kind={kind}
+              onPick={pick}
+            />
+          </>
+        }
+        // Only a place of the guide, and only while its kind is shown.
+        focus={shown.find(({ slug }) => slug === place)?.slug}
+        drawing={
+          drawn ? (
+            <StillMap
+              map={drawn}
+              name={destination.name}
+              places={shown}
+              defaultLocale={destination.defaultLocale}
+            />
+          ) : undefined
+        }
+        places={shown.map((place) => {
+          const { name, summary } = resolveContent(
+            place,
+            locale,
+            destination.defaultLocale,
+          );
+          return {
+            slug: place.slug,
+            name,
+            summary,
+            category: categories.find(({ id }) => id === place.category)?.label[
+              locale
+            ],
+            location: place.location,
+          };
+        })}
         onOpenPlace={(slug) => router.push(`/${locale}/places/${slug}`)}
       />
     </>

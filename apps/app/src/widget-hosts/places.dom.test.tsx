@@ -7,6 +7,7 @@ import { renderWithTheme } from "@guia-la/testing/render";
 
 import { MAP_AREAS } from "@/data/map-area";
 import { createT } from "@/i18n";
+import { LocaleProvider } from "@/i18n/provider";
 
 import PlacesHost, { type PlacesWidget } from "./places";
 
@@ -15,10 +16,12 @@ import PlacesHost, { type PlacesWidget } from "./places";
  * list has, names it in the wrong language, or opens another place's page.
  */
 const push = vi.hoisted(() => vi.fn());
+const address = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("expo-router", async () => {
   const react = await import("react");
   return {
-    useRouter: () => ({ push }),
+    useRouter: () => ({ push, setParams: () => {} }),
+    useLocalSearchParams: () => address.params,
     Link: ({
       href,
       children,
@@ -26,6 +29,12 @@ vi.mock("expo-router", async () => {
       href: string;
       children: ReactElement<object>;
     }) => react.cloneElement(children, { href } as object),
+  };
+});
+vi.mock("expo-image", async () => {
+  const { createElement } = await import("react");
+  return {
+    Image: ({ alt }: { alt?: string }) => createElement("img", { alt }),
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -64,6 +73,7 @@ afterEach(() => {
   screen?.unmount();
   props = undefined;
   push.mockClear();
+  address.params = {};
 });
 const open = (locale: "en" | "nl") => {
   screen = renderWithTheme(
@@ -102,5 +112,55 @@ describe("places host", () => {
     open("nl");
     act(() => props?.onOpenPlace("sabor-da-mata"));
     expect(push).toHaveBeenCalledWith("/nl/places/sabor-da-mata");
+  });
+
+  it("shows the kind in its address, and takes it back to the list", () => {
+    address.params = { kind: "stay" };
+    open("en");
+    expect(props?.places.map(({ slug }) => slug)).toEqual([
+      "pousada-casa-do-cais",
+    ]);
+    const top = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      top.container
+        .querySelector('[data-testid="list-link"]')
+        ?.getAttribute("href"),
+    ).toBe("/en/places?kind=stay");
+    top.unmount();
+  });
+
+  it("opens on the place that its page asked for, if there is one", () => {
+    address.params = { place: "sabor-da-mata" };
+    open("en");
+    expect(props?.focus).toBe("sabor-da-mata");
+    screen?.unmount();
+    address.params = { place: "somewhere-else" };
+    open("en");
+    expect(props?.focus).toBeUndefined();
+  });
+
+  it("has the drawn island ready, with a dot for each place on it", () => {
+    open("en");
+    const still = renderWithTheme(
+      <LocaleProvider locale="en">{props?.drawing}</LocaleProvider>,
+    );
+    const dots = [
+      ...still.container.querySelectorAll('[data-testid^="dot-"]'),
+    ].map((dot) => [dot.getAttribute("href"), dot.getAttribute("aria-label")]);
+    expect(dots).toContainEqual([
+      "/en/places/praia-da-ponta-norte",
+      "Ponta Norte Beach",
+    ]);
+    const west = still.container.querySelector<HTMLElement>(
+      '[data-testid="dot-praia-das-garcas"]',
+    )!;
+    // Half of its 32 px circle has room, also on a 320 px screen.
+    expect(Number.parseFloat(west.style.left)).toBeGreaterThanOrEqual(5);
+    // One of the seven lies in the water west of the drawing.
+    expect(dots).toHaveLength(places.length - 1);
+    expect(still.container.textContent).toContain("OpenStreetMap");
+    still.unmount();
   });
 });

@@ -1,20 +1,26 @@
 // @vitest-environment happy-dom
 import { renderWithTheme } from "@guia-la/testing/render";
-import { act } from "react";
-import { expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { PlacesMap } from "./map";
 
 /**
  * Failure class served: on a weak signal the map's own code doesn't arrive,
- * and the whole screen goes blank with it.
+ * and the screen goes blank with it, blames the phone, or never tries again.
  */
-vi.mock("@guia-la/map/src/map", () => {
-  throw new Error("the signal dropped");
-});
+const signal = vi.hoisted(() => ({ code: "none" as "none" | "slow" | "here" }));
+vi.mock("./load-map", () => ({
+  loadMap: () =>
+    signal.code === "slow"
+      ? new Promise(() => {})
+      : signal.code === "here"
+        ? Promise.resolve(() => "the street map")
+        : Promise.reject(new Error("the signal dropped")),
+}));
 
-it("lists the places when the map's code can't be loaded", async () => {
-  const screen = renderWithTheme(
+const open = (drawing?: ReactNode) =>
+  renderWithTheme(
     <PlacesMap
       center={{ lat: -1.25, lng: -48.55 }}
       zoom={12}
@@ -28,12 +34,48 @@ it("lists the places when the map's code can't be loaded", async () => {
       ]}
       t={(key) => key}
       onOpenPlace={vi.fn()}
+      drawing={drawing}
     />,
   );
-  await vi.waitFor(async () => {
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it.each([
+  ["the drawing", <p key="d">the drawn island</p>, "mapDrawn"],
+  ["the list alone", undefined, "mapNotLoaded"],
+])(
+  "shows %s while the map's code can't come, and tries again",
+  async (_, drawing, words) => {
+    signal.code = "none";
+    const { container, unmount } = open(drawing);
     await act(async () => {});
-    expect(screen.container.textContent).toContain("Praia do Farol");
-  });
-  expect(screen.container.textContent).toContain("mapUnavailable");
-  screen.unmount();
+    expect(container.textContent).toContain("Praia do Farol");
+    expect(container.textContent).toContain(`widgets.places.${words}`);
+    // It is the signal, not the phone.
+    expect(container.textContent).not.toContain("mapUnavailable");
+
+    signal.code = "here";
+    act(() =>
+      container
+        .querySelector<HTMLElement>('[aria-label="widgets.places.mapRetry"]')!
+        .click(),
+    );
+    await act(async () => {});
+    expect(container.textContent).toContain("the street map");
+    expect(container.textContent).not.toContain(words);
+    unmount();
+  },
+);
+
+it("stops waiting for code that never comes", async () => {
+  vi.useFakeTimers();
+  signal.code = "slow";
+  const { container, unmount } = open(<p>the drawn island</p>);
+  await act(async () => {});
+  expect(container.textContent).not.toContain("the drawn island");
+  act(() => vi.advanceTimersByTime(8_000));
+  expect(container.textContent).toContain("the drawn island");
+  unmount();
 });

@@ -1,10 +1,9 @@
-import { Link, type Href } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
-import { Heading, MIN_HIT_TARGET, useTheme } from "@guia-la/ui";
+import { Heading, useTheme } from "@guia-la/ui";
 
-import { Icon } from "@/components/icon";
+import { BackButton } from "@/components/back-button";
 import { LanguageLink } from "@/components/language-link";
 import { Picture } from "@/components/picture";
 import type { Drawing } from "@/data/destination-art";
@@ -30,7 +29,7 @@ export function PageHero({
   back?: { href: string; label: string };
 }) {
   const { tokens } = useTheme();
-  const { spacing, colors, radius } = tokens;
+  const { spacing, colors } = tokens;
   return (
     <View
       testID="page-hero"
@@ -52,24 +51,7 @@ export function PageHero({
           padding: spacing.lg,
         }}
       >
-        {back ? (
-          <Link href={back.href as Href} asChild>
-            <Pressable
-              testID="page-back"
-              accessibilityLabel={back.label}
-              style={{
-                width: MIN_HIT_TARGET,
-                height: MIN_HIT_TARGET,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: radius.full,
-                backgroundColor: colors.onBar,
-              }}
-            >
-              <Icon name="back" color={colors.bar} />
-            </Pressable>
-          </Link>
-        ) : null}
+        {back ? <BackButton {...back} /> : null}
         <Heading
           level={1}
           style={{ flex: 1, ...(drawing && { color: colors.bar }) }}

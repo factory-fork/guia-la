@@ -64,7 +64,9 @@ class FakeMarker {
     this.map = map;
     return this;
   }
-  remove() {}
+  remove() {
+    this.map = undefined;
+  }
 }
 
 const library = vi.hoisted(() => ({ worker: "", noWebGl: false }));
@@ -181,6 +183,18 @@ describe("web MapView", () => {
     expect(pressed()).toEqual(["false", "false"]);
   });
 
+  it("changes the pins without drawing the map again", () => {
+    render(base);
+    render({ ...base, markers: [vai], selectedId: vai.id });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.removed).toBe(false);
+    const shown = markers.filter(({ map }) => map === maps[0]);
+    expect(shown.map(({ element }) => element.dataset.markerId)).toEqual([
+      vai.id,
+    ]);
+    expect(shown[0]!.element.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("keeps the visitor inside the area", () => {
     const bounds = { west: -48.6, south: -1.3, east: -48.5, north: -1.2 };
     render({ ...base, bounds });
@@ -256,6 +270,59 @@ describe("web MapView", () => {
     expect(onTilesUnavailable).toHaveBeenCalledTimes(1);
     act(() => markers[0]!.element.click());
     expect(onMarkerPress).toHaveBeenCalledWith("praia-do-farol");
+  });
+
+  it("says that the map is blank only when nothing of it was drawn", () => {
+    const onMapBlank = vi.fn();
+    render({ ...base, onMapBlank });
+    const fail = () => maps[0]!.emit("error", { error: new Error("503") });
+    const drawn = { dataType: "source", tile: { state: "loaded" } };
+    act(() => maps[0]!.emit("style.load"));
+    act(() => maps[0]!.emit("idle"));
+    // One part that is missing doesn't take the rest of the map away.
+    act(() => maps[0]!.emit("data", drawn));
+    act(fail);
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapBlank).not.toHaveBeenCalled();
+  });
+
+  it("says once when the first of the map is there, whatever the lines did", () => {
+    const onMapDrawn = vi.fn();
+    render({ ...base, onMapDrawn });
+    const tile = (sourceId: string) =>
+      maps[0]!.emit("data", {
+        dataType: "source",
+        sourceId,
+        tile: { state: "loaded" },
+      });
+    act(() => maps[0]!.emit("style.load"));
+    act(() => tile("guia-la-line-0"));
+    expect(onMapDrawn).not.toHaveBeenCalled();
+    act(() => tile("openmaptiles"));
+    act(() => tile("openmaptiles"));
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a map that needs no tiles as drawn, once it is quiet", () => {
+    const onMapDrawn = vi.fn();
+    render({ ...base, onMapDrawn });
+    act(() => maps[0]!.emit("style.load"));
+    expect(onMapDrawn).not.toHaveBeenCalled();
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["style", "tiles"])("says once that no %s came", (what) => {
+    const onMapBlank = vi.fn();
+    render({ ...base, onMapBlank });
+    if (what === "tiles") act(() => maps[0]!.emit("style.load"));
+    for (let i = 0; i < 2; i += 1) {
+      act(() => maps[0]!.emit("error", { error: new Error("503") }));
+      act(() => maps[0]!.emit("data", { dataType: "style" }));
+      act(() => maps[0]!.emit("idle"));
+    }
+    expect(onMapBlank).toHaveBeenCalledTimes(1);
   });
 
   it("removes the map on unmount", () => {
