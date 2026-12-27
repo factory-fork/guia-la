@@ -12,13 +12,13 @@
 // could not be run when it was written. It assumes of the host (spec 5) and
 // of the widgets as packages/widgets/transport renders them:
 //   - the page is /<locale>/widgets/transport, for en and pt-BR;
-//   - NextDepartureCard shows the first departure (day and local time, the
+//   - NextDepartureCard shows the first departure (local time and day, the
 //     route, the operator, "Source: ... · checked ..."), or says that no boat
 //     is left today and names the next day of service;
-//   - ScheduleList lists each route as a button named with the route, above
-//     its schedules' source and checked date;
-//   - opening a route shows RouteDetail: the route as the page heading, the
-//     week as one level-3 heading a day, and a button as the way back;
+//   - RoutePicker has a tab for each route, named by where the boat leaves;
+//   - RouteDetail shows the open route: today's boats, the week as one
+//     level-3 heading a day behind its own tab, and each schedule's source
+//     and checked date;
 //   - a failed read is an alert with the widget's error text and the app's
 //     "Try again" button, one per read.
 import { readFileSync } from "node:fs";
@@ -52,7 +52,7 @@ interface TransportCopy {
   route: string;
   operator: string;
   provenance: string;
-  schedules: { heading: string };
+  schedules: { heading: string; from: string };
   detail: { heading: string };
 }
 
@@ -78,12 +78,6 @@ function catalog(locale: Words): TransportCopy {
 const words: Record<Words, TransportCopy> = {
   en: catalog("en"),
   "pt-BR": catalog("pt-BR"),
-};
-
-/** The way back from a route: a button. Its label is the host's choice. */
-const WAY_BACK: Record<Words, RegExp> = {
-  en: /\bback\b/i,
-  "pt-BR": /voltar/i,
 };
 
 interface Departure {
@@ -214,7 +208,10 @@ async function expectBoats(
   expect(schedules.data.data_available).toBe(true);
 
   // The next boat: a departure, or the honest "no more boats today".
-  const [first] = boats.data.departures;
+  // The island's own boats come first, then the ones that go there.
+  const first =
+    boats.data.departures.find((d) => d.route_from.includes("Cotijuba")) ??
+    boats.data.departures[0];
   if (first === undefined) {
     // Nothing in the coming days: the card says so and names the next service.
     expect(boats.data.next_service_date).not.toBeNull();
@@ -231,7 +228,7 @@ async function expectBoats(
       page.getByRole("heading", { level: 2, name: text.next.heading }),
     ).toBeVisible();
     // The last boat of today has left: said plainly, with the next one shown.
-    if (first.day !== "today") {
+    if (boats.data.departures.every((d) => d.day !== "today")) {
       await expect(
         page.getByText(text.next.noneToday, { exact: true }),
       ).toBeVisible();
@@ -243,14 +240,12 @@ async function expectBoats(
         : first.day === "tomorrow"
           ? text.day.tomorrow
           : undefined;
-    if (day === undefined) {
-      await expect(
-        page.getByText(new RegExp(`·\\s*${first.local_time}\\s*$`)).first(),
-      ).toBeVisible();
-    } else {
-      await expect(
-        page.getByText(`${day} · ${first.local_time}`, { exact: true }),
-      ).toBeVisible();
+    const card = page.getByTestId("next-departure");
+    await expect(page.getByTestId("next-departure-time")).toHaveText(
+      first.local_time,
+    );
+    if (day !== undefined && first.day !== "today") {
+      await expect(card.getByText(day, { exact: true })).toBeVisible();
     }
     await expect(
       page.getByText(routeName(locale, first), { exact: true }).first(),
@@ -285,30 +280,22 @@ async function expectBoats(
   ).toBeVisible();
   expect(schedules.data.routes.length).toBeGreaterThan(0);
   for (const route of schedules.data.routes) {
-    const row = page
-      .getByRole("button", {
-        name: new RegExp(escape(routeName(locale, route))),
-      })
-      .first();
-    await expect(row).toBeVisible();
-    // The button holds one provenance line per schedule; several schedules
-    // may share the same source and checked date, so count each distinct text.
+    const tab = page.getByTestId(`tab-${route.route_id}`);
+    await expect(tab).toContainText(route.route_from);
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const today = page.getByTestId("transport-host");
+    // One provenance line per schedule; several schedules may share the same
+    // source and checked date, and the next boat names its source too.
     expect(route.schedules.length).toBeGreaterThan(0);
-    const proofs = new Map<string, number>();
     for (const schedule of route.schedules) {
-      const proof = provenanceLine(text.provenance, schedule, locale);
-      proofs.set(proof, (proofs.get(proof) ?? 0) + 1);
-    }
-    const entries = [...proofs];
-    const firstProof = entries[0]?.[0];
-    expect(firstProof).toBeDefined();
-    if (firstProof !== undefined) {
       await expect(
-        row.getByText(firstProof, { exact: true }).first(),
+        today
+          .getByText(provenanceLine(text.provenance, schedule, locale), {
+            exact: true,
+          })
+          .last(),
       ).toBeVisible();
-    }
-    for (const [proof, count] of entries) {
-      await expect(row.getByText(proof, { exact: true })).toHaveCount(count);
     }
   }
 }
@@ -329,45 +316,42 @@ test("transport in pt-BR: the same answers, in Portuguese", async ({
   await expectTransportPage(page, "pt-BR");
 });
 
-test("a route opens its week, and the way back returns to the transport page", async ({
+test("each route opens on its own day, and shows its week when asked", async ({
   page,
 }) => {
   const listed = pageAnswer<Schedules>(page, "/boats/schedules");
   await page.goto("/en/widgets/transport");
   const schedules = await listed;
   expect(schedules.data.data_available).toBe(true);
-  const [route] = schedules.data.routes;
+  const host = page.getByTestId("transport-host");
+  await expect(host.getByTestId("today")).toBeVisible();
+
+  // The route that isn't open yet.
+  const open = await host
+    .getByRole("tab", { selected: true })
+    .first()
+    .getAttribute("data-testid");
+  const route = schedules.data.routes.find(
+    ({ route_id }) => `tab-${route_id}` !== open,
+  );
   expect(route).toBeDefined();
   if (route === undefined) return;
 
   const week = pageAnswer<RouteWeek>(page, `/boats/routes/${route.route_id}`);
-  await page
-    .getByRole("button", { name: new RegExp(escape(routeName("en", route))) })
-    .first()
-    .click();
+  await page.getByTestId(`tab-${route.route_id}`).click();
   const detail = await week;
   expect(detail.status).toBe(200);
   expect(detail.data.data_available).toBe(true);
+  await expect(
+    host.getByText(routeName("en", route), { exact: true }).last(),
+  ).toBeVisible();
+  await expect(host.getByTestId("today")).toBeVisible();
 
-  // The route is the page's heading; the week has one day heading a day.
-  await expect(
-    page.getByRole("heading", { level: 1, name: routeName("en", route) }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 2, name: words.en.detail.heading }),
-  ).toBeVisible();
-  const days = page.getByRole("heading", { level: 3 });
+  await host.getByRole("tab", { name: words.en.detail.heading }).click();
+  const days = host.getByRole("heading", { level: 3 });
   await expect(days).toHaveCount(detail.data.days.length);
   await expect(days.first()).toHaveText(words.en.day.today);
-
-  // The way back (spec 5).
-  await page.getByRole("button", { name: WAY_BACK.en }).first().click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: routeName("en", route) }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { level: 2, name: words.en.schedules.heading }),
-  ).toBeVisible();
+  await expect(host.getByTestId("today")).toHaveCount(0);
 });
 
 test.describe("while the API is stopped", () => {
@@ -418,7 +402,7 @@ test.describe("while the API is stopped", () => {
       await expect(each.last()).toBeVisible();
     }
     // Nothing from before the stop is shown as current.
-    await expect(page.getByText(/·\s*\d\d:\d\d/)).toHaveCount(0);
+    await expect(page.getByText(/\d\d:\d\d/)).toHaveCount(0);
 
     // A fresh API (a fresh seed), then every read that failed is retried.
     const started = await request.post(`${CONTROL}/start`, {

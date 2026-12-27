@@ -3,7 +3,8 @@
 // weekdays, validity, exceptions and each listed day come from the payload,
 // never from the device clock (legacy #64).
 import { renderWithTheme } from "@guia-la/testing/render";
-import { RouteDetail, ScheduleList } from "@guia-la/widgets-transport";
+import { RouteDetail, RoutePicker } from "@guia-la/widgets-transport";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import en from "../locales/en.json";
@@ -23,58 +24,67 @@ afterEach(() => {
   view = undefined;
 });
 
-describe("ScheduleList", () => {
+describe("RoutePicker", () => {
   const show = (
-    data: Parameters<typeof ScheduleList>[0]["data"],
-    onOpenRoute?: (id: string) => void,
+    data: Parameters<typeof RoutePicker>[0]["data"],
+    onSelect = vi.fn(),
   ) => {
     view = renderWithTheme(
-      <ScheduleList
+      <RoutePicker
         data={data}
         t={catalogT(en)}
         locale="en"
-        onOpenRoute={onOpenRoute}
+        selected="r-0123456789abcdef"
+        onSelect={onSelect}
       />,
     );
     return view.container.textContent ?? "";
   };
+  const tabs = () => [
+    ...view!.container.querySelectorAll<HTMLElement>('[role="tab"]'),
+  ];
 
-  it("lists each route with its schedules, weekdays and times", () => {
-    const s = show(scheduleList);
-    expect(s).toContain("Timetables");
-    expect(s).toContain("Synthetic Pier A → Synthetic Pier B");
-    expect(s).toContain("Synthetic Pier B → Synthetic Pier A");
-    expect(s).toContain("Mon, Tue, Wed, Thu, Fri · 07:30, 12:30, 17:30");
-    expect(s).toContain("Sat, Sun · 08:00");
+  it("names each route by where the boat leaves from, and marks the open one", () => {
+    expect(show(scheduleList)).toContain("Timetables");
+    expect(
+      tabs().map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]),
+    ).toEqual([
+      ["From Synthetic Pier A", "true"],
+      ["From Synthetic Pier B", "false"],
+    ]);
   });
 
-  it("shows validity, upcoming changes and provenance per schedule", () => {
-    const s = show(scheduleList);
-    expect(s).toContain("Until Thu, Dec 31");
-    expect(s).toContain("Starts Fri, Jan 1");
-    expect(s).toContain("Upcoming changes: 2");
-    expect(s).toContain(
-      "Source: Synthetic River Line timetable · checked Nov 1, 2026",
-    );
+  it("gives the whole name where two routes leave from one place", () => {
+    if (!scheduleList.data_available) throw new Error("sample changed");
+    const [first] = scheduleList.routes;
+    show({
+      ...scheduleList,
+      routes: [
+        first!,
+        {
+          ...first!,
+          route_id: "r-aaaaaaaaaaaaaaaa",
+          route_to: "Synthetic Pier C",
+        },
+      ],
+    });
+    expect(tabs().map((tab) => tab.textContent)).toEqual([
+      "Synthetic Pier A → Synthetic Pier B",
+      "Synthetic Pier A → Synthetic Pier C",
+    ]);
   });
 
   it("opens a route by its id", () => {
     const open = vi.fn();
     show(scheduleList, open);
-    const row = Array.from(
-      view!.container.querySelectorAll('[role="button"]'),
-    ).find((el) =>
-      (el.textContent ?? "").includes("Synthetic Pier B → Synthetic Pier A"),
-    ) as HTMLElement | undefined;
-    expect(row).toBeDefined();
-    row!.click();
+    act(() => tabs()[1]!.click());
     expect(open).toHaveBeenCalledWith("r-fedcba9876543210");
   });
 
   it("an empty destination is an honest empty state", () => {
     const s = show(scheduleListEmpty);
     expect(s).toContain("No timetables published yet");
-    expect(s).not.toMatch(/\d\d:\d\d/);
+    expect(tabs()).toHaveLength(0);
   });
 
   it("an expired timetable says when it ended", () => {
@@ -85,45 +95,105 @@ describe("ScheduleList", () => {
 });
 
 describe("RouteDetail", () => {
+  /** Monday 13:00 on the samples' pier: two boats have left, one is to come. */
+  const NOW = Date.parse("2026-12-07T16:00:00Z");
   const show = (
     data: Parameters<typeof RouteDetail>[0]["data"],
-    catalog: unknown = en,
-    locale = "en",
+    { catalog = en as unknown, locale = "en", now = NOW } = {},
   ) => {
     view = renderWithTheme(
-      <RouteDetail data={data} t={catalogT(catalog)} locale={locale} />,
+      <RouteDetail
+        data={data}
+        t={catalogT(catalog)}
+        locale={locale}
+        now={now}
+      />,
     );
     return view.container.textContent ?? "";
   };
+  const press = (id: string) => {
+    act(() =>
+      view!.container
+        .querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+        .click(),
+    );
+    return view!.container.textContent ?? "";
+  };
+  const rows = () =>
+    [...view!.container.querySelectorAll('[role="listitem"]')].map(
+      (row) => row.textContent,
+    );
 
-  it("names the route and lists the server's seven days in order", () => {
+  it("opens on today: the boats to come, the first one with the time left", () => {
     const s = show(routeDetail);
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");
-    expect(s).toContain("This week");
+    expect(rows()).toEqual(["17:30in 4 h 30 min · last of the day"]);
+    expect(s).toContain("Already left: 2");
+  });
+
+  it("shows the boats that have left when asked, and hides them again", () => {
+    show(routeDetail);
+    press("gone");
+    expect(rows()).toEqual([
+      "07:30departed",
+      "12:30departed",
+      "17:30in 4 h 30 min · last of the day",
+    ]);
+    press("gone");
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("counts a boat that leaves while the page is open, and names the next day's first", () => {
+    const s = show(routeDetail, { now: Date.parse("2026-12-07T20:31:00Z") });
+    expect(s).toContain("Already left: 3");
+    expect(rows()).toEqual([]);
+    expect(s).toContain("No more boats today");
+    expect(s).toContain("Tomorrow, 07:30");
+  });
+
+  it("lists the server's seven days in order under This week", () => {
+    show(routeDetail);
+    const s = press("tab-week");
     const order = ["Today", "Tomorrow", "Wed, Dec 9", "Sun, Dec 13"].map((x) =>
-      s.indexOf(x),
+      s.lastIndexOf(x),
     );
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-  });
-
-  it("marks today's boats that have left and keeps the next one plain", () => {
-    const s = show(routeDetail);
-    expect(s).toContain("07:30 · Synthetic River Line · departed");
-    expect(s).toContain("12:30 · Synthetic River Line · departed");
-    expect(s).toContain("17:30 · Synthetic River Line");
-    expect(s).not.toContain("17:30 · Synthetic River Line · departed");
+    expect(view!.container.querySelectorAll("h3")).toHaveLength(7);
+    const left = view!.container.querySelector(
+      '[aria-label="07:30, departed"]',
+    );
+    expect(left?.textContent).toBe("07:30");
   });
 
   it("a day with no boats says so, and a changed day is flagged", () => {
-    const s = show(routeDetail);
+    show(routeDetail);
+    const s = press("tab-week");
     expect(s).toContain("No service");
     expect(s).toContain("Changed timetable");
   });
 
-  it("shows the schedules behind the week with their provenance", () => {
+  it("names each boat's operator only where a day has two", () => {
+    if (!routeDetail.data_available) throw new Error("sample changed");
+    const [today, ...days] = routeDetail.days;
+    const departures = today!.departures.map((d, i) =>
+      i === 2 ? { ...d, operator: "Synthetic Ferry Co." } : d,
+    );
+    const s = show({
+      ...routeDetail,
+      days: [{ ...today!, departures }, ...days],
+    });
+    expect(s).toContain("17:30Synthetic Ferry Co. · in 4 h 30 min");
+  });
+
+  it("shows the schedules behind the times: days, validity, changes and source", () => {
     const s = show(routeDetail);
-    expect(s).toContain("Source: Synthetic River Line timetable");
+    expect(s).toContain("Operated by Synthetic River Line");
+    expect(s).toContain("Mon, Tue, Wed, Thu, Fri · Until Thu, Dec 31");
+    expect(s).toContain("Upcoming changes: 2");
+    expect(s).toContain(
+      "Source: Synthetic River Line timetable · checked Nov 1, 2026",
+    );
   });
 
   it("an expired route keeps its name and says when it ended", () => {
@@ -134,9 +204,9 @@ describe("RouteDetail", () => {
   });
 
   it("speaks the visitor's locale", () => {
-    const s = show(routeDetail, de, "de");
+    const s = show(routeDetail, { catalog: de, locale: "de" });
     expect(s).toContain("Diese Woche");
     expect(s).toContain("Heute");
-    expect(s).toContain("abgefahren");
+    expect(s).toContain("Schon abgefahren: 2");
   });
 });

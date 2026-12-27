@@ -65,9 +65,7 @@ async function open(page: Page, widget: string, locale: Words) {
 }
 
 async function backToPlaces(page: Page, locale: Words) {
-  const link = page.getByTestId("back-to-places").last();
-  await expect(link).toHaveText(appCopy(locale).common.backToList);
-  await link.click();
+  await page.getByTestId("bar-places").click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/places$`));
   await expect(page.getByTestId("places-list").last()).toBeVisible();
 }
@@ -123,17 +121,15 @@ for (const locale of ["en", "pt-BR"] as const) {
       page.getByRole("heading", { level: 2, name: boats.schedules.heading }),
     ).toBeVisible();
     await picture(page, info, "04-boats");
-    await page
-      .getByTestId("transport-host")
-      .getByRole("button", { name: /Synthetic Cotijuba pier → / })
-      .first()
-      .click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: boats.detail.heading }),
-    ).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3 })).toHaveCount(7);
+    const host = page.getByTestId("transport-host");
+    // The island's own boats open first.
+    await expect(host.getByRole("tab", { selected: true }).first()).toHaveText(
+      /Synthetic Cotijuba pier/,
+    );
+    await expect(host.getByTestId("today")).toBeVisible();
+    await host.getByRole("tab", { name: boats.detail.heading }).click();
+    await expect(host.getByRole("heading", { level: 3 })).toHaveCount(7);
     await picture(page, info, "05-boat-week");
-    await page.getByTestId("transport-back").click();
     await backToPlaces(page, locale);
 
     const tides = widgetCopy("tides", locale);

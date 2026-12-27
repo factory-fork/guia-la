@@ -7,6 +7,7 @@ import type { ApiResult } from "@guia-la/api-client";
 import type { Locale } from "@guia-la/core";
 import type { TideData } from "@guia-la/contracts";
 import { ThemeProvider } from "@guia-la/ui";
+import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
 import { addWidgetCopy, flagshipRegistry } from "@guia-la/testing/widgets";
 
@@ -77,6 +78,14 @@ vi.mock("expo-router", async () => {
   };
 });
 
+vi.mock("@/data/destination", () => ({
+  getJourneyDataset: () => ({
+    ok: true,
+    value: { destination: loadFixture("cotijuba", "destination") },
+  }),
+}));
+// The page's drawing is a plain picture here; phones alone need expo-image.
+vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -266,7 +275,7 @@ afterEach(() => {
 });
 
 describe("tides host", () => {
-  it("links back to the places list in the route's language, whatever the state", async () => {
+  it("links back to the home page in the route's language, whatever the state", async () => {
     // A phone has no other control on this screen: without the link an
     // iPhone visitor can only leave with a gesture nothing shows.
     api.hasApi = false;
@@ -274,10 +283,12 @@ describe("tides host", () => {
       const handle = render(locale);
       try {
         await settle();
-        const back = all(handle.container, '[data-testid="back-to-places"]');
+        const back = all(handle.container, '[data-testid="page-back"]');
         expect(back).toHaveLength(1);
-        expect(back[0]?.getAttribute("href")).toBe(`/${locale}/places`);
-        expect(back[0]?.textContent).toBe(createT(locale)("common.backToList"));
+        expect(back[0]?.getAttribute("href")).toBe(`/${locale}`);
+        expect(back[0]?.getAttribute("aria-label")).toBe(
+          createT(locale)("common.back"),
+        );
       } finally {
         handle.unmount();
       }
@@ -442,6 +453,23 @@ describe("tides host", () => {
     }
   });
 
+  it("reads the new day's tides when the page stays open past midnight there", async () => {
+    vi.setSystemTime(new Date("2027-01-15T02:59:00Z"));
+    api.tides.mockResolvedValue(ANSWER);
+    const handle = render();
+    try {
+      await settle();
+      expect(api.tides).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(75_000);
+      });
+      await settle();
+      expect(api.tides).toHaveBeenCalledTimes(2);
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("names a tide source that could not be reached and shows no value", async () => {
     api.tides.mockResolvedValue(UNAVAILABLE);
     const handle = render();
@@ -516,9 +544,12 @@ describe("tides host", () => {
       await settle();
 
       expect(api.tides).not.toHaveBeenCalled();
-      // The state title is the page's one h1.
+      // The page keeps its one h1 over the error.
       expect(all(handle.container, "h1")).toHaveLength(1);
-      expect(alert?.querySelector("h1")?.textContent).toBe(
+      expect(handle.container.querySelector("h1")?.textContent).toBe(
+        t("widgets.tides.title"),
+      );
+      expect(alert?.querySelector("h2")?.textContent).toBe(
         t("widgets.tides.error"),
       );
       // The weather card comes right under the error and says weather is

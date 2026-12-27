@@ -11,6 +11,7 @@ import type {
   BoatSchedulePayload,
 } from "@guia-la/contracts";
 import { ThemeProvider } from "@guia-la/ui";
+import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
 
 import { API_READ_DEADLINE_MS } from "@/hooks/use-api-read";
@@ -54,7 +55,7 @@ vi.hoisted(() => {
 
 const api = vi.hoisted(() => ({
   hasApi: true,
-  next: vi.fn<() => Promise<unknown>>(),
+  next: vi.fn<(limit: number) => Promise<unknown>>(),
   schedules: vi.fn<() => Promise<unknown>>(),
   route: vi.fn<(routeId: string) => Promise<unknown>>(),
 }));
@@ -82,11 +83,20 @@ vi.mock("expo-router", async () => {
   };
 });
 
+vi.mock("@/data/destination", () => ({
+  getJourneyDataset: () => ({
+    ok: true,
+    value: { destination: loadFixture("cotijuba", "destination") },
+  }),
+}));
+// The page's drawing is a plain picture here; phones alone need expo-image.
+vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const ROUTE_ID = "r-0123456789abcdef";
+const OTHER_ID = "r-fedcba9876543210";
 const t = createT("en");
 
 // Synthetic answers in the contracts' shapes; every name is made up.
@@ -97,7 +107,8 @@ const PROVENANCE = {
   license: "CC-BY-4.0",
 };
 const LEG = {
-  route_from: "Synthetic Pier A",
+  // A pier of the destination, named in full: its boats open first.
+  route_from: "Synthetic Cotijuba pier",
   route_to: "Synthetic Pier B",
 };
 
@@ -136,7 +147,15 @@ const SCHEDULES: BoatScheduleListData = {
   data_available: true,
   timezone: "America/Belem",
   local_date: "2026-12-23",
-  routes: [{ route_id: ROUTE_ID, ...LEG, schedules: [SCHEDULE] }],
+  routes: [
+    {
+      route_id: OTHER_ID,
+      route_from: LEG.route_to,
+      route_to: LEG.route_from,
+      schedules: [SCHEDULE],
+    },
+    { route_id: ROUTE_ID, ...LEG, schedules: [SCHEDULE] },
+  ],
 };
 
 const ROUTE: BoatRouteData = {
@@ -175,7 +194,8 @@ type StandInProps = {
   data: unknown;
   t: (key: string) => string;
   locale: string;
-  onOpenRoute?: (routeId: string) => void;
+  selected?: string | null;
+  onSelect?: (routeId: string) => void;
 };
 
 /** A stand-in for the transport widget: it prints the answer it was given. */
@@ -184,12 +204,12 @@ const widget = {
     seen.next.push({ t, locale });
     return <output data-widget="next">{JSON.stringify(data)}</output>;
   },
-  ScheduleList: ({ data, t, locale, onOpenRoute }: StandInProps) => {
+  RoutePicker: ({ data, t, locale, selected, onSelect }: StandInProps) => {
     seen.schedules.push({ t, locale });
     return (
-      <output data-widget="schedules">
+      <output data-widget="schedules" data-selected={selected}>
         {JSON.stringify(data)}
-        <button onClick={() => onOpenRoute?.(ROUTE_ID)} />
+        <button onClick={() => onSelect?.(OTHER_ID)} />
       </output>
     );
   },
@@ -200,7 +220,6 @@ const widget = {
 };
 
 const OPEN_ROUTE = '[data-widget="schedules"] button';
-const BACK = '[data-testid="transport-back"]';
 const RETRY = '[role="alert"] [role="button"]';
 
 function all(container: HTMLElement, selector: string): Element[] {
@@ -258,10 +277,11 @@ function failOne(failing: "next" | "schedules"): void {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
   api.hasApi = true;
   api.next.mockReset();
   api.schedules.mockReset();
-  api.route.mockReset();
+  api.route.mockReset().mockResolvedValue(ROUTE);
   for (const handed of [seen.next, seen.schedules, seen.route])
     handed.length = 0;
 });
@@ -271,24 +291,6 @@ afterEach(() => {
 });
 
 describe("transport host", () => {
-  it("links back to the places list in the route's language, whatever the state", async () => {
-    // A phone has no other control on this screen: without the link an
-    // iPhone visitor can only leave with a gesture nothing shows.
-    api.hasApi = false;
-    for (const locale of ["en", "pt-BR"] as const) {
-      const handle = render(locale);
-      try {
-        await settle();
-        const back = all(handle.container, '[data-testid="back-to-places"]');
-        expect(back).toHaveLength(1);
-        expect(back[0]?.getAttribute("href")).toBe(`/${locale}/places`);
-        expect(back[0]?.textContent).toBe(createT(locale)("common.backToList"));
-      } finally {
-        handle.unmount();
-      }
-    }
-  });
-
   it("holds the loading state and makes no read during a static render", () => {
     // A static export renders without effects: the raw HTML of the route is
     // the loading state, and no request goes out (spec mvp-cotijuba 6).
@@ -363,7 +365,7 @@ describe("transport host", () => {
       );
       expect(all(handle.container, '[role="progressbar"]')).toHaveLength(0);
       expect(all(handle.container, '[role="alert"]')).toHaveLength(0);
-      expect(handle.container.querySelector(BACK)).toBeNull();
+      expect(api.next).toHaveBeenCalledWith(20);
     } finally {
       handle.unmount();
     }
@@ -391,7 +393,10 @@ describe("transport host", () => {
         expect(
           handle.container.querySelector(`[data-widget="${shown}"]`),
         ).not.toBeNull();
-        expect(all(handle.container, "[data-widget]")).toHaveLength(1);
+        // The timetables bring the open route's own part with them.
+        expect(all(handle.container, "[data-widget]")).toHaveLength(
+          failing === "next" ? 2 : 1,
+        );
         expect(all(handle.container, '[role="progressbar"]')).toHaveLength(0);
         // The error title sits under the page's h1.
         expect(all(handle.container, "h1")).toHaveLength(1);
@@ -491,147 +496,116 @@ describe("transport host", () => {
     }
   });
 
-  it("opens a route from the list: the detail replaces it and offers a way back", async () => {
+  it("opens on the destination's own departures, and another route when picked", async () => {
     api.next.mockResolvedValue(NEXT);
     api.schedules.mockResolvedValue(SCHEDULES);
-    const detail = deferred();
-    api.route.mockReturnValue(detail.promise);
+    const other = deferred();
+    api.route.mockResolvedValueOnce(ROUTE).mockReturnValueOnce(other.promise);
     const translator = createT("en");
     const handle = render("en", translator);
+    const selected = () =>
+      handle.container
+        .querySelector('[data-widget="schedules"]')
+        ?.getAttribute("data-selected");
     try {
       await settle();
-      expect(handle.container.querySelector(BACK)).toBeNull();
-
-      press(handle.container, OPEN_ROUTE);
-      await settle();
-
-      expect(api.route).toHaveBeenCalledTimes(1);
-      expect(api.route).toHaveBeenCalledWith(ROUTE_ID);
-      // The list is gone while the route is open; the host element stays.
-      expect(all(handle.container, "[data-widget]")).toHaveLength(0);
-      expect(
-        handle.container.firstElementChild?.getAttribute("data-testid"),
-      ).toBe("transport-host");
-      expect(all(handle.container, '[role="progressbar"]')).toHaveLength(1);
-      expect(handle.container.querySelector(BACK)?.textContent).toBe(
-        t("common.back"),
-      );
-
-      act(() => {
-        detail.resolve(ROUTE);
-      });
-      await settle();
+      // The list names the other pier first; the island's own route opens.
+      expect(api.route.mock.calls).toEqual([[ROUTE_ID]]);
+      expect(selected()).toBe(ROUTE_ID);
       expect(
         handle.container.querySelector('[data-widget="route"]')?.textContent,
       ).toBe(JSON.stringify(ROUTE));
       expect(seen.route[0]).toEqual({ t: translator, locale: "en" });
-      expect(handle.container.querySelector(BACK)).not.toBeNull();
-    } finally {
-      handle.unmount();
-    }
-  });
 
-  it("goes back to the list, and the open route's late answer never shows", async () => {
-    api.next.mockResolvedValue(NEXT);
-    api.schedules.mockResolvedValue(SCHEDULES);
-    const detail = deferred();
-    api.route.mockReturnValue(detail.promise);
-    const handle = render();
-    try {
-      await settle();
       press(handle.container, OPEN_ROUTE);
       await settle();
-      expect(api.next).toHaveBeenCalledTimes(1);
-
-      press(handle.container, BACK);
-
-      expect(handle.container.querySelector(BACK)).toBeNull();
-      // Both sections load again; neither reuses the answer of the earlier
-      // visit (the route section took the first section's place).
-      expect(all(handle.container, '[role="progressbar"]')).toHaveLength(2);
-      expect(all(handle.container, "[data-widget]")).toHaveLength(0);
-      await settle();
-      // The list is read again for the visitor who came back.
-      expect(api.next).toHaveBeenCalledTimes(2);
-      expect(api.schedules).toHaveBeenCalledTimes(2);
-
-      // The route left behind answers now: it stays off the screen.
-      act(() => {
-        detail.resolve(ROUTE);
-      });
-      await settle();
-      expect(seen.route).toHaveLength(0);
+      expect(api.route.mock.calls).toEqual([[ROUTE_ID], [OTHER_ID]]);
+      expect(selected()).toBe(OTHER_ID);
+      // The first route's boats never stand under the second one's name.
       expect(
         handle.container.querySelector('[data-widget="route"]'),
       ).toBeNull();
-      expect(all(handle.container, "[data-widget]")).toHaveLength(2);
-    } finally {
-      handle.unmount();
-    }
-  });
-
-  it("shows a failed route read with its own retry, and the way back stays", async () => {
-    api.next.mockResolvedValue(NEXT);
-    api.schedules.mockResolvedValue(SCHEDULES);
-    const second = deferred();
-    api.route
-      .mockRejectedValueOnce(new Error("network error"))
-      .mockReturnValueOnce(second.promise);
-    const handle = render();
-    try {
-      await settle();
-      press(handle.container, OPEN_ROUTE);
-      await settle();
-
-      const [alert] = all(handle.container, '[role="alert"]');
-      expect(all(handle.container, '[role="alert"]')).toHaveLength(1);
-      expect(alert?.textContent).toContain(t("widgets.transport.error"));
-      expect(all(handle.container, "[data-widget]")).toHaveLength(0);
-      expect(handle.container.querySelector(BACK)).not.toBeNull();
-      // The read is the page's only content here: its title is the h1.
-      expect(alert?.querySelector("h1")).not.toBeNull();
-
-      press(handle.container, RETRY);
-      expect(all(handle.container, '[role="alert"]')).toHaveLength(0);
       expect(all(handle.container, '[role="progressbar"]')).toHaveLength(1);
+      // The rest of the page stays as it is.
+      expect(api.next).toHaveBeenCalledTimes(1);
+      expect(api.schedules).toHaveBeenCalledTimes(1);
 
-      await settle();
-      expect(api.route).toHaveBeenCalledTimes(2);
+      const answer = {
+        ...ROUTE,
+        route: { route_id: OTHER_ID, route_from: "B", route_to: "A" },
+      };
       act(() => {
-        second.resolve(ROUTE);
+        other.resolve(answer);
       });
       await settle();
       expect(
-        handle.container.querySelector('[data-widget="route"]'),
-      ).not.toBeNull();
-      expect(handle.container.querySelector(BACK)).not.toBeNull();
+        handle.container.querySelector('[data-widget="route"]')?.textContent,
+      ).toBe(JSON.stringify(answer));
     } finally {
       handle.unmount();
     }
   });
 
-  it("names the way back in the route's language", async () => {
+  it("shows a failed route read with its own retry, under the switch", async () => {
     api.next.mockResolvedValue(NEXT);
     api.schedules.mockResolvedValue(SCHEDULES);
-    api.route.mockReturnValue(new Promise(() => {}));
-    const handle = render("en");
+    api.route
+      .mockReset()
+      .mockRejectedValueOnce(new Error("network error"))
+      .mockResolvedValueOnce(ROUTE);
+    const handle = render();
     try {
       await settle();
-      press(handle.container, OPEN_ROUTE);
+      const [alert] = all(handle.container, '[role="alert"]');
+      expect(all(handle.container, '[role="alert"]')).toHaveLength(1);
+      expect(alert?.textContent).toContain(t("widgets.transport.error"));
+      expect(all(handle.container, "[data-widget]")).toHaveLength(2);
 
-      // The label is translated, not the key echoed back.
-      const label = (locale: Locale) => createT(locale)("common.back");
-      expect(label("pt-BR")).not.toBe(label("en"));
-      expect(handle.container.querySelector(BACK)?.textContent).toBe(
-        label("en"),
-      );
+      press(handle.container, RETRY);
+      await settle();
+      expect(api.route).toHaveBeenCalledTimes(2);
+      expect(all(handle.container, '[role="alert"]')).toHaveLength(0);
+      expect(
+        handle.container.querySelector('[data-widget="route"]'),
+      ).not.toBeNull();
+    } finally {
+      handle.unmount();
+    }
+  });
 
-      handle.rerender(
-        <TransportHost locale="pt-BR" t={createT("pt-BR")} widget={widget} />,
-      );
-      expect(handle.container.querySelector(BACK)?.textContent).toBe(
-        label("pt-BR"),
-      );
+  it("opens no route where there are none, or no timetable", async () => {
+    api.next.mockResolvedValue(NEXT);
+    for (const answer of [
+      { ...SCHEDULES, routes: [] },
+      { ...SCHEDULES, data_available: false },
+    ]) {
+      api.schedules.mockResolvedValue(answer);
+      const handle = render();
+      try {
+        await settle();
+        expect(all(handle.container, "[data-widget]")).toHaveLength(2);
+        expect(api.route).not.toHaveBeenCalled();
+      } finally {
+        handle.unmount();
+      }
+    }
+  });
+
+  it("reads everything again when the destination's day changes", async () => {
+    api.next.mockResolvedValue(NEXT);
+    api.schedules.mockResolvedValue(SCHEDULES);
+    vi.setSystemTime(new Date("2026-12-24T02:59:00Z")); // 23:59 there
+    const handle = render();
+    try {
+      await settle();
+      for (const read of [api.next, api.schedules, api.route]) {
+        expect(read).toHaveBeenCalledTimes(1);
+      }
+      await advance(60_000);
+      await settle();
+      for (const read of [api.next, api.schedules, api.route]) {
+        expect(read).toHaveBeenCalledTimes(2);
+      }
     } finally {
       handle.unmount();
     }
@@ -644,7 +618,7 @@ describe("transport host", () => {
     const handle = render("en");
     try {
       await settle();
-      expect(all(handle.container, "[data-widget]")).toHaveLength(2);
+      expect(all(handle.container, "[data-widget]")).toHaveLength(3);
 
       handle.rerender(
         <TransportHost locale="pt-BR" t={createT("pt-BR")} widget={widget} />,
@@ -661,7 +635,7 @@ describe("transport host", () => {
       expect(api.schedules).toHaveBeenCalledTimes(2);
       // The schedule list answered in the new locale; the next boats have not
       // answered yet, and nothing of English is on screen.
-      expect(all(handle.container, "[data-widget]")).toHaveLength(1);
+      expect(all(handle.container, "[data-widget]")).toHaveLength(2);
       expect(seen.schedules.at(-1)?.locale).toBe("pt-BR");
       expect(seen.next.every((handed) => handed.locale === "en")).toBe(true);
 
@@ -670,7 +644,7 @@ describe("transport host", () => {
       });
       await settle();
       expect(seen.next.at(-1)?.locale).toBe("pt-BR");
-      expect(all(handle.container, "[data-widget]")).toHaveLength(2);
+      expect(all(handle.container, "[data-widget]")).toHaveLength(3);
     } finally {
       handle.unmount();
     }
