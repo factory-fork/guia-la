@@ -205,6 +205,9 @@ describe("classifyPaths (QA-R1)", () => {
     ["packages/widget-sdk", ["packages/widget-sdk/src/index.ts"], "ui"],
     ["profiles", ["profiles/cotijuba-web.json"], "ui"],
     ["destinations", ["destinations/cotijuba/places.json"], "ui"],
+    // The web preview composes the app and stamps its output with these.
+    ["tools/compose", ["tools/compose/compose.mjs"], "ui"],
+    ["tools/web-preview", ["tools/web-preview/preview.mjs"], "ui"],
     // api paths
     ["apps/api", ["apps/api/src/index.ts"], "api"],
     ["packages/db", ["packages/db/drizzle/0001.sql"], "api"],
@@ -482,6 +485,55 @@ describe("verifyAdminLabeler and resolveTrack (QA-R2)", () => {
     expect(resolved.pathTrack).toBe("ui-api");
   });
 
+  it.each([
+    ["a null actor", null],
+    ["an empty login", { login: "" }],
+    ["no login", {}],
+  ])(
+    "rejects qa:skip when the newest labeled event has %s, even after an admin's older event",
+    async (_name, actor) => {
+      const mockFetch = makeMockFetch({
+        timelinePages: [
+          {
+            body: [
+              {
+                event: "labeled",
+                label: { name: "qa:skip" },
+                actor: { login: "alice" },
+              },
+              {
+                event: "unlabeled",
+                label: { name: "qa:skip" },
+                actor: { login: "alice" },
+              },
+              { event: "labeled", label: { name: "qa:skip" }, actor },
+            ],
+          },
+        ],
+        permissions: { alice: { permission: "admin" } },
+      });
+
+      const check = await verifyAdminLabeler({
+        repository: "luandro/guia-la",
+        prNumber: 42,
+        token: "test-token-do-not-leak",
+        fetch: mockFetch,
+      });
+      expect(check.approved).toBe(false);
+      expect(check.reason).toMatch(/no actor/i);
+
+      const resolved = await resolveTrack({
+        changedFiles: ["packages/ui/src/Button.tsx"],
+        labels: ["qa:skip"],
+        repository: "luandro/guia-la",
+        prNumber: 42,
+        token: "test-token-do-not-leak",
+        fetch: mockFetch,
+      });
+      expect(resolved.track).toBe("ui");
+    },
+  );
+
   it("fails safe (rejects qa:skip) on missing token, HTTP errors, or missing labeled event", async () => {
     const secret = "super-secret-token-value";
     const missingToken = await verifyAdminLabeler({
@@ -617,6 +669,63 @@ describe("prChangedFiles and CLI", () => {
       git,
     });
     expect(missing).toBeNull();
+  });
+
+  it("finds the PR's files from a shallow PR checkout whose base moved on", () => {
+    // Like CI: a depth-1 checkout, the base fetched separately, and a merge
+    // base several commits back on both sides.
+    const remote = tempRepo();
+    gitIn(remote, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    commit(remote, { "README.md": "# demo\n" }, "root");
+    commit(remote, { "docs/a.md": "a\n" }, "fork point");
+    gitIn(remote, ["checkout", "-b", "pr"]);
+    commit(remote, { "packages/ui/src/Button.tsx": "export {};\n" }, "ui 1");
+    const head = commit(
+      remote,
+      { "packages/ui/src/Card.tsx": "export {};\n" },
+      "ui 2",
+    );
+    gitIn(remote, ["checkout", "main"]);
+    commit(remote, { "apps/api/src/one.ts": "export {};\n" }, "main 1");
+    const base = commit(
+      remote,
+      { "apps/api/src/two.ts": "export {};\n" },
+      "main 2",
+    );
+
+    const cloneParent = mkdtempSync(join(tmpdir(), "guia-qa-track-clone-"));
+    tempDirs.push(cloneParent);
+    for (const branch of ["pr", "main"]) {
+      const clone = join(cloneParent, branch);
+      const result = spawnSync(
+        "git",
+        [
+          "clone",
+          "--quiet",
+          "--depth=1",
+          "--no-tags",
+          "--branch",
+          branch,
+          `file://${remote}`,
+          clone,
+        ],
+        { encoding: "utf8", env: isolatedGitEnv() },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const git = (args: string[]) => {
+        const run = spawnSync("git", args, {
+          cwd: clone,
+          encoding: "utf8",
+          env: isolatedGitEnv(),
+        });
+        return { status: run.status ?? 1, stdout: run.stdout ?? "" };
+      };
+      const files = prChangedFiles({ base, head, git });
+      expect([...(files ?? [])].sort()).toEqual([
+        "packages/ui/src/Button.tsx",
+        "packages/ui/src/Card.tsx",
+      ]);
+    }
   });
 
   it("writes single-line-safe track, path_track, and reason to GITHUB_OUTPUT and stdout", () => {
