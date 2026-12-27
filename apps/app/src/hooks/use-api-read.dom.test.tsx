@@ -35,11 +35,12 @@ function Probe({
   input: string;
   read: ApiReadReader<string> | null;
 }) {
-  const { state, retry } = useApiRead(input, read);
+  const { state, retry, refresh } = useApiRead(input, read);
   return (
     <>
       <output>{JSON.stringify(state)}</output>
       <button onClick={retry} />
+      <button data-refresh onClick={refresh} />
     </>
   );
 }
@@ -435,6 +436,45 @@ describe("useApiRead", () => {
         status: "error",
         error: { kind: "unavailable" },
       });
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("refreshes behind what it shows, and keeps it when that fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handle = renderWithTheme(
+      <Probe input="en" read={() => Promise.resolve("first")} />,
+    );
+    const refresh = async (read: ApiReadReader<string>, input = "en") => {
+      handle.rerender(<Probe input={input} read={read} />);
+      act(() =>
+        handle.container.querySelector<HTMLElement>("[data-refresh]")!.click(),
+      );
+      await settle();
+    };
+    const first = { status: "loaded", data: "first" };
+    try {
+      await settle();
+      const second = deferred();
+      await refresh(() => second.promise);
+      expect(stateOf(handle)).toEqual(first);
+      await act(async () => second.reject(new Error("down")));
+      await settle();
+      expect(stateOf(handle)).toEqual(first);
+      await refresh(() => Promise.resolve("third"));
+      expect(stateOf(handle)).toEqual({ status: "loaded", data: "third" });
+
+      // One that is still out never answers for another input.
+      const late = deferred();
+      await refresh(() => late.promise);
+      handle.rerender(
+        <Probe input="nl" read={() => Promise.resolve("Dutch")} />,
+      );
+      await settle();
+      await act(async () => late.resolve("late"));
+      await settle();
+      expect(stateOf(handle)).toEqual({ status: "loaded", data: "Dutch" });
     } finally {
       handle.unmount();
     }

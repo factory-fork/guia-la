@@ -245,7 +245,9 @@ describe("home", () => {
   });
 
   it("looks again when the timetable that had ended is back", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
     try {
       harness.boats.mockResolvedValueOnce({
         ...boatData,
@@ -254,7 +256,17 @@ describe("home", () => {
         departures: [],
       });
       const page = await render(<Home />);
-      expect(byId(page, "next-boat-time")).toBeNull();
+      const before = byId(page, "river")?.textContent;
+      expect(before).toContain("No boat times to show right now.");
+      // Another answer like it: the page asks behind what it shows.
+      let answer!: () => void;
+      harness.boats.mockImplementationOnce(
+        () => new Promise((_, reject) => (answer = () => reject(new Error()))),
+      );
+      await act(async () => vi.advanceTimersByTime(120_000));
+      expect(byId(page, "river")?.textContent).toBe(before);
+      await act(async () => answer());
+      expect(byId(page, "river")?.textContent).toBe(before);
       await act(async () => vi.advanceTimersByTime(120_000));
       for (let i = 0; i < 5; i += 1) await act(async () => {});
       expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");

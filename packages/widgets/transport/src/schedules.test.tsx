@@ -196,6 +196,16 @@ describe("RouteDetail", () => {
     );
   });
 
+  it("gives the times of a schedule that starts after the week shown", () => {
+    if (!scheduleList.data_available || !routeDetail.data_available) {
+      throw new Error("the samples have a timetable");
+    }
+    const { schedules } = scheduleList.routes[0]!;
+    expect(show({ ...routeDetail, schedules })).toContain(
+      "Sat, Sun · Starts Fri, Jan 1 · 08:00",
+    );
+  });
+
   it("an expired route keeps its name and says when it ended", () => {
     const s = show(routeDetailExpired);
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");

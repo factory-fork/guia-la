@@ -103,13 +103,18 @@ function settledState<T>(
  * previous input is never shown under a new one. A new `read` function alone
  * starts nothing. `read` is null when the build has no API; the state is then
  * the error state from the first render.
+ *
+ * `retry` starts over and shows loading. `refresh` reads again behind the
+ * screen: what is shown stays until a new answer comes, and a refresh that
+ * fails changes nothing.
  */
 export function useApiRead<T>(
   input: string,
   read: ApiReadReader<T> | null,
-): { state: ApiReadState<T>; retry: () => void } {
+): { state: ApiReadState<T>; retry: () => void; refresh: () => void } {
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<Settled<T> | null>(null);
+  const [refreshes, setRefreshes] = useState(0);
   // The attempt effect keys off `input` and `attempt`, never off the
   // reader's identity: a host may pass a new function on every render.
   const reader = useRef(read);
@@ -149,6 +154,19 @@ export function useApiRead<T>(
     };
   }, [input, attempt]);
 
+  // The cleanup on a new input or attempt drops a refresh of the old one, so
+  // it can't put its answer in the place of theirs.
+  const refreshed = useRef(0);
+  useEffect(() => {
+    const current = reader.current;
+    if (current === null || refreshed.current === refreshes) return;
+    refreshed.current = refreshes;
+    return startApiReadAttempt(current, (state) => {
+      if (state.status === "loaded") setSettled({ input, attempt, state });
+    });
+  }, [refreshes, input, attempt]);
+
+  const refresh = useCallback(() => setRefreshes((count) => count + 1), []);
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
   return {
     state:
@@ -156,5 +174,6 @@ export function useApiRead<T>(
         ? { status: "error", error: { kind: "unavailable" } }
         : settledState(settled, input, attempt),
     retry,
+    refresh,
   };
 }
