@@ -51,6 +51,10 @@ export function useTides(
   const result = stored.load === load ? stored.value : "loading";
   const [attempt, setAttempt] = useState(0);
   const [tick, setTick] = useState(0);
+  // How far the host's time had come when the timer below last fired: the
+  // host's own next tick may be some seconds away.
+  const [reached, setReached] = useState(Number.NEGATIVE_INFINITY);
+  const present = now === null ? null : Math.max(now, reached);
 
   useEffect(() => {
     let current = true;
@@ -84,7 +88,7 @@ export function useTides(
       ? { kind: "loading" }
       : result === "failed"
         ? { kind: "error" }
-        : toTidesView(result, new Date(now ?? Date.now()));
+        : toTidesView(result, new Date(present ?? Date.now()));
 
   // Re-render when the tides' validity ends, so the expiry check runs again.
   const expiresAt =
@@ -93,13 +97,16 @@ export function useTides(
       : null;
   useEffect(() => {
     if (expiresAt === null) return;
-    const wait = Math.max(0, expiresAt - (now ?? Date.now()));
-    const timer = setTimeout(
-      () => setTick((tick) => tick + 1),
-      Math.min(wait, MAX_TIMER_MS),
+    const wait = Math.min(
+      Math.max(0, expiresAt - (present ?? Date.now())),
+      MAX_TIMER_MS,
     );
+    const timer = setTimeout(() => {
+      setTick((tick) => tick + 1);
+      if (present !== null) setReached(present + wait);
+    }, wait);
     return () => clearTimeout(timer);
-  }, [expiresAt, tick, now]);
+  }, [expiresAt, tick, present]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   return { view, retry };

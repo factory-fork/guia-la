@@ -263,6 +263,19 @@ describe("tides screen with data", () => {
     }
   });
 
+  it("ends the table on time between two ticks of the host's clock", async () => {
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+      const left = Date.parse("2027-01-15T03:00:00Z") - Date.now();
+      await act(async () => vi.advanceTimersByTime(left + 1));
+      expect(textOf(view.container)).not.toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("puts the host's top in place of its own title", async () => {
     const view = renderWithTheme(
       <TidesScreen
