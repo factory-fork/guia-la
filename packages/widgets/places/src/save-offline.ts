@@ -118,7 +118,8 @@ export async function saveForOffline({
   const total = jobs.length;
   let bytes = 0;
   let done = 0;
-  let stopped = false;
+  const stop = new AbortController();
+  const { signal } = stop;
   const count = (cache: Cache, size: number) => {
     if (cache !== map) return;
     bytes += size;
@@ -130,10 +131,10 @@ export async function saveForOffline({
     const saved = await cache.match(url);
     if (saved) return count(cache, (await saved.blob()).size);
     // A photo's address stays when its picture changes, so that is checked.
-    const response = await fetch(
-      url,
-      cache === photos ? { cache: "no-cache" } : undefined,
-    );
+    const response = await fetch(url, {
+      signal,
+      ...(cache === photos && { cache: "no-cache" }),
+    });
     // The provider has no file for this font range or empty sea tile; the
     // map draws without it, online too. The guide's own map code is needed.
     if (provided.has(url) && response.status === 404) return;
@@ -150,16 +151,18 @@ export async function saveForOffline({
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         await keep(job);
         done += 1;
-        if (!stopped) onProgress(done / total);
+        if (!signal.aborted) onProgress(done / total);
       }
     } catch (error) {
       // The other downloads stop too, and say no more about their progress.
-      stopped = true;
+      // The first reason stays: a later abort changes nothing.
+      stop.abort(error);
       jobs.length = 0;
-      throw error;
     }
   };
   await Promise.all(Array.from({ length: OFFLINE_LIMITS.parallel }, work));
+  // Only now, with none of them left: another press starts four more.
+  if (signal.aborted) throw signal.reason;
 
   // The style and the tile lists go in after everything they point at, and
   // the mark last: a save that stops halfway never looks finished, and leaves
