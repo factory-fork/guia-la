@@ -58,7 +58,7 @@ inside a react-native-web `ScrollView`, so the capture helper
 overflows (bounded to 5 growths), then the page is captured. The root page
 fits the viewport and is captured untouched at 390×844. The helper fails
 loudly, rather than healing, when a scroller that overflows does not reach
-the bottom of the viewport (a clipped box), when a scroller still overflows
+the bottom of the viewport or the app's bottom bar (a clipped box), when a scroller still overflows
 after growth, or when the document overflows horizontally. Horizontal
 scrollers are never expanded. A change below the fold therefore changes the
 capture's size or pixels and fails. Adding a page means adding it to that
