@@ -59,7 +59,7 @@
     and a button to try again. The same happens when the map's code can't come,
     or when nothing of the map is there after eight seconds. It is one of the app's own files, so the first
     visit saves it. One missing tile doesn't take a drawn map away.
-14. **Moto-taxi (D-31, proposed).** One card for each driver, a person and not a
+14. **Moto-taxi (D-31).** One card for each driver, a person and not a
     stand: no position, no pin and no page as a place. A card shows the name, the
     vehicle, a call button, and a WhatsApp button only when the driver uses it
     and the number has its country's code. Days and hours, where they go, the

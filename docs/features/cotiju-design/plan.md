@@ -5,8 +5,8 @@
   2. Boats and tides (#226, #227).
   3. Places: kinds, search, list and drawn map, place page (#220 to #225), and
      the drawn map as the still map for when tiles can't load (D-30 e, f).
-  4. Moto-taxi as individual drivers (#229). It merges only after the owner
-     approves the rule for naming a person (D-31, #235).
+  4. Moto-taxi as individual drivers (#229), under the rule for naming a person
+     (D-31).
   5. Weather (#228), once the owner picks a source.
 - **Files of the first:** `packages/ui/src/{tokens,theme}`,
   `apps/app/src/app/[locale]/index.tsx`, `apps/app/src/app/_layout.tsx`,
