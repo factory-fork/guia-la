@@ -38,6 +38,32 @@ describe("local service contract (08-5)", () => {
     ).toBeNull();
   });
 
+  it("says of a driver what they chose to tell, and nothing else", () => {
+    const driver = {
+      vehicle: "motorrete",
+      whatsapp: true,
+      hours: { days: ["fri", "sat"], from: "07:00", until: "19:00" },
+      area: "Vila e Farol",
+      price_from: 10,
+      payments: ["cash", "pix"],
+    };
+    const nothing = {
+      vehicle: "moto",
+      whatsapp: false,
+      hours: null,
+      area: null,
+      price_from: null,
+      payments: [],
+    };
+    const parses = (value: unknown) =>
+      localServiceDataSchema.safeParse({ ...service, driver: value }).success;
+    expect(parses(driver)).toBe(true);
+    expect(parses(nothing)).toBe(true);
+    expect(parses({ ...driver, consent: { consentedAt: "2026-12-20" } })).toBe(
+      false,
+    );
+  });
+
   it("never carries the consent flags or a place id", () => {
     for (const extra of [
       { contact_consent: true },
