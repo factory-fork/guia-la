@@ -23,7 +23,7 @@ import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
 import { useApiRead, type ApiReadState } from "@/hooks/use-api-read";
 import { useMoreBoats } from "@/hooks/use-more-boats";
-import { useNewDay, useServerNow } from "@/hooks/use-server-now";
+import { useServerClock } from "@/hooks/use-server-clock";
 import { LocaleProvider } from "@/i18n/provider";
 import { leaves, ranOut } from "@/lib/river-day";
 
@@ -103,17 +103,15 @@ export default function TransportHost({
 function HostBody({ locale, t, widget }: TransportHostProps) {
   const { tokens } = useTheme();
   const api = hasApi();
-  // Null until the API has said what time it is: the times show without it,
-  // and nothing is counted (SPEC.md 9).
-  const now = useServerNow();
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
-  // The answers say "today": a page left open past midnight asks again.
-  const day = useNewDay(destination?.timeZone ?? "UTC", now);
+  // `now` is null until the API has said what time it is: the times show
+  // without it, and nothing is counted (SPEC.md 9).
+  const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
   // The route the visitor picked (the server's route_id).
   const [picked, setPicked] = useState<string | null>(null);
   const next = useApiRead(
-    `${locale} ${day}`,
+    `${locale} ${reads}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
   useMoreBoats(
@@ -145,7 +143,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
         </ReadView>
         <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
           <Timetables
-            day={day}
+            reads={reads}
             now={now}
             from={destination?.name ?? ""}
             picked={picked}
@@ -162,7 +160,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
 
 /** The routes to pick from, and the day and week of the open one. */
 function Timetables({
-  day,
+  reads,
   now,
   from,
   picked,
@@ -171,14 +169,14 @@ function Timetables({
   t,
   widget,
 }: TransportHostProps & {
-  day: string;
+  reads: string;
   now: number | null;
   /** The destination's name: its own departures open first. */
   from: string;
   picked: string | null;
   onPick: (routeId: string) => void;
 }) {
-  const input = `${locale} ${day}`;
+  const input = `${locale} ${reads}`;
   const list = useApiRead(input, hasApi() ? readBoatSchedules : null);
   const routes =
     list.state.status === "loaded" && list.state.data.data_available

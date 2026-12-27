@@ -243,8 +243,9 @@ async function run() {
         });
       }
       for (const link of links) {
+        // A place card's name is its heading.
         const title = (
-          (await link.locator("span").first().textContent()) ?? ""
+          (await link.locator("h2, h3").first().textContent()) ?? ""
         ).trim();
         try {
           if (!title) throw new Error("empty title");
