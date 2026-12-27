@@ -40,6 +40,21 @@
     destination's day changes, and the next boats also when the list runs out.
     The API still decides which day a boat belongs to.
 
+11. **Places (#220, #221).** The list and the map are two views with their own
+    addresses, under one top: the title, the switch, and the kinds that have a
+    place. The kind is in the address (`?kind=`), so both views and any link
+    share it. The search reads names, short texts and kinds, without accents, on the
+    page itself. The exported page holds every place as a link.
+12. **Place page (#223, #224).** The photos, or the drawing of its kind, then its
+    kind, name and text, "See on the map", the way to a maps app, its spot on
+    the drawn island, the two nearest places, and the check date with its
+    source. Two photos sit side by side and swipe.
+13. **Still map (D-30 e).** When none of the street map can be drawn, the drawn
+    island takes its place, with a dot for each place on it, the list under it,
+    and a button to try again. The same happens when the map's code can't come,
+    or when nothing of the map is there after eight seconds. It is one of the app's own files, so the first
+    visit saves it. One missing tile doesn't take a drawn map away.
+
 ## i18n
 
 New `nav` and `home` strings in all six catalogs, and strings for the boats and
@@ -55,7 +70,15 @@ tides pages in those widgets' own catalogs. The Transport page is now "Boats".
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
 
+- A place page has no "what it offers", route or tips: the content has no
+  checked fields for them yet (#222). No heart to save a place either (#232).
+- The list's first card is large and the others are strips. The drawing let any
+  strip open in place; here every card is the link to its page.
+- The map has no "where I am" yet (#225), and a photo doesn't open large (#223).
+
 ## Known limits
+
+- The search stays in the list. Only the kind goes along to the map.
 
 - The API lists 20 departures at most, both ways together. If 20 boats left one
   way before the next one the other way, home would leave that way out until

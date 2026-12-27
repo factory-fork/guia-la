@@ -45,6 +45,12 @@ vi.mock("@/generated/registry", async () => ({
   registry: (await import("@guia-la/testing/widgets")).flagshipRegistry,
 }));
 
+vi.mock("expo-image", async () => {
+  const { createElement } = await import("react");
+  return {
+    Image: ({ alt }: { alt?: string }) => createElement("img", { alt }),
+  };
+});
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -74,6 +80,7 @@ vi.mock("expo-router", async () => {
             children,
           ),
     useLocalSearchParams: () => ({ locale: harness.locale }),
+    useRouter: () => ({ setParams: () => {} }),
   };
 });
 
@@ -160,9 +167,7 @@ describe("places list widget navigation", () => {
         'a[href="/en/widgets/places"]',
       );
       expect(links).toHaveLength(1);
-      expect(links[0]?.textContent).toBe(
-        createT("en")("widgets.places.mapTitle"),
-      );
+      expect(links[0]?.textContent).toBe(createT("en")("places.map"));
     } finally {
       handle.unmount();
     }
@@ -184,18 +189,19 @@ describe("places list widget navigation", () => {
     }
   });
 
-  it("renders the widget block between the count and the first place row", async () => {
+  it("puts the other screens after the places", async () => {
     const handle = await renderPlaces("en");
     try {
       const anchors = [...handle.container.querySelectorAll("a")];
-      const firstPlace = anchors.findIndex(
-        (link) => link.getAttribute("href") === `/en/places/${places[0]?.slug}`,
+      const lastPlace = anchors.findIndex(
+        (link) =>
+          link.getAttribute("href") === `/en/places/${places.at(-1)?.slug}`,
       );
-      const lastWidget = anchors.findLastIndex((link) =>
+      const firstWidget = anchors.findIndex((link) =>
         link.getAttribute("data-testid")?.startsWith("widget-link-"),
       );
-      expect(lastWidget).toBeGreaterThanOrEqual(0);
-      expect(lastWidget).toBeLessThan(firstPlace);
+      expect(lastPlace).toBeGreaterThanOrEqual(0);
+      expect(firstWidget).toBeGreaterThan(lastPlace);
     } finally {
       handle.unmount();
     }
@@ -218,6 +224,8 @@ describe("places list widget navigation", () => {
           link.getAttribute("href"),
         ),
       ).toEqual([
+        "/",
+        "/en/places",
         "/en/widgets/places",
         ...loadFixture("serra", "places").map(
           (place) => `/en/places/${place.slug}`,

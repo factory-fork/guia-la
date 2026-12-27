@@ -15,7 +15,7 @@ const catalog = JSON.parse(
 ) as {
   widgets: {
     places: Record<
-      "mapTitle" | "mapOffline" | "mapUnavailable" | "open",
+      "mapTitle" | "mapDrawn" | "mapRetry" | "mapUnavailable" | "open",
       string
     >;
   };
@@ -71,13 +71,44 @@ test("every place is a pin that opens its page", async ({ page }) => {
   expect(strangers).toEqual([]);
 });
 
-test("the pins still work when the map cannot load", async ({ page }) => {
-  await page.route(TILES, (route) => route.abort());
+test("the drawn island takes the place of a map that cannot load", async ({
+  page,
+}) => {
+  let down = true;
+  await page.route(TILES, (route) =>
+    down ? route.abort() : route.fulfill({ json: SEA }),
+  );
   await page.goto("/en/widgets/places");
-  await expect(page.getByText(copy.mapOffline)).toBeVisible();
-  const { content } = places[1]!;
-  await page.getByRole("button", { name: content.name, exact: true }).click();
+  await expect(page.getByText(copy.mapDrawn)).toBeVisible();
+  await expect(page.getByTestId("still-map")).toBeVisible();
+  const list = page.getByTestId("places-map-list");
+  for (const { content } of places) {
+    await expect(
+      list.getByRole("heading", { name: content.name }),
+    ).toBeVisible();
+  }
+  // The signal is back.
+  down = false;
+  await page.getByRole("button", { name: copy.mapRetry }).click();
+  await expect(
+    page.getByRole("button", { name: places[1]!.content.name, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("still-map")).toHaveCount(0);
+});
+
+test("a place's page opens the map on that place, and leads back", async ({
+  page,
+}) => {
+  await page.route(TILES, (route) => route.fulfill({ json: SEA }));
+  const { slug, content } = places[1]!;
+  await page.goto(`/en/places/${slug}`);
+  await page.getByTestId("see-on-map").click();
+  await expect(page).toHaveURL(new RegExp(`/widgets/places\\?place=${slug}$`));
   await expect(page.getByTestId("places-map-card")).toContainText(content.name);
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { level: 1, name: content.name }),
+  ).toBeVisible();
 });
 
 test("a browser that cannot draw a map gets the list", async ({ page }) => {
@@ -88,7 +119,9 @@ test("a browser that cannot draw a map gets the list", async ({ page }) => {
   await expect(page.getByText(copy.mapUnavailable)).toBeVisible();
   for (const { content } of places) {
     await expect(
-      page.getByTestId("places-map-list").getByText(content.name),
+      page
+        .getByTestId("places-map-list")
+        .getByRole("heading", { name: content.name }),
     ).toBeVisible();
   }
 });
