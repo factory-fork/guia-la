@@ -12,20 +12,28 @@ test("runs in the destination's zone", async ({ page }) => {
   expect(zone).toBe("America/Belem");
 });
 
-test("home: language picker links every locale list", async ({ page }) => {
+test("start: the language picker links every home page", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(copy.meta.homeTitle);
   await expect(
     page.getByRole("heading", { level: 1, name: copy.index.title }),
   ).toBeVisible();
   for (const locale of ["en", "pt-BR", "es", "fr", "nl", "de"]) {
-    await expect(page.locator(`a[href="/${locale}/places"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="/${locale}"]`)).toHaveCount(1);
   }
 });
 
-test("home to list to detail and back", async ({ page }) => {
+test("start to home to list to detail and back", async ({ page }) => {
   await page.goto("/");
-  await page.locator('a[href="/en/places"]').click();
+  await expect(page.getByTestId("bottom-bar")).toHaveCount(0);
+  await page.locator('a[href="/en"]').click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByTestId("drawn-map")).toBeVisible();
+  await expect(page.getByTestId("bar-today")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByTestId("bar-places").click();
   await expect(page).toHaveURL(/\/en\/places$/);
 
   const list = page.getByTestId("places-list");
@@ -43,7 +51,10 @@ test("home to list to detail and back", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: first.content.name }),
   ).toBeVisible();
-  await expect(page.getByText(first.content.summary)).toBeVisible();
+  // The home page keeps its card, hidden, under this page.
+  await expect(
+    page.getByText(first.content.summary).filter({ visible: true }),
+  ).toHaveCount(1);
   await expect(
     page.getByText(copy.places.verifiedAt.split("{{date}}")[0]),
   ).toBeVisible();
@@ -52,6 +63,34 @@ test("home to list to detail and back", async ({ page }) => {
   await expect(page).toHaveURL(/\/en\/places$/);
   // The stack navigator keeps the earlier list screen mounted under the detail.
   await expect(page.getByTestId("places-list").last()).toBeVisible();
+});
+
+test("home: the drawn map, its pins and the bottom bar fit a small phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/en");
+  const map = page.getByTestId("drawn-map");
+  await expect(map).toBeVisible();
+  const box = (await map.boundingBox())!;
+  expect(box.width).toBe(320);
+  const pins = page.locator('[data-testid^="pin-"]');
+  expect(await pins.count()).toBeGreaterThan(0);
+  for (const pin of await pins.all()) {
+    const at = (await pin.boundingBox())!;
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(320);
+    expect(at.y).toBeGreaterThanOrEqual(box.y);
+  }
+  // The bar has its own room under the page, whole on the screen.
+  const bar = (await page.getByTestId("bottom-bar").boundingBox())!;
+  const home = (await page.getByTestId("home").boundingBox())!;
+  expect(home.y + home.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(568);
+  // Nothing makes the page itself wider than the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });
 
 test("place rows fill the list width, so dividers and tap areas line up", async ({

@@ -16,6 +16,7 @@ import {
   readBoatRoute,
   readBoatSchedules,
   readNextBoats,
+  readServerTime,
   readTides,
 } from "./api";
 
@@ -322,6 +323,26 @@ describe("api client of the build", () => {
   });
 });
 
+describe("server time", () => {
+  it("is the API's own, and never from a saved answer", async () => {
+    fetchMock.mockResolvedValue(
+      answer({
+        commit: "0123456",
+        builtAt: "2026-12-23T11:00:00.000Z",
+        migrationHash: "synthetic",
+      }),
+    );
+    expect(await readServerTime()).toBe(Date.parse(META.generated_at));
+    expect(requestedUrl()).toBe("https://api.example.test/v1/meta/build");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
+  it("rejects when the API doesn't answer", async () => {
+    fetchMock.mockResolvedValue(refusal(404));
+    await expect(readServerTime()).rejects.toThrow("API 404");
+  });
+});
+
 describe("boat readers", () => {
   it("reads the next boats for the build's destination and asks for their provenance", async () => {
     // The card shows a source and a checked date only when the answer carries
@@ -435,6 +456,19 @@ describe("tide reader", () => {
         requestId: "unknown",
       },
     });
+  });
+});
+
+describe("how many next boats a page asks for", () => {
+  it.each([
+    [undefined, "?provenance=1"],
+    [20, "?provenance=1&limit=20"],
+  ])("%s", async (limit, query) => {
+    fetchMock.mockResolvedValue(answer(null));
+    await readNextBoats(limit).catch(() => {});
+    expect(requestedUrl()).toBe(
+      `https://api.example.test/v1/destinations/cotijuba/boats/next${query}`,
+    );
   });
 });
 

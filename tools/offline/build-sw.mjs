@@ -55,7 +55,7 @@ export function planOffline(dist) {
     if (locale && Object.hasOwn(pages, locale)) pages[locale].push(path);
   }
   const assets = all.filter((file) =>
-    /^(?:_expo\/static|assets|map)\//.test(file),
+    /^(?:_expo\/static|assets|fonts|map)\//.test(file),
   );
   const map = assets.filter((file) => isMapLibrary(file, dist));
   const url = (file) => `/${file}`;

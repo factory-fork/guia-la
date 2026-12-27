@@ -308,7 +308,9 @@ async function page(request, url) {
 
 /** Files whose name changes with their content. */
 async function file(request) {
-  return (await caches.match(request)) ?? fetch(request);
+  // A font keeps its name, so this version's copy comes before an older one.
+  const current = await (await caches.open(CORE)).match(request);
+  return current ?? (await caches.match(request)) ?? fetch(request);
 }
 
 function mayStore(response) {
@@ -374,7 +376,7 @@ function route(request) {
       : null;
   }
   if (url.pathname.startsWith("/photos/")) return photo;
-  if (/^\/(?:_expo|assets|map)\//.test(url.pathname)) {
+  if (/^\/(?:_expo|assets|fonts|map)\//.test(url.pathname)) {
     return () => file(request);
   }
   return null;

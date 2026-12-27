@@ -139,7 +139,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
         <ReadView
           key="next"
           input={locale}
-          read={api ? readNextBoats : null}
+          read={api ? () => readNextBoats() : null}
           t={t}
           headingLevel={2}
         >

@@ -67,6 +67,8 @@ slugs=$(node -e '
 [ -n "$slugs" ] || fail "no places found in $FIXTURE"
 
 for locale in "${LOCALES[@]}"; do
+  check_page "$DIST/$locale/index.html"
+  pages=$((pages + 1))
   list="$DIST/$locale/places/index.html"
   check_page "$list"
   pages=$((pages + 1))

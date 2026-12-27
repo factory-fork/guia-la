@@ -1,10 +1,13 @@
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
+import { View } from "react-native";
 
 import {
   ThemeProvider as DestinationThemeProvider,
   useTheme,
 } from "@guia-la/ui";
 
+import { BottomBar } from "@/components/bottom-bar";
+import { PageArea } from "@/components/page-area";
 import { navigationThemeFor } from "@/lib/navigation-theme";
 import { getAppConfig } from "@/config/runtime";
 
@@ -42,7 +45,14 @@ function TokenThemedNavigator() {
   const { tokens, mode } = useTheme();
   return (
     <NavigationThemeProvider value={navigationThemeFor(tokens, mode)}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
+          <PageArea>
+            <Stack screenOptions={{ headerShown: false }} />
+          </PageArea>
+        </View>
+        <BottomBar />
+      </View>
     </NavigationThemeProvider>
   );
 }

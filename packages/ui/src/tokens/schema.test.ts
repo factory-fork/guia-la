@@ -24,6 +24,11 @@ const baselineColors = {
   warning: "#8A5A00",
   focus: "#0E7490",
   shadow: "#000000",
+  soft: "#E9E2D2",
+  highlight: "#F2C979",
+  onHighlight: "#16332C",
+  bar: "#16332C",
+  onBar: "#FFFFFF",
 } as const;
 
 function typographyToken(
@@ -81,7 +86,7 @@ describe("themePresetSchema", () => {
 
   it("rejects an unknown extra role", () => {
     const preset = baselinePreset();
-    (preset.colors.light as Record<string, string>).highlight = "#FF0000";
+    (preset.colors.light as Record<string, string>).glitter = "#FF0000";
     expect(themePresetSchema.safeParse(preset).success).toBe(false);
   });
 
@@ -137,7 +142,7 @@ describe("themePresetSchema", () => {
     expect(themePresetSchema.safeParse(preset).success).toBe(false);
   });
 
-  it("covers exactly the thirteen semantic roles from types.ts", () => {
+  it("covers exactly the semantic roles from types.ts", () => {
     expect(Object.keys(baselineColors).sort()).toEqual([...COLOR_ROLES].sort());
   });
 });

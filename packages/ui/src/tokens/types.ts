@@ -15,10 +15,12 @@ export type ThemeMode = (typeof THEME_MODES)[number];
 export type ModeSetting = "system" | ThemeMode;
 
 /**
- * Semantic color roles (exactly thirteen). No component may name a color
+ * Semantic color roles (exactly eighteen). No component may name a color
  * outside this list; a preset must define every role in both modes.
  * `shadow` is deliberately mode-independent in the shipped presets: a
  * shadow is cast, not read, so it stays dark in dark mode (PR #19 review).
+ * `soft` fills quiet areas under text, `highlight` marks the chosen one, and
+ * `bar` is the dark band of the home page and the bottom bar (issue #218).
  */
 export const COLOR_ROLES = [
   "background",
@@ -34,6 +36,11 @@ export const COLOR_ROLES = [
   "warning",
   "focus",
   "shadow",
+  "soft",
+  "highlight",
+  "onHighlight",
+  "bar",
+  "onBar",
 ] as const;
 export type ColorRole = (typeof COLOR_ROLES)[number];
 
@@ -84,6 +91,8 @@ export type ThemeTokens = {
   spacing: SpacingScale;
   radius: RadiusScale;
   elevation: ElevationScale;
+  /** CSS font stack, on the web only: phones keep their system font. */
+  webFontFamily?: string;
 };
 
 /**
@@ -95,6 +104,7 @@ export type ThemePreset = {
   id: string;
   defaultMode: ThemeMode;
   colors: { light: ColorSet; dark: ColorSet };
+  webFontFamily?: string;
   typography: TypographyScale;
   spacing: SpacingScale;
   radius: RadiusScale;

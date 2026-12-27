@@ -24,10 +24,12 @@
 // Usage: s1-cluster-check.mjs <dist-dir> <fixture-dir>
 // Expected pages come from <fixture-dir>/places.json + destination.json.
 // Cluster shape (decision, PR #14):
-//   - list pages: six locale links to each other, x-default -> "/" (the
-//     language picker);
-//   - "/": reciprocal links to the six list pages, no x-default (it IS the
-//     picker the list pages point at);
+//   - home pages (/<locale>): six locale links to each other, x-default ->
+//     "/" (the language picker);
+//   - "/": reciprocal links to the six home pages, no x-default (it IS the
+//     picker the home pages point at);
+//   - list pages: six locale links, x-default -> the list in the
+//     destination's default locale;
 //   - detail pages: six locale links, x-default -> the destination
 //     default-locale detail page (pt-BR today — the default locale the
 //     content falls back to).
@@ -242,6 +244,10 @@ function checkReciprocity(page, html) {
   }
 }
 
+function homeLangs() {
+  return Object.fromEntries(LOCALES.map((l) => [l, `/${l}`]));
+}
+
 function listLangs() {
   return Object.fromEntries(LOCALES.map((l) => [l, `/${l}/places`]));
 }
@@ -256,11 +262,11 @@ if (!existsSync(join(distDir, "og/default.png"))) {
   fail("og/default.png is missing from the export (apps/app/public/og/)");
 }
 
-// Root: reciprocal links to the six list pages, no x-default.
+// Root: reciprocal links to the six home pages, no x-default.
 {
   const page = "/";
   const html = read(pageFile(page));
-  checkCluster(page, html, { langs: listLangs(), xDefault: null });
+  checkCluster(page, html, { langs: homeLangs(), xDefault: null });
   checkOg(page, html, "en");
   checkOgImage(page, html);
   checkLang(page, html, "en");
@@ -277,12 +283,27 @@ if (!Array.isArray(places) || places.length === 0) {
 const slugs = places.map((place) => place.slug);
 const defaultLocale = destination.defaultLocale;
 
-// List pages: six locale links, x-default -> "/", and a raw-HTML link to
-// every detail page (no virtualization may drop rows).
+// Home pages: six locale links, x-default -> "/".
+for (const locale of LOCALES) {
+  const page = `/${locale}`;
+  const html = read(pageFile(page));
+  checkCluster(page, html, { langs: homeLangs(), xDefault: "/" });
+  checkOg(page, html, locale);
+  checkOgImage(page, html);
+  checkLang(page, html, locale);
+  checkH1(page, html);
+  checkReciprocity(page, html);
+}
+
+// List pages: six locale links, x-default -> the default-locale list, and a
+// raw-HTML link to every detail page (no virtualization may drop rows).
 for (const locale of LOCALES) {
   const page = `/${locale}/places`;
   const html = read(pageFile(page));
-  checkCluster(page, html, { langs: listLangs(), xDefault: "/" });
+  checkCluster(page, html, {
+    langs: listLangs(),
+    xDefault: `/${defaultLocale}/places`,
+  });
   checkOg(page, html, locale);
   checkOgImage(page, html);
   checkLang(page, html, locale);

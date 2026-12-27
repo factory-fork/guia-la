@@ -59,6 +59,7 @@ export const themePresetSchema = z.strictObject({
   spacing: spacingScaleSchema,
   radius: radiusScaleSchema,
   elevation: elevationScaleSchema,
+  webFontFamily: z.string().min(1).optional(),
 });
 
 /**

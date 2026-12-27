@@ -45,6 +45,7 @@ function widgetCopy(widget: string, locale: Words): WidgetCopy {
 function appCopy(locale: Words) {
   return readJson(`../src/i18n/locales/${locale}.json`) as {
     common: { back: string; backToList: string };
+    home: { boatsLoading: string; boatsError: string };
   };
 }
 
@@ -86,14 +87,27 @@ for (const locale of ["en", "pt-BR"] as const) {
 
     await page.goto("/");
     await picture(page, info, "01-language");
-    await page.locator(`a[href="/${locale}/places"]`).click();
+    await page.locator(`a[href="/${locale}"]`).click();
+    // The home page's times come from the real API.
+    await expect(page.getByTestId("river")).toBeVisible();
+    await expect(page.getByText(appCopy(locale).home.boatsLoading)).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(appCopy(locale).home.boatsError)).toHaveCount(
+      0,
+    );
+    await picture(page, info, "01-home");
+    await page.getByTestId("bar-places").click();
     const [first] = placesFor(locale);
     if (first === undefined) throw new Error("no place in the fixtures");
     await expect(page.getByTestId("places-list")).toContainText(
       first.content.name,
     );
     await picture(page, info, "02-places");
-    await page.locator(`a[href="/${locale}/places/${first.slug}"]`).click();
+    await page
+      .getByTestId("places-list")
+      .locator(`a[href="/${locale}/places/${first.slug}"]`)
+      .click();
     await expect(
       page.getByRole("heading", { level: 1, name: first.content.name }),
     ).toBeVisible();
@@ -150,6 +164,59 @@ for (const locale of ["en", "pt-BR"] as const) {
     await backToPlaces(page, locale);
 
     expect(errors).toEqual([]);
+  });
+}
+
+interface BoatsAnswer {
+  data: {
+    departures: {
+      route_from: string;
+      departs_at: string;
+      local_time: string;
+      day: string;
+    }[];
+  };
+}
+
+for (const [wrong, off] of [
+  ["ahead", 3],
+  ["behind", -3],
+] as const) {
+  // SPEC.md 9: a boat still to come never disappears, and one that left never
+  // stays, because a phone's clock is wrong.
+  test(`home shows the API's next boat on a phone three hours ${wrong}`, async ({
+    page,
+  }, info) => {
+    await page.clock.setSystemTime(Date.now() + off * 3_600_000);
+    const answer = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/boats/next"),
+    );
+    await page.goto("/en");
+    const { data } = (await (await answer).json()) as BoatsAnswer;
+    // The first boat off the island, or the one after it if it leaves now.
+    const [first, second] = data.departures.filter(({ route_from }) =>
+      route_from.includes("Cotijuba"),
+    );
+    if (first === undefined) throw new Error("the seed has no boat to come");
+    const left = (Date.parse(first.departs_at) - Date.now()) / 60_000;
+    const times = [first, ...(left < 2 && second ? [second] : [])];
+    await expect(page.getByTestId("next-boat-time")).toHaveText(
+      new RegExp(`^(?:${times.map((boat) => boat.local_time).join("|")})$`),
+    );
+    if (left >= 2 && first.day === "today") {
+      // A minute either way: the page and this test read the clock apart.
+      const says = [-1, 0, 1].map((near) => {
+        const minutes = Math.floor(left) + near;
+        const hours = Math.floor(minutes / 60);
+        return hours > 0
+          ? `in ${hours} h ${minutes % 60} min`
+          : `in ${minutes} min`;
+      });
+      await expect(page.getByTestId("next-boats")).toContainText(
+        new RegExp(says.join("|")),
+      );
+    }
+    await picture(page, info, `home-clock-${wrong}`);
   });
 }
 

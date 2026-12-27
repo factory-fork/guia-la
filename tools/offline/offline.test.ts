@@ -175,6 +175,7 @@ beforeEach(() => {
   write("_expo/static/js/web/map-2.js", 'const c = "maplibregl-canvas";');
   write("_expo/static/css/map-3.css", ".maplibregl-map{}");
   write("photos/farol-aa.webp", "photo");
+  write("fonts/brand.woff2", "font");
 });
 afterEach(() => rmSync(dist, { recursive: true, force: true }));
 
@@ -184,6 +185,7 @@ function site() {
   net.answers.set("/", () => new Response("home"));
   net.answers.set("/_expo/static/css/map-3.css", () => new Response("css"));
   net.answers.set("/_expo/static/js/web/entry-1.js", () => new Response("app"));
+  net.answers.set("/fonts/brand.woff2", () => new Response("font"));
   for (const locale of LOCALES) {
     net.answers.set(`/${locale}/places`, () => new Response(`${locale} list`));
     net.answers.set(
@@ -222,6 +224,7 @@ describe("build-sw", () => {
     expect(plan.core).toEqual([
       "/_expo/static/css/map-3.css",
       "/_expo/static/js/web/entry-1.js",
+      "/fonts/brand.woff2",
     ]);
     expect(plan.map).toEqual(["/_expo/static/js/web/map-2.js"]);
     expect(plan.photos).toEqual(["/photos/farol-aa.webp"]);
@@ -262,6 +265,8 @@ describe("offline worker", () => {
     expect(await page!.text()).toBe("pt-BR farol");
     const script = await worker.request("/_expo/static/js/web/entry-1.js");
     expect(await script!.text()).toBe("app");
+    const font = await worker.request("/fonts/brand.woff2");
+    expect(await font!.text()).toBe("font");
   });
 
   it("goes to the language list for a page that is not saved", async () => {
@@ -347,6 +352,22 @@ describe("offline worker", () => {
     net.online = false;
     const page = await next.request("/fr/places/farol", { mode: "navigate" });
     expect(page?.status).toBe(200);
+  });
+
+  it("serves this version's font while an older copy is still kept", async () => {
+    const { net, stores, worker } = await installed();
+    write("fr/places/farol.html", "fr farol 2");
+    buildWorker(dist);
+    net.answers.set("/fonts/brand.woff2", () => new Response("font 2"));
+    const next = start(net, stores);
+    await next.lifecycle("install");
+    worker.registration.waiting = {};
+    const save = { data: { type: "save-pages", locale: "fr" }, ports: [] };
+    await worker.lifecycle("message", save);
+    net.online = false;
+    await next.lifecycle("activate");
+    const font = await next.request("/fonts/brand.woff2");
+    expect(await font!.text()).toBe("font 2");
   });
 
   it("shows the older copy of a language until the new one is there", async () => {

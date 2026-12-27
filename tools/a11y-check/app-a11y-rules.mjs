@@ -3,7 +3,7 @@ export const EXPECTED_LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
 
 /**
  * The exported pages the app gate scans: the root locale picker, every
- * locale's places list, one detail page per locale (the first exported slug in
+ * locale's home page and places list, one detail page per locale (the first exported slug in
  * sort order, so the choice does not depend on directory order) and its
  * privacy page.
  * `detailSlugsFor(locale)` returns that locale's exported detail slugs.
@@ -15,6 +15,12 @@ export function planAppPages(locales, detailSlugsFor) {
   const pages = [{ locale: null, kind: "root", path: "/", file: "index.html" }];
   const withoutDetail = [];
   for (const locale of locales) {
+    pages.push({
+      locale,
+      kind: "home",
+      path: `/${locale}/`,
+      file: `${locale}/index.html`,
+    });
     pages.push({
       locale,
       kind: "list",
