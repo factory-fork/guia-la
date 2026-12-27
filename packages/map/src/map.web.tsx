@@ -39,6 +39,7 @@ export function MapView(props: MapViewProps) {
   const {
     onMarkerPress,
     onTilesUnavailable,
+    onMapBlank,
     onMapUnavailable,
     selectedId,
     ...data
@@ -48,9 +49,15 @@ export function MapView(props: MapViewProps) {
   const handlers = useRef({
     onMarkerPress,
     onTilesUnavailable,
+    onMapBlank,
     onMapUnavailable,
   });
-  handlers.current = { onMarkerPress, onTilesUnavailable, onMapUnavailable };
+  handlers.current = {
+    onMarkerPress,
+    onTilesUnavailable,
+    onMapBlank,
+    onMapUnavailable,
+  };
   const key = JSON.stringify(parsed);
   const pins = useRef(new Map<string, HTMLButtonElement>());
 
@@ -85,6 +92,19 @@ export function MapView(props: MapViewProps) {
     let styleLoaded = false;
     let fellBack = false;
     let reported = false;
+    // One tile is enough of a map; an idle map asks for nothing more.
+    let drew = false;
+    let blank = false;
+    map.on("data", (event) => {
+      if (event.dataType === "source" && event.tile) {
+        drew ||= event.tile.state === "loaded";
+      }
+    });
+    map.on("idle", () => {
+      if (!reported || drew || blank) return;
+      blank = true;
+      handlers.current.onMapBlank?.();
+    });
     map.on("error", () => {
       if (!styleLoaded && !fellBack) {
         fellBack = true;

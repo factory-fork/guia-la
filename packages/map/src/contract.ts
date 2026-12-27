@@ -122,6 +122,8 @@ export type MapViewProps = MapViewData & {
   selectedId?: string;
   /** Called once when the style or tiles fail to load; the pins still work. */
   onTilesUnavailable?: () => void;
+  /** Called once when none of the map could be drawn, only the pins. */
+  onMapBlank?: () => void;
   /** Called when no map can be drawn at all (no WebGL, or no adapter yet). */
   onMapUnavailable?: () => void;
 };
