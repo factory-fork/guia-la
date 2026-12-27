@@ -15,7 +15,8 @@
 // and gets the Worker's own answers, never a mocked response. Everything else
 // is the export, as without the option. The resolved object gains `localApi`
 // { url(), state(), stop(), start() }, and POST /__e2e/local-api/stop|start
-// let a spec stop the API and bring it back; GET /__e2e/local-api answers 200
+// let a spec stop the API and bring it back, with start?tides=none without a
+// tide series; GET /__e2e/local-api answers 200
 // only while the API runs (Playwright's readiness check). close() stops the
 // child. Without the option nothing of this exists. With it --host
 // has to be the loopback: the control route stops and starts a process.
@@ -84,7 +85,10 @@ export function forwardRequest(target, req, res) {
       port: target.port,
       path: req.url,
       method: req.method,
-      headers: { ...req.headers, host: target.host },
+      headers: { ...req.headers, host: target.host, connection: "close" },
+      // A connection of its own: workerd closes an idle one after 5 s without
+      // a hint, and a request sent on it at that moment would be reset.
+      agent: false,
     },
     (answer) => {
       const headers = Object.fromEntries(
@@ -105,8 +109,13 @@ export function forwardRequest(target, req, res) {
   res.once("close", () => {
     if (!res.writableFinished) upstream.destroy();
   });
-  upstream.on("error", () => {
+  upstream.on("error", (error) => {
     if (res.destroyed) return;
+    console.error(
+      "story-server: the local API did not answer %s — %s",
+      req.url,
+      error.code ?? error.message,
+    );
     if (res.headersSent) res.destroy();
     else refuse(res, 502, "local api did not answer");
   });
@@ -141,7 +150,7 @@ export function startStoryServer({
   // The stops under way: close() waits for one that it did not start.
   let stopping = Promise.resolve();
   let closing;
-  const startApi = async () => {
+  const startApi = async ({ tides = true } = {}) => {
     // A child started now would outlive the server that stops it.
     if (closing !== undefined) throw new Error("story server is closing");
     if (running !== null) return;
@@ -150,7 +159,7 @@ export function startStoryServer({
       startAbort = abort;
       starting = (async () => {
         try {
-          const api = await startLocalApi({ signal: abort.signal });
+          const api = await startLocalApi({ signal: abort.signal, tides });
           // A crashed API is reported by the next read (502) and the control
           // route; a later start brings a fresh one.
           void api.exited.then(() => {
@@ -225,8 +234,16 @@ export function startStoryServer({
     ) {
       return answer(403, { error: "forbidden" });
     }
+    const tides = new URL(req.url, "http://localhost").searchParams.get(
+      "tides",
+    );
+    if (tides !== null && (action !== "/start" || tides !== "none")) {
+      return answer(400, { error: "only start?tides=none is known" });
+    }
     try {
-      await (action === "/stop" ? stopApi() : startApi());
+      await (action === "/stop"
+        ? stopApi()
+        : startApi({ tides: tides === null }));
       return answer(200, {
         state: apiState(),
         url: running === null ? null : running.url.href,

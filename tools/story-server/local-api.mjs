@@ -77,11 +77,12 @@ function killTree(command) {
 /**
  * Start the local API command and wait for its ready line.
  *
- * @param {{ cwd?: string, stderr?: (text: string) => void, signal?: AbortSignal, graceMs?: number }} [options]
+ * @param {{ cwd?: string, stderr?: (text: string) => void, signal?: AbortSignal, graceMs?: number, tides?: boolean }} [options]
  *   cwd: the repository root to run from (default: this repository's);
  *   stderr: receives the command's stderr (default: this process's stderr);
  *   signal: cancels a start in flight, stopping the child before rejecting;
- *   graceMs: the time between SIGTERM and SIGKILL (default: STOP_GRACE_MS).
+ *   graceMs: the time between SIGTERM and SIGKILL (default: STOP_GRACE_MS);
+ *   tides: false seeds no tide series (--no-tides).
  * @returns {Promise<{ url: URL, exited: Promise<{ code: number | null, signal: NodeJS.Signals | null }>, stop(): Promise<{ code: number | null, signal: NodeJS.Signals | null }> }>}
  *   Resolves once the command listens; rejects when it exits, cannot be
  *   spawned or is cancelled before its ready line.
@@ -114,6 +115,7 @@ export async function startLocalApi(options = {}) {
       "127.0.0.1",
       "--port",
       "0",
+      ...(options.tides === false ? ["--no-tides"] : []),
     ],
     {
       cwd,
