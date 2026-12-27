@@ -16,7 +16,7 @@ test("switches from Cotijuba to Serra and reloads at the same URL", async ({
   const cardPaths = page.locator('a[href^="/en/widgets/"]');
 
   await expect(serra).toBeVisible({ timeout: 5_000 });
-  await expect(englishLabel).toHaveCSS("color", "rgb(15, 81, 71)");
+  await expect(englishLabel).toHaveCSS("color", "rgb(11, 74, 85)");
   await expect(cardPaths).toHaveCount(4);
   for (const id of ["local-services", "places", "tides", "transport"]) {
     await expect(
