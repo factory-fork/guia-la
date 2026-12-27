@@ -40,6 +40,15 @@ describe("filterPlaces", () => {
     ]);
   });
 
+  it("finds a place by the name of its kind", () => {
+    const named = places.map((place) => ({
+      ...place,
+      kind: place.category === "stay" ? "Onde ficar" : "Praias",
+    }));
+    const found = filterPlaces(named, { query: "ficar" });
+    expect(found.map(({ name }) => name)).toEqual(["Casa do Cais"]);
+  });
+
   it("answers with nothing when nothing matches", () => {
     expect(filterPlaces(places, { query: "museu" })).toEqual([]);
   });

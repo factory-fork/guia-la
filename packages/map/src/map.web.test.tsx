@@ -64,7 +64,9 @@ class FakeMarker {
     this.map = map;
     return this;
   }
-  remove() {}
+  remove() {
+    this.map = undefined;
+  }
 }
 
 const library = vi.hoisted(() => ({ worker: "", noWebGl: false }));
@@ -179,6 +181,18 @@ describe("web MapView", () => {
     expect(pressed()).toEqual(["false", "true"]);
     render({ ...base, selectedId: undefined });
     expect(pressed()).toEqual(["false", "false"]);
+  });
+
+  it("changes the pins without drawing the map again", () => {
+    render(base);
+    render({ ...base, markers: [vai], selectedId: vai.id });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.removed).toBe(false);
+    const shown = markers.filter(({ map }) => map === maps[0]);
+    expect(shown.map(({ element }) => element.dataset.markerId)).toEqual([
+      vai.id,
+    ]);
+    expect(shown[0]!.element.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps the visitor inside the area", () => {

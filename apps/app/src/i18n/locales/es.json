@@ -69,7 +69,7 @@
     "kinds": "Tipo de lugar",
     "allKinds": "Todos",
     "search": "Buscar un lugar",
-    "searchHint": "Playa, comida, sendero",
+    "searchHint": "Playa, restaurante, sendero",
     "noMatch": "Ningún lugar coincide con la búsqueda.",
     "clear": "Mostrar todos los lugares",
     "onMap": "Ver en el mapa",

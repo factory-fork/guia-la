@@ -141,6 +141,7 @@ function Places({
     places.map((place) => ({
       ...resolveContent(place, locale, destination.defaultLocale),
       category: place.category,
+      kind: categories.find(({ id }) => id === place.category)?.label[locale],
       place,
     })),
     { query, category: kind ?? undefined },

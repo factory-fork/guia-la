@@ -66,7 +66,7 @@ export function PlaceCard({
         accessibilityLabel={placeRowLinkAccessibilityLabel(Platform.OS, {
           title: content.name,
           category: kind,
-          markers,
+          markers: large ? [content.summary, ...markers] : markers,
         })}
         style={{
           flexDirection: large ? "column" : "row",

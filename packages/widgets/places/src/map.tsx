@@ -155,7 +155,8 @@ export function PlacesMap({
   }
 
   return (
-    <View testID="places-map" style={{ flex: 1 }}>
+    // A chosen place's card may need more room than a small phone has left.
+    <ScrollView testID="places-map" contentContainerStyle={{ flexGrow: 1 }}>
       {header}
       <View
         style={{
@@ -177,31 +178,33 @@ export function PlacesMap({
         role="region"
         aria-label={t("widgets.places.mapLabel", { count: places.length })}
         style={{
-          flex: 1,
+          flexGrow: 1,
           minHeight: 280,
           backgroundColor: tokens.colors.surface,
         }}
       >
         {open ? (
-          <Suspense fallback={null}>
-            <MapView
-              mode="interactive"
-              tiles={openFreeMapLiberty}
-              center={focused?.location ?? center}
-              zoom={focused ? FOCUS_ZOOM : zoom}
-              bounds={bounds}
-              markers={places.map(({ slug, name, location }) => ({
-                id: slug,
-                position: location,
-                label: name,
-              }))}
-              selectedId={selected}
-              onMarkerPress={setSelected}
-              onTilesUnavailable={() => setTilesDown(true)}
-              onMapBlank={() => setBlank(true)}
-              onMapUnavailable={() => setNoMap(true)}
-            />
-          </Suspense>
+          <View style={{ position: "absolute", inset: 0 }}>
+            <Suspense fallback={null}>
+              <MapView
+                mode="interactive"
+                tiles={openFreeMapLiberty}
+                center={focused?.location ?? center}
+                zoom={focused ? FOCUS_ZOOM : zoom}
+                bounds={bounds}
+                markers={places.map(({ slug, name, location }) => ({
+                  id: slug,
+                  position: location,
+                  label: name,
+                }))}
+                selectedId={selected}
+                onMarkerPress={setSelected}
+                onTilesUnavailable={() => setTilesDown(true)}
+                onMapBlank={() => setBlank(true)}
+                onMapUnavailable={() => setNoMap(true)}
+              />
+            </Suspense>
+          </View>
         ) : null}
       </View>
       {place ? (
@@ -229,6 +232,6 @@ export function PlacesMap({
           {actions(place)}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }

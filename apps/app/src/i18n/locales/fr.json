@@ -69,7 +69,7 @@
     "kinds": "Type de lieu",
     "allKinds": "Tous",
     "search": "Chercher un lieu",
-    "searchHint": "Plage, repas, sentier",
+    "searchHint": "Plage, restaurant, sentier",
     "noMatch": "Aucun lieu ne correspond à la recherche.",
     "clear": "Afficher tous les lieux",
     "onMap": "Voir sur la carte",

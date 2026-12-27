@@ -58,8 +58,14 @@ export function MapView(props: MapViewProps) {
     onMapBlank,
     onMapUnavailable,
   };
-  const key = JSON.stringify(parsed);
+  const { markers, ...drawing } = parsed;
+  // Pins come and go on the same map: a new one would fetch it all again and
+  // lose the visitor's place on it.
+  const key = JSON.stringify(drawing);
+  const pinsKey = JSON.stringify(markers);
+  const drawn = useRef<MapLibreMap | null>(null);
   const pins = useRef(new Map<string, HTMLButtonElement>());
+  const removePins = useRef(() => {});
 
   useEffect(() => {
     const element = container.current;
@@ -130,7 +136,20 @@ export function MapView(props: MapViewProps) {
       });
     });
 
-    const placed = parsed.markers.map((marker) => {
+    drawn.current = map;
+    return () => {
+      removePins.current();
+      drawn.current = null;
+      map.remove();
+    };
+    // `key` (the serialized props) stands in for `parsed`, so a new object
+    // with the same data does not rebuild the map.
+  }, [key]);
+
+  useEffect(() => {
+    const map = drawn.current;
+    if (!map) return;
+    const placed = markers.map((marker) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = PIN;
@@ -146,21 +165,19 @@ export function MapView(props: MapViewProps) {
         .setLngLat([marker.position.lng, marker.position.lat])
         .addTo(map);
     });
-
-    return () => {
+    // The map's own clean-up may come first, and it takes the pins with it.
+    removePins.current = () => {
+      placed.splice(0).forEach((marker) => marker.remove());
       pins.current.clear();
-      placed.forEach((marker) => marker.remove());
-      map.remove();
     };
-    // `key` (the serialized props) stands in for `parsed`, so a new object
-    // with the same data does not rebuild the map.
-  }, [key]);
+    return () => removePins.current();
+  }, [key, pinsKey]);
 
   useEffect(() => {
     for (const [id, pin] of pins.current) {
       pin.setAttribute("aria-pressed", String(id === selectedId));
     }
-  }, [selectedId, key]);
+  }, [selectedId, key, pinsKey]);
 
   if (parsed.mode !== "interactive") return null;
   return createElement(

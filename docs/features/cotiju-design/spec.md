@@ -43,7 +43,7 @@
 11. **Places (#220, #221).** The list and the map are two views with their own
     addresses, under one top: the title, the switch, and the kinds that have a
     place. The kind is in the address (`?kind=`), so both views and any link
-    share it. The search reads names and short texts, without accents, on the
+    share it. The search reads names, short texts and kinds, without accents, on the
     page itself. The exported page holds every place as a link.
 12. **Place page (#223, #224).** The photos, or the drawing of its kind, then its
     kind, name and text, "See on the map", the way to a maps app, its spot on
