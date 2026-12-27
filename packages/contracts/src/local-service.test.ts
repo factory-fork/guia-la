@@ -173,7 +173,8 @@ describe("Cotijuba services fixture (08-5)", () => {
       // no real line has, and no email at all (scripts/check-legacy.sh
       // refuses any address or Brazilian number in fixtures).
       expect(s.source_url).toMatch(/\.example\.invalid\//);
-      if (s.contact?.phone) expect(s.contact.phone).toMatch(/^(\(00\)|\+55 00) /);
+      if (s.contact?.phone)
+        expect(s.contact.phone).toMatch(/^(\(00\)|\+55 00) /);
       expect(s.contact?.email ?? null).toBeNull();
     }
   });
