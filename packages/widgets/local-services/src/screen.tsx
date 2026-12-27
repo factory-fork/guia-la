@@ -13,11 +13,12 @@ import {
   MIN_HIT_TARGET,
   OfflineBanner,
   Skeleton,
+  TabPanel,
   Tabs,
   Text,
   useTheme,
 } from "@guia-la/ui";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 
 import { telHref, whatsappHref } from "./tel";
@@ -325,6 +326,7 @@ export function LocalServicesScreen({
   const { tokens } = useTheme();
   const { spacing, colors } = tokens;
   const [vehicle, setVehicle] = useState<Vehicle | "all">("all");
+  const panel = useId();
   // The page's one h1 is the host's, when it brings its own top.
   const headingLevel = header === undefined ? 1 : 2;
   const column = { width: "100%", maxWidth: 480, alignSelf: "center" } as const;
@@ -383,12 +385,20 @@ export function LocalServicesScreen({
   const kinds = VEHICLES.filter((kind) =>
     services.some(({ driver }) => driver?.vehicle === kind),
   );
-  const shown = services.filter(
-    ({ driver }) =>
-      vehicle === "all" ||
-      !kinds.includes(vehicle) ||
-      driver?.vehicle === vehicle,
-  );
+  const open = vehicle !== "all" && kinds.includes(vehicle) ? vehicle : "all";
+  const cards = services
+    .filter(({ driver }) => open === "all" || driver?.vehicle === open)
+    .map((service, index) => (
+      <ServiceCard
+        key={service.id}
+        service={service}
+        t={t}
+        onCall={onCall}
+        locale={locale}
+        art={art}
+        bright={index % 2 === 0}
+      />
+    ));
   return (
     // A long directory scrolls on native; a plain View would clip it.
     <ScrollView testID="local-services-directory">
@@ -406,22 +416,19 @@ export function LocalServicesScreen({
                 id,
                 label: t(key(id)),
               }))}
-              selected={vehicle}
+              selected={open}
               onSelect={setVehicle}
+              panel={panel}
             />
           ) : null}
           <Text>{t(key("intro"))}</Text>
-          {shown.map((service, index) => (
-            <ServiceCard
-              key={service.id}
-              service={service}
-              t={t}
-              onCall={onCall}
-              locale={locale}
-              art={art}
-              bright={index % 2 === 0}
-            />
-          ))}
+          {kinds.length > 1 ? (
+            <TabPanel id={panel} selected={open}>
+              <View style={{ gap: spacing.md }}>{cards}</View>
+            </TabPanel>
+          ) : (
+            cards
+          )}
           {join}
           <Text variant="caption" style={{ color: colors.textMuted }}>
             {t(key("joinNote"))}
