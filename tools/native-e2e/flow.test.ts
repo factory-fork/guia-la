@@ -93,8 +93,10 @@ describe(".maestro/smoke.yaml", () => {
     expect(flowRaw).toContain(en.index.title);
   });
 
-  it("opens English and waits for the Cotijuba list", () => {
+  it("opens English, then the Cotijuba list from the home page's bar", () => {
     expect(flowRaw).toContain(en.locales.en);
+    // A language opens the home page (#219), so the list is one tap further.
+    expect(commands).toContainEqual({ tapOn: { id: "bar-places" } });
     expect(flowRaw).toContain(
       en.places.listTitle.replace("{{destination}}", destination.name),
     );
