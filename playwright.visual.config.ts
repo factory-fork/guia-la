@@ -20,6 +20,8 @@ const ORIGIN = "http://127.0.0.1:6106";
 
 export default defineConfig({
   testDir: "tools/visual-check",
+  // capture.test.ts beside the specs is a Vitest test.
+  testMatch: "**/*.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
