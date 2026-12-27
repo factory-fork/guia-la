@@ -5,7 +5,7 @@
 - **Date:** 2026-12-27
 - **Deciders:** owner
 - **Phase gate:** 09/10
-- **Reversal cost:** low; a copy someone made outside the guide can't be called back
+- **Reversal cost:** low
 - **Related:** [decision register, D-31](../../planning/decisions.md); [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md); [approval list](../security/APPROVAL-LIST.md)
 
 ## Context
@@ -18,28 +18,29 @@ The launch content file and its screens describe moto-taxi stands. The owner cor
 |---|---|---|---|
 | Keep stands, with no person named | No personal data | Doesn't match how it works on the island | None |
 | List drivers with a name and phone, consent for the phone only | Little change | The name is personal data too, and nothing records an agreement to it | None |
-| List drivers, each with a written agreement to everything shown | Matches the island; one rule for all that visitors see | The owner has to ask each driver and keep the record | None |
+| List drivers, each after a written agreement | Leaves a record | More than drivers need, since being listed helps them; slows the launch | None |
+| List drivers, each after a simple yes | Matches the island and is quick to do | Only the day of the yes is on record | None |
 
 ## Decision
 
 (a) The guide lists moto-taxi and motorrete drivers one by one, as people. They are not stands: a driver has no fixed position, no pin on the map and no page as a place.
 
-(b) A driver is listed only after agreeing in writing. Visitors see the name as the driver wants it shown, the vehicle, the phone number and whether it has WhatsApp. If the driver gives them, visitors also see days and hours, where the driver goes, a starting price and how to pay. Nothing else about the driver is collected or shown.
+(b) Someone from the guide asks each driver first. A simple yes is enough, spoken or by message; nothing has to be in writing.
 
-(c) The agreement covers everything shown, the name included, on the website, in the apps and in the copy saved on a visitor's phone. Its date, the role that recorded it and what was agreed stay with the private content file and are never public. A test site that anyone can open needs the same agreement.
+(c) Visitors see the driver's name, vehicle, phone number and whether it has WhatsApp. They also see days and hours, where the driver goes, a starting price and how to pay, when the driver gives them.
 
-(d) A driver can ask for a change or take the agreement back at any time. The entry then leaves the live site with the next content update, and the test site too. A phone that saved it can show it until it downloads the new version, which a slow connection can delay. Going back to an earlier version must not bring it online again.
+(d) The private content file notes the day the driver said yes, and nothing more about the consent than the [approval list](../security/APPROVAL-LIST.md) asks for.
 
-(e) Drivers' details stay out of this repository, its issues and its pull requests.
+(e) A driver who wants a change or wants to leave only has to ask. The entry changes with the next content update, and going back to an earlier version must not bring it online again.
 
-(f) The privacy page says that a person's name and phone number are published only if they agreed, and what a saved copy does after a change.
+(f) The privacy page says that a person's name and phone number are published only if they agreed.
 
-This covers a driver's phone number, which D-30 leaves out. It doesn't cover any other person's contact details, photos of recognizable people, use in advertising, or loading real entries and going live, which still need the owner each time.
+This covers a driver's phone number, which D-30 leaves out. It doesn't cover any other person's contact details, photos of recognizable people, use in advertising, or going live, which still needs the owner.
 
 ## Evidence
 
-None yet. The content file (`packages/contracts/src/checked-content.ts`) still describes stands: each entry needs a position, becomes a place, and records consent only for a phone. The offline copy keeps the moto-taxi list (`tools/offline/sw.js`). A lawyer has not read this record, the privacy text or the permission message.
+The owner said on 2026-12-27 that being listed is in the drivers' own interest and that simple consent is enough. The content file (`packages/contracts/src/checked-content.ts`) still describes stands: each entry needs a position and becomes a place. A lawyer has not read this record or the privacy text.
 
 ## Consequences
 
-The content file, the API and the moto-taxi screen have to change before a driver can be listed: no position, no place, the new fields, and consent for the name. Until then, no driver goes into a content file. The owner asks each driver, keeps the written agreements and removes an entry when a driver asks.
+The content file, the API and the moto-taxi screen have to change before a driver can be listed: no position, no place and the new fields. Until then, no driver goes into a content file. Later, drivers create an account and add themselves; that needs its own decision, because v1 has no visitor accounts (D-13b).

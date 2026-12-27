@@ -81,11 +81,7 @@ Before you add someone's text or photo, get their permission in writing (D-11). 
 
 Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
 
-Before you add a driver, get their agreement in writing too (D-31). They can send this message:
-
-> Autorizo o guía.la a mostrar meu nome "[nome]", meu telefone [número], para ligação e WhatsApp, e que faço transporte de [moto / motorrete] em Cotijuba, com meus horários, destinos, preço inicial e formas de pagamento, no site, nos aplicativos e na cópia salva no celular do visitante. Posso pedir para corrigir ou retirar quando quiser. Um celular que salvou o guia pode mostrar a versão antiga até baixar a nova.
-
-Keep it with the content file, never in this repository. If a driver changes their mind, remove the entry and launch the live site again, and the test site too if it ever held the entry.
+Before you add a driver, ask them (D-31), for example: "Posso colocar seu nome e telefone no guia cotiju.app?" A simple yes is enough, spoken or by message. Note the day in the content file. If a driver wants to leave, remove the entry and launch the live site again, and the test site too if it ever held the entry.
 
 `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 

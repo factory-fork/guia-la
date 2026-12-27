@@ -37,7 +37,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest; every place PATCH and suggestion write rechecks the live role | proposed | 07 |
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
-| D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, each only with their written agreement, which covers their name | proposed | 09/10 |
+| D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | proposed | 09/10 |
 
 ---
 
@@ -278,11 +278,12 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Status:** proposed
 - **Decision:**
   - (a) The guide lists moto-taxi and motorrete drivers one by one, as people. They are not stands: a driver has no fixed position, no pin on the map and no page as a place.
-  - (b) A driver is listed only after agreeing in writing. Visitors see the name as the driver wants it shown, the vehicle, the phone number and whether it has WhatsApp. If the driver gives them, visitors also see days and hours, where the driver goes, a starting price and how to pay. Nothing else about the driver is collected or shown.
-  - (c) The agreement covers everything shown, the name included, on the website, in the apps and in the copy saved on a visitor's phone. Its date, the role that recorded it and what was agreed stay with the private content file and are never public. A test site that anyone can open needs the same agreement.
-  - (d) A driver can ask for a change or take the agreement back at any time. The entry then leaves the live site with the next content update, and the test site too. A phone that saved it can show it until it downloads the new version, which a slow connection can delay. Going back to an earlier version must not bring it online again.
-  - (e) Drivers' details stay out of this repository, its issues and its pull requests.
-  - (f) The privacy page says that a person's name and phone number are published only if they agreed, and what a saved copy does after a change.
-- **Relation to D-30:** D-30 leaves publishing a person's phone number out. This entry covers it for moto-taxi and motorrete drivers, with the consent record and the takedown path that the [approval list](../docs/security/APPROVAL-LIST.md) requires (item 13 and the privacy baseline).
-- **Not covered:** any other person's contact details, photos of recognizable people, use in advertising, and loading real drivers' entries or going live, which still need the owner each time.
-- **Reversal cost:** low. An entry can leave the site at any time, but a copy someone made outside the guide can't be called back.
+  - (b) Someone from the guide asks each driver first. A simple yes is enough, spoken or by message; nothing has to be in writing.
+  - (c) Visitors see the driver's name, vehicle, phone number and whether it has WhatsApp. They also see days and hours, where the driver goes, a starting price and how to pay, when the driver gives them.
+  - (d) The private content file notes the day the driver said yes, and nothing more about the consent than the [approval list](../docs/security/APPROVAL-LIST.md) asks for.
+  - (e) A driver who wants a change or wants to leave only has to ask. The entry changes with the next content update, and going back to an earlier version must not bring it online again.
+  - (f) The privacy page says that a person's name and phone number are published only if they agreed.
+- **Relation to D-30:** D-30 leaves publishing a person's phone number out. This entry covers it for moto-taxi and motorrete drivers.
+- **Later:** drivers create an account and add themselves. That needs its own decision, because v1 has no visitor accounts (D-13b).
+- **Not covered:** any other person's contact details, photos of recognizable people, use in advertising, and going live, which still needs the owner.
+- **Reversal cost:** low.
