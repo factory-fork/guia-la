@@ -16,7 +16,9 @@ import {
   EmptyView,
   ErrorView,
   LoadingView,
+  MachineTranslatedBadge,
   OfflineHint,
+  ShowingOriginalBadge,
 } from "@/components/journey-ui";
 import { LanguageLink } from "@/components/language-link";
 import { NextBoats } from "@/components/next-boats";
@@ -195,8 +197,10 @@ function River({
     `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
+  // A timetable that is being corrected answers with no boats for a while.
   useMoreBoats(
-    boats.status === "loaded" && ranOut(boats.data.departures, now),
+    boats.status === "loaded" &&
+      (!boats.data.data_available || ranOut(boats.data.departures, now)),
     retry,
   );
   // The tide is an extra here: without it the strip shows the boats alone,
@@ -369,6 +373,20 @@ function Starters({
                 >
                   {content.summary}
                 </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: spacing.xs,
+                  }}
+                >
+                  {content.isFallback ? (
+                    <ShowingOriginalBadge locale={content.locale} />
+                  ) : null}
+                  {content.machineTranslated ? (
+                    <MachineTranslatedBadge />
+                  ) : null}
+                </View>
               </Pressable>
             </Link>
           );

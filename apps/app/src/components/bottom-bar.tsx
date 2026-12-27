@@ -61,6 +61,8 @@ export function BottomBar() {
               <Pressable
                 testID={`bar-${id}`}
                 aria-current={on ? "page" : undefined}
+                // What VoiceOver and TalkBack say; the web has aria-current.
+                accessibilityState={{ selected: on }}
                 style={{
                   flexGrow: 1,
                   flexShrink: 1,

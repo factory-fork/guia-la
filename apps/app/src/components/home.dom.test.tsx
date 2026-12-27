@@ -24,6 +24,7 @@ const harness = vi.hoisted(() => ({
   boats: vi.fn(),
   tides: vi.fn(),
   widgets: ["local-services", "places", "tides", "transport"],
+  first: "",
 }));
 
 vi.mock("@/config/runtime", () => ({
@@ -40,7 +41,12 @@ vi.mock("@/data/destination", () => ({
     value: {
       destination: loadFixture(harness.destination, "destination"),
       categories: loadFixture(harness.destination, "categories"),
-      places: loadFixture(harness.destination, "places"),
+      places: (
+        loadFixture(harness.destination, "places") as { slug: string }[]
+      ).toSorted(
+        (a, b) =>
+          Number(b.slug === harness.first) - Number(a.slug === harness.first),
+      ),
     },
   }),
 }));
@@ -126,6 +132,7 @@ beforeEach(() => {
     pathname: "/en",
     destination: "cotijuba",
     widgets: ["local-services", "places", "tides", "transport"],
+    first: "",
   });
   harness.boats.mockReset().mockResolvedValue(boatData);
   harness.tides.mockReset().mockResolvedValue(tideData);
@@ -235,6 +242,63 @@ describe("home", () => {
       "No boat times to show right now.",
     );
     expect(byId(page, "river-strip")).toBeNull();
+  });
+
+  it("looks again when the timetable that had ended is back", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      harness.boats.mockResolvedValueOnce({
+        ...boatData,
+        data_available: false,
+        reason: "schedule_invalid",
+        departures: [],
+      });
+      const page = await render(<Home />);
+      expect(byId(page, "next-boat-time")).toBeNull();
+      await act(async () => vi.advanceTimersByTime(120_000));
+      for (let i = 0; i < 5; i += 1) await act(async () => {});
+      expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the time of a boat at the end of the strip in sight", async () => {
+    harness.boats.mockResolvedValue({
+      ...boatData,
+      departures: [departure("23:59", "Cotijuba", "Icoaraci")],
+    });
+    vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-27T21:00:00Z"));
+    const strip = byId(await render(<Home />), "river-strip")!;
+    const time = strip.querySelector<HTMLElement>(
+      '[data-testid="strip-time-23:59"]',
+    )!;
+    expect(time.textContent).toBe("23:59");
+    // Its half width on the narrowest strip is about 6 percent.
+    expect(Number.parseFloat(time.style.left)).toBeLessThanOrEqual(93);
+  });
+
+  it("keeps a pin at the island's western edge on a small screen", async () => {
+    harness.first = "praia-das-garcas";
+    const pin = byId(await render(<Home />), "pin-praia-das-garcas");
+    const { left, marginLeft } = (pin as HTMLElement).style;
+    expect(
+      (Number.parseFloat(left) / 100) * 320 + Number.parseFloat(marginLeft),
+    ).toBeGreaterThanOrEqual(0);
+  });
+
+  it("marks what is not in the visitor's language, as the list does", async () => {
+    const t = createT("en");
+    const page = await render(<Home />);
+    expect(byId(page, "starter-praia-da-ponta-norte")?.textContent).toContain(
+      t("common.machineTranslated"),
+    );
+    harness.first = "praia-do-vento-leste";
+    handle?.unmount();
+    const other = await render(<Home />);
+    expect(byId(other, "starter-praia-do-vento-leste")?.textContent).toContain(
+      t("common.showingOriginal", { locale: "pt-BR" }),
+    );
   });
 
   it("links places, the boats, the tides and the street map", async () => {

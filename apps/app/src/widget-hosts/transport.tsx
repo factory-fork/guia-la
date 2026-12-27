@@ -115,7 +115,9 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
     api ? () => readNextBoats(DEPARTURES) : null,
   );
   useMoreBoats(
-    next.state.status === "loaded" && ranOut(next.state.data.departures, now),
+    next.state.status === "loaded" &&
+      (!next.state.data.data_available ||
+        ranOut(next.state.data.departures, now)),
     next.retry,
   );
   return (
