@@ -12,6 +12,7 @@
 // a database. seedSynthetic() writes them through the destination-scoped
 // test-support helpers, the way the HTTP smoke seeds
 // (tools/d1-parity/workerd-http.run.ts).
+import { WEEKDAYS } from "../../packages/core/src/schedule.ts";
 import type { D1Like } from "../../packages/db/src/d1.ts";
 import {
   seedDestination,
@@ -170,18 +171,19 @@ export function syntheticRows(at: Date): SyntheticRows {
   const [outbound, back] = SYNTHETIC_ROUTES;
   const fetchedAt = new Date(at.getTime() - 10 * MINUTE);
   const stationId = "Synthetic tide station";
-  const serviceStand: PlaceRow = place(
-    "pa-syn-trapiche",
-    "ponto-do-trapiche",
-    "moto-taxi",
-    -1.243,
-    -48.549,
-    [
-      "Synthetic Ponto do Trapiche",
-      "Synthetic ponto de moto-taxi junto ao trapiche.",
-    ],
-    ["Synthetic Trapiche Stand", "Synthetic moto-taxi stand by the pier."],
-  );
+  // What the drivers belong to in the database; they are at no place (D-31).
+  const drivers: PlaceRow = {
+    ...place(
+      "pa-syn-mototaxi",
+      "moto-taxi",
+      "moto-taxi",
+      0,
+      0,
+      ["Synthetic mototaxistas", "Synthetic mototaxistas."],
+      ["Synthetic moto-taxi drivers", "Synthetic moto-taxi drivers."],
+    ),
+    status: "draft",
+  };
 
   return {
     destination: {
@@ -284,7 +286,7 @@ export function syntheticRows(at: Date): SyntheticRows {
           "Synthetic family guesthouse beside the pier.",
         ],
       ),
-      serviceStand,
+      drivers,
     ],
     boatSchedules: [
       boat(
@@ -340,20 +342,22 @@ export function syntheticRows(at: Date): SyntheticRows {
     localServices: [
       {
         id: "sv-syn-trapiche",
-        slug: "moto-taxi-do-trapiche",
-        placeId: serviceStand.id,
+        slug: "condutor-a",
+        placeId: drivers.id,
         createdBy: "role-synthetic-editor",
         content: {
-          "pt-BR": entry(
-            "Synthetic Moto-taxi do Trapiche",
-            "Synthetic ponto de moto-taxi junto ao trapiche.",
-          ),
-          en: entry(
-            "Synthetic Trapiche Moto-taxi",
-            "Synthetic moto-taxi stand by the pier.",
-          ),
+          "pt-BR": entry("Synthetic Condutor A", "Synthetic mototáxi."),
+          en: entry("Synthetic Condutor A", "Synthetic moto-taxi."),
         },
         // Area code 00, as the widget fixtures: no real number can be dialled.
+        driver: {
+          vehicle: "moto",
+          whatsapp: false,
+          hours: { days: [...WEEKDAYS], from: "06:00", until: "20:00" },
+          area: "Synthetic ilha toda",
+          price_from: 10,
+          payments: ["pix", "cash"],
+        },
         contactPhone: "(00) 0000-0101",
         contactEmail: null,
         contactConsent: true,
@@ -362,18 +366,20 @@ export function syntheticRows(at: Date): SyntheticRows {
       },
       {
         id: "sv-syn-farol",
-        slug: "moto-taxi-do-farol",
-        placeId: serviceStand.id,
+        slug: "condutora-b",
+        placeId: drivers.id,
         createdBy: "role-synthetic-editor",
         content: {
-          "pt-BR": entry(
-            "Synthetic Moto-taxi do Farol",
-            "Synthetic ponto de moto-taxi na praia do farol.",
-          ),
-          en: entry(
-            "Synthetic Lighthouse Moto-taxi",
-            "Synthetic moto-taxi stand at the lighthouse beach.",
-          ),
+          "pt-BR": entry("Synthetic Condutora B", "Synthetic motorrete."),
+          en: entry("Synthetic Condutora B", "Synthetic motorrete."),
+        },
+        driver: {
+          vehicle: "motorrete",
+          whatsapp: false,
+          hours: null,
+          area: null,
+          price_from: null,
+          payments: [],
         },
         contactPhone: "(00) 0000-0102",
         contactEmail: null,
@@ -383,18 +389,26 @@ export function syntheticRows(at: Date): SyntheticRows {
       },
       {
         id: "sv-syn-vila",
-        slug: "moto-taxi-da-vila",
-        placeId: serviceStand.id,
+        slug: "condutor-c",
+        placeId: drivers.id,
         createdBy: "role-synthetic-editor",
         content: {
           "pt-BR": entry(
-            "Synthetic Moto-taxi da Vila",
+            "Synthetic Condutor C",
             "Synthetic registro sem contato publicado: o botão de ligar não aparece.",
           ),
           en: entry(
-            "Synthetic Vila Moto-taxi",
+            "Synthetic Condutor C",
             "Synthetic record without a published contact: no call button.",
           ),
+        },
+        driver: {
+          vehicle: "moto",
+          whatsapp: false,
+          hours: null,
+          area: null,
+          price_from: null,
+          payments: [],
         },
         contactPhone: null,
         contactEmail: null,

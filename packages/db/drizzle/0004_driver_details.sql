@@ -1,0 +1,1 @@
+ALTER TABLE `local_services` ADD `driver` text CHECK (json_valid(`local_services`.`driver`) AND json_type(`local_services`.`driver`) = 'object');

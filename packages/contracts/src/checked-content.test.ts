@@ -29,16 +29,18 @@ const boat = {
   validUntil: "2027-01-31",
   ...provenance,
 };
-const service = {
-  slug: "ponto-do-trapiche",
-  location: place.location,
-  content,
-  ...provenance,
-};
-const phoneConsent = {
+const consent = {
   consentedAt: "2026-12-20",
-  recordedBy: "Associação de mototaxistas",
-  scope: "phone number on cotiju.app",
+  recordedBy: "Equipe do guia",
+  scope: "name and phone number on cotiju.app",
+};
+const service = {
+  slug: "condutor-a",
+  name: "Condutor A",
+  vehicle: "moto",
+  phone: "(00) 0000-0001",
+  consent,
+  ...provenance,
 };
 const contact = { name: "Associação de exemplo", email: "guia@example.org" };
 const file = { destination: "cotijuba", contact, places: [place] };
@@ -49,7 +51,7 @@ const problem = (raw: unknown) => {
 };
 
 describe("parseCheckedContent", () => {
-  it("accepts places, boats and moto-taxi stands with their provenance", () => {
+  it("accepts places, boats and moto-taxi drivers with their provenance", () => {
     const result = parse({ ...file, boats: [boat], services: [service] });
     expect(result).toMatchObject({ ok: true, value: { sample: false } });
   });
@@ -74,8 +76,8 @@ describe("parseCheckedContent", () => {
   it("refuses text missing in the language the others fall back to", () => {
     const english = { en: content["pt-BR"] };
     expect(
-      problem({ ...file, services: [{ ...service, content: english }] }),
-    ).toContain("services.0.content: needs text in pt-BR");
+      problem({ ...file, places: [{ ...place, content: english }] }),
+    ).toContain("places.0.content: needs text in pt-BR");
   });
 
   it("refuses made-up content unless the file says it is a sample", () => {
@@ -93,21 +95,37 @@ describe("parseCheckedContent", () => {
     ).toContain("contact.email");
   });
 
-  it("refuses a phone number without the full record of its owner's consent", () => {
-    const phone = { ...service, phone: "(00) 0000-0001" };
-    expect(problem({ ...file, services: [phone] })).toContain(
-      "services.0.phoneConsent",
+  it("refuses a driver without the full record of their yes (D-31)", () => {
+    const driver = (change: object) =>
+      problem({ ...file, services: [{ ...service, ...change }] });
+    expect(driver({})).toBe("");
+    expect(driver({ consent: undefined })).toContain("services.0.consent");
+    expect(driver({ consent: { ...consent, scope: undefined } })).toContain(
+      "services.0.consent.scope",
     );
-    const partial = { ...phoneConsent, scope: undefined };
+    expect(driver({ phone: undefined })).toContain("services.0.phone");
+  });
+
+  it("lists a driver as a person: no position, and what they chose to tell", () => {
+    const driver = (change: object) =>
+      problem({ ...file, services: [{ ...service, ...change }] });
     expect(
-      problem({ ...file, services: [{ ...phone, phoneConsent: partial }] }),
-    ).toContain("services.0.phoneConsent.scope");
-    expect(
-      parse({
-        ...file,
-        services: [{ ...phone, phoneConsent }],
-      }).ok,
-    ).toBe(true);
+      driver({
+        vehicle: "motorrete",
+        phone: "+55 00 00000-0001",
+        whatsapp: true,
+        hours: { days: ["fri", "sat"], from: "07:00", until: "19:00" },
+        area: "Vila e Farol",
+        priceFrom: 10,
+        payments: ["cash", "pix"],
+      }),
+    ).toBe("");
+    expect(driver({ location: place.location })).toContain("location");
+    expect(driver({ vehicle: "car" })).toContain("services.0.vehicle");
+    expect(driver({ priceFrom: 0 })).toContain("services.0.priceFrom");
+    expect(driver({ payments: ["pix", "pix"] })).toContain("repeated");
+    // A WhatsApp link only works with the country's code in the number.
+    expect(driver({ whatsapp: true })).toContain("+55");
   });
 
   it("needs the day a photo's author agreed in writing, and its text in the main language", () => {
@@ -148,9 +166,8 @@ describe("parseCheckedContent", () => {
   });
 
   it("refuses what the API or the database would refuse later", () => {
-    const phone = { ...service, phoneConsent };
     expect(
-      problem({ ...file, services: [{ ...phone, phone: "call me" }] }),
+      problem({ ...file, services: [{ ...service, phone: "call me" }] }),
     ).toContain("services.0.phone: phone number");
 
     const exceptions = Array.from({ length: 401 }, () => ({
@@ -171,8 +188,19 @@ describe("parseCheckedContent", () => {
       slug: `praia-${n}`,
     }));
     expect(problem({ ...file, places: many })).toBe("");
-    expect(problem({ ...file, places: many, services: [service] })).toContain(
+    expect(problem({ ...file, places: [...many, place] })).toContain(
       "places: at most 100",
+    );
+    const drivers = Array.from({ length: 101 }, (_, n) => ({
+      ...service,
+      slug: `condutor-${n}`,
+    }));
+    // Drivers are no places, so neither list takes room from the other.
+    expect(problem({ ...file, places: many, services: drivers.slice(1) })).toBe(
+      "",
+    );
+    expect(problem({ ...file, services: drivers })).toContain(
+      "services: at most 100",
     );
 
     const fleet = Array.from({ length: 1001 }, (_, n) => ({
@@ -183,17 +211,9 @@ describe("parseCheckedContent", () => {
     expect(problem({ ...file, boats: fleet.slice(1) })).toBe("");
     expect(problem({ ...file, boats: fleet })).toContain("boats: at most 1000");
 
-    // Each stand is also a place, at ponto-<its slug>.
-    const named = (length: number) => ({
-      ...file,
-      services: [{ ...service, slug: "a".repeat(length) }],
-    });
-    expect(problem(named(94))).toBe("");
-    expect(problem(named(95))).toContain("services.0.slug: at most 94");
-    const clash = { ...place, slug: "ponto-ponto-do-trapiche" };
-    expect(
-      problem({ ...file, places: [clash], services: [service] }),
-    ).toContain("services.0.slug");
+    // The database keeps the drivers under this name.
+    const taken = { ...place, slug: "moto-taxi" };
+    expect(problem({ ...file, places: [taken] })).toContain("places.0.slug");
   });
 
   it("refuses a slug used twice, an ended window and an impossible date", () => {

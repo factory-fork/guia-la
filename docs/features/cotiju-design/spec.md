@@ -59,11 +59,20 @@
     and a button to try again. The same happens when the map's code can't come,
     or when nothing of the map is there after eight seconds. It is one of the app's own files, so the first
     visit saves it. One missing tile doesn't take a drawn map away.
+14. **Moto-taxi (D-31).** One card for each driver, a person and not a
+    stand: no position, no pin and no page as a place. A card shows the name, the
+    vehicle, a call button, and a WhatsApp button only when the driver uses it
+    and the number has its country's code. Days and hours, where they go, the
+    starting price and how to pay show only when the driver gave them. The
+    filter shows only when there are both kinds of vehicle. A driver who wants to
+    be listed writes to the guide's address, when it has one.
+15. **A yes on file.** The private content file can't hold a driver without the
+    day of the yes. The consent itself never reaches the database or the API.
 
 ## i18n
 
-New `nav` and `home` strings in all six catalogs, and strings for the boats and
-tides pages in those widgets' own catalogs. The Transport page is now "Boats".
+New `nav` and `home` strings in all six catalogs, and strings for the boats,
+tides and moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats".
 
 ## Differences from the drawings
 
@@ -81,8 +90,12 @@ tides pages in those widgets' own catalogs. The Transport page is now "Boats".
   strip open in place; here every card is the link to its page.
 - The map has no "where I am" yet (#225), and a photo doesn't open large (#223).
 
+- Every price is in reais, as every destination so far is in Brazil.
+
 ## Known limits
 
+- A driver's details change in the content file, with a new launch. The admin
+  API doesn't read or write them yet, and an edit there leaves them as they are.
 - The search stays in the list. Only the kind goes along to the map.
 
 - The API lists 20 departures at most, both ways together. If 20 boats left one

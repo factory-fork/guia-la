@@ -13,6 +13,8 @@ export interface TabsProps<Id extends string> {
   onSelect: (id: Id) => void;
   /** `switch` is one filled bar; `line` is a row of words, one underlined. */
   look?: "switch" | "line";
+  /** Three or more that are short in every language stay side by side. */
+  short?: boolean;
   /** The id of the TabPanel that shows what the tabs choose between. */
   panel?: string;
 }
@@ -37,12 +39,13 @@ export function Tabs<Id extends string>({
   selected,
   onSelect,
   look = "switch",
+  short = false,
   panel,
 }: TabsProps<Id>) {
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
   // More than two long names don't fit beside each other on a phone.
-  const stacked = look === "switch" && items.length > 2;
+  const stacked = look === "switch" && items.length > 2 && !short;
   const tabs = useRef(new Map<Id, { focus: () => void }>());
   // The tabs are one stop for the Tab key, and the arrows move between them
   // without opening any: opening a route asks the API for it.

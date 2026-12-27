@@ -21,7 +21,6 @@ import { MAX_EXCEPTIONS } from "../../apps/api/src/boats";
 import {
   MAX_BOAT_EXCEPTIONS,
   parseCheckedContent,
-  standSlug,
   type CheckedContent,
 } from "../../packages/contracts/src/checked-content";
 import { CATEGORY_IDS, UI_LOCALES } from "../../packages/core/src/index";
@@ -108,15 +107,16 @@ describe("contentSql", () => {
     db.exec(contentSql(renamed, "test"));
     const count = (table: string) =>
       db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n;
-    // Every service adds the place it stands at.
-    expect(count("places")).toBe(rest.length + content.services.length);
+    // One draft stands for "moto-taxi", for the drivers to belong to.
+    expect(count("places WHERE status = 'published'")).toBe(rest.length);
+    expect(count("places")).toBe(rest.length + 1);
     expect(count("boat_schedules")).toBe(1);
     expect(db.prepare("SELECT operator FROM boat_schedules").get()).toEqual({
       operator: "Outra; DROP TABLE places",
     });
   });
 
-  it("maps weekdays to the database's mask and never publishes a phone by itself", () => {
+  it("maps weekdays to the database's mask", () => {
     const db = database();
     const content = sample();
     const boat = { ...content.boats[0]!, days: ["mon", "sun"] as const };
@@ -129,11 +129,27 @@ describe("contentSql", () => {
     expect(
       db.prepare("SELECT days_of_week AS d FROM boat_schedules").get(),
     ).toEqual({ d: 65 });
+  });
+
+  it("keeps the record of a driver's yes in the file, and takes a driver out for good", () => {
+    const db = database();
+    const content = sample();
+    const sql = contentSql(content, "test");
+    db.exec(sql);
+    const [driver] = content.services;
+    if (!driver) throw new Error("the sample has a driver");
+    expect(sql).toContain(driver.phone);
+    expect(sql).not.toContain(driver.consent.scope);
+    expect(sql).not.toContain(driver.consent.recordedBy);
+    // What the drivers belong to has no text: the API publishes no such place.
     expect(
       db
-        .prepare("SELECT contact_phone, publish_contact FROM local_services")
+        .prepare("SELECT content, status FROM places WHERE slug = 'moto-taxi'")
         .get(),
-    ).toEqual({ contact_phone: null, publish_contact: 0 });
+    ).toEqual({ content: "{}", status: "draft" });
+    db.exec(contentSql({ ...content, services: [] }, "test"));
+    const left = db.prepare("SELECT COUNT(*) AS n FROM local_services").get();
+    expect(left).toEqual({ n: 0 });
   });
 
   it("has a category for every kind of place the app knows", () => {
@@ -144,9 +160,9 @@ describe("contentSql", () => {
       slug: category,
       category,
     }));
-    db.exec(contentSql({ ...content, places }, "test"));
+    db.exec(contentSql({ ...content, places, services: [] }, "test"));
     expect(db.prepare("SELECT COUNT(*) AS n FROM places").get()).toEqual({
-      n: places.length + content.services.length,
+      n: places.length,
     });
   });
 
@@ -352,17 +368,21 @@ describe("the site and the API in one Worker", () => {
     expect(await api.json()).toHaveProperty("error.code", "not_found");
   });
 
-  it("serves every loaded place, boat and moto-taxi stand", async () => {
+  it("serves every loaded place, boat and moto-taxi driver, and no driver as a place", async () => {
     const slugs = (rows: { slug: string }[]) => rows.map((r) => r.slug).sort();
     expect(slugs(await list("/places?limit=100"))).toEqual(
-      [
-        ...content.places.map((p) => p.slug),
-        ...content.services.map((s) => standSlug(s)),
-      ].sort(),
+      content.places.map((p) => p.slug).sort(),
     );
-    expect(slugs(await list("/services"))).toEqual(
-      content.services.map((s) => s.slug),
-    );
+    const [driver] = content.services;
+    expect(await list("/services?locale=de")).toMatchObject([
+      {
+        slug: driver?.slug,
+        // A person's name is the same in every language.
+        name: { value: driver?.name, fallback: false },
+        contact: { phone: driver?.phone },
+        driver: { vehicle: driver?.vehicle, whatsapp: driver?.whatsapp },
+      },
+    ]);
     const boats = await get("/v1/destinations/cotijuba/boats/next");
     expect(await boats.json()).toMatchObject({
       data: { data_available: true },

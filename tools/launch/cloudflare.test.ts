@@ -73,7 +73,7 @@ const tools: Tools = {
 const places = (name: string) =>
   cloudflare.databases
     .get(name)
-    ?.db.prepare("SELECT slug FROM places WHERE slug NOT LIKE 'ponto-%'")
+    ?.db.prepare("SELECT slug FROM places WHERE status = 'published'")
     .all().length;
 const launch = (commit: string, content = sample()) =>
   putOnline(tools, { env: "test", content, commit });

@@ -122,13 +122,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   // Refuses made-up content for the live site, before anything else happens.
   const rows = contentSql(content, env);
   const accountName = await account(tools);
-  const phones = content.services.filter((s) => s.phone !== undefined).length;
   tools.say(
     [
       `This puts the ${env} site online in the Cloudflare account "${accountName}".`,
       `  Version:  ${commit}`,
-      `  Content:  ${content.sample ? "made-up samples" : "checked"}: ${content.places.length} places, ${content.boats.length} boat timetables, ${content.services.length} moto-taxi stands, ${phones} phone numbers`,
-      `  Replaces: every place, boat timetable and moto-taxi stand in the database ${name}`,
+      `  Content:  ${content.sample ? "made-up samples" : "checked"}: ${content.places.length} places, ${content.boats.length} boat timetables, ${content.services.length} moto-taxi drivers with their phone numbers`,
+      `  Replaces: every place, boat timetable and moto-taxi driver in the database ${name}`,
       ...(domain === undefined
         ? []
         : [
@@ -267,7 +266,7 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
       `Going back:  to the version of ${when(previous)} UTC`,
       bookmark === undefined
         ? "The data stays as it is: this version doesn't say what it replaced."
-        : `The places, boats and moto-taxi stands in the database ${name} go back to what they were too.`,
+        : `The places, boats and moto-taxi drivers in the database ${name} go back to what they were too.`,
     ].join("\n"),
   );
   if (!(await tools.confirm("Go back?"))) {

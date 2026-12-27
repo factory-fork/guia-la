@@ -1,11 +1,11 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Cargando servicios locales",
-      "empty": "No hay servicios locales disponibles",
-      "error": "No se pudieron cargar los servicios locales",
-      "offline": "Servicios locales no disponibles sin conexión",
-      "title": "Servicios locales",
+      "loading": "Cargando los mototaxistas",
+      "empty": "Todavía no hay mototaxistas aquí",
+      "error": "No se pudieron cargar los mototaxistas",
+      "offline": "Los mototaxistas no están disponibles sin conexión",
+      "title": "Mototaxi",
       "call": "Llamar",
       "source": "Fuente",
       "checked": "verificado el",
@@ -13,7 +13,23 @@
       "machineTranslated": "Traducción automática",
       "showingOriginal": "Mostrando el texto original",
       "retry": "Reintentar",
-      "emptyHint": "Los servicios aparecen aquí cuando un editor los ha verificado."
+      "emptyHint": "Cada mototaxista aparece aquí después de decir que sí.",
+      "intro": "Habla directamente con quien conduce.",
+      "filter": "Tipo de vehículo",
+      "all": "Todos",
+      "moto": "Moto",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, de {{from}} a {{until}}",
+      "everyDay": "Todos los días",
+      "dayRange": "{{first}} a {{last}}",
+      "area": "Va a: {{area}}",
+      "priceFrom": "Desde {{price}}",
+      "cash": "efectivo",
+      "pix": "Pix",
+      "card": "tarjeta",
+      "join": "Soy mototaxista y quiero aparecer",
+      "joinNote": "Cada persona aceptó aparecer aquí y sale cuando lo pida."
     }
   }
 }

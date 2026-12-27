@@ -1,11 +1,11 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Loading local services",
-      "empty": "No local services available",
-      "error": "Could not load local services",
-      "offline": "Local services are unavailable offline",
-      "title": "Local services",
+      "loading": "Loading the moto-taxi drivers",
+      "empty": "No moto-taxi drivers here yet",
+      "error": "Could not load the moto-taxi drivers",
+      "offline": "The moto-taxi drivers are unavailable offline",
+      "title": "Moto-taxi",
       "call": "Call",
       "source": "Source",
       "checked": "checked",
@@ -13,7 +13,23 @@
       "machineTranslated": "Machine translated",
       "showingOriginal": "Showing original text",
       "retry": "Try again",
-      "emptyHint": "Services appear here once an editor has verified them."
+      "emptyHint": "A driver appears here after saying yes to it.",
+      "intro": "Talk directly to the person who drives.",
+      "filter": "Kind of vehicle",
+      "all": "All",
+      "moto": "Moto",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, {{from}} to {{until}}",
+      "everyDay": "Every day",
+      "dayRange": "{{first}} to {{last}}",
+      "area": "Goes to: {{area}}",
+      "priceFrom": "From {{price}}",
+      "cash": "cash",
+      "pix": "Pix",
+      "card": "card",
+      "join": "I drive a moto-taxi and want to be here",
+      "joinNote": "Each driver agreed to be here, and leaves whenever they ask."
     }
   }
 }

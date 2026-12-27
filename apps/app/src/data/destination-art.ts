@@ -1,14 +1,17 @@
 import type { ImageSource } from "expo-image";
 
-import type { CategoryId } from "@guia-la/core";
+import type { CategoryId, Vehicle } from "@guia-la/core";
 
 import crossing from "../../assets/art/crossing.svg";
 import cotijubaMap from "../../assets/art/cotijuba-map.svg";
 import beach from "../../assets/art/kind-beach.svg";
+import mototaxi from "../../assets/art/mototaxi.svg";
 import pier from "../../assets/art/pier.svg";
 import restaurant from "../../assets/art/kind-restaurant.svg";
 import stay from "../../assets/art/kind-stay.svg";
 import trail from "../../assets/art/kind-trail.svg";
+import moto from "../../assets/art/vehicle-moto.svg";
+import motorrete from "../../assets/art/vehicle-motorrete.svg";
 import type { DestinationKey } from "@/config/env";
 
 /** What a drawing is to the image component: a bundled file. */
@@ -60,11 +63,11 @@ export function spotOn(
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
 }
 
-/** The drawings at the top of a destination's boats and tides pages. */
+/** The drawings at the top of a destination's boats, tides and moto-taxi pages. */
 export const PAGE_DRAWINGS: Partial<
-  Record<DestinationKey, { boats: Drawing; tides: Drawing }>
+  Record<DestinationKey, { boats: Drawing; tides: Drawing; mototaxi: Drawing }>
 > = {
-  cotijuba: { boats: crossing, tides: pier },
+  cotijuba: { boats: crossing, tides: pier, mototaxi },
 };
 
 /** The drawing that stands in for a photo a place doesn't have yet. */
@@ -75,3 +78,6 @@ export const KIND_DRAWINGS: Record<CategoryId, Drawing> = {
   waterfall: trail,
   trail,
 };
+
+/** What a driver drives. */
+export const VEHICLE_DRAWINGS: Record<Vehicle, Drawing> = { moto, motorrete };

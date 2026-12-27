@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { telHref } from "./tel";
+import { telHref, whatsappHref } from "./tel";
 
 describe("telHref", () => {
   it.each([
@@ -15,6 +15,21 @@ describe("telHref", () => {
     "offers no link for %j",
     (phone) => {
       expect(telHref(phone)).toBeNull();
+    },
+  );
+});
+
+describe("whatsappHref", () => {
+  it("opens a chat with a number that has its country's code", () => {
+    expect(whatsappHref("+55 91 90000-0001")).toBe(
+      "https://wa.me/5591900000001",
+    );
+  });
+
+  it.each([null, undefined, "", "(91) 90000-0001", "call me"])(
+    "offers no link for %j",
+    (phone) => {
+      expect(whatsappHref(phone)).toBeNull();
     },
   );
 });

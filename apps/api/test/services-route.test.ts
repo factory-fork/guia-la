@@ -153,6 +153,39 @@ describe("GET /v1/destinations/:slug/services", () => {
     });
   });
 
+  it("serves what a driver told, and WhatsApp only with a number to write to", async () => {
+    const driver = {
+      vehicle: "moto" as const,
+      whatsapp: true,
+      hours: { days: ["mon" as const], from: "07:00", until: "19:00" },
+      area: "Vila",
+      price_from: 10,
+      payments: ["cash" as const],
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedRows(w.stand, w.a, "localServices", [
+      service("sa-d1", "condutor-a", "A", "pa-ponto", { driver }),
+      service("sa-d2", "condutor-b", "A", "pa-ponto", {
+        driver,
+        publishContact: false,
+      }),
+      service("sa-d3", "condutor-c", "A", "pa-ponto", {
+        driver: { ...driver, vehicle: "car" as never },
+      }),
+    ]);
+    const res = await w.get("/v1/destinations/cotijuba/services");
+    const { data } = localServiceListResponseSchema.parse(await res.json());
+    const told = (slug: string) => data.find((s) => s.slug === slug);
+    expect(told("condutor-a")?.driver).toEqual(driver);
+    expect(told("condutor-b")).toMatchObject({
+      contact: null,
+      driver: { ...driver, whatsapp: false },
+    });
+    expect(told("condutor-c")).toBeUndefined();
+    expect(told("joao")).not.toHaveProperty("driver");
+    error.mockRestore();
+  });
+
   it("filters by the linked place's category and honours ?limit=", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const moto = localServiceListResponseSchema.parse(

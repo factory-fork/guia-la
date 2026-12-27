@@ -14,3 +14,13 @@ export function telHref(phone: string | null | undefined): string | null {
   const digits = phone.replace(/[^0-9]/g, "");
   return `tel:${phone.trim().startsWith("+") ? "+" : ""}${digits}`;
 }
+
+/**
+ * The link that opens a chat with a number on WhatsApp, or null when there is
+ * no such number. It needs the country's code, so a number without one gets
+ * no link rather than somebody else's.
+ */
+export function whatsappHref(phone: string | null | undefined): string | null {
+  const tel = telHref(phone);
+  return tel?.startsWith("tel:+") ? `https://wa.me/${tel.slice(5)}` : null;
+}

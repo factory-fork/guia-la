@@ -253,7 +253,10 @@ describe("syntheticRows: nothing reads as real", () => {
     expect(new Set(slugs).size).toBe(rows.places.length);
     const categoryIds = new Set(rows.categories.map((c) => c.id));
     for (const place of rows.places) {
-      expect(place.status).toBe("published");
+      // What the drivers belong to is a draft: they are at no place (D-31).
+      expect(place.status).toBe(
+        place.slug === "moto-taxi" ? "draft" : "published",
+      );
       expect(place.slug).toMatch(SLUG_PATTERN);
       // The destination's default locale must have text (it is the fallback).
       expect(place.content[rows.destination.defaultLocale]?.name).toBeTruthy();
@@ -261,13 +264,14 @@ describe("syntheticRows: nothing reads as real", () => {
     }
   });
 
-  it("links every moto-taxi service to a seeded place and a published phone only with consent", () => {
+  it("lists each driver with a vehicle, and a phone only with consent", () => {
     const rows = syntheticRows(at("2026-12-23T12:00"));
     expect(rows.localServices.length).toBeGreaterThanOrEqual(2);
     const placeIds = new Set(rows.places.map((p) => p.id));
     for (const service of rows.localServices) {
       expect(placeIds.has(service.placeId)).toBe(true);
       expect(service.status).toBe("published");
+      expect(service.driver?.vehicle).toMatch(/^moto(rrete)?$/);
       expect(
         service.content[rows.destination.defaultLocale]?.name,
       ).toBeTruthy();
