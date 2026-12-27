@@ -49,6 +49,7 @@ function exportDir(): string {
     writeFileSync(join(dir, path), `<!doctype html><p>${text}</p>`);
   };
   page("index.html", "home");
+  page("pt-BR/index.html", "hoje");
   page("en/places/index.html", "places");
   page("en/places/beach.html", "beach");
   for (const locale of ["pt-BR", "es", "fr", "nl", "de"]) {

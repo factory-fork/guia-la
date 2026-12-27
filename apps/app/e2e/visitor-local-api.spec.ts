@@ -45,6 +45,7 @@ function widgetCopy(widget: string, locale: Words): WidgetCopy {
 function appCopy(locale: Words) {
   return readJson(`../src/i18n/locales/${locale}.json`) as {
     common: { back: string; backToList: string };
+    home: { boatsLoading: string; boatsError: string };
   };
 }
 
@@ -86,14 +87,27 @@ for (const locale of ["en", "pt-BR"] as const) {
 
     await page.goto("/");
     await picture(page, info, "01-language");
-    await page.locator(`a[href="/${locale}/places"]`).click();
+    await page.locator(`a[href="/${locale}"]`).click();
+    // The home page's times come from the real API.
+    await expect(page.getByTestId("river")).toBeVisible();
+    await expect(page.getByText(appCopy(locale).home.boatsLoading)).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(appCopy(locale).home.boatsError)).toHaveCount(
+      0,
+    );
+    await picture(page, info, "01-home");
+    await page.getByTestId("bar-places").click();
     const [first] = placesFor(locale);
     if (first === undefined) throw new Error("no place in the fixtures");
     await expect(page.getByTestId("places-list")).toContainText(
       first.content.name,
     );
     await picture(page, info, "02-places");
-    await page.locator(`a[href="/${locale}/places/${first.slug}"]`).click();
+    await page
+      .getByTestId("places-list")
+      .locator(`a[href="/${locale}/places/${first.slug}"]`)
+      .click();
     await expect(
       page.getByRole("heading", { level: 1, name: first.content.name }),
     ).toBeVisible();
