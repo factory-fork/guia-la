@@ -24,7 +24,7 @@ import {
  * owner's promise to visitors, so a change to them needs the owner's approval
  * and a new CHANGED_ON. Whoever answers for the site comes from its content.
  */
-const CHANGED_ON = new Date(2026, 11, 25);
+const CHANGED_ON = new Date(2026, 11, 27);
 
 type Params = Record<string, string | string[]>;
 

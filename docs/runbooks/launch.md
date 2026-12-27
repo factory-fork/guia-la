@@ -72,14 +72,20 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
 - `content` needs `pt-BR`. A missing language shows the Portuguese text with a label.
 - Visitors see `source`, `license`, `checkedAt` and each photo's `credit`. They don't see `permissionOn`, the day the photo's author agreed in writing.
 - Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken, and one heavier than 500 KB, because visitors open it on a weak signal.
-- A moto-taxi's `phone` needs `phoneConsent` beside it, with `consentedAt`, `recordedBy` (a role, not a name) and `scope`. If the person changes their mind, remove `phone` and run the command again: the number leaves the site and the API at once.
-- `boats` and `services` (moto-taxi stands) can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
+- `services` holds the moto-taxis. They are drivers, not stands (D-31), and the file can't describe a driver yet, so leave it empty until it can. A `phone` needs `phoneConsent` beside it, with `consentedAt`, `recordedBy` (a role, not a name) and `scope`.
+- `boats` and `services` can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
 
 Before you add someone's text or photo, get their permission in writing (D-11). They can send this message, with the parts in brackets filled in:
 
 > Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
 
 Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
+
+Before you add a driver, get their agreement in writing too (D-31). They can send this message:
+
+> Autorizo o guía.la a mostrar meu nome "[nome]", meu telefone [número], para ligação e WhatsApp, e que faço transporte de [moto / motorrete] em Cotijuba, com meus horários, destinos, preço inicial e formas de pagamento, no site, nos aplicativos e na cópia salva no celular do visitante. Posso pedir para corrigir ou retirar quando quiser. Um celular sem internet guarda a cópia antiga até abrir o guia com conexão de novo.
+
+Keep it with the content file, never in this repository. If a driver changes their mind, remove the entry and launch the live site again, and the test site too if it ever held the entry.
 
 `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
@@ -145,9 +151,9 @@ You can run the same check any time:
     pnpm launch:back test
     pnpm launch:back live
 
-It brings back the version that was online before, with the places, boats and moto-taxi stands that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+It brings back the version that was online before, with the places, boats and moto-taxis that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
 
-**After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
+**After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their name, text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
 ## If something fails
 
