@@ -27,10 +27,15 @@ export function tideLoader(
  * The loader is the resource identity: a new loader (another destination)
  * restarts the read and drops the previous one's answer. Keep it stable for
  * one destination, for example by creating it with tideLoader in a useMemo.
+ *
+ * `now` is the API's time, which ends the answer's validity (SPEC.md 9). While
+ * it is unknown, as without a connection, the phone's clock does that and
+ * nothing more: a saved table must not outlive its day.
  */
 export function useTides(
   load: TideLoader,
   deadlineMs: number = TIDE_DEADLINE_MS,
+  now: number | null = null,
 ): { view: TidesView; retry: () => void } {
   // The result is kept with the loader that produced it, so the render right
   // after a loader change shows loading instead of the previous answer.
@@ -79,7 +84,7 @@ export function useTides(
       ? { kind: "loading" }
       : result === "failed"
         ? { kind: "error" }
-        : toTidesView(result, new Date());
+        : toTidesView(result, new Date(now ?? Date.now()));
 
   // Re-render when the tides' validity ends, so the expiry check runs again.
   const expiresAt =
@@ -88,13 +93,13 @@ export function useTides(
       : null;
   useEffect(() => {
     if (expiresAt === null) return;
-    const wait = Math.max(0, expiresAt - Date.now());
+    const wait = Math.max(0, expiresAt - (now ?? Date.now()));
     const timer = setTimeout(
       () => setTick((tick) => tick + 1),
       Math.min(wait, MAX_TIMER_MS),
     );
     return () => clearTimeout(timer);
-  }, [expiresAt, tick]);
+  }, [expiresAt, tick, now]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   return { view, retry };

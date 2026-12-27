@@ -23,6 +23,7 @@ const harness = vi.hoisted(() => ({
   destination: "cotijuba" as "cotijuba" | "serra",
   boats: vi.fn(),
   tides: vi.fn(),
+  time: vi.fn(),
   widgets: ["local-services", "places", "tides", "transport"],
   first: "",
 }));
@@ -34,6 +35,7 @@ vi.mock("@/data/api", () => ({
   hasApi: () => true,
   readNextBoats: (limit: number) => harness.boats(limit),
   readTides: () => harness.tides(),
+  readServerTime: () => harness.time(),
 }));
 vi.mock("@/data/destination", () => ({
   getJourneyDataset: () => ({
@@ -136,6 +138,8 @@ beforeEach(() => {
   });
   harness.boats.mockReset().mockResolvedValue(boatData);
   harness.tides.mockReset().mockResolvedValue(tideData);
+  // The phone's clock is right, unless a test says otherwise.
+  harness.time.mockReset().mockImplementation(async () => Date.now());
 });
 afterEach(() => {
   handle?.unmount();
@@ -152,6 +156,46 @@ describe("home", () => {
     expect(boats).toContain("in 40 min");
     expect(boats).toContain("From Icoaraci to Cotijuba: 15:30");
     expect(harness.boats).toHaveBeenCalledWith(20);
+  });
+
+  it.each([
+    ["three hours ahead", 3 * 3_600_000],
+    ["three hours behind", -3 * 3_600_000],
+    ["a day ahead", 24 * 3_600_000],
+  ])("counts from the server's time on a phone %s", async (_, wrong) => {
+    vi.mocked(Date.now).mockReturnValue(NOW + wrong);
+    harness.time.mockResolvedValue(NOW);
+    const page = await render(<Home />);
+    expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
+    expect(byId(page, "next-boats")?.textContent).toContain("in 40 min");
+    expect(byId(page, "river-strip")?.getAttribute("aria-label")).toContain(
+      "Boats 15:00, Boats 18:30, high tide 17:30",
+    );
+    expect(harness.boats).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the times and counts nothing while the server's time is unknown", async () => {
+    vi.mocked(Date.now).mockReturnValue(NOW + 3 * 3_600_000);
+    harness.time.mockRejectedValue(new Error("down"));
+    const page = await render(<Home />);
+    expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
+    expect(byId(page, "next-boats")?.textContent).not.toMatch(/\bin \d/);
+    expect(byId(page, "river-strip")).toBeNull();
+  });
+
+  it("asks for the time again when the phone's clock is changed", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      harness.time.mockResolvedValue(NOW);
+      const page = await render(<Home />);
+      vi.mocked(Date.now).mockReturnValue(NOW + 2 * 3_600_000);
+      await act(async () => vi.advanceTimersByTime(15_000));
+      for (let i = 0; i < 5; i += 1) await act(async () => {});
+      expect(harness.time).toHaveBeenCalledTimes(2);
+      expect(byId(page, "next-boats")?.textContent).toContain("in 40 min");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names the rest of the day aloud, with the tide's station", async () => {
@@ -286,8 +330,9 @@ describe("home", () => {
       '[data-testid="strip-time-23:59"]',
     )!;
     expect(time.textContent).toBe("23:59");
-    // Its half width on the narrowest strip is about 6 percent.
-    expect(Number.parseFloat(time.style.left)).toBeLessThanOrEqual(93);
+    // It ends where the strip ends, however large the visitor's text is.
+    expect(Number.parseFloat(time.style.right)).toBe(0);
+    expect(time.style.left).toBe("");
   });
 
   it("keeps a pin at the island's western edge on a small screen", async () => {

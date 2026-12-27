@@ -11,9 +11,8 @@ import { Screen } from "@/components/screen";
 import { hasApi, readTides } from "@/data/api";
 import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
-import { useNow } from "@/hooks/use-now";
+import { useNewDay, useServerNow } from "@/hooks/use-server-now";
 import { LocaleProvider } from "@/i18n/provider";
-import { dayIn } from "@/lib/river-day";
 
 /** A translate function: the route's createT(locale), or a test stand-in. */
 type Translate = (
@@ -45,8 +44,8 @@ export interface TidesWidget {
     load?: () => Promise<ApiResult<TideData>>;
     /** Number and date formatting locale; the strings come from `t`. */
     locale?: string;
-    /** The present instant, in milliseconds, kept current here. */
-    now?: number;
+    /** The API's time, kept current here; null while it is unknown. */
+    now?: number | null;
     /** The top of the page, with its one h1. */
     header?: ReactNode;
   }>;
@@ -84,9 +83,10 @@ export default function TidesHost({ locale, t, widget }: TidesHostProps) {
 
 function HostBody({ locale, t, widget }: TidesHostProps) {
   const { tokens } = useTheme();
-  const now = useNow();
+  const now = useServerNow();
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
+  const day = useNewDay(destination?.timeZone ?? "UTC", now);
   const header = (
     <PageHero
       title={t("widgets.tides.title")}
@@ -104,7 +104,7 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
           // screen starts over when the destination's date changes. The panel
           // shows the weather card itself.
           <widget.TidesScreen
-            key={dayIn(destination?.timeZone ?? "UTC", now)}
+            key={day}
             t={t}
             load={readTides}
             locale={locale}

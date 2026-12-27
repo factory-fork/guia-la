@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { View, type ViewStyle } from "react-native";
 
 import { Text, useTheme } from "@guia-la/ui";
 
@@ -17,9 +17,21 @@ const LABEL_WIDTH = 92;
 const BOAT = { width: 38, height: 17 };
 
 const percent = (part: number) => `${part * 100}%` as const;
-/** Where a label goes so that `half` its width stays inside at either end. */
-const inside = (at: number, half: number) =>
-  percent(Math.min(1 - half, Math.max(half, at)));
+/** This near an end, a label starts or ends with the strip. */
+const END = 0.16;
+/** Where a label goes, whole at either end whatever the size of its text. */
+const labelAt = (at: number): ViewStyle =>
+  at < END
+    ? { position: "absolute", left: 0, alignItems: "flex-start" }
+    : at > 1 - END
+      ? { position: "absolute", right: 0, alignItems: "flex-end" }
+      : {
+          position: "absolute",
+          left: percent(at),
+          width: LABEL_WIDTH,
+          marginLeft: -LABEL_WIDTH / 2,
+          alignItems: "center",
+        };
 
 /**
  * The hours ahead as a strip of river under the day's own sky: the boats that
@@ -44,12 +56,6 @@ export function RiverStrip({ strip }: { strip: Strip }) {
     textShadowColor: tokens.colors.bar,
     textShadowRadius: 6,
     textShadowOffset: { width: 0, height: 0 },
-  };
-  const centered = {
-    position: "absolute" as const,
-    width: LABEL_WIDTH,
-    marginLeft: -LABEL_WIDTH / 2,
-    alignItems: "center" as const,
   };
   return (
     <View
@@ -102,10 +108,7 @@ export function RiverStrip({ strip }: { strip: Strip }) {
           {named ? (
             <View
               testID={`strip-time-${time}`}
-              style={[
-                centered,
-                { left: inside(at, 0.07), top: HEIGHT * WATER - 40 },
-              ]}
+              style={[labelAt(at), { top: HEIGHT * WATER - 40 }]}
             >
               <Text variant="caption" style={text}>
                 {time}
@@ -126,16 +129,7 @@ export function RiverStrip({ strip }: { strip: Strip }) {
         </Fragment>
       ))}
       {tides.map(({ time, at, turn }) => (
-        <View
-          key={time}
-          style={[
-            centered,
-            {
-              left: inside(at, 0.13),
-              top: HEIGHT * WATER + 18,
-            },
-          ]}
-        >
+        <View key={time} style={[labelAt(at), { top: HEIGHT * WATER + 18 }]}>
           <Text variant="caption" style={text}>
             {time}
           </Text>

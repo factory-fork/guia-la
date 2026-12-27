@@ -62,11 +62,30 @@ function requireClient(): ApiClient {
  * (D-14), never this text.
  */
 function dataOf<T>(result: ApiResult<T>): T {
-  if (result.ok) return result.data;
+  return answered(result).data;
+}
+
+function answered<T>(result: ApiResult<T>) {
+  if (result.ok) return result;
   const { code, message, requestId } = result.error;
   throw new Error(
     `API ${result.status} ${code}: ${message} (request ${requestId})`,
   );
+}
+
+/**
+ * The API's own time, in milliseconds. Every answer says when it was made;
+ * this one is asked for fresh, past the browser's saved answers, and the
+ * offline worker never keeps it.
+ */
+export async function readServerTime(): Promise<number> {
+  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
+  if (baseUrl === null) throw new Error("this build has no API address");
+  const result = await createClient({
+    baseUrl,
+    fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+  }).getMetaBuild();
+  return Date.parse(answered(result).meta.generated_at);
 }
 
 /**

@@ -58,15 +58,15 @@ export function TidesPanel({
   t,
   locale,
   onRetry,
-  now = Date.now(),
+  now = null,
   header,
 }: {
   view: TidesView;
   t: Translate;
   locale?: string;
   onRetry: () => void;
-  /** The present instant, in milliseconds. */
-  now?: number;
+  /** The API's time, in milliseconds; nothing is counted without it. */
+  now?: number | null;
   /** The page's own top, with its h1; the plain title when there is none. */
   header?: ReactNode;
 }) {
@@ -124,7 +124,7 @@ export function TidesPanel({
   return (
     <View>
       {header}
-      {view.kind === "table" ? (
+      {view.kind === "table" && now !== null ? (
         <NextTide view={view} t={t} locale={locale} now={now} />
       ) : null}
       {body}
@@ -233,13 +233,13 @@ function Table({
   view: TableView;
   t: Translate;
   locale?: string;
-  now: number;
+  now: number | null;
 }) {
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
   const muted = { color: colors.textMuted };
   const { station, publisher, url, license, license_url } = view.table;
-  const next = nextTide(view, now);
+  const next = now === null ? undefined : nextTide(view, now);
   return (
     <View style={{ gap: spacing.md }}>
       <Heading level={2}>

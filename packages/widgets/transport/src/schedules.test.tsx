@@ -99,7 +99,7 @@ describe("RouteDetail", () => {
   const NOW = Date.parse("2026-12-07T16:00:00Z");
   const show = (
     data: Parameters<typeof RouteDetail>[0]["data"],
-    { catalog = en as unknown, locale = "en", now = NOW } = {},
+    { catalog = en as unknown, locale = "en", now = NOW as number | null } = {},
   ) => {
     view = renderWithTheme(
       <RouteDetail
@@ -129,6 +129,12 @@ describe("RouteDetail", () => {
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");
     expect(rows()).toEqual(["17:30in 4 h 30 min · last of the day"]);
     expect(s).toContain("Already left: 2");
+  });
+
+  it("goes by the API's own word while the time is unknown, and counts nothing", () => {
+    const s = show(routeDetail, { now: null });
+    expect(s).not.toMatch(/\bin \d|leaving now/);
+    expect(s).toContain("17:30");
   });
 
   it("shows the boats that have left when asked, and hides them again", () => {

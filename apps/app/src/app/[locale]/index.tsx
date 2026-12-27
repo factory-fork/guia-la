@@ -34,7 +34,7 @@ import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
 import { useMoreBoats } from "@/hooks/use-more-boats";
-import { useNow } from "@/hooks/use-now";
+import { useNewDay, useServerNow } from "@/hooks/use-server-now";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -44,7 +44,7 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
-import { dayIn, ranOut, riverStrip } from "@/lib/river-day";
+import { ranOut, riverStrip } from "@/lib/river-day";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 /**
@@ -189,10 +189,12 @@ function River({
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const locale = i18n.language;
-  const now = useNow();
+  // Null until the API has said what time it is: the times show without it,
+  // and nothing is counted (SPEC.md 9).
+  const now = useServerNow();
   const api = hasApi();
   // The answers say "today": a page left open past midnight asks again.
-  const day = dayIn(timeZone, now);
+  const day = useNewDay(timeZone, now);
   const {
     state: boats,
     retry,
@@ -201,7 +203,8 @@ function River({
   // A timetable that is being corrected answers with no boats for a while.
   useMoreBoats(
     boats.status === "loaded" &&
-      (!boats.data.data_available || ranOut(boats.data.departures, now)),
+      (!boats.data.data_available ||
+        (now !== null && ranOut(boats.data.departures, now))),
     refresh,
   );
   // The tide is an extra here: without it the strip shows the boats alone,
@@ -215,7 +218,7 @@ function River({
       ? tide.data.data
       : null;
   const strip =
-    boats.status === "loaded"
+    boats.status === "loaded" && now !== null
       ? riverStrip({
           now,
           timeZone: boats.data.timezone,
