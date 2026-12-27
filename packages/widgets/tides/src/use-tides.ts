@@ -4,7 +4,7 @@
 // request. The shared AsyncState of 08-8a replaces the local deadline later.
 import type { ApiClient, ApiResult } from "@guia-la/api-client";
 import type { TideData } from "@guia-la/contracts";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { toTidesView, type TidesView } from "./view";
 
@@ -51,10 +51,12 @@ export function useTides(
   const result = stored.load === load ? stored.value : "loading";
   const [attempt, setAttempt] = useState(0);
   const [tick, setTick] = useState(0);
-  // How far the host's time had come when the timer below last fired: the
-  // host's own next tick may be some seconds away.
-  const [reached, setReached] = useState(Number.NEGATIVE_INFINITY);
-  const present = now === null ? null : Math.max(now, reached);
+  // The host's time as it goes on: its next tick may be some seconds away.
+  const present = useMemo(() => {
+    if (now === null) return () => Date.now();
+    const since = performance.now();
+    return () => now + performance.now() - since;
+  }, [now]);
 
   useEffect(() => {
     let current = true;
@@ -88,7 +90,7 @@ export function useTides(
       ? { kind: "loading" }
       : result === "failed"
         ? { kind: "error" }
-        : toTidesView(result, new Date(present ?? Date.now()));
+        : toTidesView(result, new Date(present()));
 
   // Re-render when the tides' validity ends, so the expiry check runs again.
   const expiresAt =
@@ -97,14 +99,8 @@ export function useTides(
       : null;
   useEffect(() => {
     if (expiresAt === null) return;
-    const wait = Math.min(
-      Math.max(0, expiresAt - (present ?? Date.now())),
-      MAX_TIMER_MS,
-    );
-    const timer = setTimeout(() => {
-      setTick((tick) => tick + 1);
-      if (present !== null) setReached(present + wait);
-    }, wait);
+    const wait = Math.min(Math.max(0, expiresAt - present()), MAX_TIMER_MS);
+    const timer = setTimeout(() => setTick((tick) => tick + 1), wait);
     return () => clearTimeout(timer);
   }, [expiresAt, tick, present]);
 

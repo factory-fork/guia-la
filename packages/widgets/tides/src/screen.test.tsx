@@ -276,6 +276,25 @@ describe("tides screen with data", () => {
     }
   });
 
+  it("counts the wait for the answer too, when the table is about to end", async () => {
+    vi.setSystemTime(new Date("2027-01-15T02:59:54Z"));
+    let answer!: (value: ApiResult<TideData>) => void;
+    const view = render(
+      () => new Promise((resolve) => (answer = resolve)),
+      Date.now(),
+    );
+    try {
+      await act(async () => vi.advanceTimersByTime(4_000));
+      answer(tableDay);
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+      await act(async () => vi.advanceTimersByTime(2_001));
+      expect(textOf(view.container)).not.toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("puts the host's top in place of its own title", async () => {
     const view = renderWithTheme(
       <TidesScreen
