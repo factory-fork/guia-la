@@ -33,9 +33,9 @@ export const STOP_GRACE_MS = 20_000;
 
 /** Every process below `pid` in a `ps -o pid=,ppid=` listing. */
 export function descendants(pid, listing) {
-  // No pid, no process: undefined would match a line without a parent, and
-  // with it everything on the machine.
-  if (!Number.isInteger(pid)) return [];
+  // No pid, no process: undefined or 0 would match the first process, and with
+  // it everything on the machine.
+  if (!Number.isInteger(pid) || pid <= 0) return [];
   const pairs = listing
     .split("\n")
     .map((line) => /^\s*(\d+)\s+(\d+)\s*$/.exec(line))
@@ -62,6 +62,7 @@ function processList() {
 
 /** Kill `command` and everything it started. */
 function killTree(command) {
+  if (command.pid === undefined) return;
   const below = descendants(command.pid, processList());
   command.kill("SIGKILL");
   for (const pid of below) {
@@ -137,7 +138,7 @@ export async function startLocalApi(options = {}) {
   });
   // Both answers wait for the clean-up: a caller that has seen the command end
   // finds nothing left of it.
-  const exited = new Promise((resolvePromise) =>
+  const exited = new Promise((resolvePromise) => {
     command.once("exit", (code, signalled) => {
       const before = !settled;
       settled = true;
@@ -152,8 +153,18 @@ export async function startLocalApi(options = {}) {
         }
         resolvePromise({ code, signal: signalled });
       });
-    }),
-  );
+    });
+    // A command that could not be spawned never exits: a stop ends here.
+    command.once("error", (error) => {
+      if (command.pid !== undefined) return;
+      settled = true;
+      detachAbort();
+      void removeTemp().then(() => {
+        settleReady.rejectPromise(error);
+        resolvePromise({ code: null, signal: null });
+      });
+    });
+  });
   command.stdout.setEncoding("utf8");
   let stdout = "";
   command.stdout.on("data", (chunk) => {
@@ -167,12 +178,10 @@ export async function startLocalApi(options = {}) {
   });
   command.stderr.setEncoding("utf8");
   command.stderr.on("data", stderr);
-  // A command that cannot be spawned has no exit to wait for.
-  command.once("error", (error) => {
-    if (!settled) {
-      settled = true;
-      detachAbort();
-      void removeTemp().then(() => settleReady.rejectPromise(error));
+  // A failed kill is reported here too; the exit is still to come.
+  command.on("error", (error) => {
+    if (command.pid !== undefined) {
+      stderr(`story-server: the local API: ${error.message}\n`);
     }
   });
 

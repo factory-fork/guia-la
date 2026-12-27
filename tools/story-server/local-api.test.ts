@@ -93,4 +93,23 @@ it("only the command's own processes count as its descendants", () => {
   expect(descendants(10, listing)).toEqual([11, 12]);
   // A command that could not be spawned has no pid: nothing is below it.
   expect(descendants(undefined, listing)).toEqual([]);
+  // Nor below 0: signalling it reaches this process's own group.
+  expect(descendants(0, listing)).toEqual([]);
+});
+
+it("a command that cannot be spawned leaves no forced stop waiting", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await expect(
+      startLocalApi({
+        cwd: join(cwd, "missing"),
+        signal: AbortSignal.abort(),
+      }),
+    ).rejects.toThrow(/ENOENT/);
+    // The stop that the cancellation began has ended too.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
