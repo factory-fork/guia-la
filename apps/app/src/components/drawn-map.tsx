@@ -15,6 +15,8 @@ import {
 
 const PIN = 52;
 const PIN_ROOM = 120;
+/** This near an edge, a name grows inward from its pin and not both ways. */
+const EDGE = 0.25;
 /** Pins closer than this part of the map's width would cover each other. */
 const PIN_GAP = 0.3;
 const MOST_PINS = 4;
@@ -78,6 +80,15 @@ export function DrawnMap({
       ) : null}
       {pinned(map, places).map(({ place, x, y }) => {
         const title = resolveContent(place, locale, defaultLocale).name;
+        const side =
+          x < EDGE
+            ? ({ alignItems: "flex-start", marginLeft: -PIN / 2 } as const)
+            : x > 1 - EDGE
+              ? ({
+                  alignItems: "flex-end",
+                  marginLeft: PIN / 2 - PIN_ROOM,
+                } as const)
+              : ({ alignItems: "center", marginLeft: -PIN_ROOM / 2 } as const);
         return (
           <Link
             key={place.id}
@@ -91,9 +102,8 @@ export function DrawnMap({
                 left: `${x * 100}%`,
                 top: `${y * 100}%`,
                 width: PIN_ROOM,
-                marginLeft: -PIN_ROOM / 2,
                 marginTop: -PIN - 14,
-                alignItems: "center",
+                ...side,
               }}
             >
               <Picture

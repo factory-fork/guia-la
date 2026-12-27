@@ -232,6 +232,12 @@ describe("home", () => {
     expect(page.textContent).toContain("© OpenStreetMap contributors");
   });
 
+  it("says the language aloud with the letters it shows", async () => {
+    const link = byId(await render(<Home />), "language-link");
+    expect(link?.textContent).toBe("EN");
+    expect(link?.getAttribute("aria-label")).toBe("EN, Language: English");
+  });
+
   it("has no boats, tides or drawn map where the destination has none", async () => {
     harness.destination = "serra";
     harness.widgets = ["places", "trails"];

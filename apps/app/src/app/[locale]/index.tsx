@@ -175,13 +175,15 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
 function LanguageLink({ locale }: { locale: Locale }) {
   const { t } = useTranslation();
   const { tokens } = useTheme();
+  const code = locale.slice(0, 2).toUpperCase();
   return (
     <Link href="/" asChild>
       <Pressable
         testID="language-link"
-        accessibilityLabel={t("home.language", {
+        // The name a screen reader says holds the text a visitor sees.
+        accessibilityLabel={`${code}, ${t("home.language", {
           language: t(`locales.${locale}`),
-        })}
+        })}`}
         style={{
           minWidth: 52,
           minHeight: MIN_HIT_TARGET,
@@ -193,7 +195,7 @@ function LanguageLink({ locale }: { locale: Locale }) {
         }}
       >
         <Text variant="label" style={{ color: tokens.colors.bar }}>
-          {locale.slice(0, 2).toUpperCase()}
+          {code}
         </Text>
       </Pressable>
     </Link>

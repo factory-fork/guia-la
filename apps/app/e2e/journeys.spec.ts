@@ -51,7 +51,10 @@ test("start to home to list to detail and back", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: first.content.name }),
   ).toBeVisible();
-  await expect(page.getByText(first.content.summary)).toBeVisible();
+  // The home page keeps its card, hidden, under this page.
+  await expect(
+    page.getByText(first.content.summary).filter({ visible: true }),
+  ).toHaveCount(1);
   await expect(
     page.getByText(copy.places.verifiedAt.split("{{date}}")[0]),
   ).toBeVisible();
