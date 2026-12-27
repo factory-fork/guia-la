@@ -5,13 +5,12 @@
       "empty": "No transport available",
       "error": "Could not load transport",
       "offline": "Transport is unavailable offline",
-      "title": "Transport",
+      "title": "Boats",
       "next": {
         "heading": "Next boat",
         "noneToday": "No more boats today",
         "nextService": "Next service: {{date}}",
         "noneScheduled": "No boats scheduled in the coming days",
-        "later": "Later",
         "expired": "This timetable ended on {{date}}",
         "invalid": "The timetable can't be shown right now"
       },
@@ -27,13 +26,18 @@
         "empty": "No timetables published yet",
         "validUntil": "Until {{date}}",
         "startsOn": "Starts {{date}}",
-        "changes": "Upcoming changes: {{count}}"
+        "changes": "Upcoming changes: {{count}}",
+        "from": "From {{from}}"
       },
       "detail": {
         "heading": "This week",
         "noService": "No service",
         "changed": "Changed timetable",
-        "departed": "departed"
+        "departed": "departed",
+        "view": "When to show",
+        "gone": "Already left: {{count}}",
+        "show": "Show",
+        "hide": "Hide"
       },
       "weekday": {
         "mon": "Mon",
@@ -43,6 +47,12 @@
         "fri": "Fri",
         "sat": "Sat",
         "sun": "Sun"
+      },
+      "left": {
+        "hours": "in {{hours}} h {{minutes}} min",
+        "minutes": "in {{minutes}} min",
+        "now": "leaving now",
+        "last": "last of the day"
       }
     }
   }

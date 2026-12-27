@@ -5,13 +5,12 @@
       "empty": "Geen vervoer beschikbaar",
       "error": "Vervoer kon niet worden geladen",
       "offline": "Vervoer is offline niet beschikbaar",
-      "title": "Vervoer",
+      "title": "Boten",
       "next": {
         "heading": "Volgende boot",
         "noneToday": "Vandaag geen boten meer",
         "nextService": "Volgende afvaart: {{date}}",
         "noneScheduled": "Geen boten gepland in de komende dagen",
-        "later": "Later",
         "expired": "Deze dienstregeling is geëindigd op {{date}}",
         "invalid": "De dienstregeling kan nu niet worden getoond"
       },
@@ -27,13 +26,18 @@
         "empty": "Nog geen dienstregelingen gepubliceerd",
         "validUntil": "Tot {{date}}",
         "startsOn": "Vanaf {{date}}",
-        "changes": "Komende wijzigingen: {{count}}"
+        "changes": "Komende wijzigingen: {{count}}",
+        "from": "Van {{from}}"
       },
       "detail": {
         "heading": "Deze week",
         "noService": "Geen dienst",
         "changed": "Gewijzigde dienstregeling",
-        "departed": "vertrokken"
+        "departed": "vertrokken",
+        "view": "Wat te tonen",
+        "gone": "Al vertrokken: {{count}}",
+        "show": "Tonen",
+        "hide": "Verbergen"
       },
       "weekday": {
         "mon": "ma",
@@ -43,6 +47,12 @@
         "fri": "vr",
         "sat": "za",
         "sun": "zo"
+      },
+      "left": {
+        "hours": "over {{hours}} u {{minutes}} min",
+        "minutes": "over {{minutes}} min",
+        "now": "vertrekt nu",
+        "last": "laatste van de dag"
       }
     }
   }

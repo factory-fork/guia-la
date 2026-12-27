@@ -1,4 +1,6 @@
 import {
+  Band,
+  BandTime,
   Card,
   ErrorState,
   Heading,
@@ -7,6 +9,7 @@ import {
   Text,
   useTheme,
 } from "@guia-la/ui";
+import type { ReactNode } from "react";
 import {
   Linking,
   Platform,
@@ -55,16 +58,22 @@ export function TidesPanel({
   t,
   locale,
   onRetry,
+  now = null,
+  header,
 }: {
   view: TidesView;
   t: Translate;
   locale?: string;
   onRetry: () => void;
+  /** The API's time, in milliseconds; nothing is counted without it. */
+  now?: number | null;
+  /** The page's own top, with its h1; the plain title when there is none. */
+  header?: ReactNode;
 }) {
   const { tokens } = useTheme();
-  return (
+  const body = (
     <View style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}>
-      <Heading level={1}>{t("widgets.tides.title")}</Heading>
+      {header ? null : <Heading level={1}>{t("widgets.tides.title")}</Heading>}
       {view.kind === "loading" ? (
         <Skeleton label={t("widgets.tides.loading")} height={96} />
       ) : view.kind === "error" ? (
@@ -105,12 +114,87 @@ export function TidesPanel({
           </Text>
         </Card>
       ) : view.kind === "table" ? (
-        <Table view={view} t={t} locale={locale} />
+        <Table view={view} t={t} locale={locale} now={now} />
       ) : (
         <Curve view={view} t={t} locale={locale} />
       )}
       <WeatherCard t={t} />
     </View>
+  );
+  return (
+    <View>
+      {header}
+      {view.kind === "table" && now !== null ? (
+        <NextTide view={view} t={t} locale={locale} now={now} />
+      ) : null}
+      {body}
+    </View>
+  );
+}
+
+type TableView = Extract<TidesView, { kind: "table" }>;
+
+const nextTide = (view: TableView, now: number) =>
+  view.tides.find((tide) => Date.parse(tide.at) >= now);
+
+/**
+ * The next high or low, large. The water rises until a high and falls until a
+ * low: that much a table says. How high it is now, it doesn't.
+ */
+function NextTide({
+  view,
+  t,
+  locale,
+  now,
+}: {
+  view: TableView;
+  t: Translate;
+  locale?: string;
+  now: number;
+}) {
+  const { tokens } = useTheme();
+  const on = { color: tokens.colors.onBar };
+  const next = nextTide(view, now);
+  const last = view.tides.at(-1);
+  const left = next ? Math.floor((Date.parse(next.at) - now) / 60_000) : 0;
+  const hours = Math.floor(left / 60);
+  const minutes = String(left % 60);
+  return (
+    <Band testID="next-tide">
+      {next ? (
+        <>
+          <Heading level={2} size={3} style={on}>
+            {t(
+              next.turn === null
+                ? "widgets.tides.next.next"
+                : next.turn === "high"
+                  ? "widgets.tides.next.rising"
+                  : "widgets.tides.next.falling",
+            )}
+          </Heading>
+          <BandTime>{next.localTime}</BandTime>
+          <Text variant="heading" style={{ color: tokens.colors.next }}>
+            {[
+              hours > 0
+                ? t("widgets.tides.next.hours", {
+                    hours: String(hours),
+                    minutes,
+                  })
+                : left > 0
+                  ? t("widgets.tides.next.minutes", { minutes })
+                  : t("widgets.tides.next.now"),
+              t("widgets.tides.height", {
+                height: formatTableHeight(next.heightM, locale),
+              }),
+            ].join(", ")}
+          </Text>
+        </>
+      ) : last ? (
+        <Text style={on}>
+          {t("widgets.tides.next.lastTide", { time: last.localTime })}
+        </Text>
+      ) : null}
+    </Band>
   );
 }
 
@@ -144,67 +228,108 @@ function Table({
   view,
   t,
   locale,
+  now,
 }: {
-  view: Extract<TidesView, { kind: "table" }>;
+  view: TableView;
   t: Translate;
   locale?: string;
+  now: number | null;
 }) {
   const { tokens } = useTheme();
-  const muted = { color: tokens.colors.textMuted };
+  const { colors, spacing, radius } = tokens;
+  const muted = { color: colors.textMuted };
   const { station, publisher, url, license, license_url } = view.table;
+  const next = now === null ? undefined : nextTide(view, now);
   return (
-    <Card style={{ gap: tokens.spacing.sm }}>
-      <Heading level={2} size={3}>
+    <View style={{ gap: spacing.md }}>
+      <Heading level={2}>
         {t("widgets.tides.curveHeading", {
           date: formatLocalDate(view.localDate, locale),
         })}
       </Heading>
-      <Text variant="label">
-        {t("widgets.tides.tableStation", { station })}
-      </Text>
-      <View role="list" style={{ gap: tokens.spacing.sm }}>
-        {view.tides.map((tide) => (
-          <View
-            key={tide.localTime}
-            role="listitem"
-            style={{ flexDirection: "row", gap: tokens.spacing.md }}
-          >
-            <Text style={figures}>{tide.localTime}</Text>
-            <Text style={{ flex: 1 }}>
-              {tide.turn === null
-                ? ""
-                : t(
-                    tide.turn === "high"
-                      ? "widgets.tides.high"
-                      : "widgets.tides.low",
-                  )}
-            </Text>
-            <Text style={figures}>
-              {t("widgets.tides.height", {
-                height: formatTableHeight(tide.heightM, locale),
-              })}
-            </Text>
-          </View>
-        ))}
+      <View role="list" style={{ gap: spacing.xs }}>
+        {view.tides.map((tide) => {
+          const on = tide === next;
+          const color = on ? colors.onHighlight : colors.text;
+          return (
+            <View
+              key={tide.at}
+              role="listitem"
+              testID={on ? "next-tide-row" : undefined}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.lg,
+                minHeight: 52,
+                paddingHorizontal: spacing.lg,
+                borderRadius: radius.lg,
+                backgroundColor: on ? colors.next : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  ...figures,
+                  color,
+                  fontSize: 24,
+                  lineHeight: 30,
+                  fontWeight: "700",
+                }}
+              >
+                {tide.localTime}
+              </Text>
+              <Text variant="label" style={{ flex: 1, color }}>
+                {tide.turn === null
+                  ? ""
+                  : t(
+                      tide.turn === "high"
+                        ? "widgets.tides.high"
+                        : "widgets.tides.low",
+                    )}
+              </Text>
+              <Text variant="label" style={{ ...figures, color }}>
+                {t("widgets.tides.height", {
+                  height: formatTableHeight(tide.heightM, locale),
+                })}
+              </Text>
+            </View>
+          );
+        })}
       </View>
-      <Text variant="bodySmall">{t("widgets.tides.tableDiffers")}</Text>
-      <Text variant="bodySmall">{t("widgets.tides.notForNavigation")}</Text>
-      <Text variant="bodySmall" style={muted}>
-        {t("widgets.tides.checked", {
-          date: formatDay(view.checkedAt, view.timezone, locale),
-        })}
-      </Text>
-      <Text variant="bodySmall" style={muted}>
-        {t("widgets.tides.validUntil", {
-          date: formatInstant(view.validUntil, view.timezone, locale),
-        })}
-      </Text>
-      <Credit label={t("widgets.tides.tableSource", { publisher })} url={url} />
-      <Credit
-        label={t("widgets.tides.tableLicense", { license })}
-        url={license_url}
-      />
-    </Card>
+      <View
+        style={{
+          gap: spacing.xs,
+          padding: spacing.lg,
+          borderRadius: radius.lg,
+          backgroundColor: colors.soft,
+        }}
+      >
+        <Heading level={3}>
+          {t("widgets.tides.tableStation", { station })}
+        </Heading>
+        <Text variant="bodySmall">{t("widgets.tides.tableDiffers")}</Text>
+        <Text variant="bodySmall">{t("widgets.tides.notForNavigation")}</Text>
+      </View>
+      <View>
+        <Text variant="bodySmall" style={muted}>
+          {t("widgets.tides.checked", {
+            date: formatDay(view.checkedAt, view.timezone, locale),
+          })}
+        </Text>
+        <Text variant="bodySmall" style={muted}>
+          {t("widgets.tides.validUntil", {
+            date: formatInstant(view.validUntil, view.timezone, locale),
+          })}
+        </Text>
+        <Credit
+          label={t("widgets.tides.tableSource", { publisher })}
+          url={url}
+        />
+        <Credit
+          label={t("widgets.tides.tableLicense", { license })}
+          url={license_url}
+        />
+      </View>
+    </View>
   );
 }
 

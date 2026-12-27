@@ -132,8 +132,11 @@ describe("tides screen with data", () => {
     vi.useRealTimers();
   });
 
-  const render = (load: () => Promise<ApiResult<TideData>>) =>
-    renderWithTheme(<TidesScreen t={t} load={load} locale="en-US" />);
+  const render = (
+    load: () => Promise<ApiResult<TideData>>,
+    now?: number | null,
+  ) =>
+    renderWithTheme(<TidesScreen t={t} load={load} locale="en-US" now={now} />);
 
   it("shows a loading state, then the curve with source, station, checked-at and validity", async () => {
     let resolve: (value: ApiResult<TideData>) => void = () => undefined;
@@ -198,6 +201,93 @@ describe("tides screen with data", () => {
         expect(text).toContain(part);
       }
       expect(text).not.toContain("widgets.tides.chartLabel");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leads with the next tide, and says only what the table tells", async () => {
+    // 12:00 at the table's station: the 14:35 high is next.
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
+      );
+      const row = view.container.querySelector('[data-testid="next-tide-row"]');
+      expect(row?.textContent).toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the day's last tide says when it was, with no next one", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const text = textOf(view.container);
+      expect(text).toContain("widgets.tides.next.lastTide(time=20:50)");
+      expect(text).not.toContain("widgets.tides.next.falling");
+      expect(
+        view.container.querySelector('[data-testid="next-tide-row"]'),
+      ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("marks no tide as next while the time is unknown", async () => {
+    const view = render(async () => tableDay, null);
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+      expect(
+        view.container.querySelector('[data-testid^="next-tide"]'),
+      ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("ends the table by the host's time, whatever the phone's clock says", async () => {
+    const server = Date.now();
+    vi.setSystemTime(server + 5 * 24 * 3_600_000);
+    const view = render(async () => tableDay, server);
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("ends the table on time between two ticks of the host's clock", async () => {
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+      const left = Date.parse("2027-01-15T03:00:00Z") - Date.now();
+      await act(async () => vi.advanceTimersByTime(left + 1));
+      expect(textOf(view.container)).not.toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("puts the host's top in place of its own title", async () => {
+    const view = renderWithTheme(
+      <TidesScreen
+        t={t}
+        load={async () => tableDay}
+        header={<h1>From the host</h1>}
+      />,
+    );
+    try {
+      await settle();
+      const titles = [...view.container.querySelectorAll("h1")];
+      expect(titles.map((h) => h.textContent)).toEqual(["From the host"]);
     } finally {
       view.unmount();
     }

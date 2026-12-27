@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import type { DeparturePayload } from "@guia-la/contracts";
-import { Heading, Text, useTheme } from "@guia-la/ui";
+import { BandTime, Heading, Text, useTheme } from "@guia-la/ui";
 
 import { nextByRoute, timeLeft } from "@/lib/river-day";
 
@@ -19,7 +19,7 @@ export function NextBoats({
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
-  const { onBar, highlight } = tokens.colors;
+  const { onBar, next } = tokens.colors;
   const [first, ...others] = nextByRoute(
     departures,
     // The API lists only boats still to come when it answers.
@@ -59,19 +59,8 @@ export function NextBoats({
           columnGap: tokens.spacing.md,
         }}
       >
-        <Text
-          testID="next-boat-time"
-          style={{
-            color: onBar,
-            fontSize: 72,
-            lineHeight: 76,
-            fontWeight: "700",
-            letterSpacing: -3,
-          }}
-        >
-          {first.local_time}
-        </Text>
-        <Text variant="heading" style={{ color: highlight }}>
+        <BandTime testID="next-boat-time">{first.local_time}</BandTime>
+        <Text variant="heading" style={{ color: next }}>
           {when(first)}
         </Text>
       </View>

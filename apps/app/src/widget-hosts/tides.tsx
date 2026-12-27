@@ -1,14 +1,17 @@
-import type { ComponentType } from "react";
-import { ScrollView } from "react-native";
+import type { ComponentType, ReactNode } from "react";
+import { ScrollView, View } from "react-native";
 
 import type { ApiResult } from "@guia-la/api-client";
 import type { Locale } from "@guia-la/core";
 import type { TideData } from "@guia-la/contracts";
 import { useTheme } from "@guia-la/ui";
 
-import { BackToPlaces } from "@/components/back-to-places";
+import { PageHero } from "@/components/page-hero";
 import { Screen } from "@/components/screen";
 import { hasApi, readTides } from "@/data/api";
+import { getJourneyDataset } from "@/data/destination";
+import { PAGE_DRAWINGS } from "@/data/destination-art";
+import { useServerClock } from "@/hooks/use-server-clock";
 import { LocaleProvider } from "@/i18n/provider";
 
 /** A translate function: the route's createT(locale), or a test stand-in. */
@@ -41,6 +44,10 @@ export interface TidesWidget {
     load?: () => Promise<ApiResult<TideData>>;
     /** Number and date formatting locale; the strings come from `t`. */
     locale?: string;
+    /** The API's time, kept current here; null while it is unknown. */
+    now?: number | null;
+    /** The top of the page, with its one h1. */
+    header?: ReactNode;
   }>;
   /** Says weather is unavailable in v1. It takes no data. */
   WeatherCard: ComponentType<{ t: Translate }>;
@@ -50,6 +57,9 @@ export interface TidesHostProps extends SectionProps {
   locale: Locale;
   widget: TidesWidget;
 }
+
+/** As wide as the page gets: on a computer it is the same column. */
+const COLUMN = 480;
 
 /**
  * The tides host (spec mvp-cotijuba 7): the screen behind the tides widget's
@@ -65,7 +75,6 @@ export default function TidesHost({ locale, t, widget }: TidesHostProps) {
     // it keeps the document's language in step on web.
     <LocaleProvider locale={locale}>
       <Screen testID="tides-host">
-        <BackToPlaces locale={locale} t={t} />
         <HostBody locale={locale} t={t} widget={widget} />
       </Screen>
     </LocaleProvider>
@@ -74,33 +83,48 @@ export default function TidesHost({ locale, t, widget }: TidesHostProps) {
 
 function HostBody({ locale, t, widget }: TidesHostProps) {
   const { tokens } = useTheme();
-  if (!hasApi()) {
-    return (
-      // Without a loader the screen shows the state it is given. A build
-      // with no API has nothing that trying again could change (spec
-      // mvp-cotijuba 3), so it gets no loader, shows its error state (which
-      // has no retry, and carries the page's one h1), and the weather card
-      // sits under it as it does with an API.
-      <ScrollView
-        contentContainerStyle={{
-          gap: tokens.spacing.md,
-          padding: tokens.spacing.lg,
-        }}
-      >
-        <widget.TidesScreen t={t} state="error" />
-        <widget.WeatherCard t={t} />
-      </ScrollView>
-    );
-  }
+  const dataset = getJourneyDataset();
+  const destination = dataset.ok ? dataset.value.destination : null;
+  const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
+  const header = (
+    <PageHero
+      title={t("widgets.tides.title")}
+      drawing={destination ? PAGE_DRAWINGS[destination.id]?.tides : undefined}
+      locale={locale}
+      back={{ href: `/${locale}`, label: t("common.back") }}
+    />
+  );
   return (
-    // The panel is a plain view that brings its own padding: the host only
-    // scrolls it, so a long curve and the weather card fit a phone.
     <ScrollView>
-      {/* The loader is this module's reader, so its identity never changes
-          and a re-render never restarts the read. With a loader the panel
-          carries the page's one h1 (its title) in every state, and shows the
-          weather card itself. */}
-      <widget.TidesScreen t={t} load={readTides} locale={locale} />
+      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+        {hasApi() ? (
+          // The loader is this module's reader, so its identity never changes
+          // and a re-render never restarts the read. A new day does: the
+          // screen starts over when the destination's date changes. The panel
+          // shows the weather card itself.
+          <widget.TidesScreen
+            key={reads}
+            t={t}
+            load={readTides}
+            locale={locale}
+            now={now}
+            header={header}
+          />
+        ) : (
+          // Without a loader the screen shows the state it is given. A build
+          // with no API has nothing that trying again could change (spec
+          // mvp-cotijuba 3), so it gets no loader and its error has no retry.
+          <>
+            {header}
+            <View
+              style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}
+            >
+              <widget.TidesScreen t={t} state="error" header={header} />
+              <widget.WeatherCard t={t} />
+            </View>
+          </>
+        )}
+      </View>
     </ScrollView>
   );
 }

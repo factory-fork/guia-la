@@ -27,10 +27,15 @@ export function tideLoader(
  * The loader is the resource identity: a new loader (another destination)
  * restarts the read and drops the previous one's answer. Keep it stable for
  * one destination, for example by creating it with tideLoader in a useMemo.
+ *
+ * `now` is the API's time, which ends the answer's validity (SPEC.md 9). While
+ * it is unknown, as without a connection, the phone's clock does that and
+ * nothing more: a saved table must not outlive its day.
  */
 export function useTides(
   load: TideLoader,
   deadlineMs: number = TIDE_DEADLINE_MS,
+  now: number | null = null,
 ): { view: TidesView; retry: () => void } {
   // The result is kept with the loader that produced it, so the render right
   // after a loader change shows loading instead of the previous answer.
@@ -46,6 +51,10 @@ export function useTides(
   const result = stored.load === load ? stored.value : "loading";
   const [attempt, setAttempt] = useState(0);
   const [tick, setTick] = useState(0);
+  // How far the host's time had come when the timer below last fired: the
+  // host's own next tick may be some seconds away.
+  const [reached, setReached] = useState(Number.NEGATIVE_INFINITY);
+  const present = now === null ? null : Math.max(now, reached);
 
   useEffect(() => {
     let current = true;
@@ -79,7 +88,7 @@ export function useTides(
       ? { kind: "loading" }
       : result === "failed"
         ? { kind: "error" }
-        : toTidesView(result, new Date());
+        : toTidesView(result, new Date(present ?? Date.now()));
 
   // Re-render when the tides' validity ends, so the expiry check runs again.
   const expiresAt =
@@ -88,13 +97,16 @@ export function useTides(
       : null;
   useEffect(() => {
     if (expiresAt === null) return;
-    const wait = Math.max(0, expiresAt - Date.now());
-    const timer = setTimeout(
-      () => setTick((tick) => tick + 1),
-      Math.min(wait, MAX_TIMER_MS),
+    const wait = Math.min(
+      Math.max(0, expiresAt - (present ?? Date.now())),
+      MAX_TIMER_MS,
     );
+    const timer = setTimeout(() => {
+      setTick((tick) => tick + 1);
+      if (present !== null) setReached(present + wait);
+    }, wait);
     return () => clearTimeout(timer);
-  }, [expiresAt, tick]);
+  }, [expiresAt, tick, present]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   return { view, retry };

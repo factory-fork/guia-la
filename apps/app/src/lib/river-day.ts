@@ -16,7 +16,7 @@ type Boat = Pick<
  * Does this boat leave the destination? A timetable may name the pier in
  * full, such as "Trapiche de Cotijuba".
  */
-const leaves = (boat: Boat, from: string) =>
+export const leaves = (boat: Pick<Boat, "route_from">, from: string) =>
   boat.route_from.toLowerCase().includes(from.toLowerCase());
 
 /** The day in `timeZone`, such as 2026-12-27: what the API counts days from. */

@@ -104,6 +104,8 @@ describe("shipped presets", () => {
       ["text/soft", colors.text, colors.soft],
       ["textMuted/soft", colors.textMuted, colors.soft],
       ["onHighlight/highlight", colors.onHighlight, colors.highlight],
+      ["onHighlight/next", colors.onHighlight, colors.next],
+      ["next/bar", colors.next, colors.bar],
       ["onBar/bar", colors.onBar, colors.bar],
       ["highlight/bar", colors.highlight, colors.bar],
     ];

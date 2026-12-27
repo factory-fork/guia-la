@@ -2,8 +2,10 @@ import type { ImageSource } from "expo-image";
 
 import type { CategoryId } from "@guia-la/core";
 
+import crossing from "../../assets/art/crossing.svg";
 import cotijubaMap from "../../assets/art/cotijuba-map.svg";
 import beach from "../../assets/art/kind-beach.svg";
+import pier from "../../assets/art/pier.svg";
 import restaurant from "../../assets/art/kind-restaurant.svg";
 import stay from "../../assets/art/kind-stay.svg";
 import trail from "../../assets/art/kind-trail.svg";
@@ -57,6 +59,13 @@ export function spotOn(
   const y = (lat - map.lat[0]) / (map.lat[1] - map.lat[0]);
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
 }
+
+/** The drawings at the top of a destination's boats and tides pages. */
+export const PAGE_DRAWINGS: Partial<
+  Record<DestinationKey, { boats: Drawing; tides: Drawing }>
+> = {
+  cotijuba: { boats: crossing, tides: pier },
+};
 
 /** The drawing that stands in for a photo a place doesn't have yet. */
 export const KIND_DRAWINGS: Record<CategoryId, Drawing> = {

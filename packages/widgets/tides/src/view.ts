@@ -9,7 +9,11 @@ import type { TideData, TideTable } from "@guia-la/contracts";
 export type TidePointView = { localTime: string; heightM: number };
 export type TideExtreme = TidePointView & { type: "high" | "low" };
 /** A tide of a published table; the turn is null when nothing tells it. */
-export type TableTide = TidePointView & { turn: "high" | "low" | null };
+export type TableTide = TidePointView & {
+  /** The instant of the tide, to tell the ones still to come. */
+  at: string;
+  turn: "high" | "low" | null;
+};
 
 /** The server's reasons, plus `expired` for an answer the client holds past its validity. */
 export type TideUnavailableReason =
@@ -100,6 +104,7 @@ export function toTidesView(result: ApiResult<TideData>, now: Date): TidesView {
       checkedAt: data.series.fetched_at,
       validUntil: end ?? data.series.valid_until,
       tides: data.points.map((p) => ({
+        at: p.at,
         localTime: p.local_time,
         heightM: p.height_m,
         turn: p.turn ?? null,

@@ -27,6 +27,7 @@ const baselineColors = {
   soft: "#E9E2D2",
   highlight: "#F2C979",
   onHighlight: "#16332C",
+  next: "#F0A06A",
   bar: "#16332C",
   onBar: "#FFFFFF",
 } as const;

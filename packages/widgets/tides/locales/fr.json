@@ -34,6 +34,15 @@
         "title": "Météo",
         "unavailable": "La météo n'est pas encore disponible",
         "noSource": "Aucune source météo approuvée n'est connectée, donc aucune condition n'est affichée."
+      },
+      "next": {
+        "rising": "Monte jusqu'à",
+        "falling": "Descend jusqu'à",
+        "next": "Prochaine marée",
+        "hours": "dans {{hours}} h {{minutes}} min",
+        "minutes": "dans {{minutes}} min",
+        "now": "maintenant",
+        "lastTide": "La dernière marée du jour était à {{time}}."
       }
     }
   }

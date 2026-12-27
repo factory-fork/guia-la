@@ -10,6 +10,7 @@ const PATHS = {
     '<path d="M3 14h18c-.5 3-2 5-4 6H6.500C4.500 19 3.500 17 3 14zM6 14V9h9l3 5M8 9V5h5v4"/>',
   mototaxi:
     '<circle cx="5.500" cy="16.500" r="3"/><circle cx="18.500" cy="16.500" r="3"/><path d="M8.500 16.500h5l3-6.500M5.500 16.500l3-5h6.500M14 7h3l1.500 6.500"/>',
+  back: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
 } as const;
 export type IconName = keyof typeof PATHS;
 
