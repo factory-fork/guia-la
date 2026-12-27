@@ -1,6 +1,5 @@
 import { Link, useLocalSearchParams, type Href } from "expo-router";
 import type { Metadata } from "expo-router/server";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -10,7 +9,7 @@ import {
   type Locale,
   type Place,
 } from "@guia-la/core";
-import { Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import { Band, Heading, Text, useTheme } from "@guia-la/ui";
 
 import { DrawnMap } from "@/components/drawn-map";
 import {
@@ -19,6 +18,7 @@ import {
   LoadingView,
   OfflineHint,
 } from "@/components/journey-ui";
+import { LanguageLink } from "@/components/language-link";
 import { NextBoats } from "@/components/next-boats";
 import { NotFoundView } from "@/components/not-found-view";
 import { Picture } from "@/components/picture";
@@ -31,6 +31,8 @@ import { getJourneyDataset } from "@/data/destination";
 import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
+import { useMoreBoats } from "@/hooks/use-more-boats";
+import { useNow } from "@/hooks/use-now";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -58,8 +60,6 @@ const CARD = { width: 232, height: 172 };
 const CARDS = 6;
 /** The API's most: enough for the rest of a day both ways. */
 const DEPARTURES = 20;
-/** Long enough that a phone whose clock is wrong doesn't ask all the time. */
-const ASK_AGAIN_MS = 120_000;
 
 export function generateStaticParams(): Params[] {
   return LOCALES.map((locale) => ({ locale }));
@@ -174,46 +174,6 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
   );
 }
 
-function LanguageLink({ locale }: { locale: Locale }) {
-  const { t } = useTranslation();
-  const { tokens } = useTheme();
-  const code = locale.slice(0, 2).toUpperCase();
-  return (
-    <Link href="/" asChild>
-      <Pressable
-        testID="language-link"
-        // The name a screen reader says holds the text a visitor sees.
-        accessibilityLabel={`${code}, ${t("home.language", {
-          language: t(`locales.${locale}`),
-        })}`}
-        style={{
-          minWidth: 52,
-          minHeight: MIN_HIT_TARGET,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: tokens.spacing.md,
-          borderRadius: tokens.radius.full,
-          backgroundColor: tokens.colors.onBar,
-        }}
-      >
-        <Text variant="label" style={{ color: tokens.colors.bar }}>
-          {code}
-        </Text>
-      </Pressable>
-    </Link>
-  );
-}
-
-/** The time, kept current: a phone may lie on this page for an hour. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
 /** The dark band: the next boats, and the strip of the hours ahead. */
 function River({
   name,
@@ -235,12 +195,10 @@ function River({
     `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
-  const done = boats.status === "loaded" && ranOut(boats.data.departures, now);
-  useEffect(() => {
-    if (!done) return;
-    const timer = setTimeout(retry, ASK_AGAIN_MS);
-    return () => clearTimeout(timer);
-  }, [done, retry]);
+  useMoreBoats(
+    boats.status === "loaded" && ranOut(boats.data.departures, now),
+    retry,
+  );
   // The tide is an extra here: without it the strip shows the boats alone,
   // and the tides page has its own error and retry.
   const { state: tide } = useApiRead(
@@ -261,21 +219,10 @@ function River({
           points: tideData?.points ?? [],
         })
       : null;
-  const { bar, onBar } = tokens.colors;
+  const { onBar } = tokens.colors;
   const { spacing } = tokens;
   return (
-    <View
-      testID="river"
-      style={{
-        gap: spacing.lg,
-        minHeight: 220,
-        padding: spacing.lg,
-        paddingTop: spacing.sm,
-        backgroundColor: bar,
-        borderBottomLeftRadius: tokens.radius.xl,
-        borderBottomRightRadius: tokens.radius.xl,
-      }}
-    >
+    <Band testID="river" style={{ gap: spacing.lg, minHeight: 220 }}>
       {boats.status === "loading" ? (
         <Text variant="body" style={{ color: onBar }}>
           {t("home.boatsLoading")}
@@ -331,7 +278,7 @@ function River({
           />
         ) : null}
       </View>
-    </View>
+    </Band>
   );
 }
 

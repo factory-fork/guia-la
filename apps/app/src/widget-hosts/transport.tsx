@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
 import type {
@@ -8,10 +8,10 @@ import type {
   BoatRouteData,
   BoatScheduleListData,
 } from "@guia-la/contracts";
-import { Heading, Text, useTheme, type HeadingLevel } from "@guia-la/ui";
+import { useTheme } from "@guia-la/ui";
 
-import { BackToPlaces } from "@/components/back-to-places";
 import { ErrorView, LoadingView } from "@/components/journey-ui";
+import { PageHero } from "@/components/page-hero";
 import { Screen } from "@/components/screen";
 import {
   hasApi,
@@ -19,9 +19,13 @@ import {
   readBoatSchedules,
   readNextBoats,
 } from "@/data/api";
-import { useApiRead, type ApiReadReader } from "@/hooks/use-api-read";
+import { getJourneyDataset } from "@/data/destination";
+import { PAGE_DRAWINGS } from "@/data/destination-art";
+import { useApiRead, type ApiReadState } from "@/hooks/use-api-read";
+import { useMoreBoats } from "@/hooks/use-more-boats";
+import { useNow } from "@/hooks/use-now";
 import { LocaleProvider } from "@/i18n/provider";
-import { linkTargetStyle } from "@/lib/link-target-style";
+import { dayIn, leaves, ranOut } from "@/lib/river-day";
 
 /** A translate function: the route's createT(locale), or a test stand-in. */
 type Translate = (
@@ -43,16 +47,24 @@ interface SectionProps {
  */
 export interface TransportWidget {
   NextDepartureCard: ComponentType<
-    SectionProps & { data: BoatData | BoatProvenanceData }
-  >;
-  ScheduleList: ComponentType<
     SectionProps & {
-      data: BoatScheduleListData;
-      /** Opens a route's detail; the id is the server's route_id. */
-      onOpenRoute?: (routeId: string) => void;
+      data: BoatData | BoatProvenanceData;
+      now: number;
+      /** The place whose own departures come first. */
+      from?: string;
     }
   >;
-  RouteDetail: ComponentType<SectionProps & { data: BoatRouteData }>;
+  RoutePicker: ComponentType<
+    SectionProps & {
+      data: BoatScheduleListData;
+      /** The open route: the server's route_id. */
+      selected: string | null;
+      onSelect: (routeId: string) => void;
+    }
+  >;
+  RouteDetail: ComponentType<
+    SectionProps & { data: BoatRouteData; now: number }
+  >;
 }
 
 export interface TransportHostProps extends SectionProps {
@@ -60,12 +72,17 @@ export interface TransportHostProps extends SectionProps {
   widget: TransportWidget;
 }
 
+/** As wide as the page gets: on a computer it is the same column. */
+const COLUMN = 480;
+/** The API's most: enough for the next boat each way. */
+const DEPARTURES = 20;
+
 /**
- * The transport host (spec mvp-cotijuba 5): the screen behind the transport
- * widget's route. It reads the API for the widget, one bounded read per
- * section (hooks/use-api-read.ts), so a failure in one hides nothing in the
- * other. It reads from effects only: a static export renders the loading
- * state and makes no request (spec mvp-cotijuba 6).
+ * The transport host (spec mvp-cotijuba 5, redrawn for issue #226): the
+ * screen behind the transport widget's route. It reads the API for the
+ * widget, one bounded read per section (hooks/use-api-read.ts), so a failure
+ * in one hides nothing in the others. It reads from effects only: a static
+ * export renders the loading state and makes no request (spec 6).
  */
 export default function TransportHost({
   locale,
@@ -84,111 +101,146 @@ export default function TransportHost({
 }
 
 function HostBody({ locale, t, widget }: TransportHostProps) {
-  // The route the visitor opened (the server's route_id); null on the list.
-  const [routeId, setRouteId] = useState<string | null>(null);
-  const api = hasApi();
   const { tokens } = useTheme();
-  const side = tokens.spacing.lg;
-
-  if (routeId !== null) {
-    return (
-      <ScrollView
-        contentContainerStyle={{
-          gap: tokens.spacing.md,
-          paddingVertical: tokens.spacing.lg,
-        }}
-      >
-        <Pressable
-          testID="transport-back"
-          accessibilityRole="button"
-          onPress={() => setRouteId(null)}
-          style={[linkTargetStyle(tokens), { paddingHorizontal: side }]}
-        >
-          <Text variant="label" style={{ color: tokens.colors.primary }}>
-            {t("common.back")}
-          </Text>
-        </Pressable>
-        <ReadView
-          key="route"
-          input={`${locale}/${routeId}`}
-          read={api ? () => readBoatRoute(routeId) : null}
-          t={t}
-          headingLevel={1}
-        >
-          {(data) => <widget.RouteDetail data={data} t={t} locale={locale} />}
-        </ReadView>
-      </ScrollView>
-    );
-  }
-
+  const api = hasApi();
+  const now = useNow();
+  const dataset = getJourneyDataset();
+  const destination = dataset.ok ? dataset.value.destination : null;
+  // The answers say "today": a page left open past midnight asks again.
+  const day = dayIn(destination?.timeZone ?? "UTC", now);
+  // The route the visitor picked (the server's route_id).
+  const [picked, setPicked] = useState<string | null>(null);
+  const next = useApiRead(
+    `${locale} ${day}`,
+    api ? () => readNextBoats(DEPARTURES) : null,
+  );
+  useMoreBoats(
+    next.state.status === "loaded" && ranOut(next.state.data.departures, now),
+    next.retry,
+  );
   return (
-    <>
-      <BackToPlaces locale={locale} t={t} />
-      <ScrollView
-        contentContainerStyle={{
-          gap: tokens.spacing.md,
-          paddingVertical: tokens.spacing.lg,
-        }}
-      >
-        {/* The page's one h1: the widget's own headings sit under it. */}
-        <Heading level={1} style={{ paddingHorizontal: side }}>
-          {t("widgets.transport.title")}
-        </Heading>
-        {/* Each section is its own read (keyed, so none inherits the state of
-          the section that held its place on the other view). */}
-        <ReadView
-          key="next"
-          input={locale}
-          read={api ? () => readNextBoats() : null}
-          t={t}
-          headingLevel={2}
-        >
+    <ScrollView>
+      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+        <PageHero
+          title={t("widgets.transport.title")}
+          drawing={
+            destination ? PAGE_DRAWINGS[destination.id]?.boats : undefined
+          }
+          locale={locale}
+        />
+        <ReadView read={next} t={t}>
           {(data) => (
-            <widget.NextDepartureCard data={data} t={t} locale={locale} />
-          )}
-        </ReadView>
-        <ReadView
-          key="schedules"
-          input={locale}
-          read={api ? readBoatSchedules : null}
-          t={t}
-          headingLevel={2}
-        >
-          {(data) => (
-            <widget.ScheduleList
+            <widget.NextDepartureCard
               data={data}
               t={t}
               locale={locale}
-              onOpenRoute={setRouteId}
+              now={now}
+              from={destination?.name}
             />
           )}
         </ReadView>
-      </ScrollView>
-    </>
+        <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
+          <Timetables
+            day={day}
+            now={now}
+            from={destination?.name ?? ""}
+            picked={picked}
+            onPick={setPicked}
+            locale={locale}
+            t={t}
+            widget={widget}
+          />
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
-/**
- * One read of the API with its own loading, error and retry state. `input`
- * names what the read depends on (the locale, an open route): a change
- * starts a new read and the screen is loading at once. `read` is null when
- * the build has no API.
- */
-function ReadView<T>({
-  input,
-  read,
+/** The routes to pick from, and the day and week of the open one. */
+function Timetables({
+  day,
+  now,
+  from,
+  picked,
+  onPick,
+  locale,
   t,
-  headingLevel,
+  widget,
+}: TransportHostProps & {
+  day: string;
+  now: number;
+  /** The destination's name: its own departures open first. */
+  from: string;
+  picked: string | null;
+  onPick: (routeId: string) => void;
+}) {
+  const input = `${locale} ${day}`;
+  const list = useApiRead(input, hasApi() ? readBoatSchedules : null);
+  const routes =
+    list.state.status === "loaded" && list.state.data.data_available
+      ? list.state.data.routes
+      : [];
+  const open =
+    routes.find((route) => route.route_id === picked) ??
+    routes.find((route) => leaves(route, from)) ??
+    routes[0];
+  return (
+    <ReadView read={list} t={t}>
+      {(data) => (
+        <>
+          <widget.RoutePicker
+            data={data}
+            t={t}
+            locale={locale}
+            selected={open?.route_id ?? null}
+            onSelect={onPick}
+          />
+          {open ? (
+            <Route
+              // Each route is its own read, and opens on today.
+              key={open.route_id}
+              input={input}
+              routeId={open.route_id}
+              now={now}
+              locale={locale}
+              t={t}
+              widget={widget}
+            />
+          ) : null}
+        </>
+      )}
+    </ReadView>
+  );
+}
+
+function Route({
+  input,
+  routeId,
+  now,
+  locale,
+  t,
+  widget,
+}: TransportHostProps & { input: string; routeId: string; now: number }) {
+  const route = useApiRead(input, () => readBoatRoute(routeId));
+  return (
+    <ReadView read={route} t={t}>
+      {(data) => (
+        <widget.RouteDetail data={data} t={t} locale={locale} now={now} />
+      )}
+    </ReadView>
+  );
+}
+
+/** One read of the API with its own loading, error and retry state. */
+function ReadView<T>({
+  read: { state, retry },
+  t,
   children,
 }: {
-  input: string;
-  read: ApiReadReader<T> | null;
+  read: { state: ApiReadState<T>; retry: () => void };
   t: Translate;
-  /** The error title's level: 1 when the read is the page's only content. */
-  headingLevel: HeadingLevel;
   children: (data: T) => ReactNode;
 }) {
-  const { state, retry } = useApiRead(input, read);
   if (state.status === "loading") {
     return <LoadingView label={t("widgets.transport.loading")} />;
   }
@@ -200,7 +252,7 @@ function ReadView<T>({
         // A build with no API has nothing to gain from trying again, so the
         // control that could only look live is left out.
         retry={state.error.kind === "unavailable" ? undefined : retry}
-        headingLevel={headingLevel}
+        headingLevel={2}
       />
     );
   }

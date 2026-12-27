@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { EmptyState, ErrorState, OfflineBanner, Skeleton } from "@guia-la/ui";
 
 import { TidesPanel, type Translate } from "./tides-panel";
@@ -20,6 +22,10 @@ export type TidesScreenProps = {
   /** Number and date formatting locale; the strings come from `t`. */
   locale?: string;
   deadlineMs?: number;
+  /** The present instant, in milliseconds, kept current by the host. */
+  now?: number;
+  /** The host's own top of the page, with the page's one h1. */
+  header?: ReactNode;
 };
 
 export function TidesScreen({
@@ -28,6 +34,8 @@ export function TidesScreen({
   load,
   locale,
   deadlineMs,
+  now,
+  header,
 }: TidesScreenProps) {
   if (load !== undefined) {
     return (
@@ -36,17 +44,21 @@ export function TidesScreen({
         load={load}
         locale={locale}
         deadlineMs={deadlineMs}
+        now={now}
+        header={header}
       />
     );
   }
   const message = t(`widgets.tides.${state}`);
+  // The page's one h1 is the host's, when it brings its own top.
+  const headingLevel = header === undefined ? 1 : 2;
   switch (state) {
     case "loading":
       return <Skeleton label={message} />;
     case "empty":
-      return <EmptyState title={message} headingLevel={1} />;
+      return <EmptyState title={message} headingLevel={headingLevel} />;
     case "error":
-      return <ErrorState title={message} headingLevel={1} />;
+      return <ErrorState title={message} headingLevel={headingLevel} />;
     case "offline":
       return <OfflineBanner message={message} />;
   }
@@ -57,12 +69,21 @@ function LoadedTides({
   load,
   locale,
   deadlineMs,
-}: {
+  now,
+  header,
+}: Pick<TidesScreenProps, "locale" | "deadlineMs" | "now" | "header"> & {
   t: Translate;
   load: TideLoader;
-  locale?: string;
-  deadlineMs?: number;
 }) {
   const { view, retry } = useTides(load, deadlineMs);
-  return <TidesPanel view={view} t={t} locale={locale} onRetry={retry} />;
+  return (
+    <TidesPanel
+      view={view}
+      t={t}
+      locale={locale}
+      onRetry={retry}
+      now={now}
+      header={header}
+    />
+  );
 }

@@ -34,6 +34,15 @@
         "title": "Weer",
         "unavailable": "Het weer is nog niet beschikbaar",
         "noSource": "Er is geen goedgekeurde weerbron gekoppeld, dus er worden geen omstandigheden getoond."
+      },
+      "next": {
+        "rising": "Stijgt tot",
+        "falling": "Daalt tot",
+        "next": "Volgend getij",
+        "hours": "over {{hours}} u {{minutes}} min",
+        "minutes": "over {{minutes}} min",
+        "now": "nu",
+        "lastTide": "Het laatste getij van de dag was om {{time}}."
       }
     }
   }

@@ -5,13 +5,12 @@
       "empty": "Aucun transport disponible",
       "error": "Impossible de charger les transports",
       "offline": "Transports indisponibles hors ligne",
-      "title": "Transports",
+      "title": "Bateaux",
       "next": {
         "heading": "Prochain bateau",
         "noneToday": "Plus de bateau aujourd'hui",
         "nextService": "Prochain départ : {{date}}",
         "noneScheduled": "Aucun bateau prévu dans les prochains jours",
-        "later": "Ensuite",
         "expired": "Ces horaires ont pris fin le {{date}}",
         "invalid": "Impossible d'afficher les horaires pour le moment"
       },
@@ -27,13 +26,18 @@
         "empty": "Aucun horaire publié pour l'instant",
         "validUntil": "Jusqu'au {{date}}",
         "startsOn": "À partir du {{date}}",
-        "changes": "Changements à venir : {{count}}"
+        "changes": "Changements à venir : {{count}}",
+        "from": "De {{from}}"
       },
       "detail": {
         "heading": "Cette semaine",
         "noService": "Pas de service",
         "changed": "Horaire modifié",
-        "departed": "parti"
+        "departed": "parti",
+        "view": "Que montrer",
+        "gone": "Déjà partis : {{count}}",
+        "show": "Voir",
+        "hide": "Masquer"
       },
       "weekday": {
         "mon": "lun.",
@@ -43,6 +47,12 @@
         "fri": "ven.",
         "sat": "sam.",
         "sun": "dim."
+      },
+      "left": {
+        "hours": "dans {{hours}} h {{minutes}} min",
+        "minutes": "dans {{minutes}} min",
+        "now": "départ imminent",
+        "last": "dernier du jour"
       }
     }
   }

@@ -34,6 +34,15 @@
         "title": "Tempo",
         "unavailable": "A previsão do tempo ainda não está disponível",
         "noSource": "Nenhuma fonte de tempo aprovada está conectada, por isso nenhuma condição é exibida."
+      },
+      "next": {
+        "rising": "Enchendo até",
+        "falling": "Vazando até",
+        "next": "Próxima maré",
+        "hours": "em {{hours}} h {{minutes}} min",
+        "minutes": "em {{minutes}} min",
+        "now": "agora",
+        "lastTide": "A última maré do dia foi às {{time}}."
       }
     }
   }

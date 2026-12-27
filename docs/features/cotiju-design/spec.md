@@ -4,8 +4,8 @@
 
 ## Requirements
 
-1. **Theme.** Five more color roles (`soft`, `highlight`, `onHighlight`, `bar`,
-   `onBar`) in every preset, held to the AA floor. A preset may name a web font.
+1. **Theme.** Six more color roles (`soft`, `highlight`, `onHighlight`, `next`,
+   `bar`, `onBar`) in every preset, held to the AA floor. A preset may name a web font.
    Cotijuba's is Manrope (OFL), a file of the site, so no font service hears of
    a visit. Phones keep their system font.
 2. **Bottom bar (#218).** Today, Places, Boats, Moto-taxi, under every page that
@@ -26,13 +26,31 @@
 7. **Drawings instead of missing photos.** A place without a photo shows the
    drawing of its kind.
 
+8. **Boats (#226).** The next boat, large, the island's own first, with the
+   next one back. Then a switch of routes, named by where the boat leaves, and
+   the open route's day: the boats that have left folded into one line, the next
+   one marked, the last one named. The week is behind its own tab. Operator,
+   days, validity, changes, source and checked date stay on the page.
+9. **Tides (#227).** The next high or low, large, with the time left and its
+   height, then the day's list, where the table holds, and its credit. "Rising
+   until" and "falling until" follow from the turn itself; no height between
+   two turns is given or drawn.
+10. **A page left open.** The time left stays current. A boat moves to the ones
+    that have left at its own instant. Every read runs again when the
+    destination's day changes, and the next boats also when the list runs out.
+    The API still decides which day a boat belongs to.
+
 ## i18n
 
-New `nav` and `home` strings in all six catalogs.
+New `nav` and `home` strings in all six catalogs, and strings for the boats and
+tides pages in those widgets' own catalogs. The Transport page is now "Boats".
 
 ## Differences from the drawings
 
 - The tide is not a curve (requirement 4).
+- The boats page has no fares tab until fares are checked (#226 keeps the
+  question), and the tides page has no list of coming days, because the API gives
+  today's table.
 - The weather card waits for a source (#228).
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.

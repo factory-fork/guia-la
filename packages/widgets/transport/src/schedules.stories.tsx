@@ -7,25 +7,53 @@ import {
   scheduleListEmpty,
   scheduleListExpired,
 } from "./samples";
-import { RouteDetail, ScheduleList } from "./schedules";
+import { RouteDetail, RoutePicker } from "./schedules";
 
 const t = catalogT(en);
+/** Monday 13:00 on the samples' pier. */
+const NOW = Date.parse("2026-12-07T16:00:00Z");
 export default {
   title: "Widgets/Transport/Timetables",
-  component: ScheduleList,
+  component: RoutePicker,
 };
 export const List = {
-  render: () => <ScheduleList data={scheduleList} t={t} locale="en" />,
+  render: () => (
+    <RoutePicker
+      data={scheduleList}
+      t={t}
+      locale="en"
+      selected="r-0123456789abcdef"
+      onSelect={() => {}}
+    />
+  ),
 };
 export const ListEmpty = {
-  render: () => <ScheduleList data={scheduleListEmpty} t={t} locale="en" />,
+  render: () => (
+    <RoutePicker
+      data={scheduleListEmpty}
+      t={t}
+      locale="en"
+      selected="r-0123456789abcdef"
+      onSelect={() => {}}
+    />
+  ),
 };
 export const ListExpired = {
-  render: () => <ScheduleList data={scheduleListExpired} t={t} locale="en" />,
+  render: () => (
+    <RoutePicker
+      data={scheduleListExpired}
+      t={t}
+      locale="en"
+      selected="r-0123456789abcdef"
+      onSelect={() => {}}
+    />
+  ),
 };
 export const Route = {
-  render: () => <RouteDetail data={routeDetail} t={t} locale="en" />,
+  render: () => <RouteDetail data={routeDetail} t={t} locale="en" now={NOW} />,
 };
 export const RouteExpired = {
-  render: () => <RouteDetail data={routeDetailExpired} t={t} locale="en" />,
+  render: () => (
+    <RouteDetail data={routeDetailExpired} t={t} locale="en" now={NOW} />
+  ),
 };

@@ -34,6 +34,15 @@
         "title": "Wetter",
         "unavailable": "Wetter ist noch nicht verfügbar",
         "noSource": "Es ist keine freigegebene Wetterquelle angebunden, daher werden keine Bedingungen angezeigt."
+      },
+      "next": {
+        "rising": "Steigt bis",
+        "falling": "Fällt bis",
+        "next": "Nächste Gezeit",
+        "hours": "in {{hours}} Std. {{minutes}} Min.",
+        "minutes": "in {{minutes}} Min.",
+        "now": "jetzt",
+        "lastTide": "Der letzte Wechsel des Tages war um {{time}}."
       }
     }
   }

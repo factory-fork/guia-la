@@ -15,11 +15,12 @@ export type ThemeMode = (typeof THEME_MODES)[number];
 export type ModeSetting = "system" | ThemeMode;
 
 /**
- * Semantic color roles (exactly eighteen). No component may name a color
+ * Semantic color roles (exactly nineteen). No component may name a color
  * outside this list; a preset must define every role in both modes.
  * `shadow` is deliberately mode-independent in the shipped presets: a
  * shadow is cast, not read, so it stays dark in dark mode (PR #19 review).
- * `soft` fills quiet areas under text, `highlight` marks the chosen one, and
+ * `soft` fills quiet areas under text, `highlight` marks the chosen one, `next`
+ * what comes next in a list of times (text on either is `onHighlight`), and
  * `bar` is the dark band of the home page and the bottom bar (issue #218).
  */
 export const COLOR_ROLES = [
@@ -39,6 +40,7 @@ export const COLOR_ROLES = [
   "soft",
   "highlight",
   "onHighlight",
+  "next",
   "bar",
   "onBar",
 ] as const;

@@ -34,6 +34,15 @@
         "title": "Weather",
         "unavailable": "Weather is not available yet",
         "noSource": "No approved weather source is connected, so no conditions are shown."
+      },
+      "next": {
+        "rising": "Rising until",
+        "falling": "Falling until",
+        "next": "Next tide",
+        "hours": "in {{hours}} h {{minutes}} min",
+        "minutes": "in {{minutes}} min",
+        "now": "now",
+        "lastTide": "The last tide of the day was at {{time}}."
       }
     }
   }
