@@ -74,11 +74,17 @@ function dataOf<T>(result: ApiResult<T>): T {
  * and checked date. The API answers the default shape or the provenance
  * shape, which is why both are returned.
  */
-export async function readNextBoats(): Promise<BoatData | BoatProvenanceData> {
+export async function readNextBoats(
+  /** How many, from 1 to 20; the API's own number when left out. */
+  limit?: number,
+): Promise<BoatData | BoatProvenanceData> {
   const client = requireClient();
   const result = await client.getNextBoats(
     { slug: getAppConfig().destinationId },
-    { provenance: "1" },
+    {
+      provenance: "1",
+      ...(limit !== undefined && { limit: String(limit) }),
+    },
   );
   return dataOf(result);
 }

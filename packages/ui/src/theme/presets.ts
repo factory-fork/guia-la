@@ -26,15 +26,20 @@ import type {
 const typography: TypographyScale = {
   display: {
     fontSize: 34,
-    lineHeight: 41,
+    lineHeight: 40,
     fontWeight: "700",
-    letterSpacing: 0,
+    letterSpacing: -0.6,
   },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: "600", letterSpacing: 0 },
+  title: {
+    fontSize: 23,
+    lineHeight: 30,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+  },
   heading: {
     fontSize: 19,
     lineHeight: 25,
-    fontWeight: "600",
+    fontWeight: "700",
     letterSpacing: 0,
   },
   body: { fontSize: 16, lineHeight: 24, fontWeight: "400", letterSpacing: 0 },
@@ -50,7 +55,7 @@ const typography: TypographyScale = {
     fontWeight: "400",
     letterSpacing: 0,
   },
-  label: { fontSize: 13, lineHeight: 17, fontWeight: "500", letterSpacing: 0 },
+  label: { fontSize: 14, lineHeight: 18, fontWeight: "700", letterSpacing: 0 },
 };
 
 const spacing: SpacingScale = {
@@ -64,10 +69,10 @@ const spacing: SpacingScale = {
 
 const radius: RadiusScale = {
   none: 0,
-  sm: 4,
-  md: 8,
-  lg: 12,
-  xl: 16,
+  sm: 8,
+  md: 14,
+  lg: 22,
+  xl: 28,
   full: 9999,
 };
 
@@ -107,16 +112,22 @@ const functionalHuesDark = {
  * must keep them green (same rule as the AA text floor).
  */
 const borders = {
-  cotijubaLight: "#8F8471", // 3.68:1 surface / 3.32:1 background
-  cotijubaDark: "#588574", // 3.38:1 surface / 4.09:1 background
+  cotijubaLight: "#6F8A85", // 3.72:1 surface / 3.46:1 background
+  cotijubaDark: "#6B959B", // 4.25:1 surface / 5.29:1 background
   serraLight: "#85827B", // 3.84:1 surface / 3.43:1 background
   serraDark: "#687385", // 3.29:1 surface / 3.71:1 background
 } as const;
 
+/** Manrope (OFL) is a file of the site: apps/app/public/fonts. */
+const manrope = 'Manrope, system-ui, -apple-system, "Segoe UI", sans-serif';
+
 /**
- * `cotijuba` — pilot destination. Deep teal + lime accent on warm
- * off-white; dark mode is a deliberate deep-teal surface family, not
- * inverted light.
+ * `cotijuba` — pilot destination, as drawn for cotiju.app (issue #216, the
+ * owner's pick of 2026-12-27): river ink, sand yellow and a warm accent on a
+ * warm off-white. Dark mode is a deep-river family, not inverted light.
+ *
+ * The two backgrounds are the ones from before: the phone apps' splash screen
+ * repeats them (app.config.ts), and changing that file spends store builds.
  */
 export const cotijubaPreset: ThemePreset = {
   id: "cotijuba",
@@ -125,27 +136,37 @@ export const cotijubaPreset: ThemePreset = {
     light: {
       background: "#F7F3E8",
       surface: "#FFFFFF",
-      text: "#16332C",
-      textMuted: "#51655F",
-      primary: "#0F5147",
-      onPrimary: "#F7F3E8",
-      accent: "#4E7A1E",
+      text: "#0B2D36",
+      textMuted: "#41626A",
+      primary: "#0B4A55",
+      onPrimary: "#FFFFFF",
+      accent: "#A8480F",
       border: borders.cotijubaLight,
       focus: "#0E7490",
       shadow: shadowColor,
+      soft: "#DCECE6",
+      highlight: "#FFD98A",
+      onHighlight: "#0B2D36",
+      bar: "#0B2D36",
+      onBar: "#FFFFFF",
       ...functionalHues,
     },
     dark: {
       background: "#0C1F1B",
-      surface: "#14302A",
-      text: "#F2EDE0",
-      textMuted: "#A8B5AC",
-      primary: "#33B594",
-      onPrimary: "#0C1F1B",
-      accent: "#BFE84C",
+      surface: "#0F303A",
+      text: "#EEF7F3",
+      textMuted: "#A9C4C2",
+      primary: "#7FD6CB",
+      onPrimary: "#061D24",
+      accent: "#FFB37F",
       border: borders.cotijubaDark,
       focus: "#5FD4D4",
       shadow: shadowColor,
+      soft: "#143A45",
+      highlight: "#FFD98A",
+      onHighlight: "#0B2D36",
+      bar: "#0B2D36",
+      onBar: "#FFFFFF",
       ...functionalHuesDark,
     },
   },
@@ -153,6 +174,7 @@ export const cotijubaPreset: ThemePreset = {
   spacing,
   radius,
   elevation,
+  webFontFamily: manrope,
 };
 
 /**
@@ -174,6 +196,11 @@ export const serraPreset: ThemePreset = {
       border: borders.serraLight,
       focus: "#2E5FA3",
       shadow: shadowColor,
+      soft: "#E3E5EC",
+      highlight: "#F2C979",
+      onHighlight: "#232B3A",
+      bar: "#232B3A",
+      onBar: "#FFFFFF",
       ...functionalHues,
     },
     dark: {
@@ -187,6 +214,11 @@ export const serraPreset: ThemePreset = {
       border: borders.serraDark,
       focus: "#8FB7F5",
       shadow: shadowColor,
+      soft: "#272F3D",
+      highlight: "#E8B44F",
+      onHighlight: "#14181F",
+      bar: "#232B3A",
+      onBar: "#FFFFFF",
       ...functionalHuesDark,
     },
   },

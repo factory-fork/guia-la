@@ -35,6 +35,20 @@ export default function RootHtml({ children, pathname = "/" }: RootHtmlProps) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <ScrollViewStyleReset />
+        {/* The guide's own font file: no visit is told to a font service. */}
+        <link
+          rel="preload"
+          href="/fonts/manrope-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              '@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}',
+          }}
+        />
         {headNodes}
       </head>
       <body {...bodyAttributes}>

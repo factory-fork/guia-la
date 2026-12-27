@@ -29,7 +29,7 @@ import { useVisibleWidgets, widgetTitleKey } from "@/lib/visible-widgets";
 
 /**
  * Root (task 02-9): the locale entry page. Every published journey starts
- * at /<locale>/places; this page links each locale's list and carries the
+ * at /<locale>, the home page (#219); this page links each one and carries the
  * reciprocal hreflang alternates for them (it is the cluster's x-default —
  * the language picker the list pages point at — so it declares none itself).
  *
@@ -43,7 +43,7 @@ export function generateMetadata(): Metadata {
     title: t("meta.homeTitle"),
     description: t("meta.homeDescription"),
     alternates: {
-      languages: languageAlternates((locale) => `/${locale}/places`, null),
+      languages: languageAlternates((locale) => `/${locale}`, null),
     },
     openGraph: {
       title: t("meta.homeTitle"),
@@ -151,7 +151,7 @@ function Content({
           }}
         >
           {LOCALES.map((locale) => (
-            <Link key={locale} href={`/${locale}/places`} asChild>
+            <Link key={locale} href={`/${locale}`} asChild>
               <Pressable style={linkTargetStyle(tokens)}>
                 <Text variant="body" style={{ color: tokens.colors.primary }}>
                   {t(`locales.${locale}`)}

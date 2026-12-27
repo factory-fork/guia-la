@@ -29,6 +29,12 @@ function describe(photo: PlacePhoto, locale: Locale, defaultLocale: Locale) {
   return alt[locale] ?? alt[defaultLocale] ?? Object.values(alt)[0] ?? "";
 }
 
+/** The address of a place's first photo, or null when it has none here. */
+export function coverUri(place: Place): string | null {
+  const [cover] = photosOf(place);
+  return cover ? photoPath(cover) : null;
+}
+
 /** A place's photos, each with its description and who took it. */
 export function PlacePhotos({
   place,

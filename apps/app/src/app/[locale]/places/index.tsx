@@ -70,9 +70,12 @@ export function generateMetadata(_request: unknown, params: Params): Metadata {
     title,
     description,
     alternates: {
-      // x-default is the language picker ("/") — the list pages point at it
-      // and it lists them back (reciprocity, PR #14 review).
-      languages: languageAlternates((l) => `/${l}/places`, "/"),
+      // x-default is the list in the destination's own language, as on the
+      // place pages; the language picker belongs to the home pages.
+      languages: languageAlternates(
+        (l) => `/${l}/places`,
+        `/${destination.defaultLocale}/places`,
+      ),
     },
     openGraph: {
       title,
