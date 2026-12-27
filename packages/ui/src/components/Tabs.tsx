@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Pressable, View, type PressableProps } from "react-native";
+import { Platform, Pressable, View, type PressableProps } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { MIN_HIT_TARGET } from "./hitSlop";
@@ -19,12 +19,16 @@ export interface TabsProps<Id extends string> {
 
 const tabId = (panel: string, item: string) => `${panel}-tab-${item}`;
 
-/** What only a browser knows: React Native's own types leave these out. */
+/**
+ * What is for a browser only. A phone moves its own focus between the tabs
+ * when a keyboard is attached, so there each of them must take it.
+ */
 const web = (props: {
+  tabIndex?: 0 | -1;
   "aria-controls"?: string;
   "aria-orientation"?: "vertical";
   onKeyDown?: (event: { key: string; preventDefault: () => void }) => void;
-}) => props as PressableProps;
+}) => (Platform.OS === "web" ? props : {}) as PressableProps;
 
 /** One choice out of a few that shows the page's next part (issue #226). */
 export function Tabs<Id extends string>({
@@ -88,7 +92,6 @@ export function Tabs<Id extends string>({
             testID={`tab-${item.id}`}
             role="tab"
             aria-selected={on}
-            tabIndex={item.id === stop ? 0 : -1}
             onPress={() => onSelect(item.id)}
             {...(panel === undefined
               ? {}
@@ -97,6 +100,7 @@ export function Tabs<Id extends string>({
                   ...web({ "aria-controls": panel }),
                 })}
             {...web({
+              tabIndex: item.id === stop ? 0 : -1,
               onKeyDown: (event) => {
                 if (onKey(index, event.key)) event.preventDefault();
               },
