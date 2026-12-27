@@ -1,7 +1,7 @@
 # ADR-0033. Moto-taxi drivers in the guide
 
 - **Decision register:** D-31
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-27 (the recorded approval is the owner's comment on PR #235 naming head 2634691)
 - **Date:** 2026-12-27
 - **Deciders:** owner
 - **Phase gate:** 09/10

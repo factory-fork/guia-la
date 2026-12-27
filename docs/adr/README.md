@@ -40,7 +40,7 @@ On any conflict, the register wins.
 | [ADR-0030](ADR-0030-d28-suggested-edits.md) | D-28 | Suggested edits for published places | proposed |
 | [ADR-0031](ADR-0031-d29-review-without-ohmybug.md) | D-29 | Review without OhMyBug, and the senior deadlock rule | approved (owner, 2026-12-25) |
 | [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md) | D-30 | Small public launch on cotiju.app | approved (owner, 2026-12-26) |
-| [ADR-0033](ADR-0033-d31-moto-taxi-drivers.md) | D-31 | Moto-taxi drivers in the guide | proposed |
+| [ADR-0033](ADR-0033-d31-moto-taxi-drivers.md) | D-31 | Moto-taxi drivers in the guide | approved (owner, 2026-12-27) |
 
 Each register entry has one ADR; D-13a and D-13b are separate records. The
 register wins on any conflict. Phase playbooks live at

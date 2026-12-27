@@ -37,7 +37,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest; every place PATCH and suggestion write rechecks the live role | proposed | 07 |
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
-| D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | proposed | 09/10 |
+| D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
 
 ---
 
@@ -275,7 +275,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Reversal cost:** low before the domain change; medium after it, because the old site stops showing there.
 
 ## D-31: Moto-taxi drivers in the guide
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-27 (the recorded approval is the owner's comment on PR #235 naming head 2634691)
 - **Decision:**
   - (a) The guide lists moto-taxi and motorrete drivers one by one, as people. They are not stands: a driver has no fixed position, no pin on the map and no page as a place.
   - (b) Someone from the guide asks each driver first. A simple yes is enough, spoken or by message; nothing has to be in writing.
