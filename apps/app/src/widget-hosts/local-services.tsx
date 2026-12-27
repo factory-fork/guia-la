@@ -130,6 +130,7 @@ function HostBody({ locale, t, widget }: LocalServicesHostProps) {
   // The bottom bar opens this page, so its top carries no way back.
   const header = (
     <PageHero
+      sheet
       title={t("widgets.local-services.title")}
       drawing={
         destination ? PAGE_DRAWINGS[destination.id]?.mototaxi : undefined

@@ -21,15 +21,18 @@ export function PageHero({
   drawing,
   locale,
   back,
+  sheet = false,
 }: {
   title: string;
   drawing: Drawing | undefined;
   locale: Locale;
   /** The way back, on a page that the bottom bar doesn't open. */
   back?: { href: string; label: string };
+  /** The page itself comes up over the drawing's end, with round corners. */
+  sheet?: boolean;
 }) {
   const { tokens } = useTheme();
-  const { spacing, colors } = tokens;
+  const { spacing, colors, radius } = tokens;
   return (
     <View
       testID="page-hero"
@@ -41,6 +44,19 @@ export function PageHero({
           alt=""
           eager
           style={{ position: "absolute", width: "100%", height: "100%" }}
+        />
+      ) : null}
+      {drawing && sheet ? (
+        <View
+          style={{
+            position: "absolute",
+            bottom: 0,
+            width: "100%",
+            height: radius.xl,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
+            backgroundColor: colors.background,
+          }}
         />
       ) : null}
       <View
