@@ -21,7 +21,12 @@ export { listRowPressableLabel } from "./components/listRowLabel";
 export { Text, type TextProps } from "./components/Text";
 
 export { Band, BandTime } from "./components/Band";
-export { Tabs, type TabsProps } from "./components/Tabs";
+export {
+  TabPanel,
+  Tabs,
+  type TabPanelProps,
+  type TabsProps,
+} from "./components/Tabs";
 // Layout for the widget packages, which don't depend on react-native.
 export { Pressable, View } from "react-native";
 

@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useId, useState, type ComponentType, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
@@ -8,7 +8,7 @@ import type {
   BoatRouteData,
   BoatScheduleListData,
 } from "@guia-la/contracts";
-import { useTheme } from "@guia-la/ui";
+import { TabPanel, useTheme } from "@guia-la/ui";
 
 import { ErrorView, LoadingView } from "@/components/journey-ui";
 import { PageHero } from "@/components/page-hero";
@@ -60,6 +60,8 @@ export interface TransportWidget {
       /** The open route: the server's route_id. */
       selected: string | null;
       onSelect: (routeId: string) => void;
+      /** The id of the part of the page that shows the open route. */
+      panel: string;
     }
   >;
   RouteDetail: ComponentType<
@@ -81,7 +83,8 @@ const DEPARTURES = 20;
  * The transport host (spec mvp-cotijuba 5, redrawn for issue #226): the
  * screen behind the transport widget's route. It reads the API for the
  * widget, one bounded read per section (hooks/use-api-read.ts), so a failure
- * in one hides nothing in the others. It reads from effects only: a static
+ * in one hides nothing in the others, and one message stands for both when
+ * neither the next boats nor the timetables load. It reads from effects only: a static
  * export renders the loading state and makes no request (spec 6).
  */
 export default function TransportHost({
@@ -120,6 +123,11 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
         (now !== null && ranOut(next.state.data.departures, now))),
     next.refresh,
   );
+  const list = useApiRead(`${locale} ${reads}`, api ? readBoatSchedules : null);
+  const failed =
+    next.state.status === "error" && list.state.status === "error"
+      ? list.state
+      : null;
   return (
     <ScrollView>
       <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
@@ -130,29 +138,49 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
           }
           locale={locale}
         />
-        <ReadView read={next} t={t}>
-          {(data) => (
-            <widget.NextDepartureCard
-              data={data}
-              t={t}
-              locale={locale}
-              now={now}
-              from={destination?.name}
-            />
-          )}
-        </ReadView>
-        <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
-          <Timetables
-            reads={reads}
-            now={now}
-            from={destination?.name ?? ""}
-            picked={picked}
-            onPick={setPicked}
-            locale={locale}
+        {failed ? (
+          <ReadView
+            read={{
+              state: failed,
+              retry: () => {
+                next.retry();
+                list.retry();
+              },
+            }}
             t={t}
-            widget={widget}
-          />
-        </View>
+          >
+            {() => null}
+          </ReadView>
+        ) : (
+          <>
+            <ReadView read={next} t={t}>
+              {(data) => (
+                <widget.NextDepartureCard
+                  data={data}
+                  t={t}
+                  locale={locale}
+                  now={now}
+                  from={destination?.name}
+                />
+              )}
+            </ReadView>
+            <View
+              style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}
+            >
+              <Timetables
+                list={list}
+                input={`${locale} ${reads}`}
+                now={now}
+                from={destination?.name ?? ""}
+                picked={picked}
+                onPick={setPicked}
+                locale={locale}
+                t={t}
+                widget={widget}
+              />
+            </View>
+          </>
+        )}
       </View>
     </ScrollView>
   );
@@ -160,7 +188,8 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
 
 /** The routes to pick from, and the day and week of the open one. */
 function Timetables({
-  reads,
+  list,
+  input,
   now,
   from,
   picked,
@@ -169,15 +198,15 @@ function Timetables({
   t,
   widget,
 }: TransportHostProps & {
-  reads: string;
+  list: { state: ApiReadState<BoatScheduleListData>; retry: () => void };
+  input: string;
   now: number | null;
   /** The destination's name: its own departures open first. */
   from: string;
   picked: string | null;
   onPick: (routeId: string) => void;
 }) {
-  const input = `${locale} ${reads}`;
-  const list = useApiRead(input, hasApi() ? readBoatSchedules : null);
+  const panel = useId();
   const routes =
     list.state.status === "loaded" && list.state.data.data_available
       ? list.state.data.routes
@@ -196,18 +225,21 @@ function Timetables({
             locale={locale}
             selected={open?.route_id ?? null}
             onSelect={onPick}
+            panel={panel}
           />
           {open ? (
-            <Route
-              // Each route is its own read, and opens on today.
-              key={open.route_id}
-              input={input}
-              routeId={open.route_id}
-              now={now}
-              locale={locale}
-              t={t}
-              widget={widget}
-            />
+            <TabPanel id={panel} selected={open.route_id}>
+              <Route
+                // Each route is its own read, and opens on today.
+                key={open.route_id}
+                input={input}
+                routeId={open.route_id}
+                now={now}
+                locale={locale}
+                t={t}
+                widget={widget}
+              />
+            </TabPanel>
           ) : null}
         </>
       )}
