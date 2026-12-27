@@ -472,8 +472,8 @@ if (invokedDirectly) {
       );
     }
   };
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
   startStoryServer({
     root,
     port,

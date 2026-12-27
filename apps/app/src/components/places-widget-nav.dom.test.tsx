@@ -222,6 +222,7 @@ describe("places list widget navigation", () => {
         ...loadFixture("serra", "places").map(
           (place) => `/en/places/${place.slug}`,
         ),
+        "/en/privacy",
       ]);
     } finally {
       handle.unmount();

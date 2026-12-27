@@ -16,7 +16,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-08 | CI/build budget: all free tiers for now (no Workers Paid, no Expo Starter) | approved (owner, 2026-11-21) | 04 |
 | D-09 | Editor authentication: Cloudflare Access, configured via the `cf` CLI | approved (owner, 2026-11-21); role scope confirmed 2026-12-08 | 07 |
 | D-10 | Offline v1: Workbox shell + public JSON on web; SQLite cache on native | proposed | 08 |
-| D-11 | Licensing: MIT for code; content license separate | approved for code (owner, 2026-11-21); content open | 00/09 |
+| D-11 | Licensing: MIT for code; new content is published only by guía.la, with its author's written permission | approved for code (owner, 2026-11-21) and new content (owner, 2026-12-26); legacy content open | 00/09 |
 | D-12 | Legacy app: rotate leaked third-party keys; stale-data banner | proposed — owner TODO (tsk #297), outside this repo | 01 |
 | D-13a | No account required to read public destination information | approved (master plan §01 lists it as intentionally avoided) | 07 |
 | D-13b | No visitor accounts at all in v1 | approved (owner accepted, 2026-12-08) | 07 |
@@ -36,6 +36,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-27 | Phase 07 API choices settled by senior agreement | proposed (settled by senior agreement under D-25) | 07 |
 | D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest; every place PATCH and suggestion write rechecks the live role | proposed | 07 |
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
+| D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
 
 ---
 
@@ -113,7 +114,15 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Rationale:** legacy cached all Supabase responses for 24 h incl. authenticated (#65).
 
 ## D-11 — Licensing
-- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Content license is still open (Phase 09 rights review)
+- **Status:** approved — by the owner on 2026-11-21 for code: MIT. Terms for new content: approved by the owner on 2026-12-26 (the recorded approval is the owner's comment on PR #213 naming head a59bb85). Rights to legacy content are still open (Phase 09 rights review)
+- **Terms for new content:** only guía.la may publish it.
+  - (a) New texts, photos and translations made for the guide keep their author's rights. The author gives guía.la written permission to publish them in the guide: on its website, in its apps and in the copy saved on a visitor's phone. Nobody else may reuse them without the author's agreement.
+  - (b) The permission covers resizing, corrections and translation. Photos carry the credit their author asks for.
+  - (c) An author can take the permission back. The item then leaves the site with the next content update, and a phone that saved it keeps it until it next opens the guide with a connection. Going back to an earlier version must not bring it online again.
+  - (d) New content is not under the MIT license and stays out of this repository. Its `license` field, which visitors see, says `Direitos reservados`.
+  - (e) Material from another source keeps that source's own terms, like the Brazilian Navy's tide table (CC BY-ND 3.0).
+- **Not covered:** legacy content, which stays out until each row of the [rights matrix](../docs/legacy/rights-matrix.md) has the owner's ruling; use in advertising, which needs its own permission; and an open license, which each author would have to agree to later.
+- **Reversal cost of these terms:** low. Opening content later is possible with its authors' agreement; an open license could not be taken back.
 - **Note:** code license and content license are separate; legacy media/data rights unverified; do not presume redistributability.
 
 ## D-12 — Legacy key rotation
@@ -248,3 +257,18 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
   - (b) The bughunter plugin is disabled for this repository in `.claude/settings.json`, so merges need no `SKIP_BUGHUNT=1`.
   - (c) Deadlock rule: when one D-24 senior says `VERDICT: MERGE` and the other says `NEEDS-CHANGES` for 3 consecutive rounds at successive heads, where each round's findings were fixed and the remaining findings are new and narrower (not a repeat, not a security, tenancy, data-loss or approval-list issue), the orchestrator runs a fresh read-only Sakana review at the same head as third senior. If Sakana ends with `VERDICT: MERGE` and no Important findings, the PR may auto-merge under D-24 with the dissenting findings filed as tests or tasks for the next unit and listed in the merge record. A `NEEDS-HUMAN` from any senior still stops the merge. All other D-24 conditions and the stop list still apply.
 - **Reversal cost:** low.
+
+## D-30: Small public launch on cotiju.app
+- **Status:** approved — owner, 2026-12-26 (the recorded approval is the owner's comment on PR #200 naming head d980cdf)
+- **Decision:**
+  - (a) A small public website for Cotijuba goes live on `cotiju.app` before the Phase 09 pilot and the Phase 10 release steps are complete. The gates of those phases stay as they are for the full release.
+  - (b) One Cloudflare Worker serves the static site and the public API on the same origin, with one D1 database behind it: one for testing and one live. It runs on the free plan (D-08).
+  - (c) The launch includes photos, an interactive map and an offline copy. Editor sign-in and R2 storage stay out, and content is loaded from a checked list, not through the editor console.
+  - (d) Photos are new ones of places, each with its author, written permission to publish, credit and alternative text, and with no recognizable person in it. They ship as files of the site, so R2 is not needed, and they stay out of git.
+  - (e) The website map uses OpenFreeMap (D-05) and shows its attribution. When the tiles cannot load or the phone is offline, a still map of the island with the same places takes its place.
+  - (f) On the web, the offline copy holds the app, the checked content, the photos and the still map after a first visit with a connection. It holds public content only, shows when each item was checked, and never shows a boat time or tide past its validity. This adopts the web half of D-10 for this launch; the native half stays open.
+  - (g) Only newly checked content goes live. Every row carries its source, source link, check date and license. No legacy Cotiju content is used, and tides stay unavailable until a table is cleared for publication.
+  - (h) Before go-live: the site works at a temporary address with the owner's go, a privacy page and a public correction contact are up, going back to the previous version has been rehearsed, and a check reports when the site is down.
+- **Still needs the owner each time:** creating cloud resources, both setup runs, loading live data, the domain change and going live (approval-list items 1, 6 and 11), and any spending (item 5). This entry approves none of them.
+- **Not covered:** the content license (D-11), the native map and native offline copy (S6), D-07, D-28, store releases, photos of recognizable people, and publishing a person's phone number, which still needs the consent record and the takedown path in the approval list.
+- **Reversal cost:** low before the domain change; medium after it, because the old site stops showing there.
