@@ -33,7 +33,7 @@ import { getJourneyDataset } from "@/data/destination";
 import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
-import { useNewDay, useServerNow } from "@/hooks/use-server-now";
+import { useServerClock } from "@/hooks/use-server-clock";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -222,12 +222,10 @@ function River({
   const locale = i18n.language;
   // Null until the API has said what time it is: the times show without it,
   // and nothing is counted (SPEC.md 9).
-  const now = useServerNow();
+  const { now, reads } = useServerClock(timeZone);
   const api = hasApi();
-  // The answers say "today": a page left open past midnight asks again.
-  const day = useNewDay(timeZone, now);
   const { state: boats, retry } = useApiRead(
-    `boats ${day}`,
+    `boats ${reads}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
   // A timetable that is being corrected answers with no boats for a while.
@@ -243,7 +241,7 @@ function River({
   // The tide is an extra here: without it the strip shows the boats alone,
   // and the tides page has its own error and retry.
   const { state: tide } = useApiRead(
-    `tides ${day}`,
+    `tides ${reads}`,
     api && tides ? readTides : null,
   );
   const tideData =
