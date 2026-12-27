@@ -19,7 +19,7 @@ On any conflict, the register wins.
 | [ADR-0009](ADR-0009-d08-ci-build-budget.md) | D-08 | CI and build budget | approved |
 | [ADR-0010](ADR-0010-d09-editor-authentication.md) | D-09 | Editor authentication | approved (role scope confirmed 2026-12-08) |
 | [ADR-0011](ADR-0011-d10-offline-v1.md) | D-10 | Offline v1 | proposed |
-| [ADR-0012](ADR-0012-d11-licensing.md) | D-11 | Licensing | approved (code only; content license open) |
+| [ADR-0012](ADR-0012-d11-licensing.md) | D-11 | Licensing | approved for code (owner, 2026-11-21) and new content (owner, 2026-12-26); legacy content open |
 | [ADR-0013](ADR-0013-d12-legacy-key-rotation.md) | D-12 | Legacy key rotation | proposed — owner TODO (tsk #297) |
 | [ADR-0014](ADR-0014-d13a-no-account-required-to-read.md) | D-13a | No account required to read | approved |
 | [ADR-0015](ADR-0015-d13b-no-visitor-accounts-v1.md) | D-13b | No visitor accounts at all in v1 | approved (owner accepted, 2026-12-08) |
@@ -39,6 +39,7 @@ On any conflict, the register wins.
 | [ADR-0029](ADR-0029-d27-phase-07-api-choices.md) | D-27 | Phase 07 API choices settled by senior agreement | proposed |
 | [ADR-0030](ADR-0030-d28-suggested-edits.md) | D-28 | Suggested edits for published places | proposed |
 | [ADR-0031](ADR-0031-d29-review-without-ohmybug.md) | D-29 | Review without OhMyBug, and the senior deadlock rule | approved (owner, 2026-12-25) |
+| [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md) | D-30 | Small public launch on cotiju.app | approved (owner, 2026-12-26) |
 
 Each register entry has one ADR; D-13a and D-13b are separate records. The
 register wins on any conflict. Phase playbooks live at
