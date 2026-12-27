@@ -83,7 +83,7 @@ Keep the message with the content file. If they take the permission back, remove
 
 Before you add a driver, get their agreement in writing too (D-31). They can send this message:
 
-> Autorizo o guía.la a mostrar meu nome "[nome]", meu telefone [número], para ligação e WhatsApp, e que faço transporte de [moto / motorrete] em Cotijuba, com meus horários, destinos, preço inicial e formas de pagamento, no site, nos aplicativos e na cópia salva no celular do visitante. Posso pedir para corrigir ou retirar quando quiser. Um celular sem internet guarda a cópia antiga até abrir o guia com conexão de novo.
+> Autorizo o guía.la a mostrar meu nome "[nome]", meu telefone [número], para ligação e WhatsApp, e que faço transporte de [moto / motorrete] em Cotijuba, com meus horários, destinos, preço inicial e formas de pagamento, no site, nos aplicativos e na cópia salva no celular do visitante. Posso pedir para corrigir ou retirar quando quiser. Um celular que salvou o guia pode mostrar a versão antiga até baixar a nova.
 
 Keep it with the content file, never in this repository. If a driver changes their mind, remove the entry and launch the live site again, and the test site too if it ever held the entry.
 

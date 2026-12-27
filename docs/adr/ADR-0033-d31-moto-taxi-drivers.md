@@ -28,7 +28,7 @@ The launch content file and its screens describe moto-taxi stands. The owner cor
 
 (c) The agreement covers everything shown, the name included, on the website, in the apps and in the copy saved on a visitor's phone. Its date, the role that recorded it and what was agreed stay with the private content file and are never public. A test site that anyone can open needs the same agreement.
 
-(d) A driver can ask for a change or take the agreement back at any time. The entry then leaves the live site with the next content update, and the test site too. A phone that saved it keeps it until it next opens the guide with a connection. Going back to an earlier version must not bring it online again.
+(d) A driver can ask for a change or take the agreement back at any time. The entry then leaves the live site with the next content update, and the test site too. A phone that saved it can show it until it downloads the new version, which a slow connection can delay. Going back to an earlier version must not bring it online again.
 
 (e) Drivers' details stay out of this repository, its issues and its pull requests.
 
