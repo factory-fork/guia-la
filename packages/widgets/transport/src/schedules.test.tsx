@@ -192,6 +192,33 @@ describe("RouteDetail", () => {
     expect(s).toContain("17:30Synthetic Ferry Co. · in 4 h 30 min");
   });
 
+  it("says whose boat has left, where a day has two operators", () => {
+    if (!routeDetail.data_available) throw new Error("sample changed");
+    const [today, ...days] = routeDetail.days;
+    const departures = today!.departures.map((d, i) =>
+      i === 2 ? { ...d, operator: "Synthetic Ferry Co." } : d,
+    );
+    show({ ...routeDetail, days: [{ ...today!, departures }, ...days] });
+    press("tab-week");
+    const [first] = departures;
+    expect(
+      view!.container
+        .querySelector('[role="listitem"][aria-label]')
+        ?.getAttribute("aria-label"),
+    ).toBe(`${first!.local_time} ${first!.operator}, departed`);
+  });
+
+  it("names the day or the week as the part its tab shows", () => {
+    show(routeDetail);
+    const panel = view!.container.querySelector('[role="tabpanel"]')!;
+    const tab = (id: string) =>
+      view!.container.querySelector(`[data-testid="tab-${id}"]`)!;
+    expect(panel.querySelector('[data-testid="today"]')).not.toBeNull();
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab("today").id);
+    press("tab-week");
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab("week").id);
+  });
+
   it("shows the schedules behind the times: days, validity, changes and source", () => {
     const s = show(routeDetail);
     expect(s).toContain("Operated by Synthetic River Line");
