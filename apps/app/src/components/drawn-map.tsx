@@ -17,6 +17,8 @@ const PIN = 52;
 const PIN_ROOM = 120;
 /** This near an edge, a name grows inward from its pin and not both ways. */
 const EDGE = 0.25;
+/** A pin by the shore moves in this far: half a pin on a 320 px screen. */
+const SHORE = 0.085;
 /** Pins closer than this part of the map's width would cover each other. */
 const PIN_GAP = 0.3;
 const MOST_PINS = 4;
@@ -99,7 +101,7 @@ export function DrawnMap({
               testID={`pin-${place.slug}`}
               style={{
                 position: "absolute",
-                left: `${x * 100}%`,
+                left: `${Math.min(1 - SHORE, Math.max(SHORE, x)) * 100}%`,
                 top: `${y * 100}%`,
                 width: PIN_ROOM,
                 marginTop: -PIN - 14,

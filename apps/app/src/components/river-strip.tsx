@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -16,6 +17,9 @@ const LABEL_WIDTH = 92;
 const BOAT = { width: 38, height: 17 };
 
 const percent = (part: number) => `${part * 100}%` as const;
+/** Where a label goes so that `half` its width stays inside at either end. */
+const inside = (at: number, half: number) =>
+  percent(Math.min(1 - half, Math.max(half, at)));
 
 /**
  * The hours ahead as a strip of river under the day's own sky: the boats that
@@ -94,15 +98,32 @@ export function RiverStrip({ strip }: { strip: Strip }) {
         }}
       />
       {boats.map(({ time, at, label: named }) => (
-        <View
-          key={time}
-          style={[centered, { left: percent(at), top: HEIGHT * WATER - 40 }]}
-        >
-          <Text variant="caption" style={text}>
-            {named ? time : " "}
-          </Text>
-          <Picture source={boat} alt="" style={{ ...BOAT, marginTop: 8 }} />
-        </View>
+        <Fragment key={time}>
+          {named ? (
+            <View
+              testID={`strip-time-${time}`}
+              style={[
+                centered,
+                { left: inside(at, 0.07), top: HEIGHT * WATER - 40 },
+              ]}
+            >
+              <Text variant="caption" style={text}>
+                {time}
+              </Text>
+            </View>
+          ) : null}
+          <Picture
+            source={boat}
+            alt=""
+            style={{
+              ...BOAT,
+              position: "absolute",
+              left: percent(at),
+              top: HEIGHT * WATER - 14,
+              marginLeft: -BOAT.width / 2,
+            }}
+          />
+        </Fragment>
       ))}
       {tides.map(({ time, at, turn }) => (
         <View
@@ -110,8 +131,7 @@ export function RiverStrip({ strip }: { strip: Strip }) {
           style={[
             centered,
             {
-              // The label stays inside the strip at either end.
-              left: percent(Math.min(0.87, Math.max(0.13, at))),
+              left: inside(at, 0.13),
               top: HEIGHT * WATER + 18,
             },
           ]}

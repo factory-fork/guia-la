@@ -17,7 +17,9 @@ import {
   EmptyView,
   ErrorView,
   LoadingView,
+  MachineTranslatedBadge,
   OfflineHint,
+  ShowingOriginalBadge,
 } from "@/components/journey-ui";
 import { NextBoats } from "@/components/next-boats";
 import { NotFoundView } from "@/components/not-found-view";
@@ -235,7 +237,10 @@ function River({
     `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
-  const done = boats.status === "loaded" && ranOut(boats.data.departures, now);
+  // A timetable that is being corrected answers with no boats for a while.
+  const done =
+    boats.status === "loaded" &&
+    (!boats.data.data_available || ranOut(boats.data.departures, now));
   useEffect(() => {
     if (!done) return;
     const timer = setTimeout(retry, ASK_AGAIN_MS);
@@ -422,6 +427,20 @@ function Starters({
                 >
                   {content.summary}
                 </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: spacing.xs,
+                  }}
+                >
+                  {content.isFallback ? (
+                    <ShowingOriginalBadge locale={content.locale} />
+                  ) : null}
+                  {content.machineTranslated ? (
+                    <MachineTranslatedBadge />
+                  ) : null}
+                </View>
               </Pressable>
             </Link>
           );

@@ -36,3 +36,13 @@ New `nav` and `home` strings in all six catalogs.
 - The weather card waits for a source (#228).
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
+
+## Known limits
+
+- The API lists 20 departures at most, both ways together. If 20 boats left one
+  way before the next one the other way, home would leave that way out until
+  it asks again. The real timetable alternates, about 11 each way a day.
+- "Next" follows the phone's own clock, as the countdown does. A phone with a
+  wrong clock sees wrong countdowns; the times themselves are the API's.
+- On a wide screen the links stay in the bottom bar. #218 also asks for them at
+  the top there; that comes with the wide-screen layout, and #218 stays open.

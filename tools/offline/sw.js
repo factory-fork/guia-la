@@ -374,7 +374,7 @@ function route(request) {
       : null;
   }
   if (url.pathname.startsWith("/photos/")) return photo;
-  if (/^\/(?:_expo|assets|map)\//.test(url.pathname)) {
+  if (/^\/(?:_expo|assets|fonts|map)\//.test(url.pathname)) {
     return () => file(request);
   }
   return null;
