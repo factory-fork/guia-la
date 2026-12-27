@@ -82,6 +82,13 @@ function present(
     name,
     summary,
     contact,
+    // A number that isn't shown can't be written to either.
+    ...(row.driver && {
+      driver: {
+        ...row.driver,
+        whatsapp: row.driver.whatsapp && row.contactPhone !== null,
+      },
+    }),
     source: row.source,
     source_url: row.sourceUrl,
     checked_at: row.checkedAt.toISOString(),

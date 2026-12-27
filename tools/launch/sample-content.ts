@@ -61,20 +61,21 @@ export function sampleContent(now: Date): unknown {
     ],
     services: [
       {
-        slug: "mototaxi-de-exemplo",
-        location: { lat: -1.243, lng: -48.549 },
-        content: {
-          "pt-BR": {
-            name: "Mototáxi de exemplo (fictício)",
-            summary: "Ponto fictício perto do trapiche, para testes.",
-            machineTranslated: false,
-          },
-          en: {
-            name: "Sample moto-taxi (made up)",
-            summary: "A made-up stand near the pier, for testing.",
-            machineTranslated: false,
-          },
+        slug: "condutor-de-exemplo",
+        name: "Condutor de exemplo (fictício)",
+        vehicle: "motorrete",
+        // No real line has the area code 00.
+        phone: "+55 00 00000-0001",
+        whatsapp: true,
+        consent: {
+          consentedAt: today,
+          recordedBy: "Synthetic sample",
+          scope: "made-up name and number",
         },
+        hours: { days: ["fri", "sat", "sun"], from: "07:00", until: "19:00" },
+        area: "Ilha toda",
+        priceFrom: 10,
+        payments: ["pix", "cash"],
         checkedAt: today,
         ...SOURCE,
       },

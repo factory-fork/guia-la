@@ -9,16 +9,23 @@ import {
   MAX_PLACE_PHOTOS,
   placePhotoSchema,
   siteContactSchema,
+  VEHICLES,
   WEEKDAYS,
   type Locale,
 } from "@guia-la/core";
 
 import { slugSchema } from "./destination";
-import { servicePhoneSchema } from "./local-service";
+import {
+  driverAreaSchema,
+  driverHoursSchema,
+  driverPaymentsSchema,
+  driverPriceSchema,
+  servicePhoneSchema,
+} from "./local-service";
 
 /**
  * The one file a launch loads (docs/features/launch-cotiju-app): places,
- * boat times and moto-taxi stands, each with where it came from, when it was
+ * boat times and moto-taxi drivers, each with where it came from, when it was
  * checked and on what terms. It is private until published and never lives in
  * this repository. `sample: true` marks made-up content for a test site; the
  * live site refuses it.
@@ -114,47 +121,47 @@ export const checkedBoatSchema = z
   });
 export type CheckedBoat = z.infer<typeof checkedBoatSchema>;
 
-/** The API's place list has no second page, and stands are places too. */
-export const MAX_LISTED_PLACES = 100;
+/** The API's lists of places and of drivers have no second page. */
+export const MAX_LISTED = 100;
 
 /** The API serves no timetable at all when there are more (boat-reads.ts). */
 export const MAX_BOATS = 1000;
 
-const STAND_PREFIX = "ponto-";
-const MAX_STAND_SLUG = 100 - STAND_PREFIX.length;
-
-/** The place each stand is listed at. */
-export const standSlug = (service: { slug: string }) =>
-  STAND_PREFIX + service.slug;
+/** The database's own entry that the drivers belong to. No page shows it. */
+export const DRIVERS_SLUG = "moto-taxi";
 
 /**
- * A moto-taxi stand. A phone number needs the record of its owner's consent
- * (docs/security/APPROVAL-LIST.md, privacy baseline); without one the stand
- * is listed with no way to call it. The record stays in this file.
+ * A moto-taxi or motorrete driver: a person, with no position on the map and
+ * no page as a place (D-31). An entry needs the record of the driver's yes
+ * (docs/security/APPROVAL-LIST.md, privacy baseline), which stays in this
+ * file. The rest is what the driver chose to tell.
  */
 export const checkedServiceSchema = z
   .strictObject({
-    slug: slugSchema.max(
-      MAX_STAND_SLUG,
-      `at most ${MAX_STAND_SLUG} characters, because its place adds "${STAND_PREFIX}"`,
-    ),
-    location,
-    content,
-    phone: servicePhoneSchema.optional(),
-    phoneConsent: z
-      .strictObject({
-        consentedAt: date,
-        /** The role that asked and noted the answer, not a person's name. */
-        recordedBy: text,
-        /** What was agreed, such as "phone number on cotiju.app". */
-        scope: text,
-      })
-      .optional(),
+    slug: slugSchema,
+    /** As the driver wants to be called, the same in every language. */
+    name: text,
+    vehicle: z.enum(VEHICLES),
+    phone: servicePhoneSchema,
+    /** The same number is on WhatsApp. */
+    whatsapp: z.boolean().default(false),
+    consent: z.strictObject({
+      /** The day the driver said yes, aloud or in a message. */
+      consentedAt: date,
+      /** The role that asked and noted the answer, not a person's name. */
+      recordedBy: text,
+      /** What was agreed, such as "name and phone number on cotiju.app". */
+      scope: text,
+    }),
+    hours: driverHoursSchema.optional(),
+    area: driverAreaSchema.optional(),
+    priceFrom: driverPriceSchema.optional(),
+    payments: driverPaymentsSchema.default([]),
     ...provenance,
   })
-  .refine((s) => s.phone === undefined || s.phoneConsent !== undefined, {
-    path: ["phoneConsent"],
-    message: "a phone number needs the record of its owner's consent",
+  .refine((s) => !s.whatsapp || s.phone.startsWith("+"), {
+    path: ["phone"],
+    message: "a number on WhatsApp needs its country's code, such as +55",
   });
 export type CheckedService = z.infer<typeof checkedServiceSchema>;
 
@@ -164,7 +171,13 @@ export const checkedContentSchema = z
     sample: z.boolean().default(false),
     /** Who visitors write to, and who answers for the site. */
     contact: siteContactSchema.optional(),
-    places: z.array(checkedPlaceSchema).min(1),
+    places: z
+      .array(checkedPlaceSchema)
+      .min(1)
+      .max(
+        MAX_LISTED,
+        `at most ${MAX_LISTED} places, because the API lists no more`,
+      ),
     boats: z
       .array(checkedBoatSchema)
       .max(
@@ -172,7 +185,14 @@ export const checkedContentSchema = z
         `at most ${MAX_BOATS} boats, because the API reads no more`,
       )
       .default([]),
-    services: z.array(checkedServiceSchema).default([]),
+    /** The moto-taxi drivers. */
+    services: z
+      .array(checkedServiceSchema)
+      .max(
+        MAX_LISTED,
+        `at most ${MAX_LISTED} drivers, because the API lists no more`,
+      )
+      .default([]),
   })
   .superRefine((file, ctx) => {
     if (!file.sample && file.contact === undefined) {
@@ -202,22 +222,13 @@ export const checkedContentSchema = z
         }
       });
     }
-    if (file.places.length + file.services.length > MAX_LISTED_PLACES) {
+    file.places.forEach((place, index) => {
+      if (place.slug !== DRIVERS_SLUG) return;
       ctx.addIssue({
         code: "custom",
-        path: ["places"],
-        message: `at most ${MAX_LISTED_PLACES} places and stands together, because the API lists no more`,
+        path: ["places", index, "slug"],
+        message: `"${DRIVERS_SLUG}" is the database's own name for the drivers`,
       });
-    }
-    const places = new Set(file.places.map((place) => place.slug));
-    file.services.forEach((service, index) => {
-      if (places.has(standSlug(service))) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["services", index, "slug"],
-          message: `a place is already called "${standSlug(service)}"`,
-        });
-      }
     });
     // The database keeps one timetable per route, operator and start date.
     const timetables = new Map<string, number>();
@@ -261,9 +272,6 @@ export function parseCheckedContent(
               [`places.${index}.photos.${n}.alt`, photo.alt] as const,
           ),
         ]),
-        ...parsed.data.services.map(
-          (row, index) => [`services.${index}.content`, row.content] as const,
-        ),
       ].flatMap(([path, text]) =>
         text[defaultLocale] === undefined
           ? [`${path}: needs text in ${defaultLocale}`]

@@ -1,32 +1,49 @@
 // A checked content file as the SQL that loads it into D1. The file is the
 // whole truth at launch: loading replaces every place, boat and moto-taxi
-// stand of the destination, and its tides with the published table. Once editors work in the system that would undo
-// their edits, so `EDITED_SQL` lets the caller refuse first.
+// driver of the destination, and its tides with the published table. Once
+// editors work in the system that would undo their edits, so `editedSql` lets
+// the caller refuse first.
 import {
   destinations,
   UI_LOCALES,
   WEEKDAYS,
+  type DriverDetails,
+  type Locale,
+  type Vehicle,
   type Weekday,
 } from "../../packages/core/src/index.ts";
-import { standSlug } from "../../packages/contracts/src/checked-content.ts";
+import { DRIVERS_SLUG } from "../../packages/contracts/src/checked-content.ts";
 import type { CheckedContent } from "../../packages/contracts/src/checked-content.ts";
 import { CATEGORIES } from "./categories.ts";
 import { COTIJUBA_TIDES } from "./tide-table.ts";
 import type { LaunchEnv } from "./worker-config.ts";
 
-/** Moto-taxi stands are places to the database, not to the app. */
+/** A driver's entry says what they drive, in every language of the site. */
+const VEHICLE_NAMES: Record<Vehicle, Record<Locale, string>> = {
+  moto: {
+    "pt-BR": "Mototáxi",
+    en: "Moto-taxi",
+    es: "Mototaxi",
+    fr: "Moto-taxi",
+    nl: "Motortaxi",
+    de: "Motorradtaxi",
+  },
+  motorrete: {
+    "pt-BR": "Motorrete",
+    en: "Motorrete, a motorcycle with a covered cart",
+    es: "Motorrete, una moto con carro techado",
+    fr: "Motorrete, une moto avec une remorque couverte",
+    nl: "Motorrete, een motor met een overdekte kar",
+    de: "Motorrete, ein Motorrad mit überdachtem Anhänger",
+  },
+};
+
+/** What the drivers belong to in the database. The app has no such kind. */
 const DATABASE_CATEGORIES = [
   ...CATEGORIES,
   {
-    id: "moto-taxi",
-    label: {
-      "pt-BR": "Mototáxi",
-      en: "Moto-taxi",
-      es: "Mototaxi",
-      fr: "Moto-taxi",
-      nl: "Motortaxi",
-      de: "Motorradtaxi",
-    },
+    id: DRIVERS_SLUG,
+    label: VEHICLE_NAMES.moto,
   },
 ];
 
@@ -87,17 +104,27 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
   });
   // Slugs are unique per destination, ids in the whole table.
   const rowId = (slug: string) => `${id}-${slug}`;
-  const place = (slug: string, categoryId: string, row: Place | Service) =>
-    insert("places", {
-      id: rowId(slug),
-      destination_id: id,
-      slug,
-      category_id: categoryId,
-      lat: row.location.lat,
-      lng: row.location.lng,
-      content: JSON.stringify(row.content),
-      ...provenance(row),
-    });
+  const driverContent = (names: (locale: Locale) => string, vehicle: Vehicle) =>
+    JSON.stringify(
+      Object.fromEntries(
+        UI_LOCALES.map((locale) => [
+          locale,
+          {
+            name: names(locale),
+            summary: VEHICLE_NAMES[vehicle][locale],
+            machineTranslated: false,
+          },
+        ]),
+      ),
+    );
+  const driver = (row: Service): DriverDetails => ({
+    vehicle: row.vehicle,
+    whatsapp: row.whatsapp,
+    hours: row.hours ?? null,
+    area: row.area ?? null,
+    price_from: row.priceFrom ?? null,
+    payments: row.payments,
+  });
 
   const owned = `WHERE destination_id = ${literal(id)};`;
   return [
@@ -130,7 +157,18 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
         ),
       }),
     ),
-    ...content.places.map((row) => place(row.slug, row.category, row)),
+    ...content.places.map((row) =>
+      insert("places", {
+        id: rowId(row.slug),
+        destination_id: id,
+        slug: row.slug,
+        category_id: row.category,
+        lat: row.location.lat,
+        lng: row.location.lng,
+        content: JSON.stringify(row.content),
+        ...provenance(row),
+      }),
+    ),
     ...content.boats.map((row) =>
       insert("boat_schedules", {
         id: rowId(row.slug),
@@ -158,25 +196,35 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
         points: JSON.stringify(row.points),
       }),
     ),
-    ...content.services.flatMap((row) => {
-      const stand = standSlug(row);
-      const hasPhone = row.phone === undefined ? 0 : 1;
-      return [
-        // A service takes its category from the place it stands at.
-        place(stand, "moto-taxi", row),
-        insert("local_services", {
-          id: rowId(row.slug),
-          destination_id: id,
-          slug: row.slug,
-          place_id: rowId(stand),
-          content: JSON.stringify(row.content),
-          contact_phone: row.phone ?? null,
-          contact_consent: hasPhone,
-          publish_contact: hasPhone,
-          ...provenance(row),
-        }),
-      ];
-    }),
+    // Every service row needs a place, and a driver has none (D-31). They
+    // share this draft, which no page and no API answer shows.
+    ...content.services.slice(0, 1).map((row) =>
+      insert("places", {
+        id: rowId(DRIVERS_SLUG),
+        destination_id: id,
+        slug: DRIVERS_SLUG,
+        category_id: DRIVERS_SLUG,
+        lat: 0,
+        lng: 0,
+        content: driverContent((locale) => VEHICLE_NAMES.moto[locale], "moto"),
+        ...provenance(row),
+        status: "draft",
+      }),
+    ),
+    ...content.services.map((row) =>
+      insert("local_services", {
+        id: rowId(row.slug),
+        destination_id: id,
+        slug: row.slug,
+        place_id: rowId(DRIVERS_SLUG),
+        content: driverContent(() => row.name, row.vehicle),
+        contact_phone: row.phone,
+        contact_consent: 1,
+        publish_contact: 1,
+        driver: JSON.stringify(driver(row)),
+        ...provenance(row),
+      }),
+    ),
     "",
   ].join("\n");
 }

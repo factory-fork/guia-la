@@ -66,3 +66,5 @@ export {
   tideSeriesSchema,
 } from "./schedule";
 export type { BoatSchedule, TidePoint, TideSeries, Weekday } from "./schedule";
+export { PAYMENTS, VEHICLES } from "./driver";
+export type { DriverDetails, Payment, Vehicle } from "./driver";

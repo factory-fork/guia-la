@@ -9,7 +9,7 @@ import {
   unique,
 } from "drizzle-orm/sqlite-core";
 
-import type { ContentEntry, Locale } from "@guia-la/core";
+import type { ContentEntry, DriverDetails, Locale } from "@guia-la/core";
 
 import { isJsonObject, provenance, provenanceChecks } from "./columns";
 import { destinationId } from "./destinations";
@@ -44,6 +44,8 @@ export const localServices = sqliteTable(
     createdBy: text("created_by"),
     /** The token of the write that last changed this row; its audit row carries the same one. */
     writeToken: text("write_token"),
+    /** Only on a moto-taxi: what its driver told us (D-31). */
+    driver: text("driver", { mode: "json" }).$type<DriverDetails>(),
   },
   (t) => [
     unique("local_services_destination_id_id").on(t.destinationId, t.id),
@@ -73,6 +75,8 @@ export const localServices = sqliteTable(
     // 0003 adds this as a constraint of the version column itself: SQLite
     // cannot add a table-level constraint without rebuilding the table.
     check("local_services_version", sql`${t.version} >= 1`),
+    // 0004 adds this one the same way.
+    check("local_services_driver_json", isJsonObject(t.driver)),
   ],
 );
 

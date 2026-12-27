@@ -1,3 +1,10 @@
+import {
+  isBlank,
+  PAYMENTS,
+  VEHICLES,
+  WEEKDAYS,
+  type DriverDetails,
+} from "@guia-la/core";
 import { z } from "zod";
 
 import { slugSchema } from "./destination";
@@ -44,6 +51,39 @@ export const serviceContactSchema = z.strictObject({
 });
 export type ServiceContact = z.infer<typeof serviceContactSchema>;
 
+/** Each entry once. */
+const each = <T extends string>(values: readonly [T, ...T[]]) =>
+  z
+    .array(z.enum(values))
+    .max(values.length)
+    .refine((list) => new Set(list).size === list.length, "one is repeated");
+const localTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:mm local time");
+
+/** The days and the local hours a driver works. */
+export const driverHoursSchema = z.strictObject({
+  days: each(WEEKDAYS).min(1),
+  from: localTime,
+  until: localTime,
+});
+export const driverAreaSchema = z
+  .string()
+  .max(120)
+  .refine((value) => !isBlank(value), "is blank");
+export const driverPriceSchema = z.number().positive().max(10_000);
+export const driverPaymentsSchema = each(PAYMENTS);
+
+/** What a moto-taxi driver told us, in the form visitors get it (D-31). */
+export const driverDetailsSchema = z.strictObject({
+  vehicle: z.enum(VEHICLES),
+  whatsapp: z.boolean(),
+  hours: driverHoursSchema.nullable(),
+  area: driverAreaSchema.nullable(),
+  price_from: driverPriceSchema.nullable(),
+  payments: driverPaymentsSchema,
+}) satisfies z.ZodType<DriverDetails>;
+
 /**
  * One editorially verified local service (08-5): a moto-taxi or another
  * business an editor recorded. `category_id` is the category of the place the
@@ -58,6 +98,8 @@ export const localServiceDataSchema = z.strictObject({
   name: localizedValueSchema,
   summary: localizedValueSchema,
   contact: serviceContactSchema.nullable(),
+  /** Only on a moto-taxi: its driver, a person and no place. */
+  driver: driverDetailsSchema.optional(),
   source: z.string().min(1),
   source_url: z.url(),
   checked_at: z.iso.datetime(),
