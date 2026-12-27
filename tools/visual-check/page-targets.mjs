@@ -23,7 +23,7 @@ export const PAGE_TARGETS = [
   {
     id: "root",
     path: "/",
-    readySelector: 'a[href="/en/places"]',
+    readySelector: 'a[href="/en"]',
     heading: "Choose your language",
   },
   {
@@ -35,7 +35,7 @@ export const PAGE_TARGETS = [
   {
     id: "en-place-detail",
     path: "/en/places/praia-da-ponta-norte",
-    readySelector: 'a[href="/en/places"]',
+    readySelector: '[data-testid="place-page"]',
     heading: "Ponta Norte Beach",
   },
 ];

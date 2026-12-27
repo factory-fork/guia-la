@@ -31,6 +31,9 @@
    the open route's day: the boats that have left folded into one line, the next
    one marked, the last one named. The week is behind its own tab. Operator,
    days, validity, changes, source and checked date stay on the page.
+   On the website a keyboard moves along both switches with the arrows and opens
+   with Enter or space, and a screen reader hears which part of the page each tab
+   shows. In the phone apps the system moves the focus between the tabs.
 9. **Tides (#227).** The next high or low, large, with the time left and its
    height, then the day's list, where the table holds, and its credit. "Rising
    until" and "falling until" follow from the turn itself; no height between
@@ -39,6 +42,8 @@
     that have left at its own instant. Every read runs again when the
     destination's day changes, and the next boats also when the list runs out.
     The API still decides which day a boat belongs to.
+    When neither the next boat nor the timetables load, the boats page says so
+    once, and one button tries both again.
 
 11. **Places (#220, #221).** The list and the map are two views with their own
     addresses, under one top: the title, the switch, and the kinds that have a

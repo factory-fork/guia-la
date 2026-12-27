@@ -199,6 +199,7 @@ type StandInProps = {
   now?: number | null;
   selected?: string | null;
   onSelect?: (routeId: string) => void;
+  panel?: string;
 };
 
 /** A stand-in for the transport widget: it prints the answer it was given. */
@@ -207,10 +208,21 @@ const widget = {
     seen.next.push({ t, locale, now });
     return <output data-widget="next">{JSON.stringify(data)}</output>;
   },
-  RoutePicker: ({ data, t, locale, selected, onSelect }: StandInProps) => {
+  RoutePicker: ({
+    data,
+    t,
+    locale,
+    selected,
+    onSelect,
+    panel,
+  }: StandInProps) => {
     seen.schedules.push({ t, locale });
     return (
-      <output data-widget="schedules" data-selected={selected}>
+      <output
+        data-widget="schedules"
+        data-selected={selected}
+        data-panel={panel}
+      >
         {JSON.stringify(data)}
         <button onClick={() => onSelect?.(OTHER_ID)} />
       </output>
@@ -476,6 +488,46 @@ describe("transport host", () => {
     }
   });
 
+  it("says once that nothing loaded, and tries both reads again together", async () => {
+    api.next.mockRejectedValueOnce(new Error("network error"));
+    api.schedules.mockRejectedValueOnce(new Error("network error"));
+    const handle = render();
+    try {
+      await settle();
+      expect(all(handle.container, '[role="alert"]')).toHaveLength(1);
+      expect(all(handle.container, RETRY)).toHaveLength(1);
+
+      api.next.mockResolvedValue(NEXT);
+      api.schedules.mockResolvedValue(SCHEDULES);
+      press(handle.container, RETRY);
+      await settle();
+      expect(api.next).toHaveBeenCalledTimes(2);
+      expect(api.schedules).toHaveBeenCalledTimes(2);
+      expect(all(handle.container, '[role="alert"]')).toHaveLength(0);
+      expect(all(handle.container, "[data-widget]")).toHaveLength(3);
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("ties the open route to the switch that shows it", async () => {
+    api.next.mockResolvedValue(NEXT);
+    api.schedules.mockResolvedValue(SCHEDULES);
+    const handle = render();
+    try {
+      await settle();
+      const panel = handle.container.querySelector('[role="tabpanel"]');
+      expect(panel?.querySelector('[data-widget="route"]')).not.toBeNull();
+      expect(panel?.id).toBe(
+        handle.container
+          .querySelector('[data-widget="schedules"]')
+          ?.getAttribute("data-panel"),
+      );
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("shows the error state, without retry, when the build has no API", async () => {
     // Unset APP_API_URL on native: there is nothing to read and nothing that
     // trying again could change (spec mvp-cotijuba 3).
@@ -483,7 +535,7 @@ describe("transport host", () => {
     const handle = render();
     try {
       // From the first render: there is nothing to wait for.
-      expect(all(handle.container, '[role="alert"]')).toHaveLength(2);
+      expect(all(handle.container, '[role="alert"]')).toHaveLength(1);
       await settle();
 
       expect(api.next).not.toHaveBeenCalled();

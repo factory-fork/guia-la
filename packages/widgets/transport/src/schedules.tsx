@@ -14,12 +14,13 @@ import {
   EmptyState,
   Heading,
   Pressable,
+  TabPanel,
   Tabs,
   Text,
   useTheme,
   View,
 } from "@guia-la/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   dayLabel,
@@ -100,6 +101,8 @@ export interface RoutePickerProps extends Shared {
   /** The open route: the server's route_id. */
   selected: string | null;
   onSelect: (routeId: string) => void;
+  /** The id of the TabPanel in which the host shows the open route. */
+  panel?: string;
 }
 
 /** The routes as one switch, named by where the boat leaves from. */
@@ -109,6 +112,7 @@ export function RoutePicker({
   locale,
   selected,
   onSelect,
+  panel,
 }: RoutePickerProps) {
   const { tokens } = useTheme();
   const heading = t(k("schedules.heading"));
@@ -140,6 +144,7 @@ export function RoutePicker({
         }))}
         selected={selected}
         onSelect={onSelect}
+        panel={panel}
       />
     </View>
   );
@@ -158,6 +163,7 @@ type Day = Available["days"][number];
 export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
   const { tokens } = useTheme();
   const [view, setView] = useState<"today" | "week">("today");
+  const panel = useId();
   if (!data.data_available) {
     return (
       <EmptyState
@@ -184,24 +190,27 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
         ]}
         selected={view}
         onSelect={setView}
+        panel={panel}
       />
-      {view === "today" ? (
-        today === undefined ? (
-          <Text>{t(k("detail.noService"))}</Text>
+      <TabPanel id={panel} selected={view}>
+        {view === "today" ? (
+          today === undefined ? (
+            <Text>{t(k("detail.noService"))}</Text>
+          ) : (
+            <Today
+              day={today}
+              next={data.days.find(
+                (day) => day.day !== "today" && day.departures.length > 0,
+              )}
+              t={t}
+              locale={locale}
+              now={now}
+            />
+          )
         ) : (
-          <Today
-            day={today}
-            next={data.days.find(
-              (day) => day.day !== "today" && day.departures.length > 0,
-            )}
-            t={t}
-            locale={locale}
-            now={now}
-          />
-        )
-      ) : (
-        <Week days={data.days} t={t} locale={locale} now={now} />
-      )}
+          <Week days={data.days} t={t} locale={locale} now={now} />
+        )}
+      </TabPanel>
       <View style={{ gap: tokens.spacing.sm }}>
         {data.schedules.map((schedule) => (
           <ScheduleSummary
@@ -400,14 +409,15 @@ function Week({
               >
                 {day.departures.map((d) => {
                   const left = hasLeft(d, now);
+                  const name = several
+                    ? d.local_time + " " + d.operator
+                    : d.local_time;
                   return (
                     <Text
                       key={d.departs_at + d.schedule_id}
                       role="listitem"
                       aria-label={
-                        left
-                          ? `${d.local_time}, ${t(k("detail.departed"))}`
-                          : undefined
+                        left ? `${name}, ${t(k("detail.departed"))}` : undefined
                       }
                       style={{
                         fontVariant: ["tabular-nums"],
@@ -415,7 +425,7 @@ function Week({
                         textDecorationLine: left ? "line-through" : "none",
                       }}
                     >
-                      {several ? d.local_time + " " + d.operator : d.local_time}
+                      {name}
                     </Text>
                   );
                 })}
