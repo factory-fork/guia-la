@@ -5,7 +5,7 @@ import { act } from "react";
 import { Linking } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PlacesMap } from "./map";
+import { PlacesMap, type PlacesMapProps } from "./map";
 
 /**
  * Failure class served: a map that hides a place, opens the wrong one, or
@@ -45,14 +45,16 @@ afterEach(() => {
   view.props = undefined;
 });
 
-async function open() {
+async function open(more: Partial<PlacesMapProps> = {}) {
   const onOpenPlace = vi.fn();
   screen = renderWithTheme(
     <PlacesMap
       {...area}
+      header={<h1>Places</h1>}
       places={places}
       t={(key) => key}
       onOpenPlace={onOpenPlace}
+      {...more}
     />,
   );
   // The map library loads on its own after the screen is open.
@@ -125,5 +127,47 @@ describe("PlacesMap", () => {
     for (const { name } of places) expect(text()).toContain(name);
     press("widgets.places.open: Casa do Cais");
     expect(onOpenPlace).toHaveBeenCalledWith("casa-do-cais");
+  });
+
+  it("keeps the page's own top, whatever is under it", async () => {
+    await open();
+    expect(text()).toContain("Places");
+    act(() => map().onMapUnavailable?.());
+    expect(screen.container.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  it("opens on the place it was asked for", async () => {
+    await open({ focus: "casa-do-cais" });
+    expect(map().selectedId).toBe("casa-do-cais");
+    expect(map().center).toEqual(places[1]!.location);
+    expect(map().zoom).toBeGreaterThan(area.zoom);
+    expect(text()).toContain("Casa do Cais");
+  });
+
+  it("puts the drawing and the list in the place of a blank map", async () => {
+    await open({ drawing: <p>the drawn island</p> });
+    act(() => map().onTilesUnavailable?.());
+    expect(text()).not.toContain("the drawn island");
+    act(() => map().onMapBlank?.());
+    expect(text()).toContain("the drawn island");
+    expect(text()).toContain("widgets.places.mapDrawn");
+    for (const { name } of places) expect(text()).toContain(name);
+    // The signal may be back: the street map is one tap away.
+    view.props = undefined;
+    press("widgets.places.mapRetry");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(view.props).toBeDefined();
+    });
+    expect(text()).not.toContain("the drawn island");
+  });
+
+  it("keeps the pins on a blank map where there is no drawing", async () => {
+    await open();
+    act(() => map().onTilesUnavailable?.());
+    act(() => map().onMapBlank?.());
+    expect(text()).toContain("widgets.places.mapOffline");
+    act(() => map().onMarkerPress?.("casa-do-cais"));
+    expect(text()).toContain("Casa do Cais");
   });
 });

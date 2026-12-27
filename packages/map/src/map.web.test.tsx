@@ -258,6 +258,32 @@ describe("web MapView", () => {
     expect(onMarkerPress).toHaveBeenCalledWith("praia-do-farol");
   });
 
+  it("says that the map is blank only when nothing of it was drawn", () => {
+    const onMapBlank = vi.fn();
+    render({ ...base, onMapBlank });
+    const fail = () => maps[0]!.emit("error", { error: new Error("503") });
+    const drawn = { dataType: "source", tile: { state: "loaded" } };
+    act(() => maps[0]!.emit("style.load"));
+    act(() => maps[0]!.emit("idle"));
+    // One part that is missing doesn't take the rest of the map away.
+    act(() => maps[0]!.emit("data", drawn));
+    act(fail);
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapBlank).not.toHaveBeenCalled();
+  });
+
+  it.each(["style", "tiles"])("says once that no %s came", (what) => {
+    const onMapBlank = vi.fn();
+    render({ ...base, onMapBlank });
+    if (what === "tiles") act(() => maps[0]!.emit("style.load"));
+    for (let i = 0; i < 2; i += 1) {
+      act(() => maps[0]!.emit("error", { error: new Error("503") }));
+      act(() => maps[0]!.emit("data", { dataType: "style" }));
+      act(() => maps[0]!.emit("idle"));
+    }
+    expect(onMapBlank).toHaveBeenCalledTimes(1);
+  });
+
   it("removes the map on unmount", () => {
     render(base);
     act(() => root.render(createElement("div")));
