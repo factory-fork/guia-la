@@ -590,6 +590,12 @@ export function serviceWrites(
       const changed = WRITABLE.filter(
         ([key]) => !same(key, before[key], next[key]),
       ).map(([, column]) => column.name);
+      // A driver said that their old number is on WhatsApp, not this one.
+      const driver =
+        before.driver?.whatsapp && before.contactPhone !== next.contactPhone
+          ? { ...before.driver, whatsapp: false }
+          : undefined;
+      if (driver) changed.push(t.driver.name);
       const summary = JSON.stringify({ version: version + 1, changed });
       const token = crypto.randomUUID();
       let written: Written;
@@ -599,6 +605,7 @@ export function serviceWrites(
             .update(t)
             .set({
               ...next,
+              ...(driver && { driver }),
               version: sql`${t.version} + 1`,
               writeToken: token,
             })
