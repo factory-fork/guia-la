@@ -4,6 +4,7 @@
 import { renderWithTheme } from "@guia-la/testing/render";
 import { TabPanel, Tabs, Text, type TabsProps } from "@guia-la/ui";
 import { act, useState } from "react";
+import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ITEMS = [
@@ -113,6 +114,17 @@ describe("Tabs", () => {
       expect(onSelect).not.toHaveBeenCalled();
     },
   );
+
+  it("leaves the keys to the phone in an app, where every tab takes the focus", () => {
+    const os = Platform.OS;
+    Platform.OS = "android";
+    try {
+      show();
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, 0]);
+    } finally {
+      Platform.OS = os;
+    }
+  });
 
   it("moves up and down where the tabs stand under each other", () => {
     show({ items: ITEMS });
