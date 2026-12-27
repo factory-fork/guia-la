@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hourIn, nextByRoute, riverStrip, timeLeft } from "./river-day";
+import { dayIn, hourIn, nextByRoute, riverStrip, timeLeft } from "./river-day";
 
 /**
  * Failure classes served: a home page that shows a boat that has left, counts
@@ -50,6 +50,39 @@ describe("nextByRoute", () => {
 
   it("gives nothing once the last boat has left", () => {
     expect(nextByRoute([boat("14:00")], NOW, "Cotijuba")).toEqual([]);
+  });
+});
+
+describe("a pier named in full", () => {
+  const named = (time: string, from: string, to: string) => ({
+    ...boat(time),
+    route_from: from,
+    route_to: to,
+  });
+  const boats = [
+    named("14:30", "Icoaraci", "Trapiche de Cotijuba"),
+    named("15:00", "Trapiche de Cotijuba", "Icoaraci"),
+  ];
+
+  it("still counts as leaving the island", () => {
+    const next = nextByRoute(boats, NOW, "Cotijuba");
+    expect(next.map((b) => b.local_time)).toEqual(["15:00", "14:30"]);
+    const strip = riverStrip({
+      now: NOW,
+      timeZone: "America/Belem",
+      from: "Cotijuba",
+      departures: boats,
+      points: [],
+    });
+    expect(strip?.boats.map((b) => b.time)).toEqual(["15:00"]);
+  });
+});
+
+describe("dayIn", () => {
+  it("changes at the island's midnight", () => {
+    const at = (iso: string) => dayIn("America/Belem", Date.parse(iso));
+    expect(at("2026-12-28T02:59:59Z")).toBe("2026-12-27");
+    expect(at("2026-12-28T03:00:00Z")).toBe("2026-12-28");
   });
 });
 

@@ -114,14 +114,18 @@ export function DrawnMap({
                   maxWidth: PIN_ROOM,
                   paddingHorizontal: 10,
                   paddingVertical: 3,
-                  borderRadius: tokens.radius.full,
+                  borderRadius: tokens.radius.md,
                   backgroundColor: tokens.colors.onBar,
                 }}
               >
                 <Text
                   variant="caption"
-                  numberOfLines={1}
-                  style={{ color: tokens.colors.bar, fontWeight: "700" }}
+                  numberOfLines={2}
+                  style={{
+                    color: tokens.colors.bar,
+                    fontWeight: "700",
+                    textAlign: "center",
+                  }}
                 >
                   {title}
                 </Text>

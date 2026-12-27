@@ -12,6 +12,18 @@ type Boat = Pick<
   "route_from" | "route_to" | "departs_at" | "local_time" | "day"
 >;
 
+/**
+ * Does this boat leave the destination? A timetable may name the pier in
+ * full, such as "Trapiche de Cotijuba".
+ */
+const leaves = (boat: Boat, from: string) =>
+  boat.route_from.toLowerCase().includes(from.toLowerCase());
+
+/** The day in `timeZone`, such as 2026-12-27: what the API counts days from. */
+export function dayIn(timeZone: string, now: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+}
+
 /** The next departure of each route, the ones leaving `from` first. */
 export function nextByRoute<T extends Boat>(
   departures: readonly T[],
@@ -24,7 +36,7 @@ export function nextByRoute<T extends Boat>(
     if (!next.has(route)) next.set(route, boat);
   }
   return [...next.values()].sort(
-    (a, b) => Number(b.route_from === from) - Number(a.route_from === from),
+    (a, b) => Number(leaves(b, from)) - Number(leaves(a, from)),
   );
 }
 
@@ -107,7 +119,7 @@ export function riverStrip({
 
   let named = Number.NEGATIVE_INFINITY;
   const boats = upcoming(departures, now)
-    .filter((boat) => boat.day === "today" && boat.route_from === from)
+    .filter((boat) => boat.day === "today" && leaves(boat, from))
     .map((boat) => ({ time: boat.local_time, at: place(boat.local_time) }))
     .filter(({ at }) => shown(at))
     .map((boat) => {

@@ -40,7 +40,7 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
-import { riverStrip } from "@/lib/river-day";
+import { dayIn, riverStrip } from "@/lib/river-day";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 /**
@@ -146,7 +146,11 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
           <LanguageLink locale={locale} />
         </View>
         {"transport" in widgets ? (
-          <River name={destination.name} tides={"tides" in widgets} />
+          <River
+            name={destination.name}
+            timeZone={destination.timeZone}
+            tides={"tides" in widgets}
+          />
         ) : null}
         <Starters places={places} defaultLocale={destination.defaultLocale} />
         <View style={{ gap: spacing.sm, padding: spacing.lg }}>
@@ -207,19 +211,32 @@ function useNow(): number {
 }
 
 /** The dark band: the next boats, and the strip of the hours ahead. */
-function River({ name, tides }: { name: string; tides: boolean }) {
+function River({
+  name,
+  timeZone,
+  tides,
+}: {
+  name: string;
+  timeZone: string;
+  tides: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const locale = i18n.language;
   const now = useNow();
   const api = hasApi();
+  // The answers say "today": a page left open past midnight asks again.
+  const day = dayIn(timeZone, now);
   const { state: boats, retry } = useApiRead(
-    "boats",
+    `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
   // The tide is an extra here: without it the strip shows the boats alone,
   // and the tides page has its own error and retry.
-  const { state: tide } = useApiRead("tides", api && tides ? readTides : null);
+  const { state: tide } = useApiRead(
+    `tides ${day}`,
+    api && tides ? readTides : null,
+  );
   const tideData =
     tide.status === "loaded" && tide.data.ok && tide.data.data.data_available
       ? tide.data.data
