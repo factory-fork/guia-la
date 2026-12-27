@@ -7,7 +7,9 @@
     "packages/widgets/**",
     "packages/widget-sdk/**",
     "profiles/**",
-    "destinations/**"
+    "destinations/**",
+    "tools/compose/**",
+    "tools/web-preview/**"
   ],
   "api": [
     "apps/api/**",

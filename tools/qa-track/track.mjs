@@ -35,6 +35,9 @@ export const DEFAULT_TRACKS_PATH = join(here, "tracks.json");
 /** Timeout for GitHub API requests, in ms. */
 const FETCH_TIMEOUT_MS = 10_000;
 
+/** Commits added on each side per step while looking for the merge base. */
+const MERGE_BASE_DEEPEN_STEPS = Object.freeze([50, 200, 1000]);
+
 /** Maximum timeline pages fetched when searching for a labeled event. */
 const MAX_TIMELINE_PAGES = 10;
 
@@ -248,6 +251,26 @@ function commitExists(git, sha) {
 }
 
 /**
+ * A three-dot diff needs the merge base of `base` and `head`. In a shallow
+ * PR checkout (CI's depth-1 pattern) neither side has its history, so deepen
+ * both sides step by step until the merge base shows up. Returns false when
+ * it never does, which fails safe to `ui-api`.
+ */
+function ensureMergeBase(git, base, head) {
+  const hasMergeBase = () => git(["merge-base", base, head]).status === 0;
+  if (hasMergeBase()) return true;
+  for (const depth of MERGE_BASE_DEEPEN_STEPS) {
+    const shallow = git(["rev-parse", "--is-shallow-repository"]);
+    if (shallow.status !== 0 || shallow.stdout.trim() !== "true") {
+      return false;
+    }
+    git(["fetch", "--no-tags", `--deepen=${depth}`, "origin", base, head]);
+    if (hasMergeBase()) return true;
+  }
+  return false;
+}
+
+/**
  * Compute changed files for a PR (`base...head`) with `--no-renames`.
  * Returns `null` when the base cannot be fetched or the diff fails.
  *
@@ -261,11 +284,16 @@ export function prChangedFiles({ base, head, git = defaultGit }) {
   if (!base || !head) {
     return null;
   }
-  if (!commitExists(git, base)) {
-    git(["fetch", "--no-tags", "--depth=1", "origin", base]);
-    if (!commitExists(git, base)) {
-      return null;
+  for (const sha of [base, head]) {
+    if (!commitExists(git, sha)) {
+      git(["fetch", "--no-tags", "--depth=1", "origin", sha]);
+      if (!commitExists(git, sha)) {
+        return null;
+      }
     }
+  }
+  if (!ensureMergeBase(git, base, head)) {
+    return null;
   }
   const { status, stdout } = git([
     "-c",
@@ -348,6 +376,7 @@ export async function verifyAdminLabeler({
     };
   }
 
+  let found = false;
   let actor = "";
   let nextUrl = `https://api.github.com/repos/${repository}/issues/${pr}/timeline?per_page=100`;
   let pages = 0;
@@ -367,12 +396,13 @@ export async function verifyAdminLabeler({
           event &&
           event.event === "labeled" &&
           event.label &&
-          event.label.name === labelName &&
-          event.actor &&
-          typeof event.actor.login === "string" &&
-          event.actor.login !== ""
+          event.label.name === labelName
         ) {
-          actor = event.actor.login;
+          // The newest event decides, even when GitHub has lost its actor
+          // (a removed account): an older admin's event must not count.
+          found = true;
+          const login = event.actor?.login;
+          actor = typeof login === "string" ? login : "";
         }
       }
       nextUrl = parseNextLink(result.response.headers?.get("link"));
@@ -385,10 +415,17 @@ export async function verifyAdminLabeler({
       };
     }
 
-    if (!actor) {
+    if (!found) {
       return {
         approved: false,
         reason: `cannot verify labeler: no labeled event found for "${labelName}"`,
+      };
+    }
+
+    if (!actor) {
+      return {
+        approved: false,
+        reason: `cannot verify labeler: the newest "${labelName}" labeled event has no actor`,
       };
     }
 
