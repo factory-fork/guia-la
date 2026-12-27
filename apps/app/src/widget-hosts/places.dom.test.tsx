@@ -153,6 +153,11 @@ describe("places host", () => {
       "/en/places/praia-da-ponta-norte",
       "Ponta Norte Beach",
     ]);
+    const west = still.container.querySelector<HTMLElement>(
+      '[data-testid="dot-praia-das-garcas"]',
+    )!;
+    // Half of its 32 px circle has room, also on a 320 px screen.
+    expect(Number.parseFloat(west.style.left)).toBeGreaterThanOrEqual(5);
     // One of the seven lies in the water west of the drawing.
     expect(dots).toHaveLength(places.length - 1);
     expect(still.container.textContent).toContain("OpenStreetMap");

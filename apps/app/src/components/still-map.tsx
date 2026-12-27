@@ -10,6 +10,8 @@ import { Picture } from "@/components/picture";
 import { spotOn, type DrawnMap } from "@/data/destination-art";
 
 const DOT = 32;
+/** A dot by the edge moves in this far: half a dot on a 320 px screen. */
+const EDGE = 0.05;
 
 /**
  * The drawn map with a dot for each place on it (D-30 e): what stands in for
@@ -58,7 +60,7 @@ export function StillMap({
                 }
                 style={{
                   position: "absolute",
-                  left: `${spot.x * 100}%`,
+                  left: `${Math.min(1 - EDGE, Math.max(EDGE, spot.x)) * 100}%`,
                   top: `${spot.y * 100}%`,
                   width: MIN_HIT_TARGET,
                   height: MIN_HIT_TARGET,
