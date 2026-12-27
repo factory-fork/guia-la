@@ -186,6 +186,37 @@ describe("localServices.update", () => {
     ).toEqual({ ok: false, reason: "consent_required" });
   });
 
+  it("forgets that a driver answers on WhatsApp when their number changes", async () => {
+    const row = await created();
+    const driver = { vehicle: "moto", whatsapp: true };
+    await d1
+      .prepare("UPDATE local_services SET driver = ? WHERE id = ?")
+      .bind(JSON.stringify(driver), row.id)
+      .run();
+    // Another field leaves the driver's own details alone.
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        1,
+        { source: "synthetic-2" },
+        EDITOR,
+      ),
+    ).toMatchObject({ ok: true, row: { driver }, changed: ["source"] });
+    // Nobody said that the new number is on WhatsApp.
+    expect(
+      await repoA.localServices.update(
+        row.id,
+        2,
+        { contactPhone: "(00) 0000-0002" },
+        EDITOR,
+      ),
+    ).toMatchObject({
+      ok: true,
+      row: { driver: { vehicle: "moto", whatsapp: false } },
+      changed: ["contact_phone", "driver"],
+    });
+  });
+
   it("is stale at another version, a no-op when nothing changes, and not_found across destinations", async () => {
     const row = await created();
     expect(
