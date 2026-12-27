@@ -22,6 +22,7 @@ setWorkerUrl(MAP_WORKER_URL);
 /** What is drawn without the tile source: nothing under the pins. */
 const LOCAL_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
+const LINE = "guia-la-line-";
 const PIN = "guia-la-pin";
 // 44px touch area around a drawn pin whose tip is the place itself. Colors
 // come from the page through custom properties, so the pin follows the theme.
@@ -39,6 +40,7 @@ export function MapView(props: MapViewProps) {
   const {
     onMarkerPress,
     onTilesUnavailable,
+    onMapDrawn,
     onMapBlank,
     onMapUnavailable,
     selectedId,
@@ -49,12 +51,14 @@ export function MapView(props: MapViewProps) {
   const handlers = useRef({
     onMarkerPress,
     onTilesUnavailable,
+    onMapDrawn,
     onMapBlank,
     onMapUnavailable,
   });
   handlers.current = {
     onMarkerPress,
     onTilesUnavailable,
+    onMapDrawn,
     onMapBlank,
     onMapUnavailable,
   };
@@ -101,13 +105,21 @@ export function MapView(props: MapViewProps) {
     // One tile is enough of a map; an idle map asks for nothing more.
     let drew = false;
     let blank = false;
+    const drawnNow = () => {
+      if (drew) return;
+      drew = true;
+      handlers.current.onMapDrawn?.();
+    };
     map.on("data", (event) => {
-      if (event.dataType === "source" && event.tile) {
-        drew ||= event.tile.state === "loaded";
-      }
+      if (event.dataType !== "source" || !event.tile) return;
+      // The trail lines are ours: they draw with no signal at all.
+      if (event.sourceId?.startsWith(LINE)) return;
+      if (event.tile.state === "loaded") drawnNow();
     });
     map.on("idle", () => {
-      if (!reported || drew || blank) return;
+      // Quiet with nothing failed: a style may need no tiles.
+      if (!reported) drawnNow();
+      if (drew || blank) return;
       blank = true;
       handlers.current.onMapBlank?.();
     });
@@ -124,7 +136,7 @@ export function MapView(props: MapViewProps) {
     map.on("style.load", () => {
       styleLoaded = true;
       (parsed.lines ?? []).forEach((line, index) => {
-        const id = `guia-la-line-${index}`;
+        const id = `${LINE}${index}`;
         if (map.getSource(id)) return;
         map.addSource(id, { type: "geojson", data: line });
         map.addLayer({
