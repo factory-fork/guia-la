@@ -37,6 +37,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-28 | Suggested edits for published places: the creator or an admin edits a published place; other editors of the destination suggest; every place PATCH and suggestion write rechecks the live role | proposed | 07 |
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
+| D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
 
 ---
 
@@ -272,3 +273,17 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Still needs the owner each time:** creating cloud resources, both setup runs, loading live data, the domain change and going live (approval-list items 1, 6 and 11), and any spending (item 5). This entry approves none of them.
 - **Not covered:** the content license (D-11), the native map and native offline copy (S6), D-07, D-28, store releases, photos of recognizable people, and publishing a person's phone number, which still needs the consent record and the takedown path in the approval list.
 - **Reversal cost:** low before the domain change; medium after it, because the old site stops showing there.
+
+## D-31: Moto-taxi drivers in the guide
+- **Status:** approved — owner, 2026-12-27 (the recorded approval is the owner's comment on PR #235 naming head 2634691)
+- **Decision:**
+  - (a) The guide lists moto-taxi and motorrete drivers one by one, as people. They are not stands: a driver has no fixed position, no pin on the map and no page as a place.
+  - (b) Someone from the guide asks each driver first. A simple yes is enough, spoken or by message; nothing has to be in writing.
+  - (c) Visitors see the driver's name, vehicle, phone number and whether it has WhatsApp. They also see days and hours, where the driver goes, a starting price and how to pay, when the driver gives them.
+  - (d) The private content file notes the day the driver said yes, and nothing more about the consent than the [approval list](../docs/security/APPROVAL-LIST.md) asks for.
+  - (e) A driver who wants a change or wants to leave only has to ask. The entry changes with the next content update, and going back to an earlier version must not bring it online again.
+  - (f) The privacy page says that a person's name and phone number are published only if they agreed.
+- **Relation to D-30:** D-30 leaves publishing a person's phone number out. This entry covers it for moto-taxi and motorrete drivers.
+- **Later:** drivers create an account and add themselves. That needs its own decision, because v1 has no visitor accounts (D-13b).
+- **Not covered:** any other person's contact details, photos of recognizable people, use in advertising, and going live, which still needs the owner.
+- **Reversal cost:** low.
