@@ -22,9 +22,16 @@ appId: la.guia.app.preview
     timeout: 60000
 - takeScreenshot: 01-app-opens
 
-# Checkpoint 2: English opens the places list for the fixture destination
-# (en.json places.listTitle with the destination name).
+# Checkpoint 2: English opens the home page, and the bottom bar opens the
+# places list for the fixture destination (en.json places.listTitle with the
+# destination name).
 - tapOn: "English"
+- extendedWaitUntil:
+    visible:
+      id: "home"
+    timeout: 30000
+- tapOn:
+    id: "bar-places"
 - extendedWaitUntil:
     visible: "Places in Cotijuba"
     timeout: 30000
