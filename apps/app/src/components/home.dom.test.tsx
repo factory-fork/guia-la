@@ -181,6 +181,28 @@ describe("home", () => {
     expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
   });
 
+  it("asks for more boats when the ones it was given have left", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      const page = await render(<Home />);
+      vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-27T21:31:00Z"));
+      await act(async () => vi.advanceTimersByTime(15_000));
+      expect(harness.boats).toHaveBeenCalledTimes(1);
+      harness.boats.mockResolvedValue({
+        ...boatData,
+        departures: [departure("19:30", "Cotijuba", "Icoaraci")],
+      });
+      await act(async () => vi.advanceTimersByTime(120_000));
+      for (let i = 0; i < 5; i += 1) await act(async () => {});
+      expect(harness.boats).toHaveBeenCalledTimes(2);
+      expect(byId(page, "next-boat-time")?.textContent).toBe("19:30");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks again when the island's day changes, not when it is midnight elsewhere", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {

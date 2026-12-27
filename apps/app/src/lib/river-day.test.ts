@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { dayIn, hourIn, nextByRoute, riverStrip, timeLeft } from "./river-day";
+import {
+  dayIn,
+  hourIn,
+  nextByRoute,
+  ranOut,
+  riverStrip,
+  timeLeft,
+} from "./river-day";
 
 /**
  * Failure classes served: a home page that shows a boat that has left, counts
@@ -75,6 +82,15 @@ describe("a pier named in full", () => {
       points: [],
     });
     expect(strip?.boats.map((b) => b.time)).toEqual(["15:00"]);
+  });
+});
+
+describe("ranOut", () => {
+  it("is true once the last boat we know of one way has left", () => {
+    const boats = [boat("14:00", "Icoaraci"), boat("15:00")];
+    expect(ranOut(boats, Date.parse("2026-12-27T16:00:00Z"))).toBe(false);
+    expect(ranOut(boats, NOW)).toBe(true);
+    expect(ranOut([], NOW)).toBe(false);
   });
 });
 

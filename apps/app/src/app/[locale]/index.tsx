@@ -40,7 +40,7 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
-import { dayIn, riverStrip } from "@/lib/river-day";
+import { dayIn, ranOut, riverStrip } from "@/lib/river-day";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 /**
@@ -58,6 +58,8 @@ const CARD = { width: 232, height: 172 };
 const CARDS = 6;
 /** The API's most: enough for the rest of a day both ways. */
 const DEPARTURES = 20;
+/** Long enough that a phone whose clock is wrong doesn't ask all the time. */
+const ASK_AGAIN_MS = 120_000;
 
 export function generateStaticParams(): Params[] {
   return LOCALES.map((locale) => ({ locale }));
@@ -233,6 +235,12 @@ function River({
     `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
+  const done = boats.status === "loaded" && ranOut(boats.data.departures, now);
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(retry, ASK_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [done, retry]);
   // The tide is an extra here: without it the strip shows the boats alone,
   // and the tides page has its own error and retry.
   const { state: tide } = useApiRead(

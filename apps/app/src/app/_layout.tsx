@@ -7,6 +7,7 @@ import {
 } from "@guia-la/ui";
 
 import { BottomBar } from "@/components/bottom-bar";
+import { PageArea } from "@/components/page-area";
 import { navigationThemeFor } from "@/lib/navigation-theme";
 import { getAppConfig } from "@/config/runtime";
 
@@ -46,7 +47,9 @@ function TokenThemedNavigator() {
     <NavigationThemeProvider value={navigationThemeFor(tokens, mode)}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <PageArea>
+            <Stack screenOptions={{ headerShown: false }} />
+          </PageArea>
         </View>
         <BottomBar />
       </View>

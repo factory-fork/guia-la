@@ -40,6 +40,15 @@ export function nextByRoute<T extends Boat>(
   );
 }
 
+/**
+ * Has a route run out of the boats we were given? The API answers with a
+ * limited list, so it may have more.
+ */
+export function ranOut(departures: readonly Boat[], now: number): boolean {
+  const routes = (since: number) => nextByRoute(departures, since, "").length;
+  return routes(now) < routes(Number.NEGATIVE_INFINITY);
+}
+
 /** Departures still to come, in order: the page may have been open a while. */
 export function upcoming<T extends Boat>(
   departures: readonly T[],

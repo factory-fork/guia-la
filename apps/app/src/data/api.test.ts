@@ -438,6 +438,19 @@ describe("tide reader", () => {
   });
 });
 
+describe("how many next boats a page asks for", () => {
+  it.each([
+    [undefined, "?provenance=1"],
+    [20, "?provenance=1&limit=20"],
+  ])("%s", async (limit, query) => {
+    fetchMock.mockResolvedValue(answer(null));
+    await readNextBoats(limit).catch(() => {});
+    expect(requestedUrl()).toBe(
+      `https://api.example.test/v1/destinations/cotijuba/boats/next${query}`,
+    );
+  });
+});
+
 describe("local services reader", () => {
   it("lists the published services for the build's destination, in the route's locale, up to 100", async () => {
     fetchMock.mockResolvedValue(answer(SERVICES));
