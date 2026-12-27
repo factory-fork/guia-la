@@ -58,6 +58,7 @@ const api = vi.hoisted(() => ({
   next: vi.fn<(limit: number) => Promise<unknown>>(),
   schedules: vi.fn<() => Promise<unknown>>(),
   route: vi.fn<(routeId: string) => Promise<unknown>>(),
+  time: vi.fn<() => Promise<number>>(),
 }));
 
 vi.mock("@/data/api", () => ({
@@ -65,6 +66,7 @@ vi.mock("@/data/api", () => ({
   readNextBoats: api.next,
   readBoatSchedules: api.schedules,
   readBoatRoute: api.route,
+  readServerTime: api.time,
 }));
 
 // The way back to the list is a real Link: keep its anchor without loading
@@ -185,23 +187,24 @@ const ROUTE: BoatRouteData = {
 
 /** What each stand-in was handed, in render order. */
 const seen = {
-  next: [] as { t: unknown; locale: string }[],
-  schedules: [] as { t: unknown; locale: string }[],
-  route: [] as { t: unknown; locale: string }[],
+  next: [] as { t: unknown; locale: string; now?: number | null }[],
+  schedules: [] as { t: unknown; locale: string; now?: number | null }[],
+  route: [] as { t: unknown; locale: string; now?: number | null }[],
 };
 
 type StandInProps = {
   data: unknown;
   t: (key: string) => string;
   locale: string;
+  now?: number | null;
   selected?: string | null;
   onSelect?: (routeId: string) => void;
 };
 
 /** A stand-in for the transport widget: it prints the answer it was given. */
 const widget = {
-  NextDepartureCard: ({ data, t, locale }: StandInProps) => {
-    seen.next.push({ t, locale });
+  NextDepartureCard: ({ data, t, locale, now }: StandInProps) => {
+    seen.next.push({ t, locale, now });
     return <output data-widget="next">{JSON.stringify(data)}</output>;
   },
   RoutePicker: ({ data, t, locale, selected, onSelect }: StandInProps) => {
@@ -213,8 +216,8 @@ const widget = {
       </output>
     );
   },
-  RouteDetail: ({ data, t, locale }: StandInProps) => {
-    seen.route.push({ t, locale });
+  RouteDetail: ({ data, t, locale, now }: StandInProps) => {
+    seen.route.push({ t, locale, now });
     return <output data-widget="route">{JSON.stringify(data)}</output>;
   },
 };
@@ -282,6 +285,7 @@ beforeEach(() => {
   api.next.mockReset();
   api.schedules.mockReset();
   api.route.mockReset().mockResolvedValue(ROUTE);
+  api.time.mockReset().mockImplementation(async () => Date.now());
   for (const handed of [seen.next, seen.schedules, seen.route])
     handed.length = 0;
 });
@@ -355,7 +359,7 @@ describe("transport host", () => {
         handle.container.querySelector('[data-widget="schedules"]')
           ?.textContent,
       ).toBe(JSON.stringify(SCHEDULES));
-      expect(seen.next[0]).toEqual({ t: translator, locale: "en" });
+      expect(seen.next[0]).toMatchObject({ t: translator, locale: "en" });
       expect(seen.schedules[0]).toEqual({ t: translator, locale: "en" });
 
       // One h1, the page title, over the widget's own level-2 headings.
@@ -515,7 +519,7 @@ describe("transport host", () => {
       expect(
         handle.container.querySelector('[data-widget="route"]')?.textContent,
       ).toBe(JSON.stringify(ROUTE));
-      expect(seen.route[0]).toEqual({ t: translator, locale: "en" });
+      expect(seen.route[0]).toMatchObject({ t: translator, locale: "en" });
 
       press(handle.container, OPEN_ROUTE);
       await settle();
@@ -588,6 +592,39 @@ describe("transport host", () => {
       } finally {
         handle.unmount();
       }
+    }
+  });
+
+  it("hands the widget the API's time, never the phone's", async () => {
+    api.next.mockResolvedValue(NEXT);
+    api.schedules.mockResolvedValue(SCHEDULES);
+    const server = Date.now();
+    api.time.mockResolvedValue(server);
+    vi.setSystemTime(server + 26 * 3_600_000);
+    const handle = render();
+    try {
+      await settle();
+      await advance(60_000);
+      expect(seen.next.at(-1)?.now).toBe(server + 60_000);
+      expect(seen.route.at(-1)?.now).toBe(server + 60_000);
+      // The phone's own day is another one, and starts no read.
+      expect(api.next).toHaveBeenCalledTimes(1);
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("hands over no time at all while the API's is unknown", async () => {
+    api.next.mockResolvedValue(NEXT);
+    api.schedules.mockResolvedValue(SCHEDULES);
+    api.time.mockRejectedValue(new Error("down"));
+    const handle = render();
+    try {
+      await settle();
+      expect(seen.next.at(-1)?.now).toBeNull();
+      expect(seen.route.at(-1)?.now).toBeNull();
+    } finally {
+      handle.unmount();
     }
   });
 

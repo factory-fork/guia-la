@@ -132,8 +132,11 @@ describe("tides screen with data", () => {
     vi.useRealTimers();
   });
 
-  const render = (load: () => Promise<ApiResult<TideData>>) =>
-    renderWithTheme(<TidesScreen t={t} load={load} locale="en-US" />);
+  const render = (
+    load: () => Promise<ApiResult<TideData>>,
+    now?: number | null,
+  ) =>
+    renderWithTheme(<TidesScreen t={t} load={load} locale="en-US" now={now} />);
 
   it("shows a loading state, then the curve with source, station, checked-at and validity", async () => {
     let resolve: (value: ApiResult<TideData>) => void = () => undefined;
@@ -205,7 +208,7 @@ describe("tides screen with data", () => {
 
   it("leads with the next tide, and says only what the table tells", async () => {
     // 12:00 at the table's station: the 14:35 high is next.
-    const view = render(async () => tableDay);
+    const view = render(async () => tableDay, Date.now());
     try {
       await settle();
       const band = view.container.querySelector('[data-testid="next-tide"]');
@@ -221,7 +224,7 @@ describe("tides screen with data", () => {
 
   it("after the day's last tide says when it was, with no next one", async () => {
     vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
-    const view = render(async () => tableDay);
+    const view = render(async () => tableDay, Date.now());
     try {
       await settle();
       const text = textOf(view.container);
@@ -230,6 +233,31 @@ describe("tides screen with data", () => {
       expect(
         view.container.querySelector('[data-testid="next-tide-row"]'),
       ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("marks no tide as next while the time is unknown", async () => {
+    const view = render(async () => tableDay, null);
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
+      expect(
+        view.container.querySelector('[data-testid^="next-tide"]'),
+      ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("ends the table by the host's time, whatever the phone's clock says", async () => {
+    const server = Date.now();
+    vi.setSystemTime(server + 5 * 24 * 3_600_000);
+    const view = render(async () => tableDay, server);
+    try {
+      await settle();
+      expect(textOf(view.container)).toContain("14:35");
     } finally {
       view.unmount();
     }

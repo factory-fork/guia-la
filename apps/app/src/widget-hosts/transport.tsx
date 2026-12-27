@@ -23,9 +23,9 @@ import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
 import { useApiRead, type ApiReadState } from "@/hooks/use-api-read";
 import { useMoreBoats } from "@/hooks/use-more-boats";
-import { useNow } from "@/hooks/use-now";
+import { useNewDay, useServerNow } from "@/hooks/use-server-now";
 import { LocaleProvider } from "@/i18n/provider";
-import { dayIn, leaves, ranOut } from "@/lib/river-day";
+import { leaves, ranOut } from "@/lib/river-day";
 
 /** A translate function: the route's createT(locale), or a test stand-in. */
 type Translate = (
@@ -49,7 +49,7 @@ export interface TransportWidget {
   NextDepartureCard: ComponentType<
     SectionProps & {
       data: BoatData | BoatProvenanceData;
-      now: number;
+      now: number | null;
       /** The place whose own departures come first. */
       from?: string;
     }
@@ -63,7 +63,7 @@ export interface TransportWidget {
     }
   >;
   RouteDetail: ComponentType<
-    SectionProps & { data: BoatRouteData; now: number }
+    SectionProps & { data: BoatRouteData; now: number | null }
   >;
 }
 
@@ -103,11 +103,13 @@ export default function TransportHost({
 function HostBody({ locale, t, widget }: TransportHostProps) {
   const { tokens } = useTheme();
   const api = hasApi();
-  const now = useNow();
+  // Null until the API has said what time it is: the times show without it,
+  // and nothing is counted (SPEC.md 9).
+  const now = useServerNow();
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
   // The answers say "today": a page left open past midnight asks again.
-  const day = dayIn(destination?.timeZone ?? "UTC", now);
+  const day = useNewDay(destination?.timeZone ?? "UTC", now);
   // The route the visitor picked (the server's route_id).
   const [picked, setPicked] = useState<string | null>(null);
   const next = useApiRead(
@@ -117,7 +119,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
   useMoreBoats(
     next.state.status === "loaded" &&
       (!next.state.data.data_available ||
-        ranOut(next.state.data.departures, now)),
+        (now !== null && ranOut(next.state.data.departures, now))),
     next.refresh,
   );
   return (
@@ -170,7 +172,7 @@ function Timetables({
   widget,
 }: TransportHostProps & {
   day: string;
-  now: number;
+  now: number | null;
   /** The destination's name: its own departures open first. */
   from: string;
   picked: string | null;
@@ -222,7 +224,11 @@ function Route({
   locale,
   t,
   widget,
-}: TransportHostProps & { input: string; routeId: string; now: number }) {
+}: TransportHostProps & {
+  input: string;
+  routeId: string;
+  now: number | null;
+}) {
   const route = useApiRead(input, () => readBoatRoute(routeId));
   return (
     <ReadView read={route} t={t}>

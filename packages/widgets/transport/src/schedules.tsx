@@ -147,8 +147,8 @@ export function RoutePicker({
 
 export interface RouteDetailProps extends Shared {
   data: BoatRouteData;
-  /** The present instant, in milliseconds: the host keeps it current. */
-  now: number;
+  /** The API's time, in milliseconds, kept current by the host; null while unknown. */
+  now: number | null;
 }
 
 type Available = Extract<BoatRouteData, { data_available: true }>;
@@ -217,8 +217,8 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
   );
 }
 
-const hasLeft = (d: Day["departures"][number], now: number) =>
-  d.departed || Date.parse(d.departs_at) < now;
+const hasLeft = (d: Day["departures"][number], now: number | null) =>
+  d.departed || (now !== null && Date.parse(d.departs_at) < now);
 
 function Today({
   day,
@@ -226,7 +226,7 @@ function Today({
   t,
   locale,
   now,
-}: Shared & { day: Day; next: Day | undefined; now: number }) {
+}: Shared & { day: Day; next: Day | undefined; now: number | null }) {
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
   const [open, setOpen] = useState(false);
@@ -301,7 +301,9 @@ function Today({
           const color = first ? colors.onHighlight : colors.text;
           const notes = [
             ...(several ? [d.operator] : []),
-            ...(first || !last ? [timeLeft(d.departs_at, now, t)] : []),
+            ...(now !== null && (first || !last)
+              ? [timeLeft(d.departs_at, now, t)]
+              : []),
             ...(last ? [t(k("left.last"))] : []),
           ];
           return (
@@ -355,7 +357,7 @@ function Week({
   t,
   locale,
   now,
-}: Shared & { days: readonly Day[]; now: number }) {
+}: Shared & { days: readonly Day[]; now: number | null }) {
   const { tokens } = useTheme();
   const { colors, spacing } = tokens;
   return (

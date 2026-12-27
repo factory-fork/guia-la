@@ -22,8 +22,8 @@ export type TidesScreenProps = {
   /** Number and date formatting locale; the strings come from `t`. */
   locale?: string;
   deadlineMs?: number;
-  /** The present instant, in milliseconds, kept current by the host. */
-  now?: number;
+  /** The API's time, kept current by the host; null while it is unknown. */
+  now?: number | null;
   /** The host's own top of the page, with the page's one h1. */
   header?: ReactNode;
 };
@@ -75,7 +75,7 @@ function LoadedTides({
   t: Translate;
   load: TideLoader;
 }) {
-  const { view, retry } = useTides(load, deadlineMs);
+  const { view, retry } = useTides(load, deadlineMs, now);
   return (
     <TidesPanel
       view={view}

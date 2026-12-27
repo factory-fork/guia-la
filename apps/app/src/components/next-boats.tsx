@@ -13,13 +13,19 @@ export function NextBoats({
   from,
 }: {
   departures: readonly DeparturePayload[];
-  now: number;
+  /** The API's time, or null while it is unknown: then nothing is counted. */
+  now: number | null;
   from: string;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const { onBar, next } = tokens.colors;
-  const [first, ...others] = nextByRoute(departures, now, from);
+  const [first, ...others] = nextByRoute(
+    departures,
+    // The API lists only boats still to come when it answers.
+    now ?? Number.NEGATIVE_INFINITY,
+    from,
+  );
   if (!first) {
     return (
       <Heading level={2} size={3} style={{ color: onBar }}>
@@ -35,6 +41,7 @@ export function NextBoats({
         timeZone: "UTC",
       }).format(Date.parse(boat.local_date));
     }
+    if (now === null) return "";
     const { hours, minutes } = timeLeft(boat.departs_at, now);
     if (hours > 0) return t("home.inHours", { hours, minutes });
     return minutes > 0 ? t("home.inMinutes", { minutes }) : t("home.leaving");

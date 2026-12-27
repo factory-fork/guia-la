@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-/** Long enough that a phone whose clock is wrong doesn't ask all the time. */
+/** Long enough that a timetable with nothing left isn't asked all the time. */
 const ASK_AGAIN_MS = 120_000;
 
 /**

@@ -24,8 +24,8 @@ export interface NextDepartureCardProps {
   t: Translate;
   /** The route locale, for date formatting. */
   locale: string;
-  /** The present instant, in milliseconds: the host keeps it current. */
-  now: number;
+  /** The API's time, in milliseconds, kept current by the host; null while unknown. */
+  now: number | null;
   /** The place the visitor is in: the boats that leave it come first. */
   from?: string;
 }

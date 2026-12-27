@@ -55,11 +55,13 @@ vi.hoisted(() => {
 const api = vi.hoisted(() => ({
   hasApi: true,
   tides: vi.fn<() => Promise<unknown>>(),
+  time: vi.fn<() => Promise<number>>(),
 }));
 
 vi.mock("@/data/api", () => ({
   hasApi: () => api.hasApi,
   readTides: api.tides,
+  readServerTime: api.time,
 }));
 
 // The way back to the list is a real Link: keep its anchor without loading
@@ -268,6 +270,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   api.hasApi = true;
   api.tides.mockReset();
+  api.time.mockReset().mockImplementation(async () => Date.now());
 });
 
 afterEach(() => {

@@ -18,6 +18,13 @@ describe("timeLeft", () => {
   });
 });
 
+describe("while the time is unknown", () => {
+  it("counts nothing and leaves no boat out", () => {
+    expect(timeLeft(BOAT, null, t)).toBe("");
+    expect(stillToCome([{ departs_at: BOAT }], null)).toHaveLength(1);
+  });
+});
+
 describe("stillToCome", () => {
   it("keeps a boat until the instant it leaves", () => {
     const boats = [{ departs_at: BOAT }];
