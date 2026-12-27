@@ -39,18 +39,24 @@ function tileY(lat: number, z: number): number {
   return Math.min(Math.max(y, 0), count - 1);
 }
 
-/** Every tile that touches `box`, from `minZoom` to `maxZoom`. */
-export function tilesIn(box: BBox, minZoom: number, maxZoom: number): TileId[] {
-  const tiles: TileId[] = [];
+function* eachTile(
+  box: BBox,
+  minZoom: number,
+  maxZoom: number,
+): Generator<TileId> {
   for (let z = minZoom; z <= maxZoom; z += 1) {
     for (let x = tileX(box.west, z); x <= tileX(box.east, z); x += 1) {
       // Row 0 is the northernmost.
       for (let y = tileY(box.north, z); y <= tileY(box.south, z); y += 1) {
-        tiles.push({ z, x, y });
+        yield { z, x, y };
       }
     }
   }
-  return tiles;
+}
+
+/** Every tile that touches `box`, from `minZoom` to `maxZoom`. */
+export function tilesIn(box: BBox, minZoom: number, maxZoom: number): TileId[] {
+  return [...eachTile(box, minZoom, maxZoom)];
 }
 
 export interface TileJson {
@@ -118,26 +124,28 @@ export function planOfflineMap(
 ): OfflineMapPlan {
   const tiles: string[] = [];
   for (const [name, source] of Object.entries(style.sources)) {
-    const list = source.url ? tileJson[source.url] : source;
-    if (!list?.tiles?.[0]) {
+    const fetched = source.url ? tileJson[source.url] : undefined;
+    // The style's own options win over the fetched list, as in MapLibre.
+    const list = { ...fetched, ...source };
+    const template = list.tiles?.[0];
+    if (!template) {
       if (source.url) throw new Error(`no tile list for source ${name}`);
       continue;
     }
-    const template = list.tiles[0];
     const last = Math.min(maxZoom, list.maxzoom ?? maxZoom);
-    for (const { z, x, y } of tilesIn(box, list.minzoom ?? 0, last)) {
+    for (const { z, x, y } of eachTile(box, list.minzoom ?? 0, last)) {
       tiles.push(
         template
           .replace("{z}", String(z))
           .replace("{x}", String(x))
           .replace("{y}", String(y)),
       );
+      if (tiles.length > OFFLINE_LIMITS.tiles) {
+        throw new Error(
+          `the area passes the provider's limit of ${OFFLINE_LIMITS.tiles} tiles`,
+        );
+      }
     }
-  }
-  if (tiles.length > OFFLINE_LIMITS.tiles) {
-    throw new Error(
-      `${tiles.length} tiles pass the provider's limit of ${OFFLINE_LIMITS.tiles}`,
-    );
   }
 
   const sprites =
