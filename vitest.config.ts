@@ -43,9 +43,9 @@ export default defineConfig({
         test: {
           name: "tools",
           include: ["tools/**/*.{test,spec}.ts", "scripts/**/*.{test,spec}.ts"],
-          // The Playwright visual spec uses @playwright/test's runner; it is
-          // not a vitest test (it needs the pinned browser and webServer).
-          exclude: [...defaultExclude, "tools/visual-check/**"],
+          // The Playwright visual specs use @playwright/test's runner; they are
+          // not vitest tests (they need the pinned browser and webServer).
+          exclude: [...defaultExclude, "tools/visual-check/**/*.spec.ts"],
           // The scripts tests spawn the CLIs in child Node processes.
           testTimeout: 20_000,
         },

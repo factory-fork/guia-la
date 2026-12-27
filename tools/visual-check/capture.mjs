@@ -66,14 +66,32 @@ export async function settleRendering(page) {
 const MAX_GROW_ITERATIONS = 5;
 const MAX_VIEWPORT_HEIGHT = 20_000;
 
+// The app's bottom bar (apps/app/src/components/bottom-bar.tsx) takes its own
+// room under every page that has a language, so a page there ends where the
+// bar starts.
+const BOTTOM_BAR = '[data-testid="bottom-bar"]';
+
+/**
+ * The scrollers whose box the app's own layout cuts off: they end above the
+ * bottom of the viewport or, when the bottom bar fills that place, above the
+ * bar. A bar anywhere else makes no room.
+ */
+export function clippedScrollers({ viewportHeight, bottomBar, scrollers }) {
+  const barFillsBottom =
+    bottomBar !== null && bottomBar.bottom >= viewportHeight - 1;
+  const end = barFillsBottom ? bottomBar.top : viewportHeight;
+  return scrollers.filter((s) => s.bottom < end - 1);
+}
+
 /**
  * Measure the page's vertical scroll containers. A scroller is an element
  * whose computed overflow-y is auto or scroll, that is rendered, and whose
  * content is taller than its box. Horizontal scrollers are not matched by
- * their overflow-x, so a carousel is never expanded.
+ * their overflow-x, so a carousel is never expanded. The bottom bar's box
+ * comes along, or null on a page without one.
  */
 export async function measureVerticalScrollers(page) {
-  return page.evaluate(() => {
+  return page.evaluate((bottomBarSelector) => {
     const scrollers = Array.from(document.body.querySelectorAll("*"))
       .filter((element) => {
         const style = getComputedStyle(element);
@@ -97,8 +115,13 @@ export async function measureVerticalScrollers(page) {
         bottom: element.getBoundingClientRect().bottom,
       }))
       .filter((s) => s.scrollHeight > s.clientHeight + 1);
+    const bar = document
+      .querySelector(bottomBarSelector)
+      ?.getBoundingClientRect();
     return {
       viewportHeight: window.innerHeight,
+      bottomBar:
+        bar && bar.height > 0 ? { top: bar.top, bottom: bar.bottom } : null,
       documentHeight: document.documentElement.scrollHeight,
       documentClientHeight: document.documentElement.clientHeight,
       bodyHeight: document.body.scrollHeight,
@@ -107,7 +130,7 @@ export async function measureVerticalScrollers(page) {
       documentClientWidth: document.documentElement.clientWidth,
       scrollers,
     };
-  });
+  }, BOTTOM_BAR);
 }
 
 function describeScrollers(scrollers) {
@@ -151,8 +174,9 @@ export async function assertNoVerticalScrollOverflow(page) {
  * below the fold that no user could scroll to (the shell hides body
  * overflow). Nothing overflows: the DOM is captured untouched (the root
  * locale picker has no scroller). A vertical scroller overflows: it must
- * already reach the bottom of the viewport, otherwise it is an artificially
- * clipped box (a regression) and this throws instead of healing it. The
+ * already reach the bottom of the viewport, or the bottom bar that fills it,
+ * otherwise it is an artificially clipped box (a regression) and this throws
+ * instead of healing it. The
  * viewport is then grown by the overflow, rendering is settled again, the
  * layout re-measured, and the loop repeats a bounded number of times; it
  * throws if a scroller still overflows, the viewport would exceed
@@ -181,13 +205,11 @@ export async function growViewportToContent(page) {
     if (state.scrollers.length === 0) {
       return { width: viewport.width, height: state.viewportHeight };
     }
-    const clipped = state.scrollers.filter(
-      (s) => s.bottom < state.viewportHeight - 1,
-    );
+    const clipped = clippedScrollers(state);
     if (clipped.length > 0) {
       throw new Error(
         `visual: scroller(s) end above the viewport bottom (` +
-          `${state.viewportHeight}px), so their box is clipped by the app's ` +
+          `${state.viewportHeight}px) or the app's bottom bar, so their box is clipped by the app's ` +
           `own layout, not by the viewport: ${describeScrollers(clipped)}`,
       );
     }

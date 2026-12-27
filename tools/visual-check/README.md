@@ -60,7 +60,8 @@ layout:
 - Nothing overflows (the root locale picker fits the viewport): the untouched
   DOM is captured at the configured viewport.
 - A scroller overflows: it must already reach the bottom of the viewport
-  (`rect.bottom >= viewportHeight - 1`). A scroller that ends higher is an
+  (`rect.bottom >= viewportHeight - 1`) or, on a page with the app's bottom
+  bar, the top of that bar. A scroller that ends higher is an
   artificially clipped box, for example a broken `height`, and the test
   fails loudly instead of healing it.
 - Otherwise the viewport (read from `page.viewportSize()`) grows by the
