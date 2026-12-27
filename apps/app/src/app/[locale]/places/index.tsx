@@ -15,10 +15,13 @@ import {
   ShowingOriginalBadge,
 } from "@/components/journey-ui";
 import { NotFoundView } from "@/components/not-found-view";
+import { PlaceCover } from "@/components/place-photos";
 import { Screen } from "@/components/screen";
 import { SiteLinks } from "@/components/site-links";
 import type { DestinationKey } from "@/config/env";
 import { getJourneyDataset } from "@/data/destination";
+import { MAP_AREAS } from "@/data/map-area";
+import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
@@ -128,7 +131,13 @@ function ListContent() {
               {t("places.count", { count: state.data.places.length })}
             </Text>
           </View>
-          <View style={{ paddingHorizontal: tokens.spacing.lg }}>
+          <View
+            style={{
+              gap: tokens.spacing.sm,
+              paddingHorizontal: tokens.spacing.lg,
+              paddingBottom: tokens.spacing.sm,
+            }}
+          >
             <Link href={`/${locale}/widgets/places`} asChild>
               <Pressable testID="map-link" style={linkTargetStyle(tokens)}>
                 <Text variant="body" style={{ color: tokens.colors.primary }}>
@@ -136,6 +145,11 @@ function ListContent() {
                 </Text>
               </Pressable>
             </Link>
+            <registry.places.SaveOffline
+              locale={locale}
+              bounds={MAP_AREAS[state.data.destination.id].bounds}
+              t={createT(locale)}
+            />
           </View>
           <WidgetLinks
             locale={locale}
@@ -261,6 +275,7 @@ function PlaceRow({
         markers,
       })}
     >
+      <PlaceCover place={place} />
       <ListRow
         title={content.name}
         description={label}

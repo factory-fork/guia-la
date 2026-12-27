@@ -101,11 +101,38 @@ describe("planOfflineMap", () => {
     );
   });
 
+  it("asks for a list of fonts the way the map does, commas and all", () => {
+    const layers = [
+      { layout: { "text-font": ["Noto Sans Regular", "Arial Unicode MS"] } },
+    ];
+    const { assets } = planOfflineMap({ ...style, layers }, planet, island, 14);
+    expect(assets).toContain(
+      "https://tiles.example.org/fonts/Noto%20Sans%20Regular,Arial%20Unicode%20MS/0-255.pbf",
+    );
+  });
+
   it("refuses an area over the provider's limit", () => {
     const state = { west: -52, south: -4, east: -46, north: 0 };
     expect(() => planOfflineMap(style, planet, state, 14)).toThrow(
       String(OFFLINE_LIMITS.tiles),
     );
+  });
+
+  it("stops counting at the limit, however large the area", () => {
+    const world = { west: -180, south: -85, east: 180, north: 85 };
+    expect(() => planOfflineMap(style, planet, world, 14)).toThrow(
+      String(OFFLINE_LIMITS.tiles),
+    );
+  });
+
+  it("goes by the style where it and the tile list differ, as the map does", () => {
+    const [name] = Object.entries(style.sources).find(([, { url }]) => url)!;
+    const sources = {
+      [name]: { ...style.sources[name], minzoom: 5, maxzoom: 6 },
+    };
+    const { tiles } = planOfflineMap({ ...style, sources }, planet, island, 14);
+    const zooms = tiles.map((url) => Number(url.split("/").at(-3)));
+    expect([...new Set(zooms)]).toEqual([5, 6]);
   });
 
   it("refuses a style whose tile list was not fetched", () => {

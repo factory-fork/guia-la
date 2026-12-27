@@ -116,7 +116,7 @@ const emptyResult: Result<DestinationData> = {
   value: { ...filled, places: [] },
 };
 
-/** Every link of the loaded list, in order: the map, other screens, places, the page's own closing link. */
+/** Every link of the list, in order: map, other screens, places, privacy. */
 const LINKS = [
   "/en/widgets/places",
   "/en/widgets/local-services",
