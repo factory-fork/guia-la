@@ -84,7 +84,8 @@ tides pages in those widgets' own catalogs. The Transport page is now "Boats".
   it asks again. The real timetable alternates, about 11 each way a day.
 - What is next and how long is left are counted from the API's own time
   (SPEC.md 9), read fresh when a page opens. The phone only counts how long ago
-  that was, and asks again when its clock is changed or it slept. While the
+  that was. When its clock is changed or it slept, the page asks for the time and
+  the boats again. While the
   API's time is unknown, the times show and nothing is counted. One thing still
   goes by the phone then: a saved tide table is not shown past its own day.
 - On a wide screen the links stay in the bottom bar. #218 also asks for them at

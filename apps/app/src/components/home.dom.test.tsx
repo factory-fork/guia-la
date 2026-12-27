@@ -183,7 +183,7 @@ describe("home", () => {
     expect(byId(page, "river-strip")).toBeNull();
   });
 
-  it("asks for the time again when the phone's clock is changed", async () => {
+  it("asks for the time and the boats again when the phone's clock is changed", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
       harness.time.mockResolvedValue(NOW);
@@ -192,7 +192,58 @@ describe("home", () => {
       await act(async () => vi.advanceTimersByTime(15_000));
       for (let i = 0; i < 5; i += 1) await act(async () => {});
       expect(harness.time).toHaveBeenCalledTimes(2);
+      expect(harness.boats).toHaveBeenCalledTimes(2);
       expect(byId(page, "next-boats")?.textContent).toContain("in 40 min");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("brings back no boat that left when the time is lost and nothing answers", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const page = await render(<Home />);
+      harness.boats.mockRejectedValue(new Error("down"));
+      harness.time.mockRejectedValue(new Error("down"));
+      vi.mocked(Date.now).mockReturnValue(NOW + 2 * 3_600_000);
+      await act(async () => vi.advanceTimersByTime(15_000));
+      for (let i = 0; i < 5; i += 1) await act(async () => {});
+      expect(byId(page, "next-boat-time")).toBeNull();
+      expect(byId(page, "river")?.textContent).toContain(
+        "The boat times didn't load.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks for the time again when one request never ends", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(Date, "now").mockReturnValue(NOW);
+      harness.time.mockReturnValueOnce(new Promise(() => {}));
+      const page = await render(<Home />);
+      expect(byId(page, "river-strip")).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(20_000));
+      expect(harness.time.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads again when midnight passes before the first answer about the time", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      let answer: (time: number) => void = () => {};
+      harness.time.mockReturnValueOnce(
+        new Promise<number>((resolve) => (answer = resolve)),
+      );
+      await render(<Home />);
+      expect(harness.boats).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(3_000);
+      await act(async () => answer(Date.parse("2026-12-28T03:00:01Z")));
+      for (let i = 0; i < 5; i += 1) await act(async () => {});
+      expect(harness.boats).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
@@ -236,6 +287,8 @@ describe("home", () => {
     vi.useFakeTimers({
       toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
     });
+    // Both ways of counting time agree: the phone was awake all along.
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
     try {
       const page = await render(<Home />);
       vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-27T21:31:00Z"));
@@ -256,6 +309,8 @@ describe("home", () => {
 
   it("asks again when the island's day changes, not when it is midnight elsewhere", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    // Both ways of counting time agree: the phone was awake all along.
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
     try {
       await render(<Home />);
       const tick = async (iso: string) => {
