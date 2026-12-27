@@ -218,3 +218,23 @@ it("fails at once on a site without the offline worker", async () => {
   });
   await expect(save()).rejects.toThrow("no /sw.js");
 }, 1000);
+
+it("ends its other downloads before it says that it failed", async () => {
+  let open = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (!url.includes("/fonts/")) return answer(url);
+    // A weak signal: these come to an end only when they are called off.
+    open += 1;
+    return new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        open -= 1;
+        reject(new Error("called off"));
+      });
+    });
+  });
+  broken = /a\.mjs/;
+  await expect(save()).rejects.toThrow("/map/a.mjs: HTTP 503");
+  expect(asked).toContain("/map/a.mjs");
+  // So a second press never passes the provider's four at a time.
+  expect(open).toBe(0);
+});
