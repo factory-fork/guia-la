@@ -354,6 +354,22 @@ describe("offline worker", () => {
     expect(page?.status).toBe(200);
   });
 
+  it("serves this version's font while an older copy is still kept", async () => {
+    const { net, stores, worker } = await installed();
+    write("fr/places/farol.html", "fr farol 2");
+    buildWorker(dist);
+    net.answers.set("/fonts/brand.woff2", () => new Response("font 2"));
+    const next = start(net, stores);
+    await next.lifecycle("install");
+    worker.registration.waiting = {};
+    const save = { data: { type: "save-pages", locale: "fr" }, ports: [] };
+    await worker.lifecycle("message", save);
+    net.online = false;
+    await next.lifecycle("activate");
+    const font = await next.request("/fonts/brand.woff2");
+    expect(await font!.text()).toBe("font 2");
+  });
+
   it("shows the older copy of a language until the new one is there", async () => {
     const { net, stores, worker } = await installed();
     write("fr/places/farol.html", "fr farol 2");
