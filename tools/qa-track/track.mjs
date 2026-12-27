@@ -66,6 +66,13 @@ export function loadTracksConfig(configPath = DEFAULT_TRACKS_PATH) {
         `qa-track: tracks config "${key}" must be an array of non-empty strings`,
       );
     }
+    for (const entry of entries) {
+      if (!isSupportedPattern(normalizePath(entry))) {
+        throw new Error(
+          `qa-track: unsupported pattern "${entry}" in tracks config "${key}": use a trailing /**, a trailing *, a leading *. or an exact path`,
+        );
+      }
+    }
     result[key] = entries.map(normalizePath);
   }
   return result;
@@ -73,6 +80,21 @@ export function loadTracksConfig(configPath = DEFAULT_TRACKS_PATH) {
 
 function normalizePath(file) {
   return String(file).trim().replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
+/**
+ * The shapes `matchesPattern` understands. Anything else would only match
+ * its literal text, so its paths would quietly get no track.
+ *
+ * @param {string} pattern
+ * @returns {boolean}
+ */
+function isSupportedPattern(pattern) {
+  const stars = (text) => (text.match(/\*/g) ?? []).length;
+  if (pattern.endsWith("/**")) return stars(pattern.slice(0, -3)) === 0;
+  if (pattern.startsWith("*.")) return stars(pattern.slice(1)) === 0;
+  if (pattern.endsWith("*")) return stars(pattern.slice(0, -1)) === 0;
+  return stars(pattern) === 0;
 }
 
 /**
@@ -251,21 +273,38 @@ function commitExists(git, sha) {
 }
 
 /**
- * A three-dot diff needs the merge base of `base` and `head`. In a shallow
- * PR checkout (CI's depth-1 pattern) neither side has its history, so deepen
- * both sides step by step until the merge base shows up. Returns false when
- * it never does, which fails safe to `ui-api`.
+ * A three-dot diff needs the true merge base of `base` and `head`. In a
+ * shallow PR checkout (CI's depth-1 pattern) the history may be cut, so git
+ * finds no merge base, or an older common ancestor while the true one is
+ * still hidden behind the cut. A merge base is trusted only when no commit
+ * between it and either tip has lost its parents to the shallow cut; until
+ * then deepen both sides step by step. Returns false when that never
+ * happens, which fails safe to `ui-api`.
  */
 function ensureMergeBase(git, base, head) {
-  const hasMergeBase = () => git(["merge-base", base, head]).status === 0;
-  if (hasMergeBase()) return true;
+  const isShallow = () => {
+    const result = git(["rev-parse", "--is-shallow-repository"]);
+    return result.status === 0 && result.stdout.trim() === "true";
+  };
+  const settled = () => {
+    const mergeBase = git(["merge-base", base, head]);
+    if (mergeBase.status !== 0) return false;
+    if (!isShallow()) return true;
+    const cut = git([
+      "rev-list",
+      "--max-parents=0",
+      base,
+      head,
+      "--not",
+      mergeBase.stdout.trim(),
+    ]);
+    return cut.status === 0 && cut.stdout.trim() === "";
+  };
+  if (settled()) return true;
   for (const depth of MERGE_BASE_DEEPEN_STEPS) {
-    const shallow = git(["rev-parse", "--is-shallow-repository"]);
-    if (shallow.status !== 0 || shallow.stdout.trim() !== "true") {
-      return false;
-    }
+    if (!isShallow()) return false;
     git(["fetch", "--no-tags", `--deepen=${depth}`, "origin", base, head]);
-    if (hasMergeBase()) return true;
+    if (settled()) return true;
   }
   return false;
 }
