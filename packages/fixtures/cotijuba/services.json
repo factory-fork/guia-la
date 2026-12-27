@@ -5,16 +5,16 @@
   "services": [
     {
       "id": "fx-svc-001",
-      "slug": "moto-taxi-ponto-do-trapiche",
+      "slug": "condutor-a",
       "category_id": "moto-taxi",
       "name": {
-        "value": "Moto-táxi Ponto do Trapiche (fictício)",
+        "value": "Condutor A (fictício)",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": false
       },
       "summary": {
-        "value": "Ponto fictício perto do trapiche, para testes do diretório.",
+        "value": "Mototáxi fictício, para testes.",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": false
@@ -26,45 +26,69 @@
       "source": "Synthetic Fixture Desk",
       "source_url": "https://fixtures.example.invalid/cotijuba/services",
       "checked_at": "2026-12-01T12:00:00.000Z",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "driver": {
+        "vehicle": "moto",
+        "whatsapp": false,
+        "hours": {
+          "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+          "from": "06:00",
+          "until": "20:00"
+        },
+        "area": "Ilha toda",
+        "price_from": 10,
+        "payments": ["pix", "cash"]
+      }
     },
     {
       "id": "fx-svc-002",
-      "slug": "moto-taxi-praia-do-farol",
+      "slug": "condutora-b",
       "category_id": "moto-taxi",
       "name": {
-        "value": "Moto-táxi Praia do Farol (fictício)",
+        "value": "Condutora B (fictícia)",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": false
       },
       "summary": {
-        "value": "Ponto fictício na praia, só para testes.",
+        "value": "Motorrete fictícia, para testes.",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": true
       },
       "contact": {
-        "phone": "(00) 0000-0002",
+        "phone": "+55 00 00000-0002",
         "email": null
       },
       "source": "Synthetic Fixture Desk",
       "source_url": "https://fixtures.example.invalid/cotijuba/services",
       "checked_at": "2026-11-20T12:00:00.000Z",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "driver": {
+        "vehicle": "motorrete",
+        "whatsapp": true,
+        "hours": {
+          "days": ["fri", "sat", "sun"],
+          "from": "07:00",
+          "until": "19:00"
+        },
+        "area": "Vila e Farol",
+        "price_from": null,
+        "payments": ["cash"]
+      }
     },
     {
       "id": "fx-svc-003",
-      "slug": "moto-taxi-vila-sem-contato",
+      "slug": "condutor-c",
       "category_id": "moto-taxi",
       "name": {
-        "value": "Moto-táxi da Vila (fictício, sem contato publicado)",
+        "value": "Condutor C (fictício, sem contato publicado)",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": false
       },
       "summary": {
-        "value": "Registro fictício sem contato publicado: o botão de ligar não aparece.",
+        "value": "Registro fictício sem contato publicado: os botões não aparecem.",
         "locale": "pt-BR",
         "fallback": false,
         "machineTranslated": false
@@ -73,7 +97,15 @@
       "source": "Synthetic Fixture Desk",
       "source_url": "https://fixtures.example.invalid/cotijuba/services",
       "checked_at": "2026-10-05T12:00:00.000Z",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "driver": {
+        "vehicle": "moto",
+        "whatsapp": false,
+        "hours": null,
+        "area": null,
+        "price_from": null,
+        "payments": []
+      }
     }
   ]
 }

@@ -142,7 +142,9 @@ describe("local-services directory", () => {
       );
       expect(list).not.toBeNull();
       expect(getComputedStyle(list!).overflowY).toMatch(/auto|scroll/);
-      expect(list!.querySelectorAll("[role=button]").length).toBe(12);
+      expect(
+        list!.querySelectorAll('[data-testid^="local-service-call-"]').length,
+      ).toBe(12);
     } finally {
       view.unmount();
     }
@@ -164,7 +166,7 @@ describe("local-services directory", () => {
       );
       expect(calls).toHaveLength(2);
       const none = view.container.querySelector(
-        '[data-testid="local-service-moto-taxi-vila-sem-contato"]',
+        '[data-testid="local-service-condutor-c"]',
       );
       expect(none?.textContent).toContain("widgets.local-services.noContact");
       expect(
@@ -194,6 +196,88 @@ describe("local-services directory", () => {
       expect(everything(view.container)).toContain(
         `widgets.local-services.call: ${SYNTHETIC_SERVICES[0]?.name.value}`,
       );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows one card per driver, with what each one told us", () => {
+    const onCall = vi.fn();
+    const strings = lookup(catalog("en"), "widgets.local-services") as Record<
+      string,
+      string
+    >;
+    const t = (key: string, options: Record<string, string | number> = {}) =>
+      (strings[key.split(".").at(-1)!] ?? key).replace(
+        /\{\{(\w+)\}\}/g,
+        (_, name: string) => String(options[name]),
+      );
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        state="ready"
+        services={SYNTHETIC_SERVICES}
+        t={t}
+        onCall={onCall}
+        locale="en"
+        joinHref="mailto:guide@example.invalid"
+        header={<h1>Moto-taxi</h1>}
+      />,
+    );
+    const at = (id: string) =>
+      view.container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    try {
+      const every = at("local-service-condutor-a")?.textContent;
+      expect(every).toContain("Every day, 06:00 to 20:00");
+      expect(every).toContain("Goes to: Ilha toda");
+      expect(every).toContain("From R$10, Pix, cash");
+      const weekend = at("local-service-condutora-b")?.textContent;
+      expect(weekend).toContain("Friday to Sunday, 07:00 to 19:00");
+      expect(weekend).toContain("Cash");
+      expect(weekend).not.toContain("From");
+      // Nothing stands in for what a driver did not say.
+      const bare = at("local-service-condutor-c")?.textContent;
+      expect(bare).not.toMatch(/Goes to|From|Every day|null|undefined/);
+
+      // WhatsApp only for who uses it, and the host's title is the one h1.
+      expect(
+        view.container.querySelectorAll(
+          '[data-testid^="local-service-whatsapp-"]',
+        ),
+      ).toHaveLength(1);
+      expect(view.container.querySelectorAll("h1")).toHaveLength(1);
+      act(() => at("local-service-whatsapp-condutora-b")!.click());
+      expect(onCall).toHaveBeenLastCalledWith("https://wa.me/5500000000002");
+      act(() => at("local-services-join")!.click());
+      expect(onCall).toHaveBeenLastCalledWith("mailto:guide@example.invalid");
+
+      // The filter keeps one kind of vehicle.
+      const tabs = view.container.querySelectorAll<HTMLElement>("[role=tab]");
+      expect(Array.from(tabs, (tab) => tab.textContent)).toEqual([
+        "All",
+        "Moto",
+        "Motorrete",
+      ]);
+      act(() => tabs[2]!.click());
+      expect(at("local-service-condutora-b")).not.toBeNull();
+      expect(at("local-service-condutor-a")).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("offers no filter when everyone drives the same, and no way to join without an address", () => {
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        state="ready"
+        services={SYNTHETIC_SERVICES.slice(0, 1)}
+        t={(value) => value}
+      />,
+    );
+    try {
+      expect(view.container.querySelector("[role=tab]")).toBeNull();
+      expect(
+        view.container.querySelector('[data-testid="local-services-join"]'),
+      ).toBeNull();
     } finally {
       view.unmount();
     }

@@ -1,11 +1,11 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Chargement des services locaux",
-      "empty": "Aucun service local disponible",
-      "error": "Impossible de charger les services locaux",
-      "offline": "Services locaux indisponibles hors ligne",
-      "title": "Services locaux",
+      "loading": "Chargement des motos-taxis",
+      "empty": "Pas encore de moto-taxi ici",
+      "error": "Impossible de charger les motos-taxis",
+      "offline": "Les motos-taxis sont indisponibles hors ligne",
+      "title": "Moto-taxi",
       "call": "Appeler",
       "source": "Source",
       "checked": "vérifié le",
@@ -13,7 +13,23 @@
       "machineTranslated": "Traduction automatique",
       "showingOriginal": "Texte original affiché",
       "retry": "Réessayer",
-      "emptyHint": "Les services apparaissent ici une fois vérifiés par un éditeur."
+      "emptyHint": "Chaque conducteur apparaît ici après avoir dit oui.",
+      "intro": "Parlez directement à la personne qui conduit.",
+      "filter": "Type de véhicule",
+      "all": "Tous",
+      "moto": "Moto",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, de {{from}} à {{until}}",
+      "everyDay": "Tous les jours",
+      "dayRange": "{{first}} à {{last}}",
+      "area": "Dessert : {{area}}",
+      "priceFrom": "À partir de {{price}}",
+      "cash": "espèces",
+      "pix": "Pix",
+      "card": "carte",
+      "join": "Je conduis une moto-taxi et je veux apparaître ici",
+      "joinNote": "Chaque personne a accepté d'apparaître ici et part dès qu'elle le demande."
     }
   }
 }

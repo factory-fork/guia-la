@@ -148,13 +148,13 @@ for (const locale of ["en", "pt-BR"] as const) {
     await expect(directory).toBeVisible();
     // A call button only where a phone is published, with consent.
     await expect(
-      directory.getByTestId("local-service-call-moto-taxi-do-trapiche"),
+      directory.getByTestId("local-service-call-condutor-a"),
     ).toHaveText(services.call);
     await expect(
-      directory.getByTestId("local-service-moto-taxi-da-vila"),
+      directory.getByTestId("local-service-condutor-c"),
     ).toContainText(services.noContact);
     await expect(
-      directory.getByTestId("local-service-call-moto-taxi-da-vila"),
+      directory.getByTestId("local-service-call-condutor-c"),
     ).toHaveCount(0);
     await picture(page, info, "07-moto-taxi");
     await backToPlaces(page, locale);

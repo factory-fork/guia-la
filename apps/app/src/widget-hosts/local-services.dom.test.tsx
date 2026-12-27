@@ -7,6 +7,7 @@ import type { Locale } from "@guia-la/core";
 import type { LocalServiceData } from "@guia-la/contracts";
 import { ThemeProvider } from "@guia-la/ui";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { loadFixture } from "@guia-la/testing/fixtures";
 import { addWidgetCopy, flagshipRegistry } from "@guia-la/testing/widgets";
 
 import { API_READ_DEADLINE_MS } from "@/hooks/use-api-read";
@@ -63,7 +64,7 @@ vi.mock("@/data/api", () => ({
   listLocalServices: api.services,
 }));
 
-// The way back to the list is a real Link: keep its anchor without loading
+// The language link is a real Link: keep its anchor without loading
 // expo-router's navigator.
 vi.mock("expo-router", async () => {
   const react = await import("react");
@@ -79,6 +80,22 @@ vi.mock("expo-router", async () => {
   };
 });
 
+const site = vi.hoisted(() => ({
+  contact: undefined as { name: string; email: string } | undefined,
+}));
+vi.mock("@/data/destination", () => ({
+  getJourneyDataset: () => ({
+    ok: true,
+    value: {
+      destination: {
+        ...(loadFixture("cotijuba", "destination") as object),
+        contact: site.contact,
+      },
+    },
+  }),
+}));
+// The drawings are plain pictures here; phones alone need expo-image.
+vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -246,6 +263,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   api.hasApi = true;
   api.services.mockReset();
+  site.contact = undefined;
 });
 
 afterEach(() => {
@@ -253,21 +271,50 @@ afterEach(() => {
 });
 
 describe("local services host", () => {
-  it("links back to the places list in the route's language, whatever the state", async () => {
-    // A phone has no other control on this screen: without the link an
-    // iPhone visitor can only leave with a gesture nothing shows.
+  it("opens with its title over the drawing, and no way back: the bottom bar opens it", async () => {
     api.hasApi = false;
     for (const locale of ["en", "pt-BR"] as const) {
       const handle = render(locale);
       try {
         await settle();
-        const back = all(handle.container, '[data-testid="back-to-places"]');
-        expect(back).toHaveLength(1);
-        expect(back[0]?.getAttribute("href")).toBe(`/${locale}/places`);
-        expect(back[0]?.textContent).toBe(createT(locale)("common.backToList"));
+        expect(all(handle.container, '[data-testid="page-hero"]')).toHaveLength(
+          1,
+        );
+        expect(handle.container.querySelector("h1")?.textContent).toBe(
+          createT(locale)("widgets.local-services.title"),
+        );
+        expect(
+          all(handle.container, '[data-testid="back-to-places"]'),
+        ).toHaveLength(0);
       } finally {
         handle.unmount();
       }
+    }
+  });
+
+  it("offers an email to a driver who wants to be listed, when the site has an address", async () => {
+    const handed: { joinHref?: string }[] = [];
+    const recorder: LocalServicesWidget = {
+      LocalServicesScreen: (props: { joinHref?: string }) => {
+        handed.push(props);
+        return null;
+      },
+    };
+    api.services.mockResolvedValue(DIRECTORY);
+    for (const contact of [
+      undefined,
+      { name: "Synthetic desk", email: "guide@example.invalid" },
+    ]) {
+      site.contact = contact;
+      const handle = renderWithTheme(
+        <LocalServicesHost locale="en" t={t} widget={recorder} />,
+      );
+      await settle();
+      handle.unmount();
+      expect(handed.at(-1)?.joinHref).toBe(
+        contact &&
+          `mailto:guide@example.invalid?subject=${encodeURIComponent(t("widgets.local-services.join"))}`,
+      );
     }
   });
 
@@ -341,7 +388,7 @@ describe("local services host", () => {
         expect(text).toContain(provenanceOf(entry, translator, "en"));
       }
 
-      // One h1, the widget's own title inside its directory.
+      // One h1, the page's title, which scrolls with the directory.
       expect(all(handle.container, "h1")).toHaveLength(1);
       expect(handle.container.querySelector("h1")?.textContent).toBe(
         t("widgets.local-services.title"),
@@ -415,10 +462,10 @@ describe("local services host", () => {
       expect(handle.container.textContent).not.toContain("network error");
       expect(cards(handle.container)).toHaveLength(0);
       expect(all(handle.container, RETRY)).toHaveLength(1);
-      // The error title is the page's one h1.
+      // The page's title stays its one h1.
       expect(all(handle.container, "h1")).toHaveLength(1);
-      expect(alert?.querySelector("h1")?.textContent).toBe(
-        t("widgets.local-services.error"),
+      expect(handle.container.querySelector("h1")?.textContent).toBe(
+        t("widgets.local-services.title"),
       );
 
       press(handle.container, RETRY);
@@ -475,10 +522,10 @@ describe("local services host", () => {
       expect(text).toContain(t("widgets.local-services.empty"));
       expect(text).toContain(t("widgets.local-services.emptyHint"));
 
-      // The empty title is the page's one h1; nothing else is on screen.
+      // The page's title stays its one h1.
       expect(all(handle.container, "h1")).toHaveLength(1);
       expect(handle.container.querySelector("h1")?.textContent).toBe(
-        t("widgets.local-services.empty"),
+        t("widgets.local-services.title"),
       );
       expect(handle.container.querySelector(DIRECTORY_VIEW)).toBeNull();
       expect(cards(handle.container)).toHaveLength(0);
@@ -509,10 +556,10 @@ describe("local services host", () => {
 
       expect(api.services).not.toHaveBeenCalled();
       expect(cards(handle.container)).toHaveLength(0);
-      // The error title is the page's one h1.
+      // The page's title stays its one h1.
       expect(all(handle.container, "h1")).toHaveLength(1);
-      expect(alert?.querySelector("h1")?.textContent).toBe(
-        t("widgets.local-services.error"),
+      expect(handle.container.querySelector("h1")?.textContent).toBe(
+        t("widgets.local-services.title"),
       );
     } finally {
       handle.unmount();

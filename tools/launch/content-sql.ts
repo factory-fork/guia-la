@@ -25,8 +25,8 @@ const VEHICLE_NAMES: Record<Vehicle, Record<Locale, string>> = {
     en: "Moto-taxi",
     es: "Mototaxi",
     fr: "Moto-taxi",
-    nl: "Motortaxi",
-    de: "Motorradtaxi",
+    nl: "Mototaxi",
+    de: "Mototaxi",
   },
   motorrete: {
     "pt-BR": "Motorrete",

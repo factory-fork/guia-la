@@ -1,13 +1,19 @@
-import type { ComponentType } from "react";
-import { View } from "react-native";
+import type { ComponentType, ReactNode } from "react";
 
-import type { Locale } from "@guia-la/core";
+import type { Locale, Vehicle } from "@guia-la/core";
 import type { LocalServiceData } from "@guia-la/contracts";
-import { Heading, useTheme } from "@guia-la/ui";
 
-import { BackToPlaces } from "@/components/back-to-places";
+import { Icon, type IconName } from "@/components/icon";
+import { PageHero } from "@/components/page-hero";
+import { Picture } from "@/components/picture";
 import { Screen } from "@/components/screen";
 import { hasApi, listLocalServices } from "@/data/api";
+import { getJourneyDataset } from "@/data/destination";
+import {
+  PAGE_DRAWINGS,
+  VEHICLE_DRAWINGS,
+  type Drawing,
+} from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { LocaleProvider } from "@/i18n/provider";
 
@@ -21,6 +27,12 @@ interface SectionProps {
   t: Translate;
   /** The route locale, for date formatting. */
   locale: string;
+}
+
+/** The drawings the widget has a place for, and this app has the files of. */
+interface Art {
+  vehicles: Record<Vehicle, ReactNode>;
+  icon: (name: keyof typeof ICONS, color: string) => ReactNode;
 }
 
 /**
@@ -38,8 +50,13 @@ export interface LocalServicesWidget {
     services?: readonly LocalServiceData[];
     /** The error card's retry. Left out, the card has no button. */
     onRetry?: () => void;
-    /** Locale of the checked-at dates; the strings come from `t`. */
+    /** Locale of the dates and prices; the strings come from `t`. */
     locale?: string;
+    /** The top of the page, with its one h1; it scrolls with the rest. */
+    header?: ReactNode;
+    art?: Art;
+    /** Where a driver who wants to be listed writes to. */
+    joinHref?: string;
   }>;
 }
 
@@ -55,9 +72,7 @@ export interface LocalServicesHostProps extends SectionProps {
  * string and the layout. It reads from effects only: a static export renders
  * the loading state and makes no request (spec mvp-cotijuba 6).
  *
- * The page keeps exactly one h1. The screen carries it in every state but
- * loading (the error and empty titles, and the directory's own title), so
- * the host adds one there and nowhere else.
+ * The page keeps exactly one h1: the title over the drawing, in every state.
  */
 export default function LocalServicesHost({
   locale,
@@ -69,38 +84,80 @@ export default function LocalServicesHost({
     // it keeps the document's language in step on web.
     <LocaleProvider locale={locale}>
       <Screen testID="local-services-host">
-        <BackToPlaces locale={locale} t={t} />
         <HostBody locale={locale} t={t} widget={widget} />
       </Screen>
     </LocaleProvider>
   );
 }
 
+/** The page's small icons, by the names the widget asks for. */
+const ICONS = {
+  hours: "hours",
+  area: "places",
+  price: "price",
+  call: "call",
+  whatsapp: "chat",
+} as const satisfies Record<string, IconName>;
+
+/** One vehicle, drawn on a road; the card's own words name it. */
+function vehicle(drawing: Drawing): ReactNode {
+  return (
+    <Picture
+      source={drawing}
+      alt=""
+      style={{ width: 112, height: 84, borderRadius: 20 }}
+    />
+  );
+}
+
+const ART: Art = {
+  vehicles: {
+    moto: vehicle(VEHICLE_DRAWINGS.moto),
+    motorrete: vehicle(VEHICLE_DRAWINGS.motorrete),
+  },
+  icon: (name, color) => <Icon name={ICONS[name]} color={color} />,
+};
+
 function HostBody({ locale, t, widget }: LocalServicesHostProps) {
-  const { tokens } = useTheme();
+  const dataset = getJourneyDataset();
+  const destination = dataset.ok ? dataset.value.destination : null;
   // The locale is the input: a new one starts a new read, in that locale,
   // and nothing of the previous one stays on screen (spec mvp-cotijuba 4).
   const { state, retry } = useApiRead(
     locale,
     hasApi() ? () => listLocalServices(locale) : null,
   );
+  // The bottom bar opens this page, so its top carries no way back.
+  const header = (
+    <PageHero
+      title={t("widgets.local-services.title")}
+      drawing={
+        destination ? PAGE_DRAWINGS[destination.id]?.mototaxi : undefined
+      }
+      locale={locale}
+    />
+  );
+  const contact = destination?.contact;
+  const page = {
+    t,
+    locale,
+    header,
+    art: ART,
+    joinHref: contact
+      ? `mailto:${contact.email}?subject=${encodeURIComponent(
+          t("widgets.local-services.join"),
+        )}`
+      : undefined,
+  };
 
   if (state.status === "loading") {
-    return (
-      // The screen's loading state is a bare skeleton. The title sits where
-      // the directory will carry it, in the screen's own spacing.
-      <View style={{ gap: tokens.spacing.md, padding: tokens.spacing.md }}>
-        <Heading level={1}>{t("widgets.local-services.title")}</Heading>
-        <widget.LocalServicesScreen state="loading" t={t} locale={locale} />
-      </View>
-    );
+    return <widget.LocalServicesScreen state="loading" {...page} />;
   }
   if (state.status === "error") {
     return (
       <widget.LocalServicesScreen
         state="error"
-        t={t}
-        locale={locale}
+        {...page}
         // A build with no API has nothing to gain from trying again, so the
         // control that could only look live is left out.
         onRetry={state.error.kind === "unavailable" ? undefined : retry}
@@ -113,8 +170,7 @@ function HostBody({ locale, t, widget }: LocalServicesHostProps) {
   return (
     <widget.LocalServicesScreen
       state={state.data.length === 0 ? "empty" : "ready"}
-      t={t}
-      locale={locale}
+      {...page}
       services={state.data}
     />
   );

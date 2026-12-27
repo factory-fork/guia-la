@@ -147,6 +147,12 @@ export {
 } from "./local-service";
 export type { LocalServiceData, ServiceContact } from "./local-service";
 export {
+  VEHICLES,
+  WEEKDAYS,
+  type DriverDetails,
+  type Vehicle,
+} from "@guia-la/core";
+export {
   adminServiceCreateBody,
   adminServiceCreateBodySchema,
   adminServiceDataSchema,

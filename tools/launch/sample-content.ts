@@ -69,7 +69,7 @@ export function sampleContent(now: Date): unknown {
         whatsapp: true,
         consent: {
           consentedAt: today,
-          recordedBy: "Synthetic sample",
+          recordedBy: "Nobody: a made-up record",
           scope: "made-up name and number",
         },
         hours: { days: ["fri", "sat", "sun"], from: "07:00", until: "19:00" },
