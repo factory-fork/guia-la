@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, type Href } from "expo-router";
 import type { Metadata } from "expo-router/server";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -33,6 +33,7 @@ import { getJourneyDataset } from "@/data/destination";
 import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
+import { useNewDay, useServerNow } from "@/hooks/use-server-now";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -42,7 +43,7 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
-import { dayIn, ranOut, riverStrip } from "@/lib/river-day";
+import { ranOut, riverStrip } from "@/lib/river-day";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 /**
@@ -60,7 +61,7 @@ const CARD = { width: 232, height: 172 };
 const CARDS = 6;
 /** The API's most: enough for the rest of a day both ways. */
 const DEPARTURES = 20;
-/** Long enough that a phone whose clock is wrong doesn't ask all the time. */
+/** Long enough that a timetable with nothing left isn't asked all the time. */
 const ASK_AGAIN_MS = 120_000;
 
 export function generateStaticParams(): Params[] {
@@ -206,16 +207,6 @@ function LanguageLink({ locale }: { locale: Locale }) {
   );
 }
 
-/** The time, kept current: a phone may lie on this page for an hour. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
 /** The dark band: the next boats, and the strip of the hours ahead. */
 function River({
   name,
@@ -229,10 +220,12 @@ function River({
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const locale = i18n.language;
-  const now = useNow();
+  // Null until the API has said what time it is: the times show without it,
+  // and nothing is counted (SPEC.md 9).
+  const now = useServerNow();
   const api = hasApi();
   // The answers say "today": a page left open past midnight asks again.
-  const day = dayIn(timeZone, now);
+  const day = useNewDay(timeZone, now);
   const { state: boats, retry } = useApiRead(
     `boats ${day}`,
     api ? () => readNextBoats(DEPARTURES) : null,
@@ -240,7 +233,8 @@ function River({
   // A timetable that is being corrected answers with no boats for a while.
   const done =
     boats.status === "loaded" &&
-    (!boats.data.data_available || ranOut(boats.data.departures, now));
+    (!boats.data.data_available ||
+      (now !== null && ranOut(boats.data.departures, now)));
   useEffect(() => {
     if (!done) return;
     const timer = setTimeout(retry, ASK_AGAIN_MS);
@@ -257,7 +251,7 @@ function River({
       ? tide.data.data
       : null;
   const strip =
-    boats.status === "loaded"
+    boats.status === "loaded" && now !== null
       ? riverStrip({
           now,
           timeZone: boats.data.timezone,
