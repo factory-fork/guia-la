@@ -6,24 +6,10 @@ import {
   type MapViewProps,
 } from "@guia-la/map";
 import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
-// The map library is about 300 kB compressed. It loads when this screen
-// opens, so the rest of the guide stays quick on a slow connection.
-const MapView = lazy(async () => {
-  try {
-    return { default: (await import("@guia-la/map/src/map")).MapView };
-  } catch {
-    // The signal dropped on the way: show the list of places instead.
-    return { default: NoMapView };
-  }
-});
-
-function NoMapView({ onMapUnavailable }: MapViewProps) {
-  useEffect(() => onMapUnavailable?.(), [onMapUnavailable]);
-  return null;
-}
+import { loadMap } from "./load-map";
 
 export interface MapPlace {
   slug: string;
@@ -35,6 +21,9 @@ export interface MapPlace {
 
 /** Close enough to tell a place from its neighbors. */
 const FOCUS_ZOOM = 15;
+
+/** How long the map's code may take, and then the first of the map. */
+const PATIENCE_MS = 8_000;
 
 export interface PlacesMapProps {
   places: readonly MapPlace[];
@@ -86,12 +75,38 @@ export function PlacesMap({
   const { tokens } = useTheme();
   const [selected, setSelected] = useState<string>();
   const [tilesDown, setTilesDown] = useState(false);
+  const [drew, setDrew] = useState(false);
+  // Nothing but pins came: the tile host is down, or says nothing.
   const [blank, setBlank] = useState(false);
+  // The map's own code didn't come.
+  const [lost, setLost] = useState(false);
+  // This device draws no map at all.
   const [noMap, setNoMap] = useState(false);
   // The static export and the first render hold no map: there is no canvas
   // to draw on until the page is open.
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(true), []);
+  const [MapView, setMapView] = useState<ComponentType<MapViewProps>>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    loadMap().then(
+      (view) => current && setMapView(() => view),
+      () => current && setLost(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+  // A weak signal may never answer and never fail either.
+  const loaded = MapView !== undefined;
+  const waiting = !drew && !blank && !lost && !noMap;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(
+      () => (loaded ? setBlank(true) : setLost(true)),
+      PATIENCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [waiting, loaded]);
   // The address may name the place only once the page is open.
   useEffect(() => {
     if (focus !== undefined) setSelected(focus);
@@ -117,7 +132,7 @@ export function PlacesMap({
     </View>
   );
 
-  if (noMap || (blank && drawing)) {
+  if (noMap || lost || (blank && drawing)) {
     return (
       <ScrollView testID="places-map-list">
         {header}
@@ -126,7 +141,9 @@ export function PlacesMap({
             {t(
               noMap
                 ? "widgets.places.mapUnavailable"
-                : "widgets.places.mapDrawn",
+                : drawing
+                  ? "widgets.places.mapDrawn"
+                  : "widgets.places.mapNotLoaded",
             )}
           </Text>
           {noMap ? null : (
@@ -136,7 +153,10 @@ export function PlacesMap({
               accessibilityLabel={t("widgets.places.mapRetry")}
               onPress={() => {
                 setTilesDown(false);
+                setDrew(false);
                 setBlank(false);
+                setLost(false);
+                setAttempt((n) => n + 1);
               }}
             />
           )}
@@ -170,7 +190,9 @@ export function PlacesMap({
           style={{ color: tokens.colors.textMuted }}
         >
           {t(
-            tilesDown ? "widgets.places.mapOffline" : "widgets.places.mapHint",
+            tilesDown || blank
+              ? "widgets.places.mapOffline"
+              : "widgets.places.mapHint",
           )}
         </Text>
       </View>
@@ -183,27 +205,29 @@ export function PlacesMap({
           backgroundColor: tokens.colors.surface,
         }}
       >
-        {open ? (
+        {MapView ? (
           <View style={{ position: "absolute", inset: 0 }}>
-            <Suspense fallback={null}>
-              <MapView
-                mode="interactive"
-                tiles={openFreeMapLiberty}
-                center={focused?.location ?? center}
-                zoom={focused ? FOCUS_ZOOM : zoom}
-                bounds={bounds}
-                markers={places.map(({ slug, name, location }) => ({
-                  id: slug,
-                  position: location,
-                  label: name,
-                }))}
-                selectedId={selected}
-                onMarkerPress={setSelected}
-                onTilesUnavailable={() => setTilesDown(true)}
-                onMapBlank={() => setBlank(true)}
-                onMapUnavailable={() => setNoMap(true)}
-              />
-            </Suspense>
+            <MapView
+              mode="interactive"
+              tiles={openFreeMapLiberty}
+              center={focused?.location ?? center}
+              zoom={focused ? FOCUS_ZOOM : zoom}
+              bounds={bounds}
+              markers={places.map(({ slug, name, location }) => ({
+                id: slug,
+                position: location,
+                label: name,
+              }))}
+              selectedId={selected}
+              onMarkerPress={setSelected}
+              onTilesUnavailable={() => setTilesDown(true)}
+              onMapDrawn={() => {
+                setDrew(true);
+                setBlank(false);
+              }}
+              onMapBlank={() => setBlank(true)}
+              onMapUnavailable={() => setNoMap(true)}
+            />
           </View>
         ) : null}
       </View>

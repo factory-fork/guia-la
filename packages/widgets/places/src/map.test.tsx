@@ -58,10 +58,10 @@ async function open(more: Partial<PlacesMapProps> = {}) {
     />,
   );
   // The map library loads on its own after the screen is open.
-  await vi.waitFor(async () => {
-    await act(async () => {});
-    expect(view.props).toBeDefined();
-  });
+  for (let i = 0; i < 50 && !view.props; i += 1) {
+    await act(() => new Promise((done) => setImmediate(done)));
+  }
+  expect(view.props).toBeDefined();
   return onOpenPlace;
 }
 const text = () => screen.container.textContent ?? "";
@@ -160,6 +160,26 @@ describe("PlacesMap", () => {
       expect(view.props).toBeDefined();
     });
     expect(text()).not.toContain("the drawn island");
+  });
+
+  it("doesn't leave a visitor waiting for a map that never answers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await open({ drawing: <p>the drawn island</p> });
+      act(() => vi.advanceTimersByTime(7_900));
+      expect(text()).not.toContain("the drawn island");
+      act(() => vi.advanceTimersByTime(200));
+      expect(text()).toContain("the drawn island");
+      expect(text()).toContain("widgets.places.mapDrawn");
+      // Each try gets the same time, and a map that came stays.
+      press("widgets.places.mapRetry");
+      act(() => vi.advanceTimersByTime(7_900));
+      act(() => map().onMapDrawn?.());
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(text()).not.toContain("the drawn island");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the pins on a blank map where there is no drawing", async () => {

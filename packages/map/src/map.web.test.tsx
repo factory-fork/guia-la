@@ -286,6 +286,33 @@ describe("web MapView", () => {
     expect(onMapBlank).not.toHaveBeenCalled();
   });
 
+  it("says once when the first of the map is there, whatever the lines did", () => {
+    const onMapDrawn = vi.fn();
+    render({ ...base, onMapDrawn });
+    const tile = (sourceId: string) =>
+      maps[0]!.emit("data", {
+        dataType: "source",
+        sourceId,
+        tile: { state: "loaded" },
+      });
+    act(() => maps[0]!.emit("style.load"));
+    act(() => tile("guia-la-line-0"));
+    expect(onMapDrawn).not.toHaveBeenCalled();
+    act(() => tile("openmaptiles"));
+    act(() => tile("openmaptiles"));
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a map that needs no tiles as drawn, once it is quiet", () => {
+    const onMapDrawn = vi.fn();
+    render({ ...base, onMapDrawn });
+    act(() => maps[0]!.emit("style.load"));
+    expect(onMapDrawn).not.toHaveBeenCalled();
+    act(() => maps[0]!.emit("idle"));
+    expect(onMapDrawn).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["style", "tiles"])("says once that no %s came", (what) => {
     const onMapBlank = vi.fn();
     render({ ...base, onMapBlank });

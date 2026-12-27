@@ -51,7 +51,8 @@
     source. Two photos sit side by side and swipe.
 13. **Still map (D-30 e).** When none of the street map can be drawn, the drawn
     island takes its place, with a dot for each place on it, the list under it,
-    and a button to try again. It is one of the app's own files, so the first
+    and a button to try again. The same happens when the map's code can't come,
+    or when nothing of the map is there after eight seconds. It is one of the app's own files, so the first
     visit saves it. One missing tile doesn't take a drawn map away.
 14. **Moto-taxi (D-31, proposed).** One card for each driver, a person and not a
     stand: no position, no pin and no page as a place. A card shows the name, the
