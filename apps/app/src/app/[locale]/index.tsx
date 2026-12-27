@@ -193,15 +193,16 @@ function River({
   const api = hasApi();
   // The answers say "today": a page left open past midnight asks again.
   const day = dayIn(timeZone, now);
-  const { state: boats, retry } = useApiRead(
-    `boats ${day}`,
-    api ? () => readNextBoats(DEPARTURES) : null,
-  );
+  const {
+    state: boats,
+    retry,
+    refresh,
+  } = useApiRead(`boats ${day}`, api ? () => readNextBoats(DEPARTURES) : null);
   // A timetable that is being corrected answers with no boats for a while.
   useMoreBoats(
     boats.status === "loaded" &&
       (!boats.data.data_available || ranOut(boats.data.departures, now)),
-    retry,
+    refresh,
   );
   // The tide is an extra here: without it the strip shows the boats alone,
   // and the tides page has its own error and retry.

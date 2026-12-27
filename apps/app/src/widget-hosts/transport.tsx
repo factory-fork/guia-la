@@ -118,7 +118,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
     next.state.status === "loaded" &&
       (!next.state.data.data_available ||
         ranOut(next.state.data.departures, now)),
-    next.retry,
+    next.refresh,
   );
   return (
     <ScrollView>

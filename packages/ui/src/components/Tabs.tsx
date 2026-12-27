@@ -56,7 +56,7 @@ export function Tabs<Id extends string>({
               ...(look === "line"
                 ? {
                     borderBottomWidth: 4,
-                    borderColor: on ? colors.next : "transparent",
+                    borderColor: on ? colors.text : "transparent",
                   }
                 : {
                     flexGrow: 1,

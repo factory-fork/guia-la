@@ -74,6 +74,8 @@ function ScheduleSummary({
               locale,
             ),
           }),
+          // The week above may end before these boats begin.
+          ...(upcoming ? [schedule.departures.join(", ")] : []),
           ...(schedule.exceptions.length > 0
             ? [
                 t(k("schedules.changes"), {
