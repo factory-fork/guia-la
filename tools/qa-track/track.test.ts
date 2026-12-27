@@ -170,6 +170,41 @@ describe("tracks.json schema and loadTracksConfig", () => {
   });
 });
 
+describe("loadTracksConfig pattern shapes", () => {
+  it.each(["apps/*/src/**", "apps/**/index.ts", "**/*.tsx", "a*b"])(
+    "rejects %s, a shape matchesPattern does not support",
+    (pattern) => {
+      const dir = mkdtempSync(join(tmpdir(), "guia-qa-track-config-"));
+      tempDirs.push(dir);
+      const path = join(dir, "tracks.json");
+      writeFileSync(
+        path,
+        JSON.stringify({ ui: [pattern], api: ["apps/api/**"], "ui-api": [] }),
+      );
+      expect(() => loadTracksConfig(path)).toThrow(/unsupported pattern/);
+    },
+  );
+
+  it("accepts the four supported shapes", () => {
+    const dir = mkdtempSync(join(tmpdir(), "guia-qa-track-config-"));
+    tempDirs.push(dir);
+    const path = join(dir, "tracks.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ui: ["apps/app/**", "apps/app-*", "*.tsx"],
+        api: ["package.json"],
+        "ui-api": [],
+      }),
+    );
+    expect(loadTracksConfig(path).ui).toEqual([
+      "apps/app/**",
+      "apps/app-*",
+      "*.tsx",
+    ]);
+  });
+});
+
 describe("matchesPattern", () => {
   it("handles /** directory prefixes, trailing *, leading *., exact paths, and normalization", () => {
     expect(matchesPattern("apps/app/src/index.tsx", "apps/app/**")).toBe(true);
@@ -726,6 +761,74 @@ describe("prChangedFiles and CLI", () => {
         "packages/ui/src/Card.tsx",
       ]);
     }
+  });
+
+  it("does not trust an older common ancestor while the true merge base is still hidden", () => {
+    // main: root - A - M - m1..m4 - merge(side) = base, side: A - s1.
+    // pr:   M - H1, where M deleted ui.tsx and H1 adds it back unchanged.
+    // With depth 3 on both sides git sees A as the merge base, and the
+    // A...H1 diff hides the ui.tsx change.
+    const remote = tempRepo();
+    gitIn(remote, ["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    commit(remote, { "README.md": "# demo\n" }, "root");
+    commit(remote, { "packages/ui/src/ui.tsx": "export const Ui = 1;\n" }, "A");
+    gitIn(remote, ["branch", "side"]);
+    gitIn(remote, ["rm", "-q", "packages/ui/src/ui.tsx"]);
+    gitIn(remote, ["commit", "-m", "M"]);
+    gitIn(remote, ["branch", "pr"]);
+    for (const n of [1, 2, 3, 4]) {
+      commit(remote, { [`docs/m${n}.md`]: `${n}\n` }, `m${n}`);
+    }
+    gitIn(remote, ["checkout", "side"]);
+    commit(remote, { "docs/side.md": "s\n" }, "s1");
+    gitIn(remote, ["checkout", "main"]);
+    gitIn(remote, ["merge", "--no-ff", "-q", "-m", "merge side", "side"]);
+    const base = gitIn(remote, ["rev-parse", "HEAD"]);
+    gitIn(remote, ["checkout", "pr"]);
+    const head = commit(
+      remote,
+      { "packages/ui/src/ui.tsx": "export const Ui = 1;\n" },
+      "H1",
+    );
+
+    const cloneParent = mkdtempSync(join(tmpdir(), "guia-qa-track-clone-"));
+    tempDirs.push(cloneParent);
+    const clone = join(cloneParent, "pr");
+    const cloned = spawnSync(
+      "git",
+      [
+        "clone",
+        "--quiet",
+        "--depth=3",
+        "--no-tags",
+        "--branch",
+        "pr",
+        `file://${remote}`,
+        clone,
+      ],
+      { encoding: "utf8", env: isolatedGitEnv() },
+    );
+    expect(cloned.status, cloned.stderr).toBe(0);
+    gitIn(clone, [
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--depth=3",
+      "origin",
+      base,
+    ]);
+    const git = (args: string[]) => {
+      const run = spawnSync("git", args, {
+        cwd: clone,
+        encoding: "utf8",
+        env: isolatedGitEnv(),
+      });
+      return { status: run.status ?? 1, stdout: run.stdout ?? "" };
+    };
+
+    expect(prChangedFiles({ base, head, git })).toEqual([
+      "packages/ui/src/ui.tsx",
+    ]);
   });
 
   it("writes single-line-safe track, path_track, and reason to GITHUB_OUTPUT and stdout", () => {
