@@ -20,7 +20,7 @@
 //     level-3 heading a day behind its own tab, and each schedule's source
 //     and checked date;
 //   - a failed read is an alert with the widget's error text and the app's
-//     "Try again" button, one per read.
+//     "Try again" button; when nothing loads, one of each stands for all.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -364,7 +364,7 @@ test.describe("while the API is stopped", () => {
     expect(started.ok()).toBe(true);
   });
 
-  test("a stopped API leaves an error with retry for each read; a returned API answers the retry", async ({
+  test("a stopped API leaves one error with a retry; a returned API answers it", async ({
     page,
     request,
   }) => {
@@ -394,25 +394,22 @@ test.describe("while the API is stopped", () => {
     await page.reload();
     expect((await refused).status()).toBe(503);
     const retry = page.getByRole("button", { name: copy.common.retry });
-    // One error for each read: the next boat and the timetables.
+    // One error for both reads: the next boat and the timetables.
     const alerts = page.getByRole("alert").filter({ hasText: words.en.error });
     for (const each of [alerts, retry]) {
-      await expect(each).toHaveCount(2);
-      await expect(each.first()).toBeVisible();
-      await expect(each.last()).toBeVisible();
+      await expect(each).toHaveCount(1);
+      await expect(each).toBeVisible();
     }
     // Nothing from before the stop is shown as current.
     await expect(page.getByText(/\d\d:\d\d/)).toHaveCount(0);
 
-    // A fresh API (a fresh seed), then every read that failed is retried.
+    // A fresh API (a fresh seed), then the one button tries every read again.
     const started = await request.post(`${CONTROL}/start`, {
       timeout: 180_000,
     });
     expect(started.ok()).toBe(true);
     const next = pageAnswer<BoatsNext>(page, "/boats/next");
     const listed = pageAnswer<Schedules>(page, "/boats/schedules");
-    await retry.first().click();
-    await expect(retry).toHaveCount(1);
     await retry.click();
     // A button that is gone may only be a read still loading: both sections
     // show what the API now answers.
