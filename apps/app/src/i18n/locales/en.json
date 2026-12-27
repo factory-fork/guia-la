@@ -62,7 +62,21 @@
     "errorTitle": "Something went wrong",
     "errorDetail": "The places could not be loaded.",
     "empty": "No places here yet.",
-    "emptyDetail": "This destination has no published places so far."
+    "emptyDetail": "This destination has no published places so far.",
+    "views": "List or map",
+    "list": "List",
+    "map": "Map",
+    "kinds": "Kind of place",
+    "allKinds": "All",
+    "search": "Find a place",
+    "searchHint": "Beach, food, trail",
+    "noMatch": "No place matches your search.",
+    "clear": "Show all the places",
+    "onMap": "See on the map",
+    "directions": "Open in maps app",
+    "nearby": "Nearby",
+    "photoOf": "{{n}} of {{total}}",
+    "where": "Where it is"
   },
   "privacy": {
     "title": "Privacy and corrections",

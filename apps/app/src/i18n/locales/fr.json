@@ -62,7 +62,21 @@
     "errorTitle": "Une erreur est survenue",
     "errorDetail": "Impossible de charger les lieux.",
     "empty": "Aucun lieu pour le moment.",
-    "emptyDetail": "Cette destination n'a pas encore de lieux publiés."
+    "emptyDetail": "Cette destination n'a pas encore de lieux publiés.",
+    "views": "Liste ou carte",
+    "list": "Liste",
+    "map": "Carte",
+    "kinds": "Type de lieu",
+    "allKinds": "Tous",
+    "search": "Chercher un lieu",
+    "searchHint": "Plage, repas, sentier",
+    "noMatch": "Aucun lieu ne correspond à la recherche.",
+    "clear": "Afficher tous les lieux",
+    "onMap": "Voir sur la carte",
+    "directions": "Ouvrir dans l'app de cartes",
+    "nearby": "À proximité",
+    "photoOf": "{{n}} sur {{total}}",
+    "where": "Où c'est"
   },
   "privacy": {
     "title": "Confidentialité et corrections",

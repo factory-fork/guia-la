@@ -62,7 +62,21 @@
     "errorTitle": "Algo salió mal",
     "errorDetail": "No se pudieron cargar los lugares.",
     "empty": "Todavía no hay lugares aquí.",
-    "emptyDetail": "Este destino aún no tiene lugares publicados."
+    "emptyDetail": "Este destino aún no tiene lugares publicados.",
+    "views": "Lista o mapa",
+    "list": "Lista",
+    "map": "Mapa",
+    "kinds": "Tipo de lugar",
+    "allKinds": "Todos",
+    "search": "Buscar un lugar",
+    "searchHint": "Playa, comida, sendero",
+    "noMatch": "Ningún lugar coincide con la búsqueda.",
+    "clear": "Mostrar todos los lugares",
+    "onMap": "Ver en el mapa",
+    "directions": "Abrir en la app de mapas",
+    "nearby": "Cerca",
+    "photoOf": "{{n}} de {{total}}",
+    "where": "Dónde está"
   },
   "privacy": {
     "title": "Privacidad y correcciones",

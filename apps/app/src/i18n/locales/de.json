@@ -62,7 +62,21 @@
     "errorTitle": "Etwas ist schiefgelaufen",
     "errorDetail": "Die Orte konnten nicht geladen werden.",
     "empty": "Noch keine Orte hier.",
-    "emptyDetail": "Für dieses Reiseziel gibt es noch keine veröffentlichten Orte."
+    "emptyDetail": "Für dieses Reiseziel gibt es noch keine veröffentlichten Orte.",
+    "views": "Liste oder Karte",
+    "list": "Liste",
+    "map": "Karte",
+    "kinds": "Art des Ortes",
+    "allKinds": "Alle",
+    "search": "Ort suchen",
+    "searchHint": "Strand, Essen, Weg",
+    "noMatch": "Kein Ort passt zur Suche.",
+    "clear": "Alle Orte zeigen",
+    "onMap": "Auf der Karte ansehen",
+    "directions": "In Karten-App öffnen",
+    "nearby": "In der Nähe",
+    "photoOf": "{{n}} von {{total}}",
+    "where": "Wo es liegt"
   },
   "privacy": {
     "title": "Datenschutz und Korrekturen",

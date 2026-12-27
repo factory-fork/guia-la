@@ -1,0 +1,166 @@
+import { Link, type Href } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, View } from "react-native";
+
+import type { DestinationData, Locale } from "@guia-la/core";
+import { Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+
+import { Icon, type IconName } from "@/components/icon";
+import { LanguageLink } from "@/components/language-link";
+
+/**
+ * The top that the places list and its map share (issue #221): the title, the
+ * switch between the two, and the kinds. The switch is two links, so each
+ * view has its own address and works before the page's code runs.
+ */
+export function PlacesTop({
+  title,
+  view,
+  kind,
+}: {
+  title: string;
+  view: "list" | "map";
+  /** The open kind goes along to the other view. */
+  kind: string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const { tokens } = useTheme();
+  const { colors, spacing, radius } = tokens;
+  const locale = i18n.language as Locale;
+  const query = kind === null ? "" : `?kind=${encodeURIComponent(kind)}`;
+  const views = [
+    { id: "list", path: "/places" },
+    { id: "map", path: "/widgets/places" },
+  ] as const;
+  return (
+    <View style={{ gap: spacing.md, padding: spacing.lg }}>
+      <View
+        style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
+      >
+        <Heading level={1} style={{ flex: 1 }}>
+          {title}
+        </Heading>
+        <LanguageLink locale={locale} />
+      </View>
+      <View
+        role="navigation"
+        aria-label={t("places.views")}
+        style={{
+          flexDirection: "row",
+          padding: spacing.xs,
+          borderRadius: radius.xl,
+          backgroundColor: colors.soft,
+        }}
+      >
+        {views.map(({ id, path }) => {
+          const on = id === view;
+          const color = on ? colors.onBar : colors.text;
+          return (
+            <Link key={id} href={`/${locale}${path}${query}` as Href} asChild>
+              <Pressable
+                testID={`${id}-link`}
+                aria-current={on ? "page" : undefined}
+                accessibilityState={{ selected: on }}
+                style={{
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: 0,
+                  minHeight: MIN_HIT_TARGET,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: spacing.sm,
+                  borderRadius: radius.lg,
+                  backgroundColor: on ? colors.bar : "transparent",
+                }}
+              >
+                <Icon name={id} color={color} size={20} />
+                <Text variant="label" style={{ color }}>
+                  {t(`places.${id}`)}
+                </Text>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** The kinds that have a place, one tap each, and all of them. */
+export function KindChips({
+  categories,
+  places,
+  kind,
+  onPick,
+}: Pick<DestinationData, "categories" | "places"> & {
+  kind: string | null;
+  onPick: (kind: string | null) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { tokens } = useTheme();
+  const { colors, spacing, radius } = tokens;
+  const locale = i18n.language as Locale;
+  const used = kindsOf({ categories, places });
+  if (used.length < 2) return null;
+  const chips: { id: string | null; label: string; icon?: IconName }[] = [
+    { id: null, label: t("places.allKinds") },
+    ...used.map(({ id, label }) => ({ id, label: label[locale], icon: id })),
+  ];
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{
+        gap: spacing.sm,
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.md,
+      }}
+    >
+      <View
+        role="radiogroup"
+        aria-label={t("places.kinds")}
+        style={{ flexDirection: "row", gap: spacing.sm }}
+      >
+        {chips.map(({ id, label, icon }) => {
+          const on = id === kind;
+          const color = on ? colors.onHighlight : colors.text;
+          return (
+            <Pressable
+              key={id ?? "all"}
+              testID={`kind-${id ?? "all"}`}
+              role="radio"
+              aria-checked={on}
+              onPress={() => onPick(id)}
+              style={{
+                minHeight: MIN_HIT_TARGET,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.xs,
+                paddingHorizontal: spacing.lg,
+                borderRadius: radius.full,
+                backgroundColor: on ? colors.highlight : colors.soft,
+              }}
+            >
+              {icon ? <Icon name={icon} color={color} size={20} /> : null}
+              <Text variant="label" style={{ color }}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** The kinds with at least one place, in the destination's own order. */
+export function kindsOf({
+  categories,
+  places,
+}: Pick<DestinationData, "categories" | "places">) {
+  return categories.filter(({ id }) =>
+    places.some(({ category }) => category === id),
+  );
+}

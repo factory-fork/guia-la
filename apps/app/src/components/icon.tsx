@@ -11,6 +11,21 @@ const PATHS = {
   mototaxi:
     '<circle cx="5.500" cy="16.500" r="3"/><circle cx="18.500" cy="16.500" r="3"/><path d="M8.500 16.500h5l3-6.500M5.500 16.500l3-5h6.500M14 7h3l1.500 6.500"/>',
   back: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
+  go: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3.500 6h.100M3.500 12h.100M3.500 18h.100"/>',
+  map: '<path d="M3 6l6-2.500 6 2.500 6-2.500v14.500l-6 2.500-6-2.500-6 2.500zM9 3.500v14.500M15 6v14.500"/>',
+  search:
+    '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
+  // The kinds of place, by their ids.
+  beach:
+    '<path d="M12 21l1.500-12M3.500 11C5 5 11 2.500 16.500 4.500S22 11 21 13.500zM3 21h18"/>',
+  restaurant:
+    '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-3 0-3-11 0-11z"/>',
+  stay: '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6M3 13h7"/><circle cx="6.500" cy="10.500" r="1.500"/>',
+  waterfall:
+    '<path d="M4 4h16M8 4v11M12 4v13M16 4v11M3 19c2 0 2 1.500 4.500 1.500S10 19 12 19s2.500 1.500 4.500 1.500S19 19 21 19"/>',
+  trail:
+    '<path d="M8 21c0-4 8-4 8-8S8 9 8 5"/><path d="M8 5V3M16 13l3-3M8 21H5"/>',
 } as const;
 export type IconName = keyof typeof PATHS;
 

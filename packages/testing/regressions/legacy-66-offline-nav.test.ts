@@ -60,8 +60,14 @@ vi.mock("../../../apps/app/node_modules/expo-router", async () => {
         children,
       ),
     useLocalSearchParams: () => ({ locale: "en" }),
+    useRouter: () => ({ setParams: () => {} }),
   };
 });
+
+// Phones draw pictures with it; this page is the website's, with plain ones.
+vi.mock("../../../apps/app/node_modules/expo-image", () => ({
+  Image: () => null,
+}));
 
 vi.mock(
   "../../../apps/app/node_modules/react-native-safe-area-context",
@@ -76,15 +82,15 @@ const t = createT("en");
 const destination = loadFixture("cotijuba", "destination");
 const places = loadFixture("cotijuba", "places");
 
-/** The destination's other screens the list links, above the places (MVP M3). */
+/** The destination's other screens the list links, under the places (MVP M3). */
 const WIDGET_LINKS = Object.keys(flagshipRegistry)
   .filter((id) => id !== "places" && new Set<string>(cotijuba.widgets).has(id))
   .map((id) => `/en/widgets/${id}`);
-// The map of the places comes first, above the other widgets.
-const MAP_LINK = "/en/widgets/places";
+// The language, then the two views of the places: the list and its map.
+const TOP_LINKS = ["/", "/en/places", "/en/widgets/places"];
 const placeLinks = places.map((place) => `/en/places/${place.slug}`);
 /** Every link of the list, in order; the page's own closing link is last. */
-const LINKS = [MAP_LINK, ...WIDGET_LINKS, ...placeLinks, "/en/privacy"];
+const LINKS = [...TOP_LINKS, ...placeLinks, ...WIDGET_LINKS, "/en/privacy"];
 
 function hrefs(container: HTMLElement): (string | null)[] {
   return [...container.querySelectorAll("a")].map((a) =>

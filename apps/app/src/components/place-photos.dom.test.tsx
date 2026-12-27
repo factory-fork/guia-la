@@ -13,7 +13,7 @@ vi.mock("expo-router", () => ({
     createElement("a", { href }, children),
 }));
 
-const { PlaceCover, PlacePhotos } = await import("./place-photos");
+const { PlacePhotos } = await import("./place-photos");
 const [fixture] = loadFixture("cotijuba", "places");
 
 const photo: PlacePhoto = {
@@ -52,6 +52,13 @@ describe("PlacePhotos", () => {
       "Photo: Nome de Exemplo (Used with permission)",
     );
     expect(container.querySelector("a")).toBeNull();
+    // Only the one in view loads at once, and a keyboard can reach the rest.
+    expect(images.map((image) => image.getAttribute("loading"))).toEqual([
+      "eager",
+      "lazy",
+    ]);
+    expect(container.textContent).toContain("1 of 2");
+    expect(container.querySelector('[tabindex="0"]')).not.toBeNull();
   });
 
   it("describes it in the guide's own language when there is no other", async () => {
@@ -59,6 +66,7 @@ describe("PlacePhotos", () => {
     expect(container.querySelector("img")?.getAttribute("alt")).toBe(
       "Areia clara e árvores",
     );
+    expect(container.textContent).not.toContain("1 von 1");
   });
 
   it("links to where the photo comes from, when it has a page", async () => {
@@ -75,21 +83,5 @@ describe("PlacePhotos", () => {
       <PlacePhotos place={fixture} defaultLocale="pt-BR" />,
     );
     expect(none.textContent).toBe("");
-  });
-});
-
-describe("PlaceCover", () => {
-  it("is the first photo, silent beside the name it belongs to", async () => {
-    const container = await show(
-      <PlaceCover
-        place={{ ...fixture, photos: [photo, { ...photo, file: "b.jpg" }] }}
-      />,
-    );
-    const images = container.querySelectorAll("img");
-    expect(images).toHaveLength(1);
-    expect(images[0].getAttribute("src")).toBe("/photos/praia.jpg");
-    expect(images[0].getAttribute("alt")).toBe("");
-    // A list of photos must not all load at once on a slow connection.
-    expect(images[0].getAttribute("loading")).toBe("lazy");
   });
 });

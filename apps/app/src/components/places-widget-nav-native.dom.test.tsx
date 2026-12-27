@@ -36,17 +36,30 @@ vi.mock("@/data/flag-fixture", () => ({
   },
 }));
 
+vi.mock("expo-image", async () => {
+  const { createElement } = await import("react");
+  return {
+    Image: ({ alt }: { alt?: string }) => createElement("img", { alt }),
+  };
+});
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 // The ids the flagship profile composes, whatever profile was composed last.
 // Navigation reads only the id and the manifest routes of a widget; the list
-// also shows the places widget's own save button, which phone apps leave out.
+// also uses the places widget's own search and save button.
 vi.mock("@/generated/registry", () => ({
   registry: Object.fromEntries(
     ["guides", "local-services", "places", "tides", "trails", "transport"].map(
-      (id) => [id, { manifest: { routes: [] }, SaveOffline: () => null }],
+      (id) => [
+        id,
+        {
+          manifest: { routes: [] },
+          SaveOffline: () => null,
+          filterPlaces: (places: unknown[]) => places,
+        },
+      ],
     ),
   ),
 }));
@@ -76,6 +89,7 @@ vi.mock("expo-router", async () => {
             children,
           ),
     useLocalSearchParams: () => ({ locale: harness.locale }),
+    useRouter: () => ({ setParams: () => {} }),
   };
 });
 

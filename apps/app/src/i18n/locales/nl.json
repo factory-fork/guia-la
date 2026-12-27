@@ -62,7 +62,21 @@
     "errorTitle": "Er ging iets mis",
     "errorDetail": "De plaatsen konden niet worden geladen.",
     "empty": "Nog geen plaatsen hier.",
-    "emptyDetail": "Deze bestemming heeft nog geen gepubliceerde plaatsen."
+    "emptyDetail": "Deze bestemming heeft nog geen gepubliceerde plaatsen.",
+    "views": "Lijst of kaart",
+    "list": "Lijst",
+    "map": "Kaart",
+    "kinds": "Soort plek",
+    "allKinds": "Alles",
+    "search": "Zoek een plek",
+    "searchHint": "Strand, eten, pad",
+    "noMatch": "Geen plek past bij je zoekopdracht.",
+    "clear": "Alle plekken tonen",
+    "onMap": "Bekijk op de kaart",
+    "directions": "Openen in kaarten-app",
+    "nearby": "In de buurt",
+    "photoOf": "{{n}} van {{total}}",
+    "where": "Waar het is"
   },
   "privacy": {
     "title": "Privacy en correcties",

@@ -93,22 +93,48 @@ test("home: the drawn map, its pins and the bottom bar fit a small phone", async
   );
 });
 
-test("place rows fill the list width, so dividers and tap areas line up", async ({
+test("place cards share one width, inside a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/en/places");
+  const cards = page.locator('[data-testid^="place-"]');
+  await expect(cards).toHaveCount(en.length);
+  const strips = (await cards.all()).slice(1);
+  const widths = await Promise.all(
+    strips.map(async (card) => (await card.boundingBox())!.width),
+  );
+  expect(new Set(widths).size).toBe(1);
+  expect(widths[0]).toBeGreaterThan(240);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("places: search, one kind, and the same kind on the map", async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  // The tile host is never asked by a test that isn't about the map.
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.abort(),
+  );
   await page.goto("/en/places");
-  const list = page.getByTestId("places-list");
-  await expect(list).toBeVisible();
-  const listWidth = (await list.boundingBox())?.width ?? 0;
-  expect(listWidth).toBeGreaterThan(0);
-  for (const place of en) {
-    // The link is the tap area; its child draws the divider.
-    const link = list.locator(`a[href="/en/places/${place.slug}"]`);
-    for (const box of [link, link.locator("> *").first()]) {
-      const width = (await box.boundingBox())?.width ?? 0;
-      expect(Math.abs(width - listWidth), place.slug).toBeLessThanOrEqual(1);
-    }
-  }
+  const cards = page.locator('[data-testid^="place-"]');
+  await page.getByTestId("places-search").fill("northern tip");
+  await expect(cards).toHaveCount(1);
+  await page.getByTestId("places-search").fill("");
+  await expect(cards).toHaveCount(en.length);
+
+  await page.getByTestId("kind-stay").click();
+  await expect(page).toHaveURL(/\/en\/places\?kind=stay$/);
+  await expect(cards).toHaveCount(1);
+  // A reload opens the same list.
+  await page.reload();
+  await expect(cards).toHaveCount(1);
+  await page.getByTestId("map-link").click();
+  await expect(page).toHaveURL(/\/en\/widgets\/places\?kind=stay$/);
+  await expect(page.locator('[data-testid^="dot-"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test("every locale list renders all fixture places", async ({ page }) => {
