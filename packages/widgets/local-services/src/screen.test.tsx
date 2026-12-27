@@ -258,6 +258,10 @@ describe("local-services directory", () => {
         "Motorrete",
       ]);
       act(() => tabs[2]!.click());
+      // A screen reader hears that the open tab names the cards under it.
+      const panel = view.container.querySelector("[role=tabpanel]")!;
+      expect(tabs[2]!.getAttribute("aria-controls")).toBe(panel.id);
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabs[2]!.id);
       expect(at("local-service-condutora-b")).not.toBeNull();
       expect(at("local-service-condutor-a")).toBeNull();
     } finally {
