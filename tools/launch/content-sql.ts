@@ -104,13 +104,13 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
   });
   // Slugs are unique per destination, ids in the whole table.
   const rowId = (slug: string) => `${id}-${slug}`;
-  const driverContent = (names: (locale: Locale) => string, vehicle: Vehicle) =>
+  const driverContent = ({ name, vehicle }: Service) =>
     JSON.stringify(
       Object.fromEntries(
         UI_LOCALES.map((locale) => [
           locale,
           {
-            name: names(locale),
+            name,
             summary: VEHICLE_NAMES[vehicle][locale],
             machineTranslated: false,
           },
@@ -197,7 +197,8 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
       }),
     ),
     // Every service row needs a place, and a driver has none (D-31). They
-    // share this draft, which no page and no API answer shows.
+    // share this draft, which no page and no API answer shows. It has no text,
+    // so the API refuses to publish it as a place.
     ...content.services.slice(0, 1).map((row) =>
       insert("places", {
         id: rowId(DRIVERS_SLUG),
@@ -206,7 +207,7 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
         category_id: DRIVERS_SLUG,
         lat: 0,
         lng: 0,
-        content: driverContent((locale) => VEHICLE_NAMES.moto[locale], "moto"),
+        content: "{}",
         ...provenance(row),
         status: "draft",
       }),
@@ -217,7 +218,7 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
         destination_id: id,
         slug: row.slug,
         place_id: rowId(DRIVERS_SLUG),
-        content: driverContent(() => row.name, row.vehicle),
+        content: driverContent(row),
         contact_phone: row.phone,
         contact_consent: 1,
         publish_contact: 1,

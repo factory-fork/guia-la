@@ -45,7 +45,7 @@ export const SYNTHETIC_SERVICES: LocalServiceData[] = [
     category_id: "moto-taxi",
     name: field("Condutora B (fictícia)"),
     summary: field("Motorrete fictícia, para testes.", true),
-    contact: { phone: "+55 00 00000-0002", email: null },
+    contact: { phone: "+00 00 00000-0002", email: null },
     driver: {
       vehicle: "motorrete",
       whatsapp: true,

@@ -141,6 +141,12 @@ describe("contentSql", () => {
     expect(sql).toContain(driver.phone);
     expect(sql).not.toContain(driver.consent.scope);
     expect(sql).not.toContain(driver.consent.recordedBy);
+    // What the drivers belong to has no text: the API publishes no such place.
+    expect(
+      db
+        .prepare("SELECT content, status FROM places WHERE slug = 'moto-taxi'")
+        .get(),
+    ).toEqual({ content: "{}", status: "draft" });
     db.exec(contentSql({ ...content, services: [] }, "test"));
     const left = db.prepare("SELECT COUNT(*) AS n FROM local_services").get();
     expect(left).toEqual({ n: 0 });

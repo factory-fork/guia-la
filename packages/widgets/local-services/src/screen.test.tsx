@@ -246,7 +246,7 @@ describe("local-services directory", () => {
       ).toHaveLength(1);
       expect(view.container.querySelectorAll("h1")).toHaveLength(1);
       act(() => at("local-service-whatsapp-condutora-b")!.click());
-      expect(onCall).toHaveBeenLastCalledWith("https://wa.me/5500000000002");
+      expect(onCall).toHaveBeenLastCalledWith("https://wa.me/0000000000002");
       act(() => at("local-services-join")!.click());
       expect(onCall).toHaveBeenLastCalledWith("mailto:guide@example.invalid");
 

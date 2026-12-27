@@ -89,6 +89,8 @@ tides and moto-taxi pages in those widgets' own catalogs. The Transport page is 
 
 ## Known limits
 
+- A driver's details change in the content file, with a new launch. The admin
+  API doesn't read or write them yet, and an edit there leaves them as they are.
 - The search stays in the list. Only the kind goes along to the map.
 
 - The API lists 20 departures at most, both ways together. If 20 boats left one
