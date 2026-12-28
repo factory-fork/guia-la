@@ -77,8 +77,11 @@ const instantSchema = z.number().int().min(1).max(8.64e15);
 
 /**
  * Shape of weather_forecasts.payload, strict at every level: our own shape,
- * never the provider's, and every number bounded. A value in another unit or a
- * sentinel is refused, so a bad answer never replaces the last good forecast.
+ * never the provider's, and every number bounded. The bounds catch impossible
+ * values such as kelvin temperatures and out-of-range sentinels; they do not
+ * establish units (88 as Fahrenheit fits temp_c, and a wind in m/s fits
+ * wind_kmh), so the adapter must check the units the provider reports. A bad
+ * answer never replaces the last good forecast.
  */
 export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.strictObject({
   hours: z
@@ -116,16 +119,44 @@ export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.strictObject({
     ),
   days: z
     .array(
-      z.strictObject({
-        // A real calendar date: 2026-02-30 is refused.
-        date: z.iso.date(),
-        // Any whole instant, not only whole hours: 05:58 is a real sunrise.
-        sunrise: instantSchema,
-        sunset: instantSchema,
-      }),
+      z
+        .strictObject({
+          // A real calendar date: 2026-02-30 is refused.
+          date: z.iso.date(),
+          // Any whole instant, not only whole hours: 05:58 is a real sunrise.
+          sunrise: instantSchema,
+          sunset: instantSchema,
+        })
+        .superRefine((d, ctx) => {
+          if (d.sunrise >= d.sunset) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["sunset"],
+              message: "sunrise must be before sunset",
+            });
+          }
+          // Near this date's UTC midnight (a day's sun stays within it, and
+          // the destination is at most a few hours off UTC); epoch seconds
+          // are millions of hours away.
+          const midnight = Date.parse(`${d.date}T00:00:00Z`);
+          for (const field of ["sunrise", "sunset"] as const) {
+            if (Math.abs(d[field] - midnight) > 36 * 3_600_000) {
+              ctx.addIssue({
+                code: "custom",
+                path: [field],
+                message: `${field} must be within 36 hours of ${d.date}'s UTC midnight`,
+              });
+            }
+          }
+        }),
     )
     .min(1)
-    .max(8),
+    .max(8)
+    .refine(
+      (days) =>
+        days.every((d, i) => i === 0 || d.date > (days[i - 1]?.date ?? "")),
+      "days must be strictly increasing, oldest first",
+    ),
 });
 
 /** A real IANA zone, as the runtime's ICU knows it. */

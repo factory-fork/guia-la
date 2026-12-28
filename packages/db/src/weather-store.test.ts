@@ -388,6 +388,53 @@ describe("weatherPayloadSchema", () => {
     // 05:58 is no whole hour: only the forecast hours sit on the hour.
     expect(weatherPayloadSchema.safeParse(days([day(0)])).success).toBe(true);
   });
+
+  it("requires days oldest first, each once, and each day's sun in order and near its date", () => {
+    const days = (value: unknown) => ({ ...payload(), days: value });
+    const one = (over: Record<string, unknown>) =>
+      days([{ ...day(0), ...over }]);
+    rejects(days([day(1), day(0)]), "days newest first");
+    rejects(days([day(0), day(0)]), "the same date twice");
+    rejects(days([day(0), day(1), day(0)]), "a date repeated further on");
+    rejects(
+      one({ sunset: Date.UTC(2026, 11, 6, 8, 0) }),
+      "sunset before sunrise",
+    );
+    rejects(
+      one({ sunset: Date.UTC(2026, 11, 6, 8, 58) }),
+      "sunset at the same instant as sunrise",
+    );
+    rejects(
+      one({
+        sunrise: Math.floor(day(0).sunrise / 1000),
+        sunset: Math.floor(day(0).sunset / 1000),
+      }),
+      "sun times in epoch seconds",
+    );
+    rejects(
+      one({
+        sunrise: Date.UTC(2026, 11, 6) + 36 * H + 1,
+        sunset: Date.UTC(2026, 11, 6) + 36 * H + 2000,
+      }),
+      "sun times more than 36 h after the date's UTC midnight",
+    );
+    rejects(
+      one({
+        sunrise: Date.UTC(2026, 11, 6) - 36 * H - 2000,
+        sunset: Date.UTC(2026, 11, 6) - 36 * H - 1000,
+      }),
+      "sun times more than 36 h before the date's UTC midnight",
+    );
+    // 36 h on either side of the date's UTC midnight is still near it.
+    expect(
+      weatherPayloadSchema.safeParse(
+        one({
+          sunrise: Date.UTC(2026, 11, 6) + 35 * H,
+          sunset: Date.UTC(2026, 11, 6) + 36 * H,
+        }),
+      ).success,
+    ).toBe(true);
+  });
 });
 
 describe("weather.store", () => {
