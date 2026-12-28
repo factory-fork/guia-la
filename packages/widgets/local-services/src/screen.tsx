@@ -18,7 +18,7 @@ import {
   Text,
   useTheme,
 } from "@guia-la/ui";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 
 import { telHref, whatsappHref } from "./tel";
@@ -48,7 +48,7 @@ export type LocalServicesScreenProps = {
   /** Shown as a retry button on the error card; omitted means no button. */
   onRetry?: () => void;
   /** Opens a link; defaults to React Native's Linking. User-initiated only. */
-  onCall?: (href: string) => void;
+  onCall?: (href: string) => unknown;
   /** Locale for dates and prices; defaults to pt-BR, the content locale. */
   locale?: string;
   /** The host's own top of the page, with its one h1. */
@@ -199,7 +199,7 @@ function ServiceCard({
 }: {
   service: LocalServiceData;
   t: Translate;
-  onCall: (href: string) => void;
+  onCall: (href: string) => unknown;
   locale: string;
   art: LocalServicesArt | undefined;
   /** Every other card, so that one person's ends where the next begins. */
@@ -211,6 +211,22 @@ function ServiceCard({
   const phone = service.contact?.phone;
   const tel = telHref(phone);
   const chat = driver?.whatsapp ? whatsappHref(phone) : null;
+  const attempt = useRef(0);
+  const [failure, setFailure] = useState<
+    "callFailed" | "whatsappFailed" | null
+  >(null);
+  async function contact(href: string) {
+    const current = ++attempt.current;
+    setFailure(null);
+    try {
+      await onCall(href);
+    } catch {
+      if (current === attempt.current) {
+        setFailure(href === tel ? "callFailed" : "whatsappFailed");
+      }
+    }
+  }
+
   const machine =
     service.name.machineTranslated || service.summary.machineTranslated;
   const original = service.name.fallback || service.summary.fallback;
@@ -273,7 +289,7 @@ function ServiceCard({
             icon={art?.icon("call", colors.onBar)}
             background={colors.bar}
             color={colors.onBar}
-            onPress={() => onCall(tel)}
+            onPress={() => void contact(tel)}
             testID={`local-service-call-${service.slug}`}
           />
           {chat ? (
@@ -283,16 +299,25 @@ function ServiceCard({
               icon={art?.icon("whatsapp", colors.bar)}
               background={colors.onBar}
               color={colors.bar}
-              onPress={() => onCall(chat)}
+              onPress={() => void contact(chat)}
               testID={`local-service-whatsapp-${service.slug}`}
             />
           ) : null}
         </View>
+      ) : service.contact?.email ? (
+        <Text selectable style={on}>
+          {t(key("email"))}: {service.contact.email}
+        </Text>
       ) : (
         <Text variant="caption" style={on}>
           {t(key("noContact"))}
         </Text>
       )}
+      {failure ? (
+        <Text role="alert" selectable style={on}>
+          {t(key(failure))} {phone}
+        </Text>
+      ) : null}
       <Text variant="caption" style={on}>
         {provenance}
       </Text>
@@ -300,9 +325,7 @@ function ServiceCard({
   );
 }
 
-const openLink = (href: string) => {
-  void Linking.openURL(href).catch(() => undefined);
-};
+const openLink = (href: string) => Linking.openURL(href);
 
 /**
  * The moto-taxi drivers (08-5, D-31): editorial entries only, no login and no
@@ -345,7 +368,9 @@ export function LocalServicesScreen({
     <Pressable
       role="link"
       testID="local-services-join"
-      onPress={() => onCall(joinHref)}
+      onPress={() =>
+        void Promise.resolve(onCall(joinHref)).catch(() => undefined)
+      }
       style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
     >
       <Text
@@ -390,7 +415,11 @@ export function LocalServicesScreen({
     .filter(({ driver }) => open === "all" || driver?.vehicle === open)
     .map((service, index) => (
       <ServiceCard
-        key={service.id}
+        key={JSON.stringify([
+          service.id,
+          service.contact?.phone,
+          service.driver?.whatsapp,
+        ])}
         service={service}
         t={t}
         onCall={onCall}
