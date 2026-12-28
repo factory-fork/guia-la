@@ -67,7 +67,7 @@
         "cash": "Efectivo",
         "pix": "Pix",
         "card": "Tarjeta",
-        "payment": "Pago"
+        "payment": "Pago: {{methods}}"
       }
     }
   }

@@ -67,7 +67,7 @@
         "cash": "Contant",
         "pix": "Pix",
         "card": "Kaart",
-        "payment": "Betaling"
+        "payment": "Betaling: {{methods}}"
       }
     }
   }

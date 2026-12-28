@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import type { DeparturePayload } from "@guia-la/contracts";
-import { BandTime, Heading, Text, useTheme } from "@guia-la/ui";
+import { formatBRL, BandTime, Heading, Text, useTheme } from "@guia-la/ui";
 
 import { nextByRoute, timeLeft } from "@/lib/river-day";
 
@@ -61,14 +61,14 @@ export function NextBoats({
       >
         <BandTime testID="next-boat-time">{first.local_time}</BandTime>
         <Text variant="heading" style={{ color: next }}>
-          {when(first)}
-          {first.fareCentavos === undefined
-            ? null
-            : " · " +
-              new Intl.NumberFormat(i18n.language, {
-                style: "currency",
-                currency: "BRL",
-              }).format(first.fareCentavos / 100)}
+          {[
+            when(first),
+            first.fareCentavos === undefined
+              ? ""
+              : formatBRL(first.fareCentavos, i18n.language),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
       </View>
       {others.map((boat) => (

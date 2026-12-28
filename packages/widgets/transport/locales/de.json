@@ -67,7 +67,7 @@
         "cash": "Bargeld",
         "pix": "Pix",
         "card": "Karte",
-        "payment": "Zahlung"
+        "payment": "Zahlung: {{methods}}"
       }
     }
   }

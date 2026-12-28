@@ -11,6 +11,7 @@ import type {
 } from "@guia-la/contracts";
 import {
   Chip,
+  formatBRL,
   EmptyState,
   Heading,
   Pressable,
@@ -24,7 +25,6 @@ import { useId, useState } from "react";
 
 import {
   dayLabel,
-  money,
   tripNotes,
   formatCheckedAt,
   formatLocalDate,
@@ -71,13 +71,13 @@ function ScheduleSummary({
         {[
           t(k("operator"), { operator: schedule.operator }),
           ...tripNotes(schedule, t, locale),
-          ...(schedule.payments
+          ...(schedule.payments?.length
             ? [
-                t(k("fare.payment")) +
-                  ": " +
-                  schedule.payments
+                t(k("fare.payment"), {
+                  methods: schedule.payments
                     .map((method) => t(k("fare." + method)))
                     .join(", "),
+                }),
               ]
             : []),
           schedule.days.map((d) => t(k("weekday." + d))).join(", "),
@@ -198,7 +198,7 @@ function FareTable({
                       " · " +
                       (amount === undefined
                         ? t(k("fare.unknown"))
-                        : money(amount, locale))}
+                        : formatBRL(amount, locale))}
                   </Text>
                 );
               },

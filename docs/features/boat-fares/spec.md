@@ -3,3 +3,7 @@
 Each schedule can carry kind, minutes, payment methods and one independently sourced fare set. Each named day category can have a different integer amount in centavos. A holiday overrides the ordinary day, with no fallback. The destination calendar governs both the fare table's lifetime and each departure's eligibility. A missing calendar permits table display alone. See SPEC.md §9 and docs/runbooks/launch.md.
 
 Use the existing tabs for a third, conditional panel. Show all four categories there and identify missing prices. Retain operator, departure times, source, check date and expiry. Show only confirmed departure prices in the day, week and Home.
+
+A listed holiday needs a holiday rate. An unlisted date needs explicit inclusive holiday coverage and at least one listed holiday inside that range before the API can select an ordinary rate. A missing, empty or unrelated calendar cannot establish an ordinary fare. The check and expiry dates still bound publication. A malformed stored fare set is dropped as a unit and logged by field name only. Other valid crossing facts remain available.
+
+The payment sentence belongs to the locale and is absent when there are no methods. Home joins only nonempty time and price labels. Both surfaces format integer centavos through the same BRL helper.

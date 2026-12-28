@@ -67,7 +67,7 @@
         "cash": "Espèces",
         "pix": "Pix",
         "card": "Carte",
-        "payment": "Paiement"
+        "payment": "Paiement : {{methods}}"
       }
     }
   }

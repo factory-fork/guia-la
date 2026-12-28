@@ -161,3 +161,61 @@ es keyboard and panel OK [ 390, 390 ]
 fr keyboard and panel OK [ 390, 390 ]
 nl keyboard and panel OK [ 390, 390 ]
 de keyboard and panel OK [ 390, 390 ]
+
+PR review regression tests (18f25ab)
+pnpm exec vitest run apps/api/test/boat-route-detail.test.ts apps/app/src/components/home.dom.test.tsx packages/widgets/transport/src/schedules.test.tsx -t 'fare review'
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+ ❯ |api| apps/api/test/boat-route-detail.test.ts (17 tests | 4 failed | 13 skipped) 14ms
+   ❯ fare review (4)
+     × keeps other checked facts and reports invalid stored fare metadata 9ms
+     × withholds ordinary quotes without current, explicit coverage 2ms
+     × quotes only covered weekdays and weekends through the last valid local day 1ms
+     × respects local validity around 21:00 and midnight across a week of expiry dates 1ms
+ ❯ |app| apps/app/src/components/home.dom.test.tsx (33 tests | 1 failed | 31 skipped) 280ms
+   ❯ home (30)
+     × fare review shows a standalone quote before clock sync 121ms
+ ❯ |packages| packages/widgets/transport/src/schedules.test.tsx (22 tests | 2 failed | 20 skipped) 59ms
+   ❯ RouteDetail (17)
+     × fare review omits empty payment notes 49ms
+     × fare review lets the French catalog punctuate the payment sentence 9ms
+
+ Test Files  3 failed (3)
+      Tests  7 failed | 1 passed | 64 skipped (72)
+   Start at  23:23:09
+   Duration  2.57s (import 41%, environment 23%, transform 18%, tests 16%, setup 1%)
+
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  8 passed | 64 skipped (72)
+   Start at  23:24:07
+   Duration  1.93s (import 37%, tests 26%, environment 20%, transform 15%, setup 1%, worker 1%)
+
+Same three suites without a filter
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  72 passed (72)
+   Start at  23:25:56
+   Duration  3.11s (tests 49%, import 23%, environment 17%, transform 10%, setup 1%)
+
+Previous checkout at 1ac3fb5, loader, parser, contracts and migration files identical to main 3573923
+boat rollback: OK — previous parser and loader before and after migration 0005
+pt-BR keyboard and panel OK [ 390, 390 ]
+en keyboard and panel OK [ 390, 390 ]
+es keyboard and panel OK [ 390, 390 ]
+fr keyboard and panel OK [ 390, 390 ]
+nl keyboard and panel OK [ 390, 390 ]
+de keyboard and panel OK [ 390, 390 ]
+check:ci summary
+  PASS  s1
+  PASS  credentials
+  PASS  parity
+  PASS  workerd
+check:ci: OK

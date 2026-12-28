@@ -1,6 +1,7 @@
 // Display helpers for the transport widget (08-3b). They format values the
 // server already computed; none of them reads the device clock or decides
 // which day it is (legacy #64).
+import { formatBRL } from "@guia-la/ui";
 
 /** A translate function: i18next's t, or a test stand-in. */
 export type Translate = (
@@ -58,11 +59,6 @@ export function dayLabel(
   return formatLocalDate(departure.local_date, locale);
 }
 
-export const money = (amount: number, locale: string) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "BRL" }).format(
-    amount / 100,
-  );
-
 export function tripNotes(
   trip: { kind?: string; crossingMinutes?: number; fareCentavos?: number },
   t: Translate,
@@ -75,6 +71,6 @@ export function tripNotes(
       : []),
     ...(trip.fareCentavos === undefined
       ? []
-      : [money(trip.fareCentavos, locale)]),
+      : [formatBRL(trip.fareCentavos, locale)]),
   ];
 }
