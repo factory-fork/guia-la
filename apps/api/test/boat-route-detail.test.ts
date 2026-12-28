@@ -230,3 +230,29 @@ describe("routeDetail", () => {
     expect(spy.mock.calls.length).toBeLessThanOrEqual(14);
   });
 });
+
+it.each([
+  { date: "2026-12-22", kind: "cancelled" },
+  { date: "2026-12-21", kind: "cancelled", departures: ["09:00"] },
+  { date: "2026-12-21", kind: "added", departures: ["08:00"] },
+] satisfies boats.ScheduleException[])(
+  "keeps the normal timetable for %j",
+  async (entry) => {
+    const exception = entry;
+    const { data } = await detail(
+      [
+        sched("a", {
+          daysOfWeek: 1,
+          departures: ["08:00"],
+          validFrom: "2026-12-01",
+          exceptions: [exception],
+        }),
+      ],
+      new Date("2026-12-21T12:00:00Z"),
+    );
+    if (!data.data_available) throw new Error("missing route");
+    expect(
+      data.days.find((day) => day.local_date === entry.date)?.exception,
+    ).toBe(false);
+  },
+);
