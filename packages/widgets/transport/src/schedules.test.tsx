@@ -13,6 +13,7 @@ import { catalogT } from "./catalog-t";
 import {
   routeDetail,
   routeDetailExpired,
+  sampleFares,
   scheduleList,
   scheduleListEmpty,
   scheduleListExpired,
@@ -124,6 +125,23 @@ describe("RouteDetail", () => {
       (row) => row.textContent,
     );
 
+  it("omits the tab without fares", () => {
+    show(routeDetail);
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  });
+  it("names unconfirmed days beside the single known rate", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const schedules = routeDetail.schedules.map((s) => ({
+      ...s,
+      fares: sampleFares,
+    }));
+    show({ ...routeDetail, schedules } as typeof routeDetail);
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs[2]?.textContent).toBe("Fares");
+    act(() => tabs[2]!.click());
+    expect(view!.container.textContent).toContain("Weekdays · Unconfirmed");
+    expect(view!.container.textContent).toContain("Saturday · R$");
+  });
   it("opens on today: the boats to come, the first one with the time left", () => {
     const s = show(routeDetail);
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");

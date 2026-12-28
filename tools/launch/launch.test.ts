@@ -475,3 +475,62 @@ describe("the site and the API in one Worker", () => {
     expect(page.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
+
+describe("checked boat fares", () => {
+  const now = new Date("2026-12-21T23:59:59Z");
+  const raw = sampleContent(now) as { boats: Array<Record<string, unknown>> };
+  const boat = raw.boats[0]!;
+  const fares = boat.fares as {
+    rates: { saturday: number };
+    checkedAt: string;
+  };
+  const parse = (fields: object) =>
+    parseCheckedContent({ ...raw, boats: [{ ...boat, ...fields }] }, "pt-BR");
+  it("accepts a legacy file without details", () => {
+    expect(
+      parse({
+        fares: undefined,
+        kind: undefined,
+        crossingMinutes: undefined,
+        payments: undefined,
+      }).ok,
+    ).toBe(true);
+  });
+  it.each([-1, 0, 1.2, "1", Number.MAX_SAFE_INTEGER + 1])(
+    "refuses invalid centavos %j",
+    (amount) => {
+      expect(
+        parse({ fares: { ...fares, rates: { saturday: amount } } }).ok,
+      ).toBe(false);
+    },
+  );
+  it("stores only known rates and leaves the previous version's projection readable", () => {
+    const db = database();
+    const parsed = parseCheckedContent(raw, "pt-BR");
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    db.exec(contentSql(parsed.value, "test"));
+    const old = "SELECT departures,exceptions FROM boat_schedules ORDER BY id";
+    const before = db.prepare(old).all();
+    const row = db
+      .prepare("SELECT details FROM boat_schedules ORDER BY id")
+      .get();
+    expect(JSON.parse(String(row?.details))).toMatchObject({ fares });
+    db.exec(
+      contentSql(
+        {
+          ...parsed.value,
+          boats: parsed.value.boats.map((b) => ({
+            ...b,
+            fares: undefined,
+            kind: undefined,
+            payments: undefined,
+            crossingMinutes: undefined,
+          })),
+        },
+        "test",
+      ),
+    );
+    expect(db.prepare(old).all()).toEqual(before);
+    db.close();
+  });
+});

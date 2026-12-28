@@ -3,6 +3,7 @@
 // the destination's zone. America/Belem is UTC-3 with no DST.
 import { boatRouteDataSchema } from "@guia-la/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sampleContent } from "../../../tools/launch/sample-content";
 
 import * as boats from "../src/boats";
 
@@ -228,5 +229,58 @@ describe("routeDetail", () => {
     if (!data.data_available) throw new Error("unreachable");
     expect(data.days[1]!.departures).toHaveLength(2000);
     expect(spy.mock.calls.length).toBeLessThanOrEqual(14);
+  });
+});
+
+describe("checked fares", () => {
+  const content = sampleContent(new Date("2026-12-21T12:00:00Z")) as {
+    boats: { fares: { rates: { saturday: number } } }[];
+  };
+  const sample = content.boats[0]!;
+  const read = async (now: string, changes: object = {}) => {
+    const details = {
+      fares: { ...sample.fares, validUntil: "2026-12-21", ...changes },
+    };
+    const { data } = await detail(
+      [{ ...sched("a"), ...{ details } }],
+      new Date(now),
+    );
+    if (!data.data_available) throw new Error("missing route");
+    return data;
+  };
+  it("keeps a single weekend fare without guessing a weekday", async () => {
+    const data = await read("2026-12-21T12:00:00Z");
+    expect(data.schedules[0]).toMatchObject({
+      fares: { rates: { saturday: expect.any(Number) } },
+    });
+    expect(data.days[0]!.departures[0]).not.toHaveProperty("fareCentavos");
+  });
+  it("distinguishes a holiday from a weekday and an unknown calendar", async () => {
+    expect(sample.fares).toBeDefined();
+    const rates = { holiday: sample.fares.rates.saturday };
+    const unknown = await read("2026-12-21T12:00:00Z", {
+      rates: { weekday: rates.holiday },
+      holidayDates: undefined,
+    });
+    expect(unknown.days[0]!.departures[0]).not.toHaveProperty("fareCentavos");
+    const at = "2026-12-21T12:00:00Z";
+    const data = await read(at, { rates, holidayDates: ["2026-12-21"] });
+    expect(data.days[0]!.departures[0]).toMatchObject({
+      fareCentavos: rates.holiday,
+    });
+    for (const holidayDates of [undefined, [], ["2026-12-20"]]) {
+      const normal = await read(at, { rates, holidayDates });
+      expect(normal.days[0]!.departures[0]).not.toHaveProperty("fareCentavos");
+    }
+  });
+  it("drops expired fares exactly at Belém midnight", async () => {
+    for (const hour of ["00", "01", "02"]) {
+      expect(
+        (await read("2026-12-22T" + hour + ":59:59Z")).schedules[0],
+      ).toHaveProperty("fares");
+    }
+    expect(
+      (await read("2026-12-22T03:00:00Z")).schedules[0],
+    ).not.toHaveProperty("fares");
   });
 });
