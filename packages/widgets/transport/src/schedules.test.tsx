@@ -7,6 +7,7 @@ import { RouteDetail, RoutePicker } from "@guia-la/widgets-transport";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import fr from "../locales/fr.json";
 import en from "../locales/en.json";
 import de from "../locales/de.json";
 import { catalogT } from "./catalog-t";
@@ -125,6 +126,30 @@ describe("RouteDetail", () => {
       (row) => row.textContent,
     );
 
+  it("fare review omits empty payment notes", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    expect(
+      show({
+        ...routeDetail,
+        schedules: routeDetail.schedules.map((s) => ({ ...s, payments: [] })),
+      }),
+    ).not.toContain("Payment");
+  });
+  it("fare review lets the French catalog punctuate the payment sentence", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    expect(
+      show(
+        {
+          ...routeDetail,
+          schedules: routeDetail.schedules.map((s) => ({
+            ...s,
+            payments: ["cash"],
+          })),
+        },
+        { catalog: fr, locale: "fr" },
+      ),
+    ).toMatch(/Paiement\s: Espèces/);
+  });
   it("omits the tab without fares", () => {
     show(routeDetail);
     expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);

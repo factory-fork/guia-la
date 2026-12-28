@@ -286,3 +286,103 @@ describe("checked fares", () => {
     ).not.toHaveProperty("fares");
   });
 });
+
+describe("fare review", () => {
+  const start = "2026-12-21";
+  const sample = sampleContent(new Date(start + "T12:00:00Z")) as {
+    boats: { fares: { rates: { saturday: number } } }[];
+  };
+  const amount = sample.boats[0]!.fares.rates.saturday;
+  const coverage = { from: start, until: "2026-12-27" };
+  const fares = {
+    ...sample.boats[0]!.fares,
+    rates: { weekday: amount, saturday: amount },
+    holidayDates: ["2026-12-25"],
+    validUntil: "2026-12-26",
+  };
+  const parse = (fields: object) =>
+    boats.parseSchedule({
+      ...sched("a"),
+      details: {
+        kind: "fast",
+        crossingMinutes: 37,
+        payments: ["cash"],
+        fares: { ...fares, ...fields },
+      },
+    })!;
+  it("keeps other checked facts and reports invalid stored fare metadata", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const boat = parse({ rates: { weekday: -1 } });
+    expect(boat.details).toEqual({
+      kind: "fast",
+      crossingMinutes: 37,
+      payments: ["cash"],
+    });
+    expect(log).toHaveBeenCalledWith("response field dropped", {
+      category: "contract_violation",
+      kind: "boat_schedule",
+      field: "fares",
+    });
+  });
+  it("withholds ordinary quotes without current, explicit coverage", () => {
+    for (const fields of [
+      {},
+      { holidayDates: ["2025-01-01"] },
+      { holidayCoverage: { from: "2026-12-24", until: "2026-12-26" } },
+      { holidayCoverage: coverage, holidayDates: [] },
+    ]) {
+      const boat = parse(fields);
+      expect(boat.details?.fares).toBeDefined();
+      expect(boats.tripDetails(boat, start, start)).not.toHaveProperty(
+        "fareCentavos",
+      );
+    }
+  });
+  it("quotes only covered weekdays and weekends through the last valid local day", () => {
+    const boat = parse({ holidayCoverage: coverage });
+    for (const date of [start, "2026-12-26"])
+      expect(boats.tripDetails(boat, date, start)).toHaveProperty(
+        "fareCentavos",
+        amount,
+      );
+    expect(boats.tripDetails(boat, "2026-12-25", start)).not.toHaveProperty(
+      "fareCentavos",
+    );
+    expect(
+      boats.tripDetails(boat, "2026-12-27", "2026-12-26"),
+    ).not.toHaveProperty("fareCentavos");
+  });
+  it("respects local validity around 21:00 and midnight across a week of expiry dates", () => {
+    for (let i = 0; i < 7; i++) {
+      const day = boats.addDays(start, i);
+      const next = boats.addDays(day, 1);
+      const boat = parse({
+        rates: {
+          weekday: amount,
+          saturday: amount,
+          sunday: amount,
+          holiday: amount,
+        },
+        holidayCoverage: coverage,
+        validUntil: day,
+      });
+      for (const delta of [-10801, -10800, -10799, -1, 0, 1]) {
+        const instant = new Date(
+          Date.parse(next + "T03:00:00Z") + delta * 1000,
+        );
+        const local = boats.localParts(instant, ZONE).date;
+        expect(local).toBe(delta < 0 ? day : next);
+        expect(boats.tripDetails(boat, local, local)).toHaveProperty(
+          "kind",
+          "fast",
+        );
+        expect("fareCentavos" in boats.tripDetails(boat, local, local)).toBe(
+          delta < 0,
+        );
+        expect(boats.tripDetails(boat, next, local)).not.toHaveProperty(
+          "fareCentavos",
+        );
+      }
+    }
+  });
+});

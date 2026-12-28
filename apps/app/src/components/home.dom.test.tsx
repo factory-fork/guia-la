@@ -6,6 +6,7 @@ import { UI_LOCALES } from "@guia-la/core";
 import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
 
+import { sampleContent } from "../../../../tools/launch/sample-content";
 import { createT } from "@/i18n";
 
 /**
@@ -148,6 +149,50 @@ afterEach(() => {
 });
 
 describe("home", () => {
+  const sample = sampleContent(new Date(NOW)) as {
+    boats: { fares: { rates: { saturday: number } } }[];
+  };
+  const fareCentavos = sample.boats[0]!.fares.rates.saturday;
+  const quote = {
+    ...boatData,
+    departures: [{ ...boatData.departures[0]!, fareCentavos }],
+  };
+  it("fare review shows a standalone quote before clock sync", async () => {
+    harness.time.mockRejectedValue(new Error("down"));
+    harness.boats.mockResolvedValue(quote);
+    const page = await render(<Home />);
+    expect(byId(page, "next-boats")?.textContent).toContain("15:00R$");
+  });
+  it("fare review removes a quote when the API withdraws it at local midnight", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
+    try {
+      const tomorrow = {
+        ...departure("07:00", "Cotijuba", "Icoaraci"),
+        departs_at: "2026-12-28T10:00:00Z",
+        local_date: "2026-12-28",
+      };
+      harness.boats
+        .mockResolvedValueOnce({
+          ...boatData,
+          departures: [{ ...tomorrow, day: "tomorrow", fareCentavos }],
+        })
+        .mockResolvedValue({
+          ...boatData,
+          local_date: tomorrow.local_date,
+          departures: [tomorrow],
+        });
+      const page = await render(<Home />);
+      expect(byId(page, "next-boats")?.textContent).toContain("R$");
+      vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-28T03:00:01Z"));
+      await act(async () => vi.advanceTimersByTime(15000));
+      for (let i = 0; i < 5; i++) await act(async () => {});
+      expect(byId(page, "next-boat-time")?.textContent).toBe("07:00");
+      expect(byId(page, "next-boats")?.textContent).not.toContain("R$");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("opens on the next boat off the island, and the next one back", async () => {
     const page = await render(<Home />);
     expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
