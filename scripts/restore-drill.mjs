@@ -321,11 +321,21 @@ const PROBED_TABLES = new Set([
   "trails",
   "tide_observations",
   "tide_fetch_status",
+  "weather_forecasts",
 ]);
 /** Scoped tables the repository does not expose: the checksum covers them. */
 const CHECKSUM_ONLY_TABLES = new Set(["content_audit", "editor_roles"]);
 
 const quoteIdent = (name) => '"' + name.replaceAll('"', '""') + '"';
+
+/** A stored JSON column as text, or null when the column is null or not JSON. */
+const parsedJson = (text) => {
+  try {
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Runs the probe on its own file-backed handle and closes it, so the scratch
@@ -544,6 +554,54 @@ async function probeWith(raw, DB, repositoryFor, tenancy, add, fixture) {
       "tide_fetch_status",
     );
     expectKeys("tide_fetch_status", "source", statuses);
+
+    // One forecast per destination (issue #228): the read is this tenant's
+    // whole table, so the key is the destination itself, and a missing or an
+    // extra row is a failure. expectKeys cannot be used: the key is
+    // destination_id in the restored table and destinationId on the row.
+    DB.resetInvocation();
+    const weather = await repo.weather.get();
+    count(weather ? [weather] : [], "weather_forecasts");
+    const restoredKeys = raw
+      .prepare(
+        "SELECT destination_id AS k FROM weather_forecasts WHERE destination_id = ?",
+      )
+      .all(dest.id)
+      .map((r) => r.k);
+    const readKeys = weather ? [weather.destinationId] : [];
+    if (restoredKeys.join(",") !== readKeys.join(",")) {
+      add(
+        "tenancy_missing",
+        "restored " + restoredKeys.join(",") + ", read " + readKeys.join(","),
+        "weather_forecasts",
+      );
+    }
+    // ...and what was read is the restored row, field by field.
+    const restoredWeather = raw
+      .prepare(
+        "SELECT source, failure_reason, fetched_at, payload FROM weather_forecasts" +
+          " WHERE destination_id = ?",
+      )
+      .get(dest.id);
+    if (weather && restoredWeather) {
+      const differs = [
+        weather.source !== restoredWeather.source && "source",
+        weather.failureReason !== restoredWeather.failure_reason &&
+          "failure_reason",
+        (weather.fetchedAt ? weather.fetchedAt.getTime() : null) !==
+          restoredWeather.fetched_at && "fetched_at",
+        // Key order may differ after the JSON round trip; the value may not.
+        JSON.stringify(weather.payload ?? null) !==
+          JSON.stringify(parsedJson(restoredWeather.payload)) && "payload",
+      ].filter(Boolean);
+      for (const field of differs) {
+        add(
+          "tenancy_missing",
+          "weather row " + field + " was not read as it was restored",
+          "weather_forecasts",
+        );
+      }
+    }
   }
 
   // Shared natural keys: positive (own row) and negative (the other id is not
@@ -831,6 +889,38 @@ async function probeWith(raw, DB, repositoryFor, tenancy, add, fixture) {
             ", not " +
             expected.failureReason,
           "tide_fetch_status",
+        );
+      }
+
+      // The same tagged reason is the latest attempt of the tenant's weather
+      // row (issue #228): one row per destination, so no key to look up.
+      DB.resetInvocation();
+      const weather = await repo.weather.get();
+      tenancy.rowsRead += weather ? 1 : 0;
+      if (!weather) {
+        add(
+          "tenancy_missing",
+          "fixture weather row of " + destId + " is gone",
+          "weather_forecasts",
+        );
+      } else if (weather.destinationId !== destId) {
+        tenancy.crossRows++;
+        add(
+          "tenancy_cross",
+          "fixture weather row of " +
+            destId +
+            " resolved to " +
+            String(weather.destinationId),
+          "weather_forecasts",
+        );
+      } else if (weather.failureReason !== expected.failureReason) {
+        add(
+          "tenancy_missing",
+          "fixture weather failure reason is " +
+            String(weather.failureReason) +
+            ", not " +
+            expected.failureReason,
+          "weather_forecasts",
         );
       }
     }

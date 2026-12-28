@@ -25,6 +25,7 @@ import { placeWrites } from "./place-writes";
 import { serviceWrites } from "./service-writes";
 import * as s from "./schema";
 import { tidePointsSchema } from "./validators";
+import type { WeatherPayload } from "./validators";
 
 export type { D1Like };
 
@@ -339,6 +340,31 @@ export interface Repository {
       points: { at: number; height_m: number }[];
     }): Promise<"stored" | "superseded">;
     /** One failed attempt. Never touches tide_observations. */
+    recordFailure(input: {
+      source: string;
+      attemptAt: number;
+      reason: string;
+    }): Promise<void>;
+  };
+  /**
+   * The last good forecast of the destination (issue #228): one row in
+   * weather_forecasts, keyed by destination_id alone.
+   */
+  weather: {
+    /** The destination's row, or null before its first attempt. */
+    get(): Promise<Row<typeof s.weatherForecasts> | null>;
+    /**
+     * Upsert the forecast of one successful fetch. "superseded": a newer fetch
+     * is already stored (or this fetch was stored at this same instant);
+     * nothing changed.
+     */
+    store(input: {
+      source: string;
+      /** Freezes the run: orders the forecast and is the time of its attempt. */
+      fetchedAt: number;
+      payload: WeatherPayload;
+    }): Promise<"stored" | "superseded">;
+    /** One failed attempt. Never touches payload or fetched_at. */
     recordFailure(input: {
       source: string;
       attemptAt: number;
@@ -854,6 +880,20 @@ export function forDestination(
               sql`excluded.last_attempt_at > ${fetch.lastAttemptAt}`,
             ),
           });
+      },
+    },
+    // RED (weather-228): fail-closed stubs. Nothing is read or written until
+    // the weather store is built; weather-store.test.ts is its specification.
+    weather: {
+      async get() {
+        return null;
+      },
+      async store(input) {
+        void input;
+        return "superseded";
+      },
+      async recordFailure(input) {
+        void input;
       },
     },
     localServices: {

@@ -84,6 +84,9 @@ beforeEach(async () => {
   const ab = await seedAB(d1);
   repoA = forDestination(d1, ab.a);
   repoB = forDestination(d1, ab.b);
+  // Migrations and the seed run outside any Worker invocation: each test
+  // starts with the whole per-invocation budget for its own statements.
+  d1.resetInvocation();
 });
 
 describe("places.create", () => {

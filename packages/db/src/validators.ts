@@ -29,6 +29,50 @@ export const tidePointsSchema = z
     "points must be strictly increasing in time",
   );
 
+/**
+ * Shape of weather_forecasts.payload (issue #228): our own shape, never the
+ * provider's. The adapter reshapes an answer into this before it is stored.
+ */
+export type WeatherPayload = {
+  /** One entry per forecast hour, oldest first. At most 192. */
+  hours: {
+    /**
+     * UTC epoch ms on a whole hour. The entry holds the values of the hour
+     * that STARTS at `at`: the provider labels the same values with the hour's
+     * end, and the adapter shifts them.
+     */
+    at: number;
+    /** °C. */
+    temp_c: number;
+    /** Apparent temperature, °C. */
+    feels_c: number;
+    /** Relative humidity, percent. */
+    humidity: number;
+    wind_kmh: number;
+    /** Direction the wind comes FROM, in degrees: 0 and 360 are north. */
+    wind_deg: number;
+    /** The WMO weather code. */
+    code: number;
+    /** Chance of rain, percent. */
+    rain_chance: number;
+    /** UV index. */
+    uv: number;
+  }[];
+  /** One entry per forecast day, oldest first. At most 8. */
+  days: {
+    /** Local calendar date, YYYY-MM-DD, in the destination's zone. */
+    date: string;
+    /** UTC epoch ms. */
+    sunrise: number;
+    /** UTC epoch ms. */
+    sunset: number;
+  }[];
+};
+
+// RED (weather-228): a fail-closed stub. It refuses every payload until the
+// shape above is written; weather-store.test.ts is its specification.
+export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.never();
+
 /** A real IANA zone, as the runtime's ICU knows it. */
 export const ianaZoneSchema = z.string().refine((zone) => {
   try {

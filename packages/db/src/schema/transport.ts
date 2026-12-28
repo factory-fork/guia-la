@@ -157,3 +157,24 @@ export const tideFetchStatus = sqliteTable(
     ),
   ],
 );
+
+// RED (weather-228): the columns only, for the types. The checks, the primary
+// key and migration 0005 are not written yet; weather-store.test.ts and
+// schema-07-1b.test.ts are the specification.
+/**
+ * The last good forecast of a destination (issue #228), one row per
+ * destination. fetched_at and payload are NULL until the first success; a
+ * failed attempt changes last_attempt_at, status and failure_reason only.
+ */
+export const weatherForecasts = sqliteTable("weather_forecasts", {
+  destinationId: destinationId(),
+  source: text("source").notNull(),
+  /** UTC instant (epoch ms) the stored forecast was fetched at. */
+  fetchedAt: instant("fetched_at"),
+  /** JSON in our own shape (weatherPayloadSchema, validators.ts). */
+  payload: text("payload", { mode: "json" }).$type<unknown>(),
+  /** UTC instant (epoch ms) of the latest attempt, a success or a failure. */
+  lastAttemptAt: instant("last_attempt_at").notNull(),
+  status: text("status", { enum: ["ok", "failed"] }).notNull(),
+  failureReason: text("failure_reason"),
+});

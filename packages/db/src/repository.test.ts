@@ -46,6 +46,10 @@ beforeEach(async () => {
   }
   repoA = forDestination(d1, ab.a, { ledger });
   repoB = forDestination(d1, ab.b, { ledger });
+  // Migrations and the seed run outside any Worker invocation (wrangler
+  // applies the first, the second is test-only): each test starts with the
+  // whole per-invocation budget for its own statements.
+  d1.resetInvocation();
 });
 
 type Ids = ReturnType<typeof abIds>;
@@ -224,6 +228,53 @@ const CASES: Record<
         .then(() => r.tideFetchStatus.bySource("seed-" + i.tag)),
     false,
   ],
+  "weather.get": [(r) => r.weather.get(), false],
+  "weather.store": [
+    // Newer than the seeded row's forecast and its last attempt (AB_NOW +
+    // 60 s), so the answer does not depend on how a late success is ordered
+    // against a newer failure.
+    (r, i) =>
+      r.weather
+        .store({
+          source: "seed-" + i.tag,
+          fetchedAt: AB_NOW + 120_000,
+          payload: {
+            hours: [
+              {
+                at: AB_NOW,
+                temp_c: 30,
+                feels_c: 36,
+                humidity: 70,
+                wind_kmh: 14,
+                wind_deg: 90,
+                code: 2,
+                rain_chance: 10,
+                uv: 6,
+              },
+            ],
+            days: [
+              {
+                date: "2026-12-06",
+                sunrise: Date.UTC(2026, 11, 6, 8, 58),
+                sunset: Date.UTC(2026, 11, 6, 21, 15),
+              },
+            ],
+          },
+        })
+        .then(() => r.weather.get()),
+    false,
+  ],
+  "weather.recordFailure": [
+    (r, i) =>
+      r.weather
+        .recordFailure({
+          source: "seed-" + i.tag,
+          attemptAt: AB_NOW + 120_000,
+          reason: "seed-" + i.tag,
+        })
+        .then(() => r.weather.get()),
+    false,
+  ],
   "localServices.list": [(r) => r.localServices.list(), false],
   "localServices.bySlug": [(r) => r.localServices.bySlug("boatman"), false],
   "localServices.byId": [(r, i) => r.localServices.byId(i.service), true],
@@ -368,6 +419,7 @@ describe("the meter is transparent: every method answers the same", () => {
       .prepare("UPDATE destinations SET created_at = ? WHERE id = 'd-a'")
       .bind(row!.created_at)
       .run();
+    twin.resetInvocation();
   });
   // A write generates its id. Give both sides the same sequence instead of
   // normalizing every UUID in the answer, which would also hide a corrupted
@@ -453,6 +505,7 @@ describe("DestinationId cannot be forged", () => {
       "resolveEditorRoleFor",
       "utcDay",
       "visibleContactValid",
+      "weatherPayloadSchema",
     ]);
   });
 });

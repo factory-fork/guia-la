@@ -213,12 +213,14 @@ describe("export-d1", () => {
     expect(Object.keys(manifest.tables).sort()).toEqual([...names].sort());
     expect(names).toContain("tide_observations");
     expect(names).toContain("tide_fetch_status");
+    expect(names).toContain("weather_forecasts");
     expect(names).toContain("places");
     expect(names).toContain("destinations");
     expect(names).toContain("migrations_log");
     expect(names).toContain("sqlite_sequence");
     expect(manifest.tables.places?.rows).toBeGreaterThanOrEqual(2);
     expect(manifest.tables.tide_observations?.rows).toBeGreaterThanOrEqual(2);
+    expect(manifest.tables.weather_forecasts?.rows).toBeGreaterThanOrEqual(2);
     for (const digest of Object.values(manifest.tables)) {
       expect(digest.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
@@ -393,6 +395,7 @@ describe("restore drill", () => {
     expect(report.exitCode).toBe(0);
     expect(report.failures).toEqual([]);
     expect(Object.keys(report.tables).length).toBeGreaterThanOrEqual(13);
+    expect(Object.keys(report.tables)).toContain("weather_forecasts");
     for (const [table, pair] of Object.entries(report.tables)) {
       expect(pair.actual, table).toEqual(pair.expected);
     }
@@ -531,6 +534,110 @@ describe("restore drill", () => {
     expect(report.failures).toContainEqual(
       expect.objectContaining({ check: "rows", table: "tide_observations" }),
     );
+  });
+
+  // One forecast per destination (issue #228): the probe reads each tenant's
+  // row and compares it with the restored one. Each wrap must be caught.
+  it("deleted weather row exits non-zero naming the table", async () => {
+    const { dumpPath } = exportSrc();
+    editDump(dumpPath, (text) => {
+      const lines = text.split("\n");
+      const at = lines.findIndex((l) =>
+        l.startsWith('INSERT INTO "weather_forecasts"'),
+      );
+      expect(at).toBeGreaterThanOrEqual(0);
+      lines.splice(at, 1);
+      return lines.join("\n");
+    });
+
+    const report = await runDrill({ dump: dumpPath, target: "scratch" });
+    expect(report.exitCode).toBe(1);
+    expect(report.failures).toContainEqual(
+      expect.objectContaining({ check: "rows", table: "weather_forecasts" }),
+    );
+  });
+
+  it("fails when weather.get returns another tenant's row", async () => {
+    const report = await cleanDrill({
+      repositoryFor: repositoryWith((repo, real) => ({
+        weather: {
+          ...repo.weather,
+          get: async () =>
+            real
+              .forDestination((await real.resolveDestination("serra")) as never)
+              .weather.get(),
+        },
+      })),
+    });
+    expect(report.exitCode).toBe(1);
+    expect(report.tenancy.crossRows).toBeGreaterThan(0);
+    expect(report.failures).toContainEqual(
+      expect.objectContaining({
+        check: "tenancy_cross",
+        table: "weather_forecasts",
+      }),
+    );
+  });
+
+  it("fails when a restored weather row is missing (an empty read must not pass)", async () => {
+    const report = await cleanDrill({
+      repositoryFor: repositoryWith((repo) => ({
+        weather: { ...repo.weather, get: async () => null },
+      })),
+    });
+    expect(report.exitCode).toBe(1);
+    expect(report.failures).toContainEqual(
+      expect.objectContaining({
+        check: "tenancy_missing",
+        table: "weather_forecasts",
+      }),
+    );
+  });
+
+  it("fails when a weather row is read with a changed reason, source, fetch time or payload", async () => {
+    for (const [field, alter] of [
+      [
+        "failure_reason",
+        (row: Record<string, unknown>) => ({ ...row, failureReason: "wrong" }),
+      ],
+      [
+        "source",
+        (row: Record<string, unknown>) => ({ ...row, source: "wrong" }),
+      ],
+      [
+        "fetched_at",
+        (row: Record<string, unknown>) => ({ ...row, fetchedAt: null }),
+      ],
+      [
+        "payload",
+        (row: Record<string, unknown>) => ({ ...row, payload: null }),
+      ],
+      [
+        "payload",
+        (row: Record<string, unknown>) => ({
+          ...row,
+          payload: { hours: [], days: [] },
+        }),
+      ],
+    ] as const) {
+      const report = await cleanDrill({
+        repositoryFor: repositoryWith((repo) => ({
+          weather: {
+            ...repo.weather,
+            get: async () => {
+              const row = await repo.weather.get();
+              return row ? (alter(row as never) as never) : row;
+            },
+          },
+        })),
+      });
+      expect(report.exitCode, field).toBe(1);
+      expect(report.failures).toContainEqual({
+        check: "tenancy_missing",
+        table: "weather_forecasts",
+        detail: "weather row " + field + " was not read as it was restored",
+      });
+    }
   });
 
   it("dangling foreign key is caught by foreign_key_check", async () => {
@@ -880,6 +987,36 @@ describe("restore drill A/B fixture expectations", () => {
     });
   });
 
+  it("fails when the fixture weather row is gone", async () => {
+    const report = await drillAB((repo) => ({
+      weather: { ...repo.weather, get: async () => null },
+    }));
+    expect(report.exitCode).toBe(1);
+    expect(report.failures).toContainEqual({
+      check: "tenancy_missing",
+      table: "weather_forecasts",
+      detail: "fixture weather row of d-a is gone",
+    });
+  });
+
+  it("fails when the fixture weather failure reason is wrong", async () => {
+    const report = await drillAB((repo) => ({
+      weather: {
+        ...repo.weather,
+        get: async () => {
+          const row = await repo.weather.get();
+          return row ? { ...row, failureReason: "wrong" } : row;
+        },
+      },
+    }));
+    expect(report.exitCode).toBe(1);
+    expect(report.failures).toContainEqual({
+      check: "tenancy_missing",
+      table: "weather_forecasts",
+      detail: "fixture weather failure reason is wrong, not seed-a",
+    });
+  });
+
   it("fails when an expected row is gone from the restored database", async () => {
     const report = await runDrill({
       dump: exportSrc().dumpPath,
@@ -900,6 +1037,33 @@ describe("restore drill A/B fixture expectations", () => {
         check: "tenancy_missing",
         table: "tide_observations",
       }),
+    );
+  });
+
+  it("fails when a restored weather row is gone from the restored database", async () => {
+    const report = await runDrill({
+      dump: exportSrc().dumpPath,
+      target: "scratch",
+      fixture: abFixture(),
+      afterRestore: (scratch) => {
+        const db = new DatabaseSync(scratch);
+        try {
+          db.exec("DELETE FROM weather_forecasts WHERE destination_id = 'd-b'");
+        } finally {
+          db.close();
+        }
+      },
+    } as DrillOptions);
+    expect(report.exitCode).toBe(1);
+    // The fixture expectation sees the row of d-b gone, and the row count of
+    // the table no longer matches the manifest.
+    expect(report.failures).toContainEqual({
+      check: "tenancy_missing",
+      table: "weather_forecasts",
+      detail: "fixture weather row of d-b is gone",
+    });
+    expect(report.failures).toContainEqual(
+      expect.objectContaining({ check: "rows", table: "weather_forecasts" }),
     );
   });
 });

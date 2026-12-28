@@ -5,6 +5,8 @@ export type { CostDay, CostRange, CostTotals, RequestMeter } from "./cost";
 export { resolveDestination } from "./destination-id";
 export { visibleContactValid } from "./service-writes";
 export type { DestinationId } from "./destination-id";
+export { weatherPayloadSchema } from "./validators";
+export type { WeatherPayload } from "./validators";
 export {
   forDestination,
   resolveEditorRole,
