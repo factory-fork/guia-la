@@ -15,21 +15,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { MAX_EXCEPTIONS } from "../../apps/api/src/boats";
+import worker from "../../apps/api/src/index";
+import { TIDE_INGEST_CRON, WEATHER_CRON } from "../../apps/api/src/ingest/cron";
+import recorded from "../../apps/api/test/fixtures/open-meteo-forecast.json" with { type: "json" };
 import {
   MAX_BOAT_EXCEPTIONS,
   parseCheckedContent,
   type CheckedContent,
 } from "../../packages/contracts/src/checked-content";
 import { CATEGORY_IDS, UI_LOCALES } from "../../packages/core/src/index";
+import { applyMigrations } from "../../packages/db/src/migrate";
+import { seedDestination } from "../../packages/db/src/test-support";
+import { createTestD1 } from "../../packages/testing/src/d1";
 import { checkSite } from "./check-site";
 import { contentSql, editedSql, literal } from "./content-sql";
 import { startLocalSite, type LocalSite } from "./local-site";
 import { sampleContent } from "./sample-content";
 import { headersFile, prepareSite } from "./site";
-import { repoRoot, workerConfig } from "./worker-config";
+import { repoRoot, workerConfig, type LaunchEnv } from "./worker-config";
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -262,17 +277,114 @@ describe("workerConfig", () => {
       "name",
       "observability",
       "preview_urls",
+      "triggers",
+      "vars",
       "workers_dev",
     ]);
   });
+});
 
-  it("starts no scheduled work: the API's own would load made-up tides", () => {
-    // apps/api/src/scheduled.ts runs on a cron trigger only, and its one
-    // provider is the synthetic fixture.
-    for (const env of ["local", "test", "live"] as const) {
-      expect(workerConfig({ ...settings, env })).not.toHaveProperty("triggers");
-    }
+describe("the scheduled work of a launch", () => {
+  // The real settings of each site, as `pnpm launch:*` writes them.
+  const launched = (env: LaunchEnv) => {
+    const settings: object = workerConfig({
+      env,
+      siteDir: "/site",
+      databaseId: "id",
+      build: { commit: "abc", builtAt: "2026-12-28T00:00:00.000Z" },
+    });
+    const config = settings as {
+      triggers?: { crons: string[] };
+      vars?: Record<string, string>;
+    };
+    return { crons: config.triggers?.crons ?? [], vars: config.vars ?? {} };
+  };
+
+  let db: ReturnType<typeof createTestD1>;
+  let asked: string[];
+  beforeEach(async () => {
+    db = createTestD1();
+    await applyMigrations(db);
+    await seedDestination(db, {
+      id: "cotijuba",
+      slug: "cotijuba",
+      name: "Cotijuba",
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR"],
+      timeZone: "America/Belem",
+    });
+    db.resetInvocation();
+    asked = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      asked.push(new URL(input instanceof Request ? input.url : input).origin);
+      return Response.json(recorded.answer);
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
   });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const rows = async (table: string) =>
+    (await db.prepare(`SELECT * FROM ${table}`).all()).results;
+  /**
+   * One cron event, handled as Cloudflare would with this site's settings. The
+   * made-up tides cover this day, so a tide job that did run would show.
+   */
+  const fire = (cron: string, vars: Record<string, string>) =>
+    worker.scheduled(
+      { cron, scheduledTime: Date.parse("2026-12-31T03:00:00Z") },
+      { ...vars, DB: db },
+    );
+  const expectNoTides = async () => {
+    expect(await rows("tide_observations")).toEqual([]);
+    expect(await rows("tide_fetch_status")).toEqual([]);
+  };
+
+  it.each(["test", "live"] as const)(
+    "%s: the only scheduled work is the hourly weather",
+    (env) => {
+      const { crons, vars } = launched(env);
+      expect(WEATHER_CRON).toBe("17 * * * *");
+      expect(crons).toEqual([WEATHER_CRON]);
+      expect(crons).not.toContain(TIDE_INGEST_CRON);
+      expect(vars.SCHEDULED_JOBS).toBe("weather");
+    },
+  );
+
+  it("local: no scheduled work starts, and only the weather may", () => {
+    const { crons, vars } = launched("local");
+    expect(crons).toEqual([]);
+    expect(vars.SCHEDULED_JOBS).toBe("weather");
+  });
+
+  it.each(["test", "live"] as const)(
+    "%s: its scheduled work stores a forecast and no tides",
+    async (env) => {
+      const { crons, vars } = launched(env);
+      // Without a cron the loop below would prove nothing.
+      expect(crons).not.toEqual([]);
+      for (const cron of crons) await fire(cron, vars);
+      expect(asked).toEqual(crons.map(() => "https://api.open-meteo.com"));
+      expect(await rows("weather_forecasts")).toMatchObject([
+        { destination_id: "cotijuba", source: "open-meteo", status: "ok" },
+      ]);
+      await expectNoTides();
+    },
+  );
+
+  // The API's own tide job loads made-up tides (its provider is a fixture).
+  // Should its cron ever reach a launched site, the settings still refuse it.
+  it.each(["local", "test", "live"] as const)(
+    "%s: refuses the made-up tides as scheduled work, even when their cron fires",
+    async (env) => {
+      await fire(TIDE_INGEST_CRON, launched(env).vars);
+      await expectNoTides();
+      expect(await rows("weather_forecasts")).toEqual([]);
+      expect(asked).toEqual([]);
+    },
+  );
 });
 
 describe("the site and the API in one Worker", () => {

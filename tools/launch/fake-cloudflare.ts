@@ -33,6 +33,8 @@ interface Script {
     versions: { version_id: string; percentage: number }[];
   }[];
   domains: string[];
+  /** The cron triggers last sent for the script. */
+  crons: string[];
 }
 
 export interface FakeCloudflare {
@@ -275,6 +277,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             versions: [],
             deployments: [],
             domains: [],
+            crons: [],
           };
           scripts.set(name, target);
           const version: Version = {

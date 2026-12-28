@@ -10,10 +10,11 @@ import {
   parseCheckedContent,
   type CheckedContent,
 } from "../../packages/contracts/src/checked-content";
+import { WEATHER_CRON } from "../../apps/api/src/ingest/cron";
 import { goBack, putOnline, type Tools } from "./cloudflare";
 import { startFakeCloudflare, type FakeCloudflare } from "./fake-cloudflare";
 import { sampleContent } from "./sample-content";
-import { runWrangler } from "./wrangler";
+import { runWrangler, writeConfig } from "./wrangler";
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-commands-"));
 let cloudflare: FakeCloudflare;
@@ -101,6 +102,23 @@ describe("putting a version online and going back", () => {
       `CLOUDFLARE_ACCOUNT_ID=${"f".repeat(32)}   (Other)`,
     );
     expect(cloudflare.databases.size).toBe(0);
+  }, 60_000);
+
+  it("sends the weather cron, and no other, with a deploy", async () => {
+    const config = writeConfig(
+      {
+        env: "test",
+        siteDir: join(scratch, "export"),
+        databaseId: "0",
+        build: { commit: "a", builtAt: "2026-12-28T00:00:00.000Z" },
+      },
+      join(scratch, "cron"),
+    );
+    await tools.wrangler(["deploy", "-c", config, "--autoconfig", "false"]);
+    expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual([
+      WEATHER_CRON,
+    ]);
+    expect(cloudflare.unknown).toEqual([]);
   }, 60_000);
 
   it("puts checked content on the live site and its domain, and leaves the test site alone", async () => {

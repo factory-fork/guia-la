@@ -71,6 +71,9 @@ export function dailyUtcCron(
 // dailyUtcCron test above is the guard that this stays the computed value.
 export const TIDE_INGEST_CRON = "0 3 * * *";
 
+/** Once an hour, off the full hour, when everybody else's jobs start. */
+export const WEATHER_CRON = "17 * * * *";
+
 /** The UTC fire instants of a "M H * * *" expression over N days (test aid). */
 export function dailyFireTimes(
   cron: string,
