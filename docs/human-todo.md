@@ -95,7 +95,10 @@ Later, each waits on something above:
 
 - [ ] **17. S6 phone test** of the offline map (Phase 08), after a build slot is
       free.
-- [ ] **18. Weather card:** accept "unavailable only" at Phase 08 acceptance.
+- [ ] **18. Weather card:** approve D-32 (Open-Meteo, `proposed`, in
+      [the decision register](../planning/decisions.md)) and accept the weather
+      card disposition at Phase 08 acceptance; not decided while D-32 stays
+      proposed.
 - [ ] **19. Release-candidate phone checks,** including one real `tel:` call to
       a test number you approve (Phase 08).
 - [ ] **20. Cost data** (07-12, items 3 and 13): decide whether to store cost

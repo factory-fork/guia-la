@@ -80,7 +80,9 @@ tides and moto-taxi pages in those widgets' own catalogs. The Transport page is 
 - The boats page has no fares tab until fares are checked (#226 keeps the
   question), and the tides page has no list of coming days, because the API gives
   today's table.
-- The weather card waits for a source (#228).
+- Weather (#228) follows its own [weather spec](../weather/spec.md) and
+  [weather plan](../weather/plan.md): the source is Open-Meteo under D-32,
+  `proposed`, and the weather page is `/<locale>/weather`.
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
 
