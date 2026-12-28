@@ -208,7 +208,7 @@ describe("migration application", () => {
   it("snapshot: the generated SQL, journal and snapshot are the reviewed ones", () => {
     // Intentional schema change: regenerate, review the SQL, update this hash.
     expect(hashMigrationDir(MIGRATIONS_DIR)).toBe(
-      "ee2a27308b3dbee97efff237fb4529f38be43b16647074e2e2a576a1e9df7472",
+      "cfd86669e71b09ae036dec41bdb202a10af5143f993d8cdd07bdcd808f3e8764",
     );
   });
 });

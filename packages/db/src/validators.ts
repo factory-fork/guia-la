@@ -69,9 +69,64 @@ export type WeatherPayload = {
   }[];
 };
 
-// RED (weather-228): a fail-closed stub. It refuses every payload until the
-// shape above is written; weather-store.test.ts is its specification.
-export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.never();
+/**
+ * A UTC instant as the store holds it (isInstant, schema/columns.ts): a whole
+ * positive epoch-ms number. The upper bound is the largest a Date holds.
+ */
+const instantSchema = z.number().int().min(1).max(8.64e15);
+
+/**
+ * Shape of weather_forecasts.payload, strict at every level: our own shape,
+ * never the provider's, and every number bounded. A value in another unit or a
+ * sentinel is refused, so a bad answer never replaces the last good forecast.
+ */
+export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.strictObject({
+  hours: z
+    .array(
+      z.strictObject({
+        // A whole hour, never ten minutes past one.
+        at: instantSchema.refine(
+          (at) => at % 3_600_000 === 0,
+          "a whole UTC hour",
+        ),
+        // -90..90 °C still holds the coldest and the hottest air ever
+        // measured; a kelvin value is outside.
+        temp_c: z.number().min(-90).max(90),
+        feels_c: z.number().min(-90).max(90),
+        humidity: z.number().int().min(0).max(100),
+        // 0..500 km/h: no real wind reaches the top, an out-of-range value
+        // such as a sentinel lies beyond it.
+        wind_kmh: z.number().min(0).max(500),
+        // 0 and 360 are both north.
+        wind_deg: z.number().int().min(0).max(360),
+        // The WMO weather codes run 0..99.
+        code: z.number().int().min(0).max(99),
+        rain_chance: z.number().int().min(0).max(100),
+        // 0..50: the index's top class starts at 11, and no real index
+        // reaches 50.
+        uv: z.number().min(0).max(50),
+      }),
+    )
+    .min(1)
+    .max(192)
+    .refine(
+      (hours) =>
+        hours.every((h, i) => i === 0 || h.at > (hours[i - 1]?.at ?? 0)),
+      "hours must be strictly increasing, oldest first",
+    ),
+  days: z
+    .array(
+      z.strictObject({
+        // A real calendar date: 2026-02-30 is refused.
+        date: z.iso.date(),
+        // Any whole instant, not only whole hours: 05:58 is a real sunrise.
+        sunrise: instantSchema,
+        sunset: instantSchema,
+      }),
+    )
+    .min(1)
+    .max(8),
+});
 
 /** A real IANA zone, as the runtime's ICU knows it. */
 export const ianaZoneSchema = z.string().refine((zone) => {

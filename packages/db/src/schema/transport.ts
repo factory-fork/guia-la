@@ -13,6 +13,7 @@ import {
   instant,
   isInstant,
   isJsonArray,
+  isJsonObject,
   isLocalDate,
   provenance,
   provenanceChecks,
@@ -158,23 +159,57 @@ export const tideFetchStatus = sqliteTable(
   ],
 );
 
-// RED (weather-228): the columns only, for the types. The checks, the primary
-// key and migration 0005 are not written yet; weather-store.test.ts and
-// schema-07-1b.test.ts are the specification.
 /**
  * The last good forecast of a destination (issue #228), one row per
- * destination. fetched_at and payload are NULL until the first success; a
- * failed attempt changes last_attempt_at, status and failure_reason only.
+ * destination: the destination is the whole primary key. fetched_at and
+ * payload are NULL until the first success; a failed attempt changes
+ * last_attempt_at, status and failure_reason only. Age is judged at read time,
+ * so there is no "stale" here as in tide_fetch_status.
  */
-export const weatherForecasts = sqliteTable("weather_forecasts", {
-  destinationId: destinationId(),
-  source: text("source").notNull(),
-  /** UTC instant (epoch ms) the stored forecast was fetched at. */
-  fetchedAt: instant("fetched_at"),
-  /** JSON in our own shape (weatherPayloadSchema, validators.ts). */
-  payload: text("payload", { mode: "json" }).$type<unknown>(),
-  /** UTC instant (epoch ms) of the latest attempt, a success or a failure. */
-  lastAttemptAt: instant("last_attempt_at").notNull(),
-  status: text("status", { enum: ["ok", "failed"] }).notNull(),
-  failureReason: text("failure_reason"),
-});
+export const weatherForecasts = sqliteTable(
+  "weather_forecasts",
+  {
+    destinationId: destinationId().primaryKey(),
+    source: text("source").notNull(),
+    /** UTC instant (epoch ms) the stored forecast was fetched at. */
+    fetchedAt: instant("fetched_at"),
+    /** JSON in our own shape (weatherPayloadSchema, validators.ts). */
+    payload: text("payload", { mode: "json" }).$type<unknown>(),
+    /** UTC instant (epoch ms) of the latest attempt, a success or a failure. */
+    lastAttemptAt: instant("last_attempt_at").notNull(),
+    status: text("status", { enum: ["ok", "failed"] }).notNull(),
+    failureReason: text("failure_reason"),
+  },
+  (t) => [
+    check("weather_forecasts_source", sql`length(trim(${t.source})) > 0`),
+    check("weather_forecasts_status", sql`${t.status} IN ('ok', 'failed')`),
+    check("weather_forecasts_last_attempt_at", isInstant(t.lastAttemptAt)),
+    check(
+      "weather_forecasts_fetched_at",
+      sql`${t.fetchedAt} IS NULL OR (typeof(${t.fetchedAt}) = 'integer' AND ${t.fetchedAt} > 0)`,
+    ),
+    check(
+      "weather_forecasts_payload",
+      sql`${t.payload} IS NULL OR (${isJsonObject(t.payload)})`,
+    ),
+    // NULL together until the first success: never one without the other.
+    check(
+      "weather_forecasts_payload_with_fetch",
+      sql`(${t.payload} IS NULL) = (${t.fetchedAt} IS NULL)`,
+    ),
+    // ok means a forecast was fetched.
+    check(
+      "weather_forecasts_ok_has_forecast",
+      sql`${t.status} <> 'ok' OR ${t.fetchedAt} IS NOT NULL`,
+    ),
+    check(
+      "weather_forecasts_failed_has_reason",
+      sql`${t.status} <> 'failed' OR coalesce(length(trim(${t.failureReason})), 0) > 0`,
+    ),
+    // The forecast a success stores was fetched at or before its own attempt.
+    check(
+      "weather_forecasts_fetch_not_after_attempt",
+      sql`${t.fetchedAt} IS NULL OR ${t.fetchedAt} <= ${t.lastAttemptAt}`,
+    ),
+  ],
+);

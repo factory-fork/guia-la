@@ -36,6 +36,13 @@
       "when": 1798380282978,
       "tag": "0004_driver_details",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798477229076,
+      "tag": "0005_weather_forecasts",
+      "breakpoints": true
     }
   ]
 }
