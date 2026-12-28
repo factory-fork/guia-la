@@ -56,6 +56,7 @@ type PlaceRow = Parameters<typeof seedRows<"places">>[3][number];
 type BoatRow = Parameters<typeof seedRows<"boatSchedules">>[3][number];
 type TideRow = Parameters<typeof seedRows<"tideObservations">>[3][number];
 type StatusRow = Parameters<typeof seedRows<"tideFetchStatus">>[3][number];
+type WeatherRow = Parameters<typeof seedRows<"weatherForecasts">>[3][number];
 type ServiceRow = Parameters<typeof seedRows<"localServices">>[3][number];
 type EditorRow = Parameters<typeof seedEditorRole>[2];
 
@@ -67,6 +68,7 @@ export interface SyntheticRows {
   boatSchedules: BoatRow[];
   tideObservations: TideRow[];
   tideFetchStatus: StatusRow[];
+  weatherForecasts: WeatherRow[];
   localServices: ServiceRow[];
   editorRole: EditorRow;
 }
@@ -339,6 +341,8 @@ export function syntheticRows(at: Date): SyntheticRows {
         failureReason: null,
       },
     ],
+    // Stub (issue #228): no forecast yet.
+    weatherForecasts: [],
     localServices: [
       {
         id: "sv-syn-trapiche",

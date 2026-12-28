@@ -517,6 +517,14 @@ describe("the site and the API in one Worker", () => {
     );
   });
 
+  it("answers that there is no forecast before the first fetch, and makes none up", async () => {
+    const res = await get("/v1/destinations/cotijuba/weather");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      data: { data_available: false, reason: "no_forecast" },
+    });
+  });
+
   it("answers no editor route, because no editor sign-in is set up", async () => {
     expect((await get("/v1/admin/whoami")).status).toBe(401);
   });
@@ -527,7 +535,15 @@ describe("the site and the API in one Worker", () => {
   });
 
   it("passes the check a launch ends with", async () => {
-    await checkSite(site.origin, { commit: "local", content });
+    const asked = vi.spyOn(globalThis, "fetch");
+    try {
+      await checkSite(site.origin, { commit: "local", content });
+      expect(asked.mock.calls.map(([url]) => url)).toContain(
+        `${site.origin}/v1/destinations/cotijuba/weather`,
+      );
+    } finally {
+      asked.mockRestore();
+    }
   });
 
   it("fails that check when the version, a page or an entry is missing", async () => {

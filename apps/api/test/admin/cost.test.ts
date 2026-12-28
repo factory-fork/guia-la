@@ -377,6 +377,8 @@ describe("GET /v1/admin/destinations/:slug/cost", () => {
         w.get("/v1/destinations/cotijuba/boats/routes/r-3306191e662d0acf"),
       "GET /v1/destinations/:slug/tides": async () =>
         w.get("/v1/destinations/cotijuba/tides"),
+      "GET /v1/destinations/:slug/weather": async () =>
+        w.get("/v1/destinations/cotijuba/weather"),
       "GET /v1/destinations/:slug/services": async () =>
         w.get("/v1/destinations/cotijuba/services"),
       "GET /v1/destinations/:slug/services/:serviceSlug": async () =>

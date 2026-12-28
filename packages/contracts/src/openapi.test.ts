@@ -189,6 +189,23 @@ describe("OpenAPI document", () => {
     expect(ids).toEqual(Object.keys(OPERATIONS).sort());
   });
 
+  it("documents the weather route: the slug, no query keys, named schemas", () => {
+    const doc = parse();
+    const operation = doc.paths["/v1/destinations/{slug}/weather"]?.get;
+    expect(operation?.operationId).toBe("getWeather");
+    expect(operation?.parameters?.map((p) => [p.in, p.name])).toEqual([
+      ["path", "slug"],
+    ]);
+    expect(Object.keys(operation?.responses ?? {}).sort()).toEqual([
+      "200",
+      "400",
+      "404",
+      "500",
+    ]);
+    expect(doc.components.schemas).toHaveProperty("WeatherData");
+    expect(doc.components.schemas).toHaveProperty("WeatherResponse");
+  });
+
   it("references the error catalog through one ErrorEnvelope component", () => {
     const doc = parse();
     const code =
