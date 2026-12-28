@@ -9,6 +9,7 @@ import {
   manifest,
 } from "@guia-la/widgets-local-services";
 import { act } from "react";
+import { Linking } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 
 import { SYNTHETIC_SERVICES } from "./fixture";
@@ -344,4 +345,126 @@ describe("local-services directory", () => {
     ) as { services: unknown };
     expect(SYNTHETIC_SERVICES).toEqual(fixture.services);
   });
+});
+
+describe("driver contact", () => {
+  const driver = SYNTHETIC_SERVICES[1]!;
+  const props = {
+    state: "ready" as const,
+    t: (key: string) => key,
+    services: [driver],
+  };
+  const press = (container: HTMLElement, action = "call") =>
+    act(async () => {
+      container
+        .querySelector<HTMLElement>(
+          `[data-testid^="local-service-${action}-"]`,
+        )!
+        .click();
+    });
+  const alert = (container: HTMLElement) =>
+    container.querySelector('[role="alert"]');
+
+  it("shows the published email alone when there is no phone", () => {
+    const row = {
+      ...driver,
+      contact: { phone: null, email: "driver@example.invalid" },
+    };
+    const view = renderWithTheme(
+      <LocalServicesScreen {...props} services={[row]} />,
+    );
+    try {
+      expect(view.container.textContent).toContain("driver@example.invalid");
+      expect(view.container.textContent).not.toContain("noContact");
+      expect(view.container.querySelector('[role="button"]')).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(["call", "whatsapp"])(
+    "reports a rejected %s through Linking and clears on success",
+    async (action) => {
+      const open = vi
+        .spyOn(Linking, "openURL")
+        .mockRejectedValueOnce(new Error("blocked"))
+        .mockResolvedValueOnce(undefined);
+      const view = renderWithTheme(<LocalServicesScreen {...props} />);
+      try {
+        await press(view.container, action);
+        expect(alert(view.container)?.textContent).toContain(action + "Failed");
+        expect(alert(view.container)?.textContent).toContain(
+          driver.contact!.phone,
+        );
+        await press(view.container, action);
+        expect(alert(view.container)).toBeNull();
+      } finally {
+        open.mockRestore();
+        view.unmount();
+      }
+    },
+  );
+
+  it("drops a synchronous failure when the phone changes", async () => {
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        {...props}
+        onCall={() => {
+          throw new Error("blocked");
+        }}
+      />,
+    );
+    try {
+      await press(view.container);
+      expect(alert(view.container)?.textContent).toContain("callFailed");
+      view.rerender(
+        <LocalServicesScreen
+          {...props}
+          services={[
+            { ...driver, contact: { phone: "(00) 0000-0009", email: null } },
+          ]}
+        />,
+      );
+      expect(alert(view.container)).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(["successful WhatsApp press", "phone change"])(
+    "ignores a late call rejection after a %s",
+    async (change) => {
+      let reject!: () => void;
+      const pending = new Promise<void>((_, fail) => {
+        reject = () => fail(new Error("late"));
+      });
+      const open = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(true);
+      const view = renderWithTheme(
+        <LocalServicesScreen {...props} onCall={open} />,
+      );
+      try {
+        await press(view.container);
+        if (change === "phone change") {
+          view.rerender(
+            <LocalServicesScreen
+              {...props}
+              services={[
+                {
+                  ...driver,
+                  contact: { phone: "(00) 0000-0009", email: null },
+                },
+              ]}
+            />,
+          );
+        } else {
+          await press(view.container, "whatsapp");
+          expect(open).toHaveBeenCalledTimes(2);
+        }
+        await act(async () => reject());
+        expect(alert(view.container)).toBeNull();
+      } finally {
+        view.unmount();
+      }
+    },
+  );
 });
