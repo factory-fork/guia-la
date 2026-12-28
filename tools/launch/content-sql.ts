@@ -176,6 +176,15 @@ export function contentSql(content: CheckedContent, env: LaunchEnv): string {
         route_from: row.from,
         route_to: row.to,
         operator: row.operator,
+        details:
+          row.fares || row.kind || row.crossingMinutes || row.payments
+            ? JSON.stringify({
+                fares: row.fares,
+                kind: row.kind,
+                crossingMinutes: row.crossingMinutes,
+                payments: row.payments,
+              })
+            : null,
         days_of_week: weekdayMask(row.days),
         departures: JSON.stringify([...row.departures].sort()),
         exceptions: JSON.stringify(row.exceptions),

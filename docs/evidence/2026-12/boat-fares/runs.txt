@@ -1,0 +1,163 @@
+pnpm exec vitest run apps/api/test/boat-route-detail.test.ts packages/widgets/transport/src/schedules.test.tsx tools/launch/launch.test.ts -t 'checked boat fares|checked fares|omits the tab|names unconfirmed'
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+ ❯ |api| apps/api/test/boat-route-detail.test.ts (13 tests | 3 failed | 10 skipped) 118ms
+   ❯ checked fares (3)
+     × keeps a single weekend fare without guessing a weekday 103ms
+     × distinguishes a holiday from a weekday and an unknown calendar 2ms
+     × drops expired fares exactly at Belém midnight 8ms
+ ❯ |packages| packages/widgets/transport/src/schedules.test.tsx (20 tests | 1 failed | 18 skipped) 127ms
+   ❯ RouteDetail (15)
+     × names unconfirmed days beside the single known rate 18ms
+ ❯ |tools| tools/launch/launch.test.ts (35 tests | 2 failed | 28 skipped) 123ms
+   ❯ checked boat fares (7)
+     × accepts a legacy file without details 23ms
+     × stores only known rates and leaves the previous version's projection readable 91ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/widgets/transport/src/schedules.test.tsx > RouteDetail > names unconfirmed days beside the single known rate
+AssertionError: expected undefined to be 'Fares' // Object.is equality
+
+- Expected:
+"Fares"
+
++ Received:
+undefined
+
+ ❯ packages/widgets/transport/src/schedules.test.tsx:140:34
+    138|     show({ ...routeDetail, schedules } as typeof routeDetail);
+    139|     const tabs = view!.container.querySelectorAll<HTMLElement>('[role=…
+    140|     expect(tabs[2]?.textContent).toBe("Fares");
+       |                                  ^
+    141|     act(() => tabs[2]!.click());
+    142|     expect(view!.container.textContent).toContain("Weekdays · Unconfir…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > keeps a single weekend fare without guessing a weekday
+AssertionError: expected { schedule_id: 'a', …(11) } to match object { fares: { rates: { …(1) } } }
+(12 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "fares": {
+-     "rates": {
+-       "saturday": Any<Number>,
+-     },
+-   },
++   "checked_at": "2026-11-01T00:00:00.000Z",
++   "days": [
++     "mon",
++     "tue",
++     "wed",
++     "thu",
++     "fri",
++   ],
++   "departures": [
++     "07:30",
++     "21:30",
++   ],
++   "exceptions": [],
++   "license": "CC-BY-4.0",
++   "operator": "Op a",
++   "schedule_id": "a",
++   "source": "seed",
++   "source_url": "https://example.invalid/seed",
++   "valid_from": "2026-01-05",
++   "valid_until": "2026-12-31",
++   "validity": "current",
+  }
+
+ ❯ apps/api/test/boat-route-detail.test.ts:253:31
+    251|   it("keeps a single weekend fare without guessing a weekday", async (…
+    252|     const data = await read("2026-12-21T12:00:00Z");
+    253|     expect(data.schedules[0]).toMatchObject({
+       |                               ^
+    254|       fares: { rates: { saturday: expect.any(Number) } },
+    255|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > distinguishes a holiday from a weekday and an unknown calendar
+AssertionError: expected undefined to be defined
+ ❯ apps/api/test/boat-route-detail.test.ts:259:26
+    257|   });
+    258|   it("distinguishes a holiday from a weekday and an unknown calendar",…
+    259|     expect(sample.fares).toBeDefined();
+       |                          ^
+    260|     const rates = { holiday: sample.fares.rates.saturday };
+    261|     const unknown = await read("2026-12-21T12:00:00Z", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > drops expired fares exactly at Belém midnight
+AssertionError: expected { schedule_id: 'a', …(11) } to have property "fares"
+ ❯ apps/api/test/boat-route-detail.test.ts:280:9
+    278|       expect(
+    279|         (await read("2026-12-22T" + hour + ":59:59Z")).schedules[0],
+    280|       ).toHaveProperty("fares");
+       |         ^
+    281|     }
+    282|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |tools| tools/launch/launch.test.ts > checked boat fares > accepts a legacy file without details
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tools/launch/launch.test.ts:488:7
+    486|         payments: undefined,
+    487|       }).ok,
+    488|     ).toBe(true);
+       |       ^
+    489|   });
+    490|   it.each([-1, 0, 1.2, "1", Number.MAX_SAFE_INTEGER + 1])(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |tools| tools/launch/launch.test.ts > checked boat fares > stores only known rates and leaves the previous version's projection readable
+Error: no such column: details
+ ❯ tools/launch/launch.test.ts:506:8
+    504|     const before = db.prepare(old).all();
+    505|     const row = db
+    506|       .prepare("SELECT details FROM boat_schedules ORDER BY id")
+       |        ^
+    507|       .get();
+    508|     expect(JSON.parse(String(row?.details))).toMatchObject({ fares });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 6 passed | 56 skipped (68)
+   Start at  21:07:55
+   Duration  4.28s (import 47%, transform 22%, environment 19%, tests 11%, setup 1%, worker 1%)
+
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  12 passed | 56 skipped (68)
+   Start at  21:14:34
+   Duration  4.26s (import 36%, transform 26%, tests 24%, environment 12%, setup 1%)
+
+SQLite rollback rehearsal using the previous parser and launch loader
+OK: previous content → migration 0005 → new content → previous SQL. Both old schedules unchanged. Saturday quote requires calendar.
+System Chromium, 390 x 844, ArrowLeft Enter ArrowRight Space, selected tab and labelled panel
+pt-BR keyboard and panel OK [ 390, 390 ]
+en keyboard and panel OK [ 390, 390 ]
+es keyboard and panel OK [ 390, 390 ]
+fr keyboard and panel OK [ 390, 390 ]
+nl keyboard and panel OK [ 390, 390 ]
+de keyboard and panel OK [ 390, 390 ]

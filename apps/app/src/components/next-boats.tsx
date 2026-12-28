@@ -62,6 +62,13 @@ export function NextBoats({
         <BandTime testID="next-boat-time">{first.local_time}</BandTime>
         <Text variant="heading" style={{ color: next }}>
           {when(first)}
+          {first.fareCentavos === undefined
+            ? null
+            : " · " +
+              new Intl.NumberFormat(i18n.language, {
+                style: "currency",
+                currency: "BRL",
+              }).format(first.fareCentavos / 100)}
         </Text>
       </View>
       {others.map((boat) => (

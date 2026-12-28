@@ -234,7 +234,9 @@ describe("routeDetail", () => {
 
 describe("checked fares", () => {
   const content = sampleContent(new Date("2026-12-21T12:00:00Z")) as {
-    boats: { fares: { rates: { saturday: number } } }[];
+    boats: {
+      fares: { source: string; checkedAt: string; rates: { saturday: number } };
+    }[];
   };
   const sample = content.boats[0]!;
   const read = async (now: string, changes: object = {}) => {

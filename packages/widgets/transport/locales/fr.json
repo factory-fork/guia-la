@@ -53,6 +53,21 @@
         "minutes": "dans {{minutes}} min",
         "now": "départ imminent",
         "last": "dernier du jour"
+      },
+      "fare": {
+        "heading": "Tarifs",
+        "weekday": "En semaine",
+        "saturday": "Samedi",
+        "sunday": "Dimanche",
+        "holiday": "Jours fériés",
+        "unknown": "Non confirmé",
+        "regular": "Bateau classique",
+        "fast": "Bateau rapide",
+        "minutes": "{{count}} min",
+        "cash": "Espèces",
+        "pix": "Pix",
+        "card": "Carte",
+        "payment": "Paiement"
       }
     }
   }

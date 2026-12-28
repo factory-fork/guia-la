@@ -7,7 +7,12 @@ import type { BoatData, BoatProvenanceData } from "@guia-la/contracts";
 import { Hono } from "hono";
 
 import type { ApiEnv } from "../../app";
-import { localParts, nextDepartures, nextLocalDateChange } from "../../boats";
+import {
+  tripDetails,
+  localParts,
+  nextDepartures,
+  nextLocalDateChange,
+} from "../../boats";
 import { instantOf } from "../../clock";
 import { scopeOf } from "../../context";
 import { fail, ok } from "../../envelope";
@@ -84,6 +89,7 @@ export function boatRoutes() {
         valid_until: result.validUntil,
       };
     } else {
+      const byId = new Map(schedules.map((s) => [s.id, s]));
       const first = result.departures[0];
       if (first !== undefined && first.departsAt < validUntil) {
         validUntil = first.departsAt; // the list changes when it leaves
@@ -93,6 +99,11 @@ export function boatRoutes() {
         timezone: zone,
         local_date: result.localDate,
         departures: result.departures.map((d) => ({
+          ...tripDetails(
+            byId.get(d.scheduleId)!,
+            d.localDate,
+            result.localDate,
+          ),
           schedule_id: d.scheduleId,
           route_from: d.routeFrom,
           route_to: d.routeTo,

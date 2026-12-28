@@ -53,6 +53,21 @@
         "minutes": "in {{minutes}} Min.",
         "now": "fährt jetzt ab",
         "last": "letztes des Tages"
+      },
+      "fare": {
+        "heading": "Preise",
+        "weekday": "Montag bis Freitag",
+        "saturday": "Samstag",
+        "sunday": "Sonntag",
+        "holiday": "Feiertage",
+        "unknown": "Unbestätigt",
+        "regular": "Reguläres Boot",
+        "fast": "Schnellboot",
+        "minutes": "{{count}} Min.",
+        "cash": "Bargeld",
+        "pix": "Pix",
+        "card": "Karte",
+        "payment": "Zahlung"
       }
     }
   }

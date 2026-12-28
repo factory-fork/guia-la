@@ -57,3 +57,24 @@ export function dayLabel(
   if (departure.day === "tomorrow") return t(k("day.tomorrow"));
   return formatLocalDate(departure.local_date, locale);
 }
+
+export const money = (amount: number, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency: "BRL" }).format(
+    amount / 100,
+  );
+
+export function tripNotes(
+  trip: { kind?: string; crossingMinutes?: number; fareCentavos?: number },
+  t: Translate,
+  locale: string,
+) {
+  return [
+    ...(trip.kind ? [t(k("fare." + trip.kind))] : []),
+    ...(trip.crossingMinutes
+      ? [t(k("fare.minutes"), { count: trip.crossingMinutes })]
+      : []),
+    ...(trip.fareCentavos === undefined
+      ? []
+      : [money(trip.fareCentavos, locale)]),
+  ];
+}

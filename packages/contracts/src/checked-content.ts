@@ -1,3 +1,4 @@
+import { boatDetailsSchema } from "./boat-details";
 import { z } from "zod";
 
 import {
@@ -95,6 +96,7 @@ const boatExceptionSchema = z
 
 export const checkedBoatSchema = z
   .strictObject({
+    ...boatDetailsSchema.shape,
     slug: slugSchema,
     from: text,
     to: text,

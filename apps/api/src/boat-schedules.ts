@@ -17,6 +17,7 @@ import {
   localParts,
   nextLocalDateChange,
   timesOnDate,
+  tripDetails,
 } from "./boats";
 import type { Schedule } from "./boats";
 
@@ -94,7 +95,15 @@ export function schedulePayload(
               departures: e.departures,
             },
     );
+  const { fares, ...details } = s.details ?? {};
   return {
+    ...details,
+    ...(fares &&
+    fares.checkedAt <= today &&
+    today <= fares.validUntil &&
+    s.validFrom <= fares.validUntil
+      ? { fares }
+      : {}),
     schedule_id: s.id,
     operator: s.operator,
     days: weekdaysOf(s.daysOfWeek),
@@ -288,6 +297,7 @@ export async function routeDetail(
         const departed = at.getTime() < now.getTime();
         if (!departed && at < validUntil) validUntil = at;
         departures.push({
+          ...tripDetails(s, date, today),
           schedule_id: s.id,
           operator: s.operator,
           local_time: time,

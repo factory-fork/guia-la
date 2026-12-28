@@ -1,3 +1,4 @@
+import { departureDetailsShape } from "./boat-details";
 import { z } from "zod";
 
 import { slugSchema } from "./destination";
@@ -37,6 +38,7 @@ export const boatQuerySchema = z.strictObject({
 });
 
 export const departureSchema = z.strictObject({
+  ...departureDetailsShape,
   schedule_id: z.string().min(1),
   route_from: z.string().min(1),
   route_to: z.string().min(1),

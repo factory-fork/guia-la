@@ -2,6 +2,7 @@
 // caller passes the instant and the destination's IANA zone. Every day-level
 // decision (validity window, weekday mask, exceptions, "today") is made on the
 // LOCAL calendar date in that zone, never on the UTC date.
+import { boatDetailsSchema } from "@guia-la/contracts";
 import { destinationDefinitions } from "@guia-la/core";
 import { z } from "zod";
 
@@ -11,6 +12,7 @@ export interface ScheduleException {
   departures?: string[];
 }
 export interface Schedule {
+  details?: z.infer<typeof boatDetailsSchema>;
   id: string;
   routeFrom: string;
   routeTo: string;
@@ -129,7 +131,12 @@ export function parseSchedule(row: unknown): Schedule | null {
       : row;
   const parsed = scheduleSchema.safeParse(picked);
   if (!parsed.success) return null;
+  // A bad optional detail must never suppress a scheduled departure.
+  const details = boatDetailsSchema.safeParse(
+    (row as { details?: unknown }).details,
+  );
   return {
+    ...(details.success ? { details: details.data } : {}),
     ...parsed.data,
     departures: unique(parsed.data.departures),
     exceptions: parsed.data.exceptions.map((e) =>
@@ -138,6 +145,32 @@ export function parseSchedule(row: unknown): Schedule | null {
         : { date: e.date, kind: e.kind, departures: unique(e.departures) },
     ),
   };
+}
+
+/** Use the departure's destination date, even for the next boat tomorrow. */
+export function tripDetails(s: Schedule, date: string, today: string) {
+  const { kind, crossingMinutes, fares } = s.details ?? {};
+  const trip = {
+    ...(kind ? { kind } : {}),
+    ...(crossingMinutes ? { crossingMinutes } : {}),
+  };
+  if (
+    !fares?.holidayDates?.length ||
+    fares.checkedAt > today ||
+    date > fares.validUntil ||
+    today > fares.validUntil
+  )
+    return trip;
+  const day = weekdayBit(date);
+  const key = fares.holidayDates.includes(date)
+    ? "holiday"
+    : day === 5
+      ? "saturday"
+      : day === 6
+        ? "sunday"
+        : "weekday";
+  const amount = fares.rates[key];
+  return amount === undefined ? trip : { ...trip, fareCentavos: amount };
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

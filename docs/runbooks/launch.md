@@ -93,6 +93,16 @@ Look at the site with your content on your own computer first, at `http://127.0.
 
 `pnpm launch:test --content <file>` puts the same on the test site, where anyone with the address can read it.
 
+### Boat details
+
+On each boat you may add `kind` (`regular` or `fast`), `crossingMinutes` (a positive whole number), and `payments` (a list of distinct values from `cash`, `pix`, `card`). Leave out anything unconfirmed.
+
+For a price list add `fares` with its own `source`, `checkedAt`, `validUntil` and `rates`. Write calendar dates as YYYY-MM-DD. Use positive whole centavos, with no currency sign or decimal point. Give only the confirmed keys in `rates` — `weekday` (Monday through Friday), `saturday`, `sunday`, `holiday`. A single key is enough. See the fictitious Saturday example in tools/launch/sample-content.ts.
+
+Only supply `fares.holidayDates` when you have the complete list of local holidays from the check through the last valid day. A listed date uses only the holiday rate. An absent or empty list leaves the table visible without quoting individual sailings. The server stops showing the table at midnight in Belém after the last valid day. A later sailing never inherits an expired price.
+
+Migration 0005 adds a nullable column. Older files need no edits and the previous release can read the original columns during `launch:back`. Leave the column in place.
+
 ## 3. The live site
 
     pnpm launch:live --content tools/launch/content/launch.json

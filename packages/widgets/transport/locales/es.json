@@ -53,6 +53,21 @@
         "minutes": "en {{minutes}} min",
         "now": "sale ahora",
         "last": "último del día"
+      },
+      "fare": {
+        "heading": "Tarifas",
+        "weekday": "De lunes a viernes",
+        "saturday": "Sábado",
+        "sunday": "Domingo",
+        "holiday": "Festivos",
+        "unknown": "Sin confirmar",
+        "regular": "Barco regular",
+        "fast": "Barco rápido",
+        "minutes": "{{count}} min",
+        "cash": "Efectivo",
+        "pix": "Pix",
+        "card": "Tarjeta",
+        "payment": "Pago"
       }
     }
   }

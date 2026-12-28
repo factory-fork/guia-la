@@ -29,7 +29,7 @@
 8. **Boats (#226).** The next boat, large, the island's own first, with the
    next one back. Then a switch of routes, named by where the boat leaves, and
    the open route's day: the boats that have left folded into one line, the next
-   one marked, the last one named. The week is behind its own tab. Operator,
+   one marked, the last one named. Today and the week have tabs. A third tab appears only for a current fare table. It names unconfirmed categories, source, check date and last valid date. Show known boat kind, crossing minutes and payments. Home and individual sailings use only prices the API confirmed for that date. Operator,
    days, validity, changes, source and checked date stay on the page.
    On the website a keyboard moves along both switches with the arrows and opens
    with Enter or space, and a screen reader hears which part of the page each tab
@@ -77,9 +77,7 @@ tides and moto-taxi pages in those widgets' own catalogs. The Transport page is 
 ## Differences from the drawings
 
 - The tide is not a curve (requirement 4).
-- The boats page has no fares tab until fares are checked (#226 keeps the
-  question), and the tides page has no list of coming days, because the API gives
-  today's table.
+- The tides page shows today's table only.
 - The weather card waits for a source (#228).
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
