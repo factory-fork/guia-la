@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Zet {{destination}} op je beginscherm",
+    "installBody": "Open de gids als een app, zonder browserbalken.",
+    "installAction": "Toevoegen",
+    "installIosBody": "Tik op Deel in Safari en kies daarna \"Zet op beginscherm\".",
+    "installDismiss": "Niet nu",
+    "updateReady": "Er staat een nieuwe versie van de gids klaar.",
+    "updateAction": "Bijwerken",
+    "updateDismiss": "Later"
   }
 }

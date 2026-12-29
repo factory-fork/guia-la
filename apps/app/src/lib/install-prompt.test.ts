@@ -132,14 +132,32 @@ describe("resolveInstallMode", () => {
   };
 
   it("hides on native, standalone, dismissed, or before light engagement", () => {
-    expect(resolveInstallMode({ ...base, platform: "ios", iosSafari: true })).toBe("none");
-    expect(resolveInstallMode({ ...base, standalone: true, hasDeferredPrompt: true })).toBe("none");
-    expect(resolveInstallMode({ ...base, dismissed: true, hasDeferredPrompt: true })).toBe("none");
-    expect(resolveInstallMode({ ...base, visitedCount: MIN_ENGAGED_PAGES - 1, hasDeferredPrompt: true })).toBe("none");
+    expect(
+      resolveInstallMode({ ...base, platform: "ios", iosSafari: true }),
+    ).toBe("none");
+    expect(
+      resolveInstallMode({
+        ...base,
+        standalone: true,
+        hasDeferredPrompt: true,
+      }),
+    ).toBe("none");
+    expect(
+      resolveInstallMode({ ...base, dismissed: true, hasDeferredPrompt: true }),
+    ).toBe("none");
+    expect(
+      resolveInstallMode({
+        ...base,
+        visitedCount: MIN_ENGAGED_PAGES - 1,
+        hasDeferredPrompt: true,
+      }),
+    ).toBe("none");
   });
 
   it("selects native mode when beforeinstallprompt is available, else ios on iOS Safari", () => {
-    expect(resolveInstallMode({ ...base, hasDeferredPrompt: true })).toBe("native");
+    expect(resolveInstallMode({ ...base, hasDeferredPrompt: true })).toBe(
+      "native",
+    );
     expect(resolveInstallMode({ ...base, iosSafari: true })).toBe("ios");
     expect(resolveInstallMode({ ...base })).toBe("none");
   });

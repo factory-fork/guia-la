@@ -219,7 +219,9 @@ describe("build-manifest", () => {
         typeof input === "string" ? input : input.url,
         ORIGIN,
       );
-      return files.get(url.pathname)?.clone() ?? new Response("", { status: 404 });
+      return (
+        files.get(url.pathname)?.clone() ?? new Response("", { status: 404 })
+      );
     };
 
     runInNewContext(readFileSync(join(dist, "sw.js"), "utf8"), {

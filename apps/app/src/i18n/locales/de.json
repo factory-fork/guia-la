@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "{{destination}} zum Startbildschirm hinzufügen",
+    "installBody": "Öffne den Guide wie eine App, ohne Browserleisten.",
+    "installAction": "Hinzufügen",
+    "installIosBody": "Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    "installDismiss": "Jetzt nicht",
+    "updateReady": "Eine neue Version des Guides ist bereit.",
+    "updateAction": "Aktualisieren",
+    "updateDismiss": "Später"
   }
 }

@@ -141,7 +141,9 @@ it("notifies listeners when a waiting worker already exists under an active cont
 it("notifies on updatefound only when an older controller is active", async () => {
   const reg = Object.assign(new EventTarget(), {
     waiting: null as object | null,
-    installing: null as (EventTarget & { state: string; postMessage: ReturnType<typeof vi.fn> }) | null,
+    installing: null as
+      | (EventTarget & { state: string; postMessage: ReturnType<typeof vi.fn> })
+      | null,
   });
   (
     worker as unknown as {
@@ -218,4 +220,3 @@ it("posts apply-update and reloads once on controllerchange, and supports dismis
   expect(mod.applyOfflineUpdate(reload)).toBe(false);
   unsubscribe();
 });
-

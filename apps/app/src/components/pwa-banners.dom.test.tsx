@@ -98,10 +98,13 @@ afterEach(() => {
 
 function fireBeforeInstallPrompt(outcome: "accepted" | "dismissed") {
   const prompt = vi.fn(async () => undefined);
-  const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
-    prompt,
-    userChoice: Promise.resolve({ outcome, platform: "web" }),
-  });
+  const event = Object.assign(
+    new Event("beforeinstallprompt", { cancelable: true }),
+    {
+      prompt,
+      userChoice: Promise.resolve({ outcome, platform: "web" }),
+    },
+  );
   window.dispatchEvent(event);
   return { event, prompt };
 }
@@ -111,7 +114,9 @@ describe("InstallBanner", () => {
     env.platform = "ios";
     const { InstallBanner } = await import("./install-banner");
     handle = renderWithTheme(<InstallBanner />);
-    expect(handle.container.querySelector('[data-testid="install-banner"]')).toBeNull();
+    expect(
+      handle.container.querySelector('[data-testid="install-banner"]'),
+    ).toBeNull();
   });
 
   it("offers 1-tap install on Chromium after engagement and stays dismissed when refused", async () => {
@@ -121,13 +126,17 @@ describe("InstallBanner", () => {
 
     // First page visit: below threshold.
     handle = renderWithTheme(<InstallBanner />);
-    expect(handle.container.querySelector('[data-testid="install-banner"]')).toBeNull();
+    expect(
+      handle.container.querySelector('[data-testid="install-banner"]'),
+    ).toBeNull();
     handle.unmount();
 
     // Second distinct page visit: banner appears.
     env.pathname = "/pt-BR/places";
     handle = renderWithTheme(<InstallBanner />);
-    const banner = handle.container.querySelector('[data-testid="install-banner"]');
+    const banner = handle.container.querySelector(
+      '[data-testid="install-banner"]',
+    );
     expect(banner).not.toBeNull();
     expect(banner?.getAttribute("role")).toBe("status");
 
@@ -139,8 +148,12 @@ describe("InstallBanner", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(prompt).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem("guia-la:install-dismissed:cotijuba")).toBe("1");
-    expect(handle.container.querySelector('[data-testid="install-banner"]')).toBeNull();
+    expect(localStorage.getItem("guia-la:install-dismissed:cotijuba")).toBe(
+      "1",
+    );
+    expect(
+      handle.container.querySelector('[data-testid="install-banner"]'),
+    ).toBeNull();
   });
 
   it("shows iOS Safari step-by-step instructions after engagement and persists dismissal", async () => {
@@ -152,12 +165,16 @@ describe("InstallBanner", () => {
     const { InstallBanner } = await import("./install-banner");
     env.pathname = "/en";
     handle = renderWithTheme(<InstallBanner />);
-    expect(handle.container.querySelector('[data-testid="install-banner"]')).toBeNull();
+    expect(
+      handle.container.querySelector('[data-testid="install-banner"]'),
+    ).toBeNull();
     handle.unmount();
 
     env.pathname = "/en/places";
     handle = renderWithTheme(<InstallBanner />);
-    const banner = handle.container.querySelector('[data-testid="install-banner"]');
+    const banner = handle.container.querySelector(
+      '[data-testid="install-banner"]',
+    );
     expect(banner).not.toBeNull();
     expect(banner?.textContent).toContain("Safari");
     expect(
@@ -168,8 +185,12 @@ describe("InstallBanner", () => {
       .querySelector<HTMLElement>('[data-testid="install-banner-dismiss"]')!
       .click();
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(localStorage.getItem("guia-la:install-dismissed:cotijuba")).toBe("1");
-    expect(handle.container.querySelector('[data-testid="install-banner"]')).toBeNull();
+    expect(localStorage.getItem("guia-la:install-dismissed:cotijuba")).toBe(
+      "1",
+    );
+    expect(
+      handle.container.querySelector('[data-testid="install-banner"]'),
+    ).toBeNull();
   });
 });
 
@@ -185,7 +206,9 @@ describe("UpdateBanner", () => {
     for (const listener of env.updateListeners) listener(env.updateWaiting);
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    const banner = handle.container.querySelector('[data-testid="update-banner"]');
+    const banner = handle.container.querySelector(
+      '[data-testid="update-banner"]',
+    );
     expect(banner?.getAttribute("role")).toBe("status");
     const updateButton = handle.container.querySelector<HTMLElement>(
       '[data-testid="update-banner-action"]',

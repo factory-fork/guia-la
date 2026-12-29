@@ -376,7 +376,10 @@ function route(request) {
       : null;
   }
   if (url.pathname.startsWith("/photos/")) return photo;
-  if (/^\/(?:_expo|assets|fonts|map)\//.test(url.pathname)) {
+  if (
+    url.pathname === "/manifest.webmanifest" ||
+    /^\/(?:_expo|assets|fonts|map|icons)\//.test(url.pathname)
+  ) {
     return () => file(request);
   }
   return null;
@@ -389,6 +392,10 @@ self.addEventListener("fetch", (event) => {
   if (handler) event.respondWith(handler(event));
 });
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "apply-update") {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (event.data?.type !== "save-pages") return;
   event.waitUntil(
     saveLanguage(event.data.locale).then(
