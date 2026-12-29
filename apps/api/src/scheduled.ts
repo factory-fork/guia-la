@@ -1,14 +1,18 @@
-// The scheduled entry of the API Worker (07-9): which destinations and
-// stations are ingested, and the timer-backed dependencies of a real run.
-// The Cloudflare trigger itself is not configured here (wrangler.toml is an
-// owner step): this file only answers a scheduled event.
+// The scheduled entry of the API Worker (07-9, issue #228): which job a cron
+// starts, which destinations and stations are ingested, and the timer-backed
+// dependencies of a real run. The Cloudflare trigger itself is not configured
+// here (the launch's is in tools/launch/worker-config.ts): this file only
+// answers a scheduled event.
 import type { RepositoryContext } from "@guia-la/db";
 
-import { TIDE_INGEST_CRON } from "./ingest/cron";
+import { TIDE_INGEST_CRON, WEATHER_CRON } from "./ingest/cron";
 import { FixtureTideProvider } from "./ingest/fixture-provider";
 import { runIngest } from "./ingest/job";
 import type { IngestDeps, IngestTarget, TargetOutcome } from "./ingest/job";
+import { OpenMeteoProvider } from "./ingest/open-meteo";
 import type { TideProvider } from "./ingest/provider";
+import { WEATHER_TARGETS, runWeatherIngest } from "./ingest/weather-job";
+import type { WeatherOutcome } from "./ingest/weather-job";
 
 export { MAX_TARGETS } from "./ingest/job";
 
@@ -32,16 +36,40 @@ export interface ScheduledEventLike {
 
 export interface ScheduledOptions {
   deps: IngestDeps;
+  /** Of the tide job, like `targets`. */
   providers?: Record<string, TideProvider>;
   targets?: readonly IngestTarget[];
 }
 
-/** Runs the ingest for a matching cron; any other cron does no work. */
+/**
+ * Whether SCHEDULED_JOBS lets the tide job run. Its provider is a fixture, so
+ * a launched site sets the var to "weather" to keep made-up tides out even if
+ * the tide cron arrives. Only an absent (or empty) var allows the job: a value
+ * nobody foresaw refuses it. The weather job needs no permission.
+ */
+export const tideJobAllowed = (scheduledJobs: unknown): boolean =>
+  scheduledJobs === undefined || scheduledJobs === "";
+
+/** The meter's route for a cron: a known expression, never the event's text. */
+export const scheduledRoute = (cron: string): string =>
+  "SCHEDULED " +
+  (cron === TIDE_INGEST_CRON || cron === WEATHER_CRON ? cron : "unknown");
+
+/** Runs the job of a known cron; any other cron does no work. */
 export async function handleScheduled(
   event: ScheduledEventLike,
   ctx: RepositoryContext,
   opts: ScheduledOptions,
-): Promise<TargetOutcome[]> {
+): Promise<TargetOutcome[] | WeatherOutcome[]> {
+  if (event.cron === WEATHER_CRON) {
+    // A forecast is about now, so the event's time plays no part.
+    return runWeatherIngest(
+      ctx,
+      WEATHER_TARGETS,
+      { "open-meteo": new OpenMeteoProvider() },
+      opts.deps,
+    );
+  }
   if (event.cron !== TIDE_INGEST_CRON) {
     opts.deps.log?.({ event: "unknown_cron", cron: event.cron });
     return [];

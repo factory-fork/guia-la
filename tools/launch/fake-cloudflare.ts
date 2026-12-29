@@ -359,6 +359,11 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         }
         if (action === "subdomain")
           return answer({ enabled: true, previews_enabled: false });
+        if (action === "schedules") {
+          if (method === "PUT")
+            script.crons = (body() as { cron: string }[]).map((s) => s.cron);
+          return answer({ schedules: script.crons.map((cron) => ({ cron })) });
+        }
         if (action === "domains/records" || action === "domains/changeset") {
           if (method === "PUT")
             script.domains = (

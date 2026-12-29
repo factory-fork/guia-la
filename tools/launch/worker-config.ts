@@ -1,8 +1,11 @@
 // The Worker that serves the site and the API together, on Cloudflare's free
 // plan: site files come straight from static assets and only /v1/* runs code.
 // The same settings run locally, on the test site and on the live site; the
-// name, the database and the domain are all that differ.
+// name, the database, the domain and the hourly weather cron, which the local
+// site goes without, are all that differ.
 import { join } from "node:path";
+
+import { WEATHER_CRON } from "../../apps/api/src/ingest/cron.ts";
 
 export const repoRoot = join(import.meta.dirname, "../..");
 export const buildRoot = join(import.meta.dirname, "dist");
@@ -40,6 +43,10 @@ export function workerConfig(settings: WorkerSettings) {
     preview_urls: false,
     // Request logs hold visitor IP addresses, and the guide keeps none.
     observability: { enabled: false },
+    // The API's tide job loads made-up tides. Two locks keep it off every site:
+    // its cron is never set, and with this value the API refuses to run it.
+    vars: { SCHEDULED_JOBS: "weather" },
+    ...(env === "local" ? {} : { triggers: { crons: [WEATHER_CRON] } }),
     define: { __BUILD_INFO__: JSON.stringify(build) },
     assets: {
       directory: siteDir,

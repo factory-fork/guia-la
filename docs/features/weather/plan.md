@@ -94,6 +94,49 @@
   10 ms free Workers CPU budget must be measured; adding a widget package
   would touch manifests/lockfile, so the page stays an app route.
 
+- **CPU of the hourly run, measured 2026-12-29:** over 10 ms on the computer
+  used, and **not shown to fit** on Cloudflare. `pnpm launch:measure
+  "no database" "one place" "no job" "weather cron"` runs the launch bundle in
+  workerd with the recorded Open-Meteo answer: 400 warm runs, and the first
+  run of 8 fresh starts. One core of an AMD EPYC, Node 24.22.2, one pass:
+
+  | Line | Warm, ms per run | First of a fresh start, median (worst) |
+  |---|---|---|
+  | Weather cron run | 35.1 | 286 (361) |
+  | A cron that starts no job | 5.5 | 15 (30) |
+  | Request without the database | 10.4 | 41 (122) |
+  | Request for one place | 32.2 | 130 (266) |
+
+  - Read these as rough. Eight passes that day gave 26 to 53 ms warm, and 212
+    to 353 ms as the median of a fresh start, for the weather run.
+  - It is an upper bound for this computer. Cloudflare charges a run only the
+    time the CPU spends in the Worker, not its waiting on a network answer or a
+    database query. The total here also holds the local server and the
+    database engine, whose work Cloudflare does not charge to the run. How far
+    that takes the weather run under 10 ms there is not known.
+  - This computer is slow. The two request lines took 1.3 and 5.0 ms warm, and
+    11 and 29 ms fresh, on the computer of 2026-12-25
+    ([launch spec](../launch-cotiju-app/spec.md)). The gap between the two
+    computers varied from 2 to 9 times between passes, too much to turn the
+    weather figure into an estimate for another machine.
+  - The fresh start is the open risk: a job that runs once an hour may start
+    fresh nearly every time. Only a deployment gives the real figure. After the
+    first hours of the test site, read the CPU time of the cron runs under
+    **Metrics**, and look for "Exceeded CPU limit", before the live site is
+    launched.
+
+- **The lint gate, needs the owner's recorded yes before merge:** the entry reads
+  `env.SCHEDULED_JOBS`, and the lint rule `db-boundary/no-raw-db` let the
+  entry read only `CF_PLAN` and `RATE_LIMITER` directly. One more name
+  loosens a check (approval list item 7). An earlier draft of this plan said
+  that the owner agreed on 2026-12-29, but the repository holds no record of it.
+  `SCHEDULED_JOBS` is now in `ENTRY_BINDINGS` in
+  `tools/eslint-rules/db-boundary.mjs`, and that line is the whole change to
+  the rule. Tests in `db-boundary.scheduled-jobs.test.ts` prove that a fixed read
+  passes in the entry, that every write to it and every computed or aliased
+  read is still flagged, that names that only look like it stay flagged, and
+  that the same read is flagged in every other file under `apps/`.
+
 - **Rejected options:** a new widget package for weather (needs `package.json`
   and lockfile changes and is not needed for `/<locale>/weather`); asking for
   daily high and low as two extra variables (12 variables would count as more
