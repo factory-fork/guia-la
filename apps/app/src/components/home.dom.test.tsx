@@ -655,6 +655,27 @@ describe("weather on the home page", () => {
     expect(size).toBeGreaterThanOrEqual(44);
   });
 
+  it("says each hour aloud with what its percentage is of", async () => {
+    const data = weatherData();
+    harness.weather.mockResolvedValue(weatherAnswer(data));
+    const page = await render(<Home />);
+    await settle();
+    if (!data.data_available) throw new Error("the sample is a forecast");
+    const t = createT("en");
+    const card = byId(page, "weather-card")!;
+    for (const [index, hour] of data.hours.slice(1, 6).entries()) {
+      const column = byId(card, `weather-hour-${index}`)!;
+      expect(column.getAttribute("role")).toBe("img");
+      expect(column.getAttribute("aria-label")).toBe(
+        [
+          t("weather.hour", { hour: Number(hour.local_time.slice(0, 2)) }),
+          `${Math.round(hour.temp_c)}°`,
+          t("weather.rain.chanceOf", { chance: hour.rain_chance }),
+        ].join(", "),
+      );
+    }
+  });
+
   it("shows the same rounded temperature in the pill and the card from one request and one server clock", async () => {
     const data = weatherData();
     if (data.data_available) {

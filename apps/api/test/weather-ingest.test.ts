@@ -197,10 +197,34 @@ describe("the recorded answer in our hours", () => {
     });
   });
 
+  // Open-Meteo's docs: "Instant for clouds and fog, preceding hour for
+  // precipitation". So clouds at 16:00 are the sky of 16:00, and rain at 17:00
+  // is the rain from 16:00 to 17:00.
+  it.each([
+    ["a sky before a sky keeps its own hour", 0, 3, 0],
+    ["fog before a clear sky keeps its own hour", 45, 1, 45],
+    ["rain in the next entry fell in this hour", 2, 61, 61],
+    ["a storm in the next entry was in this hour", 3, 95, 95],
+    ["rain in both entries: the later one is this hour's", 51, 81, 81],
+    ["rain that is over gives way to the next sky", 80, 2, 2],
+  ])("reads the code of an hour: %s", async (_name, own, next, expected) => {
+    const payload = await payloadOf(
+      answerOf((a) => {
+        a.hourly.weather_code[16] = own;
+        a.hourly.weather_code[17] = next;
+      }),
+    );
+    expect(hourAt(payload, "2026-12-28T19:00:00Z")?.code).toBe(expected);
+  });
+
   it("maps every hour but the last, which has no successor", async () => {
     const a = answerOf();
     const payload = await payloadOf(a);
     const v = a.hourly;
+    const codeOf = (i: number) => {
+      const [own, next] = [v.weather_code[i]!, v.weather_code[i + 1]!];
+      return next < 50 && own < 50 ? own : next;
+    };
     // Entry 0 is Belem midnight, 03:00 UTC.
     const first = Date.parse("2026-12-28T03:00:00Z");
     expect(payload.hours).toEqual(
@@ -211,7 +235,7 @@ describe("the recorded answer in our hours", () => {
         humidity: v.relative_humidity_2m[i],
         wind_kmh: v.wind_speed_10m[i],
         wind_deg: v.wind_direction_10m[i],
-        code: v.weather_code[i + 1],
+        code: codeOf(i),
         rain_chance: v.precipitation_probability[i + 1],
         uv: v.uv_index[i + 1],
       })),

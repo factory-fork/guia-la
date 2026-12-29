@@ -205,6 +205,7 @@ describe("the next rain", () => {
     });
     expect(nextRain(hours(10, 49, 49, 10), NOW)).toEqual({
       kind: "none",
+      until: belem(27, "18:00:00"),
       chance: 49,
     });
   });
@@ -256,6 +257,7 @@ describe("the next rain", () => {
     });
     expect(nextRain(list, belem(27, "19:00:00"))).toEqual({
       kind: "none",
+      until: belem(27, "20:00:00"),
       chance: 10,
     });
   });
@@ -263,12 +265,47 @@ describe("the next rain", () => {
   it("looks no further than 24 h", () => {
     expect(nextRain(hours(...dry(26), 90), NOW)).toEqual({
       kind: "none",
+      until: null,
+      chance: 10,
+    });
+  });
+
+  it("names no end for a run that goes on to the end of what it looks at", () => {
+    const wet = (count: number) => Array.from({ length: count }, () => 60);
+    expect(nextRain(hours(...wet(25)), NOW)).toEqual({
+      kind: "now",
+      until: null,
+      chance: 60,
+    });
+    expect(nextRain(hours(...dry(23), ...wet(5)), NOW)).toEqual({
+      kind: "later",
+      from: belem(28, "13:00:00"),
+      to: null,
+      chance: 60,
+    });
+    // One dry hour after it, and the end is known.
+    expect(nextRain(hours(...wet(24), 10), NOW)).toMatchObject({
+      until: belem(28, "14:00:00"),
+    });
+  });
+
+  it("says until when it is dry if the forecast holds less than 24 h", () => {
+    const day = hours(...dry(25));
+    expect(nextRain(day, belem(27, "15:00:00"))).toMatchObject({ until: null });
+    // Three hours later the held answer covers 21 h and 50 min.
+    expect(nextRain(day, belem(27, "17:10:00"))).toEqual({
+      kind: "none",
+      until: belem(28, "15:00:00"),
       chance: 10,
     });
   });
 
   it("says nothing, not 'no rain', without a present hour", () => {
-    expect(nextRain(hours(10), NOW)).toEqual({ kind: "none", chance: 10 });
+    expect(nextRain(hours(10), NOW)).toEqual({
+      kind: "none",
+      until: belem(27, "15:00:00"),
+      chance: 10,
+    });
     expect(nextRain(hours(10), belem(27, "15:00:00"))).toBeNull();
     expect(nextRain([], NOW)).toBeNull();
   });
