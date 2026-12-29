@@ -344,6 +344,25 @@ describe("server time", () => {
 });
 
 describe("boat readers", () => {
+  it("bounds the quote by the server interval including request latency", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+    try {
+      fetchMock.mockImplementationOnce(async () => {
+        clock.mockReturnValue(350);
+        return Response.json({
+          data: {
+            ...NEXT,
+            departures: [{ ...NEXT.departures[0], fareCentavos: 1234 }],
+          },
+          meta: { ...META, valid_until: "2026-12-23T12:00:01.000Z" },
+        });
+      });
+      expect(await readNextBoats()).toMatchObject({ fareDeadline: 1100 });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("reads the next boats for the build's destination and asks for their provenance", async () => {
     // The card shows a source and a checked date only when the answer carries
     // them (spec mvp-cotijuba 5).

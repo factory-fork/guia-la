@@ -163,6 +163,26 @@ describe("home", () => {
     const page = await render(<Home />);
     expect(byId(page, "next-boats")?.textContent).toContain("15:00R$");
   });
+  it("expires a quote and rechecks boats even if the clock stays down", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      harness.time.mockRejectedValue(new Error("down"));
+      harness.boats
+        .mockResolvedValueOnce({
+          ...quote,
+          fareDeadline: performance.now() + 1000,
+        })
+        .mockRejectedValue(new Error("offline"));
+      const page = await render(<Home />);
+      expect(page.textContent).toContain("R$");
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(page.textContent).not.toContain("R$");
+      expect(harness.boats).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fare review removes a quote when the API withdraws it at local midnight", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     vi.spyOn(performance, "now").mockImplementation(() => Date.now());
