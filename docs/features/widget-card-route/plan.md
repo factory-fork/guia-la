@@ -58,10 +58,8 @@
     needed optional chaining (`cards[0]?.route`) to satisfy
     `noUncheckedIndexedAccess` (TS2532). Neither reproducing red test was
     modified after commit `919b2c0`.
-  - Under concurrent host load (`load average ~11-12`), the full
-    `VITEST_MAX_WORKERS=2 ./scripts/check.sh` run passed all docs/format/lint/
-    typecheck/i18n/brand-colors/quarantine gates and 282/283 test files
-    (4762/4763 tests); the single timeout was
-    `tools/launch/cloudflare.test.ts` (`TestTimeoutError: Test timed out in
-    180000ms.`), which passed 7/7 in isolation (`159935ms` for the longest
-    test). GitHub Actions CI provides the uncontended full-suite check.
+  - A clean sequential `NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh` run
+    exited 0 with `Test Files  283 passed (283)`, `Tests  4763 passed (4763)`,
+    `Duration  414.91s`, and bare `check: OK` (including
+    `tools/launch/cloudflare.test.ts` 7/7 in `203689ms`, which had previously
+    timed out at 180s under concurrent host load).

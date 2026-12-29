@@ -61,10 +61,10 @@ Exit code: 0
    Start at  10:41:18
    Duration  1.22s (import 42%, transform 31%, tests 15%, setup 10%, worker 1%)
 
-## 4. Full check.sh run (under concurrent host load average ~11.13-12.61)
+## 4. Full sequential check.sh run
 Command:
-  VITEST_MAX_WORKERS=2 ./scripts/check.sh
-Exit code: 1 (single timeout in tools/launch/cloudflare.test.ts under host contention)
+  NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit code: 0
 
 check-docs: OK
 check-legacy: OK
@@ -74,8 +74,8 @@ All matched files use Prettier code style!
 packages/core typecheck: Done
 packages/widget-sdk typecheck: Done
 packages/fixtures typecheck: Done
-packages/contracts typecheck: Done
 packages/map typecheck: Done
+packages/contracts typecheck: Done
 packages/ui typecheck: Done
 tools/d1-parity typecheck: Done
 packages/api-client typecheck: Done
@@ -93,40 +93,13 @@ apps/app typecheck: Done
 i18n:check OK — 6 locales x 104 keys (reference: en)
 brand-colors: OK — no color literals outside token files (114 files scanned)
 quarantine-check: OK
+ ✓ |packages| packages/widget-sdk/src/definition.test.ts (25 tests) 26ms
+ ✓ |tools| tools/launch/cloudflare.test.ts (7 tests) 203689ms
+ Test Files  283 passed (283)
+      Tests  4763 passed (4763)
+   Start at  12:24:46
+   Duration  414.91s (tests 79%, import 17%, environment 2%, transform 1%)
+check: OK
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  tools tools/launch/cloudflare.test.ts > putting a version online and going back > launches, replaces, goes back, launches again, and stops for editors
-TestTimeoutError: Test timed out in 180000ms.
-If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
- ❯ tools/launch/cloudflare.test.ts:128:3
-
- Test Files  1 failed | 282 passed (283)
-      Tests  1 failed | 4762 passed (4763)
-   Start at  10:54:51
-   Duration  712.00s (tests 84%, import 12%, environment 2%, transform 1%)
-
-[ELIFECYCLE] Test failed. See above for more details.
-[ELIFECYCLE] Command failed with exit code 1.
-
-## 5. Isolated rerun of timed-out test file
-Command:
-  pnpm exec vitest run tools/launch/cloudflare.test.ts
-Exit code: 0
-Host load average at start: 12.04, 11.53, 9.57
-
- RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-191-widget-card-route
-
- ✓ tools tools/launch/cloudflare.test.ts (7 tests) 372647ms
-    ✓ putting a version online and going back (7)
-      ✓ changes nothing when the owner says no 4275ms
-      ✓ asks which account when the sign-in reaches several 4799ms
-      ✓ puts checked content on the live site and its domain, and leaves the test site alone 34972ms
-      ✓ launches, replaces, goes back, launches again, and stops for editors 159935ms
-      ✓ finishes going back on a second try, whichever half failed 71701ms
-      ✓ brings back the version alone when its data is too old 96895ms
-
- Test Files  1 passed (1)
-      Tests  7 passed (7)
-   Start at  11:06:53
-   Duration  374.19s (tests 100%)
+## 5. Supporting context (prior contended host run)
+An earlier `VITEST_MAX_WORKERS=2 ./scripts/check.sh` run under concurrent host load (~11-12) timed out in `tools/launch/cloudflare.test.ts` (180s), after which an isolated rerun passed 7/7 (374.19s). The clean sequential run in section 4 superseded it with exit code 0 and bare `check: OK`.
