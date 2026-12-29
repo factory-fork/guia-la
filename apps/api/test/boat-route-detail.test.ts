@@ -338,6 +338,16 @@ describe("fare review", () => {
       );
     }
   });
+  it("does not quote Christmas as a weekday from last year's holidays", () => {
+    const boat = parse({
+      holidayCoverage: coverage,
+      holidayDates: ["2025-12-25"],
+    });
+    expect(boat.details?.fares).toBeDefined();
+    expect(boats.tripDetails(boat, "2026-12-25", start)).not.toHaveProperty(
+      "fareCentavos",
+    );
+  });
   it("quotes only covered weekdays and weekends through the last valid local day", () => {
     const boat = parse({ holidayCoverage: coverage });
     for (const date of [start, "2026-12-26"])
