@@ -163,6 +163,23 @@ function daysFrom(
 }
 
 /**
+ * Whether resolveWeather could answer from this forecast at an instant: it
+ * holds the present hour and the sun of that hour's day.
+ */
+export function coversPresent(
+  payload: WeatherPayload,
+  at: Date,
+  zone: string,
+): boolean {
+  const current = nextFullHour(at).getTime() - HOUR_MS;
+  const { date } = localParts(new Date(current), zone);
+  return (
+    payload.hours.some((h) => h.at === current) &&
+    payload.days.some((d) => d.date === date)
+  );
+}
+
+/**
  * What can honestly be said about the weather at an instant.
  *
  * - No attempt yet: no_forecast. Only failed attempts: provider_failed.

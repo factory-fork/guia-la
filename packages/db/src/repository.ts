@@ -30,6 +30,7 @@ import {
   tidePointsSchema,
   weatherPayloadSchema,
 } from "./validators";
+import type { WeatherPayload } from "./validators";
 
 export type { D1Like };
 
@@ -371,6 +372,11 @@ export interface Repository {
        * database: anything else throws InvalidForecastError, stores nothing.
        */
       payload: unknown;
+      /**
+       * Asked once the shape is right, so that nobody has to check it twice:
+       * may this forecast replace the stored one? A no is refused the same way.
+       */
+      usable?: (payload: WeatherPayload) => boolean;
     }): Promise<"stored" | "superseded">;
     /** One failed attempt. Never touches payload or fetched_at. */
     recordFailure(input: {
@@ -903,6 +909,9 @@ export function forDestination(
         const fetchedAt = int(input.fetchedAt, "fetchedAt", 1, 8.64e15);
         const parsed = weatherPayloadSchema.safeParse(input.payload);
         if (!parsed.success) throw new InvalidForecastError("invalid payload");
+        if (input.usable?.(parsed.data) === false) {
+          throw new InvalidForecastError("unusable payload");
+        }
         // The stored forecast is older than this one, or there is none yet: a
         // failure can open the row before any success, and the first success
         // must not be refused for not being newer than NULL.

@@ -4,6 +4,7 @@ import { InvalidForecastError } from "@guia-la/db";
 import type { Repository, RepositoryContext } from "@guia-la/db";
 
 import { PLAN_LIMITS, readPlan } from "../plan";
+import { coversPresent } from "../weather";
 import {
   ATTEMPT_TIMEOUT_MS,
   BACKOFF_MS,
@@ -58,6 +59,7 @@ type Attempt =
 /** One target's bounded fetch/check/write loop. */
 async function ingestForecast(
   repo: Repository,
+  zone: string,
   provider: WeatherProvider,
   point: WeatherPoint,
   deps: IngestDeps,
@@ -82,9 +84,16 @@ async function ingestForecast(
     );
     if (result.ok) {
       // The store checks the forecast, whoever made it. A check here as well
-      // would cost CPU time that the free plan counts.
+      // would cost CPU time that the free plan counts. A forecast for another
+      // time is as useless as a broken one, and must not replace a good one.
       const kind = await repo.weather
-        .store({ source, fetchedAt: attemptAt, payload: result.payload })
+        .store({
+          source,
+          fetchedAt: attemptAt,
+          payload: result.payload,
+          usable: (payload) =>
+            coversPresent(payload, new Date(attemptAt), zone),
+        })
         .catch((error: unknown) => {
           if (error instanceof InvalidForecastError) return null;
           throw error;
@@ -127,7 +136,7 @@ export async function runWeatherIngest(
   deps: IngestDeps,
 ): Promise<WeatherOutcome[]> {
   // The tide job's cap holds here too: a target costs no more D1 queries
-  // (at most 1 read and 4 attempts) and no more time than a tide station.
+  // (at most 2 reads and 4 attempts) and no more time than a tide station.
   if (targets.length > PLAN_LIMITS[readPlan(deps.plan)].ingestMaxTargets) {
     throw new RangeError("too many weather targets");
   }
@@ -147,8 +156,15 @@ export async function runWeatherIngest(
         out.push({ target, kind: "skipped", reason: "unknown_provider" });
         continue;
       }
+      const repo = ctx.forDestination(destinationId);
+      const destination = await repo.destination.get();
+      if (destination === null) {
+        out.push({ target, kind: "skipped", reason: "unknown_destination" });
+        continue;
+      }
       const outcome = await ingestForecast(
-        ctx.forDestination(destinationId),
+        repo,
+        destination.timeZone,
         provider,
         target.point,
         deps,

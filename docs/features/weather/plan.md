@@ -154,6 +154,12 @@
   maximum and an eighth would not fit it, so this stays as it is. If the 00:17
   run fails, it lasts until a later run succeeds or the forecast expires.
 
+- **An answer that misses the present:** a forecast in the right shape may
+  still lack the present hour or the sun of the present day, and then the page
+  could show nothing from it. The job refuses it as `invalid_output`, by the
+  rule the API answers with and in the destination's zone, so the last good
+  forecast stays.
+
 - **The code of an hour:** Open-Meteo documents `weather_code` as "Instant for
   clouds and fog, preceding hour for precipitation" (docs read 2026-12-29). So
   the hour from 16:00 takes the 17:00 entry's code when that is rain or a
