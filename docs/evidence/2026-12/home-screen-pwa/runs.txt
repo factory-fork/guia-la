@@ -131,3 +131,49 @@ apps/app/dist/pt-BR/index.html head tags:
 ## 6. Note on earlier check.sh runs and fresh-typecheck
 
 Two earlier full `check.sh` runs timed out at the 600s shell ceiling under shared host CPU contention (load avg 10-12 on 4 cores) with zero test failures observed; a subsequent split `tools` project run hit 1 failure in `tools/ci-widgets/fresh-typecheck.test.ts` solely because HEAD was still on the red test commit `2fbd3b3`. After committing the green implementation (`c9a5c0c`), `tools/ci-widgets/fresh-typecheck.test.ts` passed (`3 passed (3)` in 12.875s) and full `check.sh` completed with bare `check: OK` (286/286 files, 4780/4780 tests).
+
+## 7. Review-fix round 1 (PR #252 Codex P2 findings)
+
+Red commit: eaad54b92e263d39ce3b42cfc763e661480690f1
+
+### RED run (exit 1)
+Command:
+NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/lib/install-prompt.test.ts
+
+Output (excerpt):
+ ❯ |app| apps/app/src/lib/install-prompt.test.ts (11 tests | 1 failed) 39ms
+   × honors in-memory dismissal and visits when reads succeed but writes throw 22ms
+ ❯ |app| apps/app/src/lib/offline-worker.dom.test.ts (9 tests | 1 failed) 172ms
+   × observes a worker that is already installing when tracking starts without double-binding 34ms
+
+ FAIL  |app| apps/app/src/lib/install-prompt.test.ts > install prompt persistence and engagement > honors in-memory dismissal and visits when reads succeed but writes throw
+AssertionError: expected false to be true // Object.is equality
+ FAIL  |app| apps/app/src/lib/offline-worker.dom.test.ts > observes a worker that is already installing when tracking starts without double-binding
+AssertionError: expected false to be true // Object.is equality
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 18 passed (20)
+
+### GREEN targeted run (exit 0)
+Command:
+NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/lib/install-prompt.test.ts apps/app/src/components/pwa-banners.dom.test.tsx
+
+Output (excerpt):
+ ✓ |app| apps/app/src/lib/install-prompt.test.ts (11 tests) 16ms
+ ✓ |app| apps/app/src/lib/offline-worker.dom.test.ts (9 tests) 203ms
+ ✓ |app| apps/app/src/components/pwa-banners.dom.test.tsx (4 tests) 390ms
+
+ Test Files  3 passed (3)
+      Tests  24 passed (24)
+
+### Fast static checks (exit 0)
+Command:
+NO_COLOR=1 pnpm format:check && NO_COLOR=1 pnpm lint && NO_COLOR=1 pnpm typecheck
+
+Output (excerpt):
+All matched files use Prettier code style!
+$ eslint .
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+Note: monolithic `./scripts/check.sh` was intentionally deferred for this round to avoid CPU contention while PR #247 runs it sequentially.

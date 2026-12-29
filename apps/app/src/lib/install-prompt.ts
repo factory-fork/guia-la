@@ -19,8 +19,33 @@ export interface BeforeInstallPromptEvent extends Event {
 
 export type InstallMode = "none" | "native" | "ios";
 
-const memoryDismissed = new Set<string>();
-const memoryVisits = new Map<string, Set<string>>();
+const nullStorageDismissed = new Set<string>();
+const nullStorageVisits = new Map<string, Set<string>>();
+const fallbackDismissedByStorage = new WeakMap<StorageLike, Set<string>>();
+const fallbackVisitsByStorage = new WeakMap<
+  StorageLike,
+  Map<string, Set<string>>
+>();
+
+function dismissedFallback(storage: StorageLike | null): Set<string> {
+  if (!storage) return nullStorageDismissed;
+  let set = fallbackDismissedByStorage.get(storage);
+  if (!set) {
+    set = new Set<string>();
+    fallbackDismissedByStorage.set(storage, set);
+  }
+  return set;
+}
+
+function visitsFallback(storage: StorageLike | null): Map<string, Set<string>> {
+  if (!storage) return nullStorageVisits;
+  let map = fallbackVisitsByStorage.get(storage);
+  if (!map) {
+    map = new Map<string, Set<string>>();
+    fallbackVisitsByStorage.set(storage, map);
+  }
+  return map;
+}
 
 export function installDismissedKey(destinationId: string): string {
   return `guia-la:install-dismissed:${destinationId}`;
@@ -91,14 +116,13 @@ export function isInstallDismissed(
   storage: StorageLike | null = browserStorage(),
 ): boolean {
   const key = installDismissedKey(destinationId);
-  if (storage) {
-    try {
-      return storage.getItem(key) === "1";
-    } catch {
-      return memoryDismissed.has(key);
-    }
+  if (dismissedFallback(storage).has(key)) return true;
+  if (!storage) return false;
+  try {
+    return storage.getItem(key) === "1";
+  } catch {
+    return false;
   }
-  return memoryDismissed.has(key);
 }
 
 /** Permanently suppress the install offer for this destination on this device. */
@@ -107,15 +131,17 @@ export function markInstallDismissed(
   storage: StorageLike | null = browserStorage(),
 ): void {
   const key = installDismissedKey(destinationId);
+  const fallback = dismissedFallback(storage);
   if (storage) {
     try {
       storage.setItem(key, "1");
+      fallback.delete(key);
       return;
     } catch {
       // Fall back to in-memory dismissal for the current page session.
     }
   }
-  memoryDismissed.add(key);
+  fallback.add(key);
 }
 
 /**
@@ -129,13 +155,12 @@ export function recordPageVisit(
 ): number {
   const normalized = normalizePagePath(pathname);
   const key = installVisitsKey(destinationId);
-  let visited: Set<string>;
-  let readFromStorage = false;
+  const fallback = visitsFallback(storage);
+  const visited = new Set<string>(fallback.get(key) ?? []);
 
   if (storage) {
     try {
       const raw = storage.getItem(key);
-      visited = new Set<string>();
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -144,27 +169,25 @@ export function recordPageVisit(
           }
         }
       }
-      readFromStorage = true;
     } catch {
-      visited = new Set(memoryVisits.get(key) ?? []);
+      // Continue with fallback entries only.
     }
-  } else {
-    visited = new Set(memoryVisits.get(key) ?? []);
   }
 
   visited.add(normalized);
   const capped = [...visited].slice(-MIN_ENGAGED_PAGES);
 
-  if (readFromStorage && storage) {
+  if (storage) {
     try {
       storage.setItem(key, JSON.stringify(capped));
+      fallback.delete(key);
       return visited.size;
     } catch {
       // Fall back to in-memory set when writes fail.
     }
   }
 
-  memoryVisits.set(key, new Set(capped));
+  fallback.set(key, new Set(capped));
   return visited.size;
 }
 

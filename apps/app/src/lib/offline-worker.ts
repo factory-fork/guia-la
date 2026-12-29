@@ -4,6 +4,7 @@ type UpdateListener = (waiting: ServiceWorker | null) => void;
 
 const updateListeners = new Set<UpdateListener>();
 const trackedRegistrations = new WeakSet<object>();
+const observedWorkers = new WeakSet<object>();
 const dismissedWorkers = new WeakSet<object>();
 let waitingWorker: ServiceWorker | null = null;
 let reloadingForUpdate = false;
@@ -19,10 +20,29 @@ function announceWaiting(worker: ServiceWorker | null): void {
   notifyUpdateListeners();
 }
 
+function observeInstalling(worker: ServiceWorker | null | undefined): void {
+  if (
+    !worker ||
+    typeof worker.addEventListener !== "function" ||
+    observedWorkers.has(worker)
+  ) {
+    return;
+  }
+  observedWorkers.add(worker);
+  const check = () => {
+    if (worker.state === "installed" && navigator.serviceWorker.controller) {
+      announceWaiting(worker);
+    }
+  };
+  check();
+  worker.addEventListener("statechange", check);
+}
+
 function trackRegistration(registration: ServiceWorkerRegistration): void {
   if (registration.waiting && navigator.serviceWorker.controller) {
     announceWaiting(registration.waiting);
   }
+  observeInstalling(registration.installing);
   if (
     typeof registration.addEventListener !== "function" ||
     trackedRegistrations.has(registration)
@@ -31,17 +51,7 @@ function trackRegistration(registration: ServiceWorkerRegistration): void {
   }
   trackedRegistrations.add(registration);
   registration.addEventListener("updatefound", () => {
-    const installing = registration.installing;
-    if (!installing || typeof installing.addEventListener !== "function")
-      return;
-    installing.addEventListener("statechange", () => {
-      if (
-        installing.state === "installed" &&
-        navigator.serviceWorker.controller
-      ) {
-        announceWaiting(installing);
-      }
-    });
+    observeInstalling(registration.installing);
   });
 }
 
