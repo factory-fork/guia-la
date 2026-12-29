@@ -1,0 +1,87 @@
+# Evidence runs: tides-last-second (issue #257)
+# Red state: test and feature docs written before the fix in tools/launch/tide-table.ts.
+# Git is read-only for the builder, so the red-first commit is made by the orchestrator.
+
+## 1. RED run (before implementation)
+Command: NO_COLOR=1 pnpm exec vitest run --project tools tools/launch/tide-table.test.ts --reporter=verbose
+Exit status: 1
+
+ RUN  v5.1.1 /home/floresta/src/guia-la/.worktrees/tides-last-second
+
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > has every day of the year and all 1409 tides, and loading twice keeps one copy 3ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > shows each day exactly the printed times and heights 777ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > answers on the first and the last second of the year, and not outside it 8ms
+ × |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > keeps each month's table valid until local midnight 5ms
+   → 2027-02-01T02:59:59.500Z: stale
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > alternates high and low, 4 to 9 hours apart, but for the one low the Navy leaves out 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > accepts the table 5ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a line it can't read 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a time that doesn't exist 0ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses times out of order 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a source nobody credits 3ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a year with a day missing 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > keeps each month's table valid until local midnight
+Error: 2027-02-01T02:59:59.500Z: stale
+ ❯ answered tools/launch/tide-table.test.ts:100:33
+     98|     const answered = (instant: string, month: string, localDate: strin…
+     99|       const day = on(instant);
+    100|       if (!day.available) throw new Error(`${instant}: ${day.reason}`);
+       |                                 ^
+    101|       expect(day).toMatchObject({
+    102|         available: true,
+ ❯ tools/launch/tide-table.test.ts:107:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  23:29:50
+   Duration  1.27s (tests 77%, import 12%, transform 10%, setup 1%)
+
+
+## 2. GREEN run (after implementation)
+Command: NO_COLOR=1 pnpm exec vitest run --project tools tools/launch/tide-table.test.ts --reporter=verbose
+Exit status: 0
+
+ RUN  v5.1.1 /home/floresta/src/guia-la/.worktrees/tides-last-second
+
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > has every day of the year and all 1409 tides, and loading twice keeps one copy 3ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > shows each day exactly the printed times and heights 796ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > answers on the first and the last second of the year, and not outside it 8ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > keeps each month's table valid until local midnight 85ms
+ ✓ |tools| tools/launch/tide-table.test.ts > the Navy's table for Ilha do Mosqueiro, 2027 > alternates high and low, 4 to 9 hours apart, but for the one low the Navy leaves out 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > accepts the table 4ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a line it can't read 2ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a time that doesn't exist 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses times out of order 1ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a source nobody credits 3ms
+ ✓ |tools| tools/launch/tide-table.test.ts > parseTideTable > refuses a year with a day missing 1ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  23:29:55
+   Duration  1.32s (tests 82%, import 12%, transform 5%, setup 1%)
+
+
+## 3. Full check run
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit status: 0
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check && pnpm test
+... (lint, typecheck and most test output omitted) ...
+$ vitest run
+... (per-file test output omitted) ...
+
+ Test Files  290 passed (290)
+      Tests  4856 passed (4856)
+   Start at  23:31:23
+   Duration  310.51s (tests 80%, import 15%, environment 3%, transform 2%)
+
+check: OK
