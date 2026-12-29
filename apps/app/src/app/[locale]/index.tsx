@@ -9,7 +9,7 @@ import {
   type Locale,
   type Place,
 } from "@guia-la/core";
-import { Band, Heading, Text, useTheme } from "@guia-la/ui";
+import { Band, Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
 
 import { DrawnMap } from "@/components/drawn-map";
 import {
@@ -28,13 +28,19 @@ import { coverUri } from "@/components/place-photos";
 import { RiverStrip } from "@/components/river-strip";
 import { Screen } from "@/components/screen";
 import { SiteLinks } from "@/components/site-links";
+import { WeatherCard } from "@/components/weather-card";
 import { hasApi, readNextBoats, readTides } from "@/data/api";
 import { getJourneyDataset } from "@/data/destination";
-import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
+import {
+  DRAWN_MAPS,
+  KIND_DRAWINGS,
+  WEATHER_DRAWINGS,
+} from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
 import { useMoreBoats } from "@/hooks/use-more-boats";
 import { useServerClock } from "@/hooks/use-server-clock";
+import { useWeather } from "@/hooks/use-weather";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -45,6 +51,12 @@ import {
   ogLocale,
 } from "@/lib/metadata";
 import { ranOut, riverStrip } from "@/lib/river-day";
+import {
+  conditionOf,
+  pictureOf,
+  rounded,
+  type WeatherHour,
+} from "@/lib/weather";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 /**
@@ -124,6 +136,9 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
   const map = DRAWN_MAPS[destination.id];
   const { spacing } = tokens;
   const credit = map && t("home.mapCredit", { credit: map.credit });
+  const { now, reads } = useServerClock(destination.timeZone);
+  const weather = useWeather({ now, reads });
+  const ready = weather.status === "ready" ? weather : null;
   return (
     <ScrollView testID="home">
       <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
@@ -141,12 +156,20 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: spacing.sm,
             padding: spacing.lg,
           }}
         >
-          <Heading level={1} style={map && { color: tokens.colors.bar }}>
+          <Heading
+            level={1}
+            style={[
+              ready && { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+              map && { color: tokens.colors.bar },
+            ]}
+          >
             {destination.name}
           </Heading>
+          {ready ? <WeatherPill locale={locale} hour={ready.hour} /> : null}
           <LanguageLink locale={locale} />
         </View>
         {"transport" in widgets ? (
@@ -154,7 +177,12 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
             name={destination.name}
             timeZone={destination.timeZone}
             tides={"tides" in widgets}
+            now={now}
+            reads={reads}
           />
+        ) : null}
+        {ready ? (
+          <WeatherCard weather={ready.data} hour={ready.hour} now={ready.now} />
         ) : null}
         <Starters places={places} defaultLocale={destination.defaultLocale} />
         <View style={{ gap: spacing.sm, padding: spacing.lg }}>
@@ -176,22 +204,64 @@ function Guide({ data: { destination, places } }: { data: DestinationData }) {
   );
 }
 
+/** The temperature over the island map, linking to the weather page. */
+function WeatherPill({ locale, hour }: { locale: Locale; hour: WeatherHour }) {
+  const { t } = useTranslation();
+  const { tokens } = useTheme();
+  const temp = `${rounded(hour.temp_c)}°`;
+  const condition = conditionOf(hour.code);
+  const label = [
+    t("weather.title"),
+    temp,
+    condition ? t(`weather.conditions.${condition}`) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <Link href={`/${locale}/weather` as Href} asChild>
+      <Pressable
+        testID="weather-pill"
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        style={{
+          minHeight: MIN_HIT_TARGET,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: tokens.spacing.xs,
+          paddingHorizontal: tokens.spacing.sm,
+          borderRadius: tokens.radius.full,
+          backgroundColor: tokens.colors.soft,
+        }}
+      >
+        <Picture
+          source={WEATHER_DRAWINGS[pictureOf(hour.code, hour.is_day)]}
+          alt=""
+          style={{ width: 22, height: 22 }}
+        />
+        <Text variant="label">{temp}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
 /** The dark band: the next boats, and the strip of the hours ahead. */
 function River({
   name,
   timeZone,
   tides,
+  now,
+  reads,
 }: {
   name: string;
   timeZone: string;
   tides: boolean;
+  /** The server's time, from the page's one clock. */
+  now: number | null;
+  reads: string;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const locale = i18n.language;
-  // Null until the API has said what time it is: the times show without it,
-  // and nothing is counted (SPEC.md 9).
-  const { now, reads } = useServerClock(timeZone);
   const api = hasApi();
   const {
     state: boats,
