@@ -119,7 +119,7 @@
   - The home pill and card and the weather page read the API through the
     existing app data hook/read layer, not directly from Open-Meteo. All
     times are shown in Belem time from server fields. The old tides weather
-    card uses the same state instead of "no source". The offline worker keeps
+    card becomes a link to the weather page and shows no forecast. The offline worker keeps
     weather out of its public cache.
   - The weather page is a hand-written app route `/<locale>/weather`; no new
     package or manifest is added.

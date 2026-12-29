@@ -70,6 +70,14 @@
      says "no source"; `/weather` and `/clima` answer 302 to the new page;
      offline worker stores no weather copy and pages show unavailable offline.
      Then update the card, `old-app.ts` and offline tests.
+     As built: the tides card holds no forecast and no state, only a title and
+     a link; the host passes the page's address through `TidesScreen`. The
+     offline worker already left the weather alone, so its test was green from
+     the start and only a comment changed there. The story keeps its export
+     name `WeatherUnavailable`, so the reference picture is replaced and not
+     orphaned. The 320 px and offline browser tests answer the weather request
+     themselves (`serveWeather` in `apps/app/e2e/support.ts`), because those
+     runs have no API; `visitor-local-api.spec.ts` uses the real one.
 
 - **Tests that prove it:** adapter with recorded answers, 429 and timeout,
   schema rejection, bounded retries; 3-hour limit at its edges; Belem midnight
