@@ -1,5 +1,6 @@
 import {
   contentEntrySchema,
+  isBlank,
   machineTranslatedFieldsSchema,
 } from "@guia-la/core";
 import type { Locale } from "@guia-la/core";
@@ -32,7 +33,7 @@ function fieldOf(content: unknown, locale: Locale, field: Field) {
   const entry = entryOf(content, locale);
   const text = entry?.[field];
   const mt = entry?.machineTranslated;
-  if (typeof text !== "string" || text.length === 0) return null;
+  if (typeof text !== "string" || isBlank(text)) return null;
   if (typeof mt !== "boolean") return null;
   const flags = machineTranslatedFieldsSchema
     .optional()
