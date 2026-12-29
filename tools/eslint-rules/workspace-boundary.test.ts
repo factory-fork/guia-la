@@ -1026,7 +1026,10 @@ describe("enforces workspace boundaries through the root config", () => {
 
     expectClean('import { client } from "@guia-la/api-client";', APP);
     expectClean("const api = import(`@guia-la/api${suffix}`);", APP);
-    expectClean('const self = import("@guia-la/api");', "apps/api/src/sample.ts");
+    expectClean(
+      'const self = import("@guia-la/api");',
+      "apps/api/src/sample.ts",
+    );
     expectClean(
       'const self = import("@guia-la/api/src/index");',
       "apps/api/src/sample.ts",
@@ -1040,7 +1043,10 @@ describe("enforces workspace boundaries through the root config", () => {
         join(root, "pnpm-workspace.yaml"),
         "packages:\n  - apps/*\n  - packages/*\n",
       );
-      writeFileSync(join(root, "package.json"), JSON.stringify({ name: "root" }));
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ name: "root" }),
+      );
       mkdirSync(join(root, "apps/api/src"), { recursive: true });
       writeFileSync(
         join(root, "apps/api/package.json"),
@@ -1057,7 +1063,9 @@ describe("enforces workspace boundaries through the root config", () => {
           },
         }),
       );
-      mkdirSync(join(root, "packages/testing/regressions"), { recursive: true });
+      mkdirSync(join(root, "packages/testing/regressions"), {
+        recursive: true,
+      });
       writeFileSync(
         join(root, "packages/testing/package.json"),
         JSON.stringify({
@@ -1067,7 +1075,11 @@ describe("enforces workspace boundaries through the root config", () => {
       );
 
       const coreFile = join(root, "packages/core/src/sample.ts");
-      const messages = lint('import { x } from "@guia-la/api";', coreFile, root);
+      const messages = lint(
+        'import { x } from "@guia-la/api";',
+        coreFile,
+        root,
+      );
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
         ruleId: "workspace/boundary",
