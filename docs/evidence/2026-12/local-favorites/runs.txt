@@ -156,3 +156,47 @@ $ node tools/a11y-check/app-a11y-check.mjs
 app-a11y: OK — 0 serious/critical violations across 25 page(s), 42 place links named
 $ node tools/a11y-check/a11y-check.mjs
 a11y: OK — 0 serious/critical violations and 0 render failures across 128 stories (axe wcag2a/2aa/21a/21aa)
+
+## 6. Review round 1 (RED -> GREEN)
+Red commit: cb0f6d26d7d04175b3618153dc37b56e9bf2b750
+
+### RED run (before Round 1 fixes)
+Command: NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/favorites.test.ts apps/app/src/components/favorites.dom.test.tsx
+Exit code: 1
+
+ ❯ |app| apps/app/src/lib/favorites.test.ts (8 tests | 2 failed) 33ms
+   × keeps session changes authoritative when getItem succeeds but setItem throws, then recovers 15ms
+     AssertionError: expected [ 'p1' ] to deeply equal [ 'p1', 'p2' ]
+   × caches successful reads in memory so toggling preserves loaded favorites if storage later fails 4ms
+     AssertionError: expected [ 'p-new' ] to deeply equal [ 'p-cached', 'p-new' ]
+ ❯ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests | 1 failed) 1230ms
+   × maps active state to accessibilityState on native and omits it on web 7ms
+     TypeError: toggleAccessibilityState is not a function
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 19 passed (22)
+   Start at  12:12:41
+   Duration  3.89s
+
+### GREEN run + static checks (after Round 1 fixes)
+Command: NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/favorites.test.ts apps/app/src/components/favorites.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/privacy-page.dom.test.tsx apps/app/src/components/places-widget-nav.dom.test.tsx && pnpm format:check && pnpm lint && pnpm typecheck
+Exit code: 0
+
+ ✓ |app| apps/app/src/lib/favorites.test.ts (8 tests) 32ms
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests) 1808ms
+ ✓ |app| apps/app/src/components/places-widget-nav.dom.test.tsx (11 tests) 2688ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (12 tests) 3145ms
+ ✓ |app| apps/app/src/components/privacy-page.dom.test.tsx (9 tests) 464ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (11 tests) 1693ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (7 tests) 290ms
+
+ Test Files  7 passed (7)
+      Tests  72 passed (72)
+   Start at  12:13:07
+   Duration  9.62s
+
+All matched files use Prettier code style!
+eslint . — exit 0
+pnpm -r typecheck — exit 0 (19 packages/apps)
+
+Note: monolithic ./scripts/check.sh was not re-run yet to avoid competing with another PR's sequential check.sh run on the shared host; GitHub Actions CI will run the full suite on the pushed head.

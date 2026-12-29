@@ -12,6 +12,7 @@ export type FavoritesStorage = Pick<Storage, "getItem" | "setItem">;
 const KEY_PREFIX = "guia-la:favorites:";
 
 const memoryStore = new Map<string, string[]>();
+const dirtyKeys = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
 
 /** Storage key for one destination's favorite place IDs. */
@@ -58,9 +59,11 @@ export function loadFavorites(
   storage: FavoritesStorage | null = getBrowserStorage(),
 ): string[] {
   const key = favoritesStorageKey(destinationId);
-  if (storage) {
+  if (storage && !dirtyKeys.has(key)) {
     try {
-      return parseFavorites(storage.getItem(key));
+      const parsed = parseFavorites(storage.getItem(key));
+      memoryStore.set(key, parsed);
+      return [...parsed];
     } catch {
       // Fall back to the in-memory store when storage reads throw.
     }
@@ -86,8 +89,10 @@ export function saveFavorites(
   if (storage) {
     try {
       storage.setItem(key, JSON.stringify(next));
+      dirtyKeys.delete(key);
     } catch {
-      // Memory fallback keeps favorites working for the current session.
+      // Keep the in-memory snapshot authoritative until a write succeeds.
+      dirtyKeys.add(key);
     }
   }
   notify(destinationId);
@@ -133,7 +138,10 @@ export function subscribeFavorites(
 
   const onStorage = (event: StorageEvent) => {
     if (event.key === null || event.key === key) {
-      if (event.key === null) memoryStore.delete(key);
+      if (event.key === null) {
+        memoryStore.delete(key);
+        dirtyKeys.delete(key);
+      }
       listener();
     }
   };

@@ -1,6 +1,6 @@
 import { Link, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import type { DestinationData, Locale } from "@guia-la/core";
 import { Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
@@ -94,6 +94,14 @@ export function PlacesTop({
   );
 }
 
+/** On native, expose toggle state since RN does not map `aria-pressed`. */
+export function toggleAccessibilityState(
+  platform: string,
+  active: boolean,
+): { selected: boolean } | undefined {
+  return platform === "web" ? undefined : { selected: active };
+}
+
 /** The kinds that have a place, one tap each, all of them, and favorites. */
 export function KindChips({
   categories,
@@ -141,6 +149,7 @@ export function KindChips({
         <Pressable
           testID="filter-favorites"
           accessibilityRole="button"
+          accessibilityState={toggleAccessibilityState(Platform.OS, saved)}
           aria-pressed={saved}
           onPress={onToggleSaved}
           style={{
