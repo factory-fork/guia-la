@@ -115,9 +115,9 @@ Exit code: 0
    Duration  448ms (import 47%, transform 41%, setup 5%, worker 3%, tests 3%)
 ```
 
-## 3. Full check.sh run note
+## 3. Full check.sh run (bare `check: OK`)
 Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
-Note: Two attempts hit the shell runner's ~590s hard timeout inside the `tools` vitest project under concurrent host load (loadavg ~11 on 4 CPUs). Neither attempt produced any test failure (0 failures). Verbatim output of all completed pre-test checks from attempt 2:
+Exit code: 0
 
 ```
 check-docs: OK
@@ -132,8 +132,8 @@ All matched files use Prettier code style!
 $ eslint .
 $ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
 packages/core typecheck$ tsc --noEmit
-tools/d1-parity typecheck$ tsc --noEmit
 packages/widget-sdk typecheck$ tsc --noEmit
+tools/d1-parity typecheck$ tsc --noEmit
 packages/core typecheck: Done
 packages/contracts typecheck$ tsc --noEmit
 packages/fixtures typecheck$ tsc --noEmit
@@ -145,16 +145,16 @@ packages/map typecheck: Done
 packages/contracts typecheck: Done
 packages/api-client typecheck$ tsc --noEmit
 packages/ui typecheck: Done
-apps/storybook typecheck$ tsc --noEmit
 packages/testing typecheck$ tsc --noEmit
+apps/storybook typecheck$ tsc --noEmit
 tools/d1-parity typecheck: Done
 packages/api-client typecheck: Done
 apps/storybook typecheck: Done
 packages/testing typecheck: Done
-packages/db typecheck$ tsc --noEmit
-packages/widgets/guides typecheck$ tsc --noEmit
 packages/widgets/places typecheck$ tsc --noEmit
+packages/widgets/guides typecheck$ tsc --noEmit
 packages/widgets/local-services typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
 packages/widgets/guides typecheck: Done
 packages/widgets/tides typecheck$ tsc --noEmit
 packages/widgets/places typecheck: Done
@@ -177,9 +177,21 @@ $ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
 migration-guard: OK (5 file(s))
 $ node tools/flaky-quarantine/quarantine.mjs
 quarantine-check: OK
+$ vitest run
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-190-blank-translation
+...
+ ✓ |api| apps/api/test/locale.test.ts (4 tests) 8ms
+...
+ Test Files  284 passed (284)
+      Tests  4762 passed (4762)
+   Start at  12:13:57
+   Duration  440.00s (tests 79%, import 17%, environment 3%, transform 1%)
+
+check: OK
 ```
 
-## 4. Complete Vitest suite across split invocations (all 284 files, 4762 tests)
+## 4. Supporting evidence: earlier split Vitest invocations (all 284 files, 4762 tests)
 
 ### 4a. api, app, and packages projects
 Command: NO_COLOR=1 pnpm exec vitest run --project api --project app --project packages --maxWorkers=2
