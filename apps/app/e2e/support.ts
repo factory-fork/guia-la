@@ -25,7 +25,8 @@ export const BACKEND_DOWN_BUDGET_MS = 5_000;
 
 /**
  * Answer the weather request with an invented forecast made just now, for the
- * runs that have no API. The first hour is 31 degrees.
+ * runs that have no API. The first hour is 31 degrees, and three hours of sure
+ * rain put the widest numbers side by side.
  */
 export async function serveWeather(page: Page): Promise<void> {
   await page.context().route("**/v1/destinations/*/weather", (route) => {
@@ -55,8 +56,8 @@ export async function serveWeather(page: Page): Promise<void> {
         humidity: 74,
         wind_kmh: 14,
         wind_deg: 90,
-        code: n === 2 ? 80 : 2,
-        rain_chance: n === 2 ? 70 : 10,
+        code: n < 3 ? 80 : 2,
+        rain_chance: n < 3 ? 100 : 10,
         uv: 6,
         is_day: true,
       })),

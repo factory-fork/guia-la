@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { copy, placesFor, serveWeather } from "./support";
 
@@ -93,6 +93,30 @@ test("home: the drawn map, its pins and the bottom bar fit a small phone", async
   );
 });
 
+/** The least room, in pixels, between two texts on one line of the hours. */
+function narrowestGap(page: Page): Promise<number> {
+  return page
+    .getByTestId("weather-hours-grid")
+    .last()
+    .evaluate((grid) => {
+      const texts = document.createTreeWalker(grid, NodeFilter.SHOW_TEXT);
+      const boxes: DOMRect[] = [];
+      while (texts.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(texts.currentNode);
+        boxes.push(range.getBoundingClientRect());
+      }
+      const gaps = boxes.flatMap((a) =>
+        boxes
+          .filter(
+            (b) => a.left < b.left && a.top < b.bottom && b.top < a.bottom,
+          )
+          .map((b) => b.left - a.right),
+      );
+      return Math.min(...gaps);
+    });
+}
+
 test("weather: home and its own page fit a small phone, in every language", async ({
   page,
 }) => {
@@ -114,6 +138,10 @@ test("weather: home and its own page fit a small phone, in every language", asyn
         element.scrollWidth,
       ]);
       expect(widths, path).toEqual([320, 320]);
+      expect(
+        await narrowestGap(page),
+        `${path}: the hours run together`,
+      ).toBeGreaterThanOrEqual(3);
     }
   }
 });
