@@ -304,7 +304,7 @@ describe("api client of the build", () => {
     await readNextBoats();
 
     expect(requestedUrl()).toBe(
-      "/v1/destinations/cotijuba/boats/next?provenance=1",
+      "/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
     );
   });
 
@@ -371,7 +371,7 @@ describe("boat readers", () => {
     await expect(readNextBoats()).resolves.toEqual(NEXT);
 
     expect(requestedUrl()).toBe(
-      "https://api.example.test/v1/destinations/cotijuba/boats/next?provenance=1",
+      "https://api.example.test/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
     );
   });
 
@@ -391,7 +391,7 @@ describe("boat readers", () => {
     await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
 
     expect(requestedUrl()).toBe(
-      `https://api.example.test/v1/destinations/cotijuba/boats/routes/${ROUTE_ID}`,
+      `https://api.example.test/v1/destinations/cotijuba/boats/routes/${ROUTE_ID}?details=1`,
     );
   });
 
@@ -480,8 +480,8 @@ describe("tide reader", () => {
 
 describe("how many next boats a page asks for", () => {
   it.each([
-    [undefined, "?provenance=1"],
-    [20, "?provenance=1&limit=20"],
+    [undefined, "?provenance=1&details=1"],
+    [20, "?provenance=1&details=1&limit=20"],
   ])("%s", async (limit, query) => {
     fetchMock.mockResolvedValue(answer(null));
     await readNextBoats(limit).catch(() => {});

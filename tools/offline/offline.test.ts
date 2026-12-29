@@ -718,6 +718,18 @@ describe("a photo changed under the same name", () => {
 describe("what may be stored (legacy #65)", () => {
   const schedules = "/v1/destinations/cotijuba/boats/schedules";
 
+  it("strips fares from previously cached schedule lists", async () => {
+    const { net, worker } = await installed();
+    const row = { operator: "A", fares: { rates: { weekday: 1234 } } };
+    net.answers.set(schedules, () =>
+      Response.json({ data: { routes: [{ schedules: [row] }] } }),
+    );
+    await worker.request(schedules);
+    net.online = false;
+    expect(await (await worker.request(schedules))!.json()).toEqual({
+      data: { routes: [{ schedules: [{ operator: "A" }] }] },
+    });
+  });
   it("retains the offline timetable without replaying unverified prices", async () => {
     const { net, worker } = await installed();
     const url = "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef";

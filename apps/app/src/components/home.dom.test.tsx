@@ -157,6 +157,25 @@ describe("home", () => {
     ...boatData,
     departures: [{ ...boatData.departures[0]!, fareCentavos }],
   };
+  it("shows the fare source and dates independently of the timetable", async () => {
+    harness.boats.mockResolvedValue({
+      ...quote,
+      departures: [
+        {
+          ...quote.departures[0],
+          fareInfo: {
+            source: "Fare office",
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-31",
+          },
+        },
+      ],
+    });
+    const page = await render(<Home />);
+    expect(byId(page, "next-boats")?.textContent).toMatch(
+      /Fare office.*Dec 1, 2026.*Dec 31, 2026/,
+    );
+  });
   it("fare review shows a standalone quote before clock sync", async () => {
     harness.time.mockRejectedValue(new Error("down"));
     harness.boats.mockResolvedValue(quote);

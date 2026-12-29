@@ -206,3 +206,91 @@ describe("boats/next provenance", () => {
     expect(body.error.code).toBe("bad_request");
   });
 });
+
+describe("boat detail negotiation", () => {
+  const fareInfo = {
+    source: "Fare office",
+    checkedAt: "2026-12-01",
+    validUntil: "2026-12-31",
+  };
+  async function priced(day: string) {
+    const w = await world({
+      now: () => new Date("2026-12-" + day + "T09:00:00Z"),
+    });
+    await seedRows(w.stand, w.a, "boatSchedules", [
+      {
+        id: "priced",
+        routeFrom: "A",
+        routeTo: "B",
+        operator: "Ferry",
+        daysOfWeek: 127,
+        departures: ["07:00"],
+        exceptions: [],
+        validFrom: "2026-12-01",
+        validUntil: "2026-12-31",
+        source: "Timetable",
+        sourceUrl: "https://example.invalid/A",
+        checkedAt: new Date("2026-12-02T00:00:00Z"),
+        license: "CC0-1.0",
+        status: "published",
+        details: {
+          kind: "regular",
+          crossingMinutes: 30,
+          payments: ["pix"],
+          fares: {
+            ...fareInfo,
+            holidayCoverage: { from: "2026-12-01", until: "2026-12-31" },
+            holidayDates: ["2026-12-25"],
+            rates: { weekday: 101, saturday: 202, sunday: 303, holiday: 404 },
+          },
+        },
+      },
+    ]);
+    return async (path: string) => {
+      const res = await w.get("/v1/destinations/cotijuba/boats/" + path);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as Body).data;
+    };
+  }
+  it("keeps strict older readers on their original wire format", async () => {
+    const read = await priced("24");
+    const list = await read("schedules");
+    const id = list.routes.find(
+      (r: { route_from: string }) => r.route_from === "A",
+    ).route_id;
+    for (const data of [
+      list,
+      await read("routes/" + id),
+      await read("next"),
+      await read("next?provenance=1"),
+    ]) {
+      expect(JSON.stringify(data)).toContain("priced");
+      expect(JSON.stringify(data)).not.toMatch(
+        /"(kind|crossingMinutes|payments|fares|fareCentavos|fareInfo)":/,
+      );
+    }
+    const detail = await read("routes/" + id + "?details=1");
+    expect(detail.schedules[0].fares).toMatchObject(fareInfo);
+    expect(detail.days[0].departures[0]).toMatchObject({
+      fareCentavos: 101,
+      fareInfo,
+    });
+  });
+  it.each([
+    ["24", 101],
+    ["25", 404],
+    ["26", 202],
+    ["27", 303],
+  ] as const)(
+    "selects the actual sailing rate for December %s",
+    async (day, amount) => {
+      const read = await priced(day);
+      const data = await read("next?provenance=1&details=1");
+      expect(data.departures[0]).toMatchObject({
+        source: "Timetable",
+        fareCentavos: amount,
+        fareInfo,
+      });
+    },
+  );
+});
