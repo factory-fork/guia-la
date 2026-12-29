@@ -215,7 +215,7 @@ describe("RouteDetail", () => {
       />,
     );
     expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
-    expect(view!.container.textContent).toContain("17:30");
+    expect(view!.container.textContent).toContain("Tomorrow, 07:30");
     expect(view!.container.textContent).not.toContain("R$");
   });
   it("passes only unexpired fares to FareTable when schedules mix expired and current quotes", () => {
@@ -253,7 +253,8 @@ describe("RouteDetail", () => {
     const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
     expect(tabs).toHaveLength(3);
     act(() => tabs[2]!.click());
-    const panel = view!.container.querySelector('[role="tabpanel"]')!.textContent;
+    const panel =
+      view!.container.querySelector('[role="tabpanel"]')!.textContent;
     expect(panel).toContain("Synthetic Current Line");
     expect(panel).toContain("12.34");
     expect(panel).not.toContain("Synthetic Expired Line");

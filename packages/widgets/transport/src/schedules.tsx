@@ -220,6 +220,15 @@ function FareTable({
   );
 }
 
+function localDateIn(timeZone: string, now: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
   const { tokens } = useTheme();
   const [choice, setView] = useState<"today" | "week" | "fares">("today");
@@ -237,7 +246,17 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
       />
     );
   }
-  const hasFares = data.schedules.some((s) => s.fares);
+  const asOf =
+    now === null
+      ? data.local_date
+      : [data.local_date, localDateIn(data.timezone, now)].sort().at(-1)!;
+  const priced = data.schedules.filter(
+    (s) =>
+      s.fares !== undefined &&
+      s.fares.checkedAt <= asOf &&
+      asOf <= s.fares.validUntil,
+  );
+  const hasFares = priced.length > 0;
   const view = choice === "fares" && !hasFares ? "today" : choice;
   const today = data.days.find((day) => day.day === "today");
   return (
@@ -259,7 +278,7 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
       />
       <TabPanel id={panel} selected={view}>
         {view === "fares" ? (
-          <FareTable schedules={data.schedules} t={t} locale={locale} />
+          <FareTable schedules={priced} t={t} locale={locale} />
         ) : view === "today" ? (
           today === undefined ? (
             <Text>{t(k("detail.noService"))}</Text>
