@@ -990,6 +990,140 @@ describe("enforces workspace boundaries through the root config", () => {
     );
   });
 
+  it("rejects one application importing another by workspace name", () => {
+    const rootMessages = lint('const api = import("@guia-la/api");', APP);
+    expect(rootMessages).toHaveLength(1);
+    expect(rootMessages[0]).toMatchObject({
+      ruleId: "workspace/boundary",
+      severity: 2,
+      messageId: "appReach",
+    });
+    expect(rootMessages[0].message).toContain("apps/api");
+
+    const srcMessages = lint(
+      'const api = import("@guia-la/api/src/index");',
+      APP,
+    );
+    expect(srcMessages).toHaveLength(1);
+    expect(srcMessages[0]).toMatchObject({
+      ruleId: "workspace/boundary",
+      severity: 2,
+      messageId: "appReach",
+    });
+    expect(srcMessages[0].message).toContain("apps/api");
+
+    const prefixMessages = lint(
+      "const api = import(`@guia-la/api/${name}`);",
+      APP,
+    );
+    expect(prefixMessages).toHaveLength(1);
+    expect(prefixMessages[0]).toMatchObject({
+      ruleId: "workspace/boundary",
+      severity: 2,
+      messageId: "appReach",
+    });
+    expect(prefixMessages[0].message).toContain("apps/api");
+
+    expectClean('import { client } from "@guia-la/api-client";', APP);
+    expectClean("const api = import(`@guia-la/api${suffix}`);", APP);
+    expectClean('const self = import("@guia-la/api");', "apps/api/src/sample.ts");
+    expectClean(
+      'const self = import("@guia-la/api/src/index");',
+      "apps/api/src/sample.ts",
+    );
+  });
+
+  it("rejects a production package importing an app by workspace name even when declared", () => {
+    const root = mkdtempSync(join(tmpdir(), "workspace-boundary-"));
+    try {
+      writeFileSync(
+        join(root, "pnpm-workspace.yaml"),
+        "packages:\n  - apps/*\n  - packages/*\n",
+      );
+      writeFileSync(join(root, "package.json"), JSON.stringify({ name: "root" }));
+      mkdirSync(join(root, "apps/api/src"), { recursive: true });
+      writeFileSync(
+        join(root, "apps/api/package.json"),
+        JSON.stringify({ name: "@guia-la/api", main: "src/index.ts" }),
+      );
+      mkdirSync(join(root, "packages/core/src"), { recursive: true });
+      writeFileSync(
+        join(root, "packages/core/package.json"),
+        JSON.stringify({
+          name: "@guia-la/core",
+          dependencies: {
+            "@guia-la/api": "workspace:*",
+            "@guia-la/api-client": "workspace:*",
+          },
+        }),
+      );
+      mkdirSync(join(root, "packages/testing/regressions"), { recursive: true });
+      writeFileSync(
+        join(root, "packages/testing/package.json"),
+        JSON.stringify({
+          name: "@guia-la/testing",
+          dependencies: { "@guia-la/api": "workspace:*" },
+        }),
+      );
+
+      const coreFile = join(root, "packages/core/src/sample.ts");
+      const messages = lint('import { x } from "@guia-la/api";', coreFile, root);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toMatchObject({
+        ruleId: "workspace/boundary",
+        severity: 2,
+        messageId: "appReach",
+      });
+
+      const prefixMessages = lint(
+        "const api = import(`@guia-la/api/${name}`);",
+        coreFile,
+        root,
+      );
+      expect(prefixMessages).toHaveLength(1);
+      expect(prefixMessages[0]).toMatchObject({
+        ruleId: "workspace/boundary",
+        severity: 2,
+        messageId: "appReach",
+      });
+
+      const srcMessages = lint(
+        'import { x } from "@guia-la/api/src/index";',
+        coreFile,
+        root,
+      );
+      expect(srcMessages).toHaveLength(1);
+      expect(srcMessages[0]).toMatchObject({
+        ruleId: "workspace/boundary",
+        severity: 2,
+        messageId: "appReach",
+      });
+
+      expect(
+        lint('import { c } from "@guia-la/api-client";', coreFile, root),
+      ).toEqual([]);
+      expect(
+        lint("const api = import(`@guia-la/api${suffix}`);", coreFile, root),
+      ).toEqual([]);
+      expect(
+        lint(
+          'import { x } from "@guia-la/api";',
+          join(root, "packages/core/src/sample.test.ts"),
+          root,
+        ),
+      ).toEqual([]);
+      expect(
+        lint(
+          'import { x } from "@guia-la/api";',
+          join(root, "packages/testing/regressions/sample.ts"),
+          root,
+        ),
+      ).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("enforces boundaries when ESLint runs with cwd apps/app", async () => {
     const appEslint = new ESLint({ cwd: join(ROOT, "apps/app") });
     const [result] = await appEslint.lintText(DEEP_SOURCE, {
