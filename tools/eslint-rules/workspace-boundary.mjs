@@ -9,7 +9,13 @@
 // into `node_modules`); a wholly unknown or inconclusive specifier is left
 // unchecked (allowed): the rule judges only what the source text proves, and
 // runtime values are outside a static analysis.
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -228,6 +234,27 @@ function declaredNames(json) {
   return names;
 }
 
+/** Map of app manifest name -> workspace-relative directory (`apps/<name>`). */
+function appWorkspaceNames(root) {
+  const appsDir = path.join(root, "apps");
+  const names = new Map();
+  let entries;
+  try {
+    entries = readdirSync(appsDir);
+  } catch {
+    return names;
+  }
+  for (const entry of entries) {
+    const dir = path.join(appsDir, entry);
+    if (!isDirectory(dir)) continue;
+    const json = manifest(path.join(dir, "package.json"));
+    if (typeof json?.name === "string" && json.name) {
+      names.set(json.name, `apps/${entry}`);
+    }
+  }
+  return names;
+}
+
 /** The bare package root of a specifier: @scope/name or name. */
 function packageRoot(spec) {
   const parts = spec.split("/");
@@ -414,6 +441,17 @@ const rule = {
     // incomplete prefix stays open only while it can still become one.
     const reachesApp = (target, complete) =>
       boundaryMatch(target, /^apps\/[^/]+(?:\/|$)/, target, complete);
+    const appNames = appWorkspaceNames(cwd);
+    // Resolve a bare app workspace name (or subpath on a confirmed segment
+    // boundary) to its directory (`apps/<name>`). An incomplete prefix without
+    // a `/` after the package root stays open (`@guia-la/api` + `-client`).
+    const appByName = (spec, complete) => {
+      if (isLocal(spec) || spec.startsWith("@/")) return null;
+      if (spec.startsWith("node:") || isBuiltin(spec)) return null;
+      const root = packageRoot(spec);
+      if (!complete && !spec.startsWith(`${root}/`)) return null;
+      return appNames.get(root) ?? null;
+    };
 
     const checkPackage = (node, spec, target, complete) => {
       if (isLocal(spec)) {
@@ -497,6 +535,18 @@ const rule = {
         return;
       }
       if (spec.startsWith("node:") || isBuiltin(spec)) return;
+      // An app imported by workspace name is still an app boundary violation
+      // for production packages even if declared in package.json or partial
+      // with a confirmed segment boundary (`@guia-la/api/${name}`).
+      const namedApp = appByName(spec, complete);
+      if (namedApp && !isTest && !REGRESSION_IMPORTER.test(rel)) {
+        context.report({
+          node,
+          messageId: "appReach",
+          data: { importer: rel, target },
+        });
+        return;
+      }
       // A workspace package's src directory is private even by name, whether
       // the package is declared, self or undeclared: only its root is public.
       // An incomplete prefix needs a confirmed segment boundary first.
@@ -577,9 +627,19 @@ const rule = {
         });
         return;
       }
+      const ownApp = /^apps\/[^/]+/.exec(rel)?.[0] ?? "";
+      const namedApp = appByName(spec, complete);
+      if (namedApp && namedApp !== ownApp) {
+        context.report({
+          node,
+          messageId: "appReach",
+          data: { importer: rel, target: namedApp },
+        });
+        return;
+      }
       const judged = [...targets, ...entries];
       if (
-        boundaryMatch(spec, WORKSPACE_SRC, spec, complete) ||
+        (!namedApp && boundaryMatch(spec, WORKSPACE_SRC, spec, complete)) ||
         judged.some((resolvedTarget) => isPackageSrc(resolvedTarget))
       ) {
         context.report({
@@ -614,7 +674,6 @@ const rule = {
       // checks above stay scoped to apps/app. Only a real app directory counts
       // (a traversal may spell a path under apps/ that is not an app), and the
       // target's own app is always allowed.
-      const ownApp = /^apps\/[^/]+/.exec(rel)?.[0] ?? "";
       const foreignApp = judged.find((resolvedTarget) => {
         if (
           !boundaryMatch(
