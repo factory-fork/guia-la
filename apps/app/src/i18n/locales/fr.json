@@ -52,9 +52,11 @@
   },
   "weather": {
     "title": "Météo",
+    "description": "Les prévisions météo pour {{destination}} : température, vent et risque de pluie pour les prochaines heures et les prochains jours, avec le lever et le coucher du soleil.",
     "cardTitle": "Météo sur l’île",
     "see": "Voir la météo",
     "now": "maintenant",
+    "nowShort": "maint.",
     "hour": "{{hour}} h",
     "highLow": "maximum {{high}}°, minimum {{low}}°",
     "feels": "Ressenti",
@@ -97,7 +99,8 @@
       "now": "Pluie probable maintenant, jusqu’à {{until}}",
       "later": "Pluie probable de {{from}} à {{to}}",
       "none": "La pluie n’est pas probable dans les prochaines 24 heures",
-      "chance": "probabilité jusqu’à {{chance}} %"
+      "chance": "probabilité jusqu’à {{chance}} %",
+      "chanceOf": "{{chance}} % de risque de pluie"
     },
     "uvNote": "Protégez votre peau du soleil",
     "source": "Météo : {{source}}",

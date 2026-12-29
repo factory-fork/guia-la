@@ -52,9 +52,11 @@
   },
   "weather": {
     "title": "Tiempo",
+    "description": "El pronóstico del tiempo para {{destination}}: temperatura, viento y probabilidad de lluvia en las próximas horas y días, con el amanecer y el atardecer.",
     "cardTitle": "Tiempo en la isla",
     "see": "Ver el tiempo",
     "now": "ahora",
+    "nowShort": "ahora",
     "hour": "{{hour}}:00",
     "highLow": "máxima {{high}}°, mínima {{low}}°",
     "feels": "Sensación",
@@ -97,7 +99,8 @@
       "now": "Lluvia probable ahora, hasta las {{until}}",
       "later": "Lluvia probable de {{from}} a {{to}}",
       "none": "No es probable que llueva en las próximas 24 horas",
-      "chance": "hasta un {{chance}} % de probabilidad"
+      "chance": "hasta un {{chance}} % de probabilidad",
+      "chanceOf": "{{chance}} % de probabilidad de lluvia"
     },
     "uvNote": "Usa protector solar",
     "source": "Tiempo: {{source}}",

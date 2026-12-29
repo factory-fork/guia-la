@@ -10,6 +10,7 @@ import { hourIn } from "@/lib/river-day";
 /** A forecast that may be shown. */
 export type Weather = Extract<WeatherData, { data_available: true }>;
 export type WeatherHour = Weather["hours"][number];
+export type WeatherDay = Weather["days"][number];
 
 export type Condition =
   "clear" | "partly_cloudy" | "cloudy" | "fog" | "rain" | "thunder";

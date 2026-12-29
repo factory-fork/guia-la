@@ -76,7 +76,10 @@ function exportDir(): string {
   for (const { slug } of sample().places) {
     page(`pt-BR/places/${slug}.html`, `lugar${script("[slug]-abc123")}`);
   }
-  for (const locale of UI_LOCALES) page(`${locale}/privacy.html`, "privacy");
+  for (const locale of UI_LOCALES) {
+    page(`${locale}/privacy.html`, "privacy");
+    page(`${locale}/weather.html`, "weather");
+  }
   page("pt-BR/places/sem-codigo.html", `lugar${script("[slug]-gone")}`);
   page("+not-found.html", "not found");
   page("_sitemap.html", "route list");

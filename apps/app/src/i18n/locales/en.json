@@ -52,9 +52,11 @@
   },
   "weather": {
     "title": "Weather",
+    "description": "The weather forecast for {{destination}}: temperature, wind and the chance of rain for the next hours and days, with sunrise and sunset.",
     "cardTitle": "Weather on the island",
     "see": "See the weather",
     "now": "now",
+    "nowShort": "now",
     "hour": "{{hour}}:00",
     "highLow": "high {{high}}°, low {{low}}°",
     "feels": "Feels like",
@@ -97,7 +99,8 @@
       "now": "Rain likely now, until {{until}}",
       "later": "Rain likely from {{from}} to {{to}}",
       "none": "Rain is not likely in the next 24 hours",
-      "chance": "up to {{chance}}% chance"
+      "chance": "up to {{chance}}% chance",
+      "chanceOf": "{{chance}}% chance of rain"
     },
     "uvNote": "Protect your skin from the sun",
     "source": "Weather: {{source}}",

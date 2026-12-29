@@ -49,7 +49,7 @@ export async function checkSite(
     "/",
     // Phones with the old cotiju.app depend on it (tools/offline/sw.js).
     "/sw.js",
-    ...UI_LOCALES.map((l) => `/${l}/privacy`),
+    ...UI_LOCALES.flatMap((l) => [`/${l}/privacy`, `/${l}/weather`]),
     `/${locale}`,
     `/${locale}/places`,
     ...content.places.map(({ slug }) => `/${locale}/places/${slug}`),

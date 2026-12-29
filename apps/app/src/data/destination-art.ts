@@ -17,6 +17,7 @@ import fog from "../../assets/art/weather-fog.svg";
 import moon from "../../assets/art/weather-moon.svg";
 import moonCloud from "../../assets/art/weather-moon-cloud.svg";
 import rain from "../../assets/art/weather-rain.svg";
+import sky from "../../assets/art/weather-sky.svg";
 import sun from "../../assets/art/weather-sun.svg";
 import sunCloud from "../../assets/art/weather-sun-cloud.svg";
 import thunder from "../../assets/art/weather-thunder.svg";
@@ -102,3 +103,11 @@ export const WEATHER_DRAWINGS: Record<WeatherPicture, Drawing> = {
   moon,
   "moon-cloud": moonCloud,
 };
+
+/**
+ * The sky at the top of the weather page: day fading to the hills of the
+ * island, with their palms. It stretches with the page's header, so it holds
+ * nothing that has to stay round: the sun and the clouds are the drawings
+ * above, laid over it.
+ */
+export const WEATHER_SKY: Drawing = sky;

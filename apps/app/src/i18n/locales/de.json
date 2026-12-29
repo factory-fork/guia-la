@@ -52,9 +52,11 @@
   },
   "weather": {
     "title": "Wetter",
+    "description": "Der Wetterbericht für {{destination}}: Temperatur, Wind und Regenwahrscheinlichkeit für die nächsten Stunden und Tage, mit Sonnenaufgang und Sonnenuntergang.",
     "cardTitle": "Wetter auf der Insel",
     "see": "Wetter ansehen",
     "now": "jetzt",
+    "nowShort": "jetzt",
     "hour": "{{hour}} Uhr",
     "highLow": "Höchstwert {{high}}°, Tiefstwert {{low}}°",
     "feels": "Gefühlt",
@@ -97,7 +99,8 @@
       "now": "Regen jetzt wahrscheinlich, bis {{until}}",
       "later": "Regen wahrscheinlich von {{from}} bis {{to}}",
       "none": "Regen ist in den nächsten 24 Stunden nicht wahrscheinlich",
-      "chance": "bis zu {{chance}} % Wahrscheinlichkeit"
+      "chance": "bis zu {{chance}} % Wahrscheinlichkeit",
+      "chanceOf": "{{chance}} % Regenwahrscheinlichkeit"
     },
     "uvNote": "Schütze deine Haut vor der Sonne",
     "source": "Wetter: {{source}}",

@@ -52,9 +52,11 @@
   },
   "weather": {
     "title": "Tempo",
+    "description": "A previsão do tempo para {{destination}}: temperatura, vento e chance de chuva nas próximas horas e dias, com o nascer e o pôr do sol.",
     "cardTitle": "Tempo na ilha",
     "see": "Ver o tempo",
     "now": "agora",
+    "nowShort": "agora",
     "hour": "{{hour}}h",
     "highLow": "máxima {{high}}°, mínima {{low}}°",
     "feels": "Sensação",
@@ -97,7 +99,8 @@
       "now": "Chuva provável agora, até {{until}}",
       "later": "Chuva provável das {{from}} às {{to}}",
       "none": "Não é provável que chova nas próximas 24 horas",
-      "chance": "chance de até {{chance}}%"
+      "chance": "chance de até {{chance}}%",
+      "chanceOf": "{{chance}}% de chance de chuva"
     },
     "uvNote": "Use protetor solar",
     "source": "Tempo: {{source}}",

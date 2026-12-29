@@ -169,7 +169,7 @@ function weatherData(now = NOW): WeatherData {
       wind_deg: 90,
       code: 2,
       rain_chance: CHANCES[i]!,
-      uv: 5,
+      uv: 6,
       is_day: hour >= 6 && hour < 18,
     };
   });

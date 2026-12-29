@@ -52,12 +52,14 @@
   },
   "weather": {
     "title": "Weer",
+    "description": "De weersverwachting voor {{destination}}: temperatuur, wind en kans op regen voor de komende uren en dagen, met zonsopkomst en zonsondergang.",
     "cardTitle": "Weer op het eiland",
     "see": "Weer bekijken",
     "now": "nu",
+    "nowShort": "nu",
     "hour": "{{hour}}:00",
     "highLow": "maximaal {{high}}°, minimaal {{low}}°",
-    "feels": "Gevoelstemperatuur",
+    "feels": "Voelt als",
     "feelsLike": "voelt als {{temp}}°",
     "humidity": "Luchtvochtigheid",
     "sun": "Zon",
@@ -97,7 +99,8 @@
       "now": "Nu waarschijnlijk regen, tot {{until}}",
       "later": "Waarschijnlijk regen van {{from}} tot {{to}}",
       "none": "Regen is niet waarschijnlijk in de komende 24 uur",
-      "chance": "kans tot {{chance}}%"
+      "chance": "kans tot {{chance}}%",
+      "chanceOf": "{{chance}}% kans op regen"
     },
     "uvNote": "Bescherm je huid tegen de zon",
     "source": "Weer: {{source}}",
