@@ -210,6 +210,36 @@ describe("useWeather", () => {
     expect(shown()).toMatch(/^ready 15:00/);
   });
 
+  it.each<[string, () => void]>([
+    ["with a forecast", () => {}],
+    [
+      "without one, before the first was stored",
+      () =>
+        harness.weather.mockResolvedValueOnce({
+          ...forecast(),
+          data: {
+            data_available: false,
+            reason: "no_forecast",
+            timezone: ZONE,
+            local_date: "2026-12-27",
+            last_good_fetch_at: null,
+          },
+        }),
+    ],
+  ])(
+    "reads again at 20 past, when the job of 17 past is done, %s",
+    async (_, before) => {
+      vi.setSystemTime(START - 15 * MINUTE);
+      before();
+      await open(0, START - 15 * MINUTE);
+      await pass(15 * MINUTE - TICK);
+      expect(harness.weather).toHaveBeenCalledTimes(1);
+      await pass(TICK);
+      expect(harness.weather).toHaveBeenCalledTimes(2);
+      expect(shown()).toBe("ready 14:00 2026-12-27T17:20:00.000Z");
+    },
+  );
+
   it.each([
     ["the phone is offline", () => harness.weather.mockResolvedValue(OFFLINE)],
     [
