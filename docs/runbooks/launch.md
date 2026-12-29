@@ -27,6 +27,8 @@ The test site and the live site each ask Open-Meteo for the forecast once an hou
 
 The schedule is a cron trigger. Cloudflare's free plan allows 5 per account, and this uses 2, one for each site. You see it in **Workers & Pages > guia-la-test > Settings > Triggers**, under **Cron Triggers**, and its last runs under **Trigger Events > View events** on the same page. Each run may use 10 ms of CPU time on the free plan, as a request may. So after the first few hours, look at those runs for one that failed, and look under **Metrics** for "Exceeded CPU limit". If every run goes over, the site has no weather once the last forecast is 3 hours old.
 
+A run that got no forecast from Open-Meteo still counts as successful there: the job did its work, kept the last good forecast and noted the reason in the database. To see that the forecast is fresh, look at the time under the weather on the site. It should be less than about an hour and a half old.
+
 The weather is the only thing that runs on a schedule. The API also has a job that loads made-up tides, for development. The launch never sets its cron, and a setting on each site (`SCHEDULED_JOBS`) makes the API refuse it, so don't remove that setting or add a cron by hand.
 
 ## 2. The content file
