@@ -1,13 +1,13 @@
 // The pnpm launch:* entry point must never inherit an API token that would
 // override the owner's cf profile.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { stripTokens } from "./cf";
+import { credentialVars, stripTokens } from "./cf";
 import { repoRoot } from "./worker-config";
 
 const scratch = mkdtempSync(join(tmpdir(), "run-launch-"));
@@ -28,7 +28,54 @@ describe("pnpm launch:test|live|back wrapper", () => {
     expect(env).toEqual({ CLOUDFLARE_AUTH_PROFILE: "luandro" });
   });
 
-  it("runs launch.ts with no API token in the environment", () => {
+  it("strips all six credential variables before launch.ts runs", () => {
+    const spy = join(scratch, "env-spy.mjs");
+    writeFileSync(
+      spy,
+      [
+        'import { registerHooks } from "node:module";',
+        `const keys = ${JSON.stringify(credentialVars)};`,
+        "registerHooks({",
+        "  load(url, context, nextLoad) {",
+        '    if (url.endsWith("/tools/launch/launch.ts")) {',
+        "      const leaked = keys.filter((k) => k in process.env);",
+        '      process.stderr.write("SPY_LEAKED:" + JSON.stringify(leaked) + "\\n");',
+        "    }",
+        "    return nextLoad(url, context);",
+        "  },",
+        "});",
+        "",
+      ].join("\n"),
+    );
+    const done = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "./tools/d1-parity/ts-resolve.mjs",
+        "--import",
+        spy,
+        "tools/launch/run-launch.ts",
+        "live",
+      ],
+      {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          CLOUDFLARE_API_TOKEN: "inherited-token",
+          CF_API_TOKEN: "legacy-token",
+          CLOUDFLARE_API_KEY: "legacy-key",
+          CF_API_KEY: "legacy-cf-key",
+          CLOUDFLARE_EMAIL: "owner@example.org",
+          CF_EMAIL: "cf@example.org",
+        },
+        encoding: "utf8",
+      },
+    );
+    expect(done.status).toBe(1);
+    expect(done.stderr).toContain("SPY_LEAKED:[]");
+  });
+
+  it("reports missing content for launch:live", () => {
     const done = spawnSync(
       process.execPath,
       [

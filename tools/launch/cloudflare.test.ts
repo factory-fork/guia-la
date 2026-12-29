@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -41,7 +42,11 @@ afterAll(async () => {
   await cloudflare.close();
   rmSync(scratch, { recursive: true, force: true });
 });
+let savedAccountId: string | undefined;
+
 beforeEach(() => {
+  savedAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
   cloudflare.databases.clear();
   cloudflare.scripts.clear();
   cloudflare.unknown.length = 0;
@@ -52,6 +57,10 @@ beforeEach(() => {
   said = [];
   answers = [];
   checked = [];
+});
+afterEach(() => {
+  if (savedAccountId === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  else process.env.CLOUDFLARE_ACCOUNT_ID = savedAccountId;
 });
 
 function sample(change: Partial<CheckedContent> = {}): CheckedContent {
@@ -124,6 +133,35 @@ describe("putting a version online and going back", () => {
       `CLOUDFLARE_ACCOUNT_ID=${"f".repeat(32)}   (Other)`,
     );
     expect(cloudflare.databases.size).toBe(0);
+  }, 60_000);
+
+  it("uses CLOUDFLARE_ACCOUNT_ID when it belongs to the profile", async () => {
+    const otherId = "f".repeat(32);
+    cloudflare.accounts.push({ id: otherId, name: "Other" });
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", otherId);
+    try {
+      answers = [false];
+      await expect(launch("a")).rejects.toThrow("Nothing changed");
+      expect(said.join("\n")).toContain('"Other"');
+      expect(cloudflare.databases.size).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 60_000);
+
+  it("refuses CLOUDFLARE_ACCOUNT_ID when it is not in the profile accounts", async () => {
+    const otherId = "f".repeat(32);
+    const missingId = "e".repeat(32);
+    cloudflare.accounts.push({ id: otherId, name: "Other" });
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", missingId);
+    try {
+      await expect(launch("a")).rejects.toThrow(
+        `CLOUDFLARE_ACCOUNT_ID=${otherId}   (Other)`,
+      );
+      expect(cloudflare.databases.size).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   }, 60_000);
 
   it("puts checked content on the live site and its domain, and leaves the test site alone", async () => {
@@ -271,16 +309,21 @@ describe("putting a version online and going back", () => {
     const online = () =>
       cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
     await launch("a", all);
+    const first = online();
     await launch("b", fewer);
+    const second = online();
     await launch("c", none);
     const third = online();
+    expect(second).not.toBe(first);
+    expect(third).not.toBe(second);
 
     await goBack(tools, "test");
+    expect(online()).toBe(second);
     expect(online()).not.toBe(third);
     expect(places(test)).toBe(fewer.places.length);
-    const second = online();
 
     await goBack(tools, "test");
+    expect(online()).toBe(first);
     expect(online()).not.toBe(second);
     expect(places(test)).toBe(all.places.length);
     expect(cloudflare.unknown).toEqual([]);
@@ -313,6 +356,177 @@ describe("putting a version online and going back", () => {
     await expect(goBack(split, "test")).rejects.toThrow("traffic split");
     expect(said).toEqual([]);
   });
+
+  it("refuses to launch when the current deployment has a traffic split", async () => {
+    let built = false;
+    let confirmed = false;
+    const split: Tools = {
+      ...tools,
+      buildSite: () => {
+        built = true;
+        return tools.buildSite("test");
+      },
+      confirm: async () => {
+        confirmed = true;
+        return true;
+      },
+      cf: async (args, env, cwd) => {
+        if (
+          args[0] === "workers" &&
+          args[1] === "deployments" &&
+          args[2] === "list"
+        ) {
+          return JSON.stringify({
+            deployments: [
+              {
+                created_on: "2026-12-27T10:00:00Z",
+                versions: [
+                  { version_id: "a", percentage: 50 },
+                  { version_id: "b", percentage: 50 },
+                ],
+              },
+            ],
+          });
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(launch("c", sample(), split)).rejects.toThrow("traffic split");
+    expect(built).toBe(false);
+    expect(confirmed).toBe(false);
+    expect(said).toEqual([]);
+    expect(cloudflare.databases.size).toBe(0);
+    expect(cloudflare.scripts.size).toBe(0);
+  });
+
+  it("goes back between single-version deployments despite an older traffic split", async () => {
+    const deployedBodies: string[] = [];
+    const history: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (
+          args[0] === "workers" &&
+          args[1] === "deployments" &&
+          args[2] === "list"
+        ) {
+          return JSON.stringify({
+            deployments: [
+              {
+                created_on: "2026-12-27T11:00:00Z",
+                versions: [{ version_id: "c", percentage: 100 }],
+              },
+              {
+                created_on: "2026-12-27T10:00:00Z",
+                versions: [{ version_id: "b", percentage: 100 }],
+              },
+              {
+                created_on: "2026-12-27T09:00:00Z",
+                versions: [
+                  { version_id: "a", percentage: 50 },
+                  { version_id: "b", percentage: 50 },
+                ],
+              },
+            ],
+          });
+        }
+        if (
+          args[0] === "workers" &&
+          args[1] === "versions" &&
+          args[2] === "list"
+        ) {
+          return JSON.stringify({
+            items: [
+              { id: "c", created_on: "2026-12-27T11:00:00Z" },
+              { id: "b", created_on: "2026-12-27T10:00:00Z" },
+              { id: "a", created_on: "2026-12-27T09:00:00Z" },
+            ],
+          });
+        }
+        if (
+          args[0] === "workers" &&
+          args[1] === "deployments" &&
+          args[2] === "create"
+        ) {
+          const bodyIndex = args.indexOf("--body");
+          deployedBodies.push(args[bodyIndex + 1] ?? "");
+          return JSON.stringify({ id: "rolled-back" });
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await goBack(history, "test");
+    expect(deployedBodies).toHaveLength(1);
+    expect(JSON.parse(deployedBodies[0]!)).toMatchObject({
+      strategy: "percentage",
+      versions: [{ version_id: "b", percentage: 100 }],
+    });
+  });
+
+  it("refuses to go back when the previous deployment has a traffic split", async () => {
+    const splitPrev: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (
+          args[0] === "workers" &&
+          args[1] === "deployments" &&
+          args[2] === "list"
+        ) {
+          return JSON.stringify({
+            deployments: [
+              {
+                created_on: "2026-12-27T11:00:00Z",
+                versions: [{ version_id: "c", percentage: 100 }],
+              },
+              {
+                created_on: "2026-12-27T10:00:00Z",
+                versions: [
+                  { version_id: "a", percentage: 50 },
+                  { version_id: "b", percentage: 50 },
+                ],
+              },
+            ],
+          });
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(goBack(splitPrev, "test")).rejects.toThrow("traffic split");
+    expect(said).toEqual([]);
+  });
+});
+
+describe("fake Cloudflare bookmarks", () => {
+  it("preserves AUTOINCREMENT sequence values across restore", async () => {
+    const accountId = cloudflare.accounts[0]!.id;
+    const base = `${cloudflare.url}/client/v4/accounts/${accountId}/d1/database`;
+    const post = async (url: string, body?: unknown) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return (await response.json()) as { result: Record<string, string> };
+    };
+    const created = await post(base, { name: "seq-test" });
+    const uuid = created.result.uuid!;
+    const db = cloudflare.databases.get("seq-test")!.db;
+    db.exec(
+      "CREATE TABLE audit_seq (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT NOT NULL)",
+    );
+    db.exec("INSERT INTO audit_seq (note) VALUES ('one'), ('two')");
+    db.exec("DELETE FROM audit_seq WHERE id = 2");
+    const mark = await post(`${base}/${uuid}/time_travel/bookmark`);
+    db.exec("INSERT INTO audit_seq (note) VALUES ('three')");
+    await post(
+      `${base}/${uuid}/time_travel/restore?bookmark=${encodeURIComponent(mark.result.bookmark!)}`,
+    );
+    const restored = cloudflare.databases.get("seq-test")!.db;
+    restored.exec("INSERT INTO audit_seq (note) VALUES ('after-restore')");
+    const inserted = restored
+      .prepare("SELECT id FROM audit_seq WHERE note = 'after-restore'")
+      .get() as { id: number };
+    expect(inserted.id).toBe(3);
+  });
 });
 
 describe("cf profile selection", () => {
@@ -326,6 +540,7 @@ describe("cf profile selection", () => {
       "CF_EMAIL",
     ];
     for (const key of vars) vi.stubEnv(key, "inherited");
+    vi.stubEnv("LAUNCH_PROFILE", "");
     try {
       const env = cfEnv();
       for (const key of vars) expect(env[key]).toBeUndefined();
