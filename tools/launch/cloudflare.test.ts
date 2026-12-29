@@ -1,4 +1,4 @@
-// The owner's commands, run by the real Wrangler against a stand-in for
+// The owner's commands, run by the real cf CLI against a stand-in for
 // Cloudflare on this computer (fake-cloudflare.ts).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import {
 import { goBack, putOnline, type Tools } from "./cloudflare";
 import { startFakeCloudflare, type FakeCloudflare } from "./fake-cloudflare";
 import { sampleContent } from "./sample-content";
-import { runWrangler } from "./wrangler";
+import { cfEnv, runCf } from "./cf";
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-commands-"));
 let cloudflare: FakeCloudflare;
@@ -53,15 +53,30 @@ function sample(change: Partial<CheckedContent> = {}): CheckedContent {
 }
 
 const tools: Tools = {
-  wrangler: (args, env) =>
-    runWrangler(args, {
-      ...env,
-      CLOUDFLARE_API_BASE_URL: `${cloudflare.url}/client/v4`,
-      CLOUDFLARE_API_TOKEN: "rehearsal",
-      // The stand-in is on this computer.
-      NO_PROXY: "127.0.0.1",
-      no_proxy: "127.0.0.1",
-    }),
+  cf: async (args, env, cwd) => {
+    const output = await runCf(
+      args,
+      {
+        ...env,
+        CLOUDFLARE_API_BASE_URL: `${cloudflare.url}/client/v4`,
+        CLOUDFLARE_API_TOKEN: "rehearsal",
+        // The stand-in is on this computer.
+        NO_PROXY: "127.0.0.1",
+        no_proxy: "127.0.0.1",
+      },
+      cwd,
+    );
+    // In the rehearsal the explicit token *is* the credential, so `cf` marks
+    // the profile overridden. Real launches strip it and refuse that state.
+    if (args[0] === "auth" && args[1] === "whoami") {
+      const who = JSON.parse(output) as {
+        profile?: { overridden?: boolean };
+      };
+      if (who.profile) delete who.profile.overridden;
+      return JSON.stringify(who);
+    }
+    return output;
+  },
   say: (line) => said.push(line),
   confirm: async () => answers.shift() ?? true,
   buildSite: () => join(scratch, "export"),
@@ -75,8 +90,8 @@ const places = (name: string) =>
     .get(name)
     ?.db.prepare("SELECT slug FROM places WHERE status = 'published'")
     .all().length;
-const launch = (commit: string, content = sample()) =>
-  putOnline(tools, { env: "test", content, commit });
+const launch = (commit: string, content = sample(), t: Tools = tools) =>
+  putOnline(t, { env: "test", content, commit });
 
 describe("putting a version online and going back", () => {
   it("puts no made-up content on the live site", async () => {
@@ -124,7 +139,7 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 60_000);
 
-  // One long journey: every step is several real Wrangler runs.
+  // One long journey: every step is several real cf runs.
   it("launches, replaces, goes back, launches again, and stops for editors", async () => {
     const test = "guia-la-test";
     const all = sample();
@@ -239,4 +254,76 @@ describe("putting a version online and going back", () => {
     expect(places(test)).toBe(fewer.places.length);
     expect(said.at(-1)).toContain("with today's data");
   }, 180_000);
+
+  it("goes back twice to the version before the current one first went online", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    await launch("b", fewer);
+
+    await goBack(tools, "test");
+    expect(online()).toBe(first);
+    const afterFirstBack = online();
+    await launch("c", fewer);
+    expect(online()).not.toBe(afterFirstBack);
+    await goBack(tools, "test");
+    expect(online()).toBe(afterFirstBack);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+});
+
+describe("cf profile selection", () => {
+  it("unsets every inherited credential so the chosen profile wins", () => {
+    const env = cfEnv({
+      CLOUDFLARE_API_TOKEN: "inherited",
+      CF_API_TOKEN: "inherited",
+      CLOUDFLARE_API_KEY: "inherited",
+      CF_API_KEY: "inherited",
+      CLOUDFLARE_EMAIL: "inherited",
+      CF_EMAIL: "inherited",
+    });
+    for (const key of [
+      "CLOUDFLARE_API_TOKEN",
+      "CF_API_TOKEN",
+      "CLOUDFLARE_API_KEY",
+      "CF_API_KEY",
+      "CLOUDFLARE_EMAIL",
+      "CF_EMAIL",
+    ]) {
+      expect(env[key]).toBeUndefined();
+    }
+    expect(env.CLOUDFLARE_AUTH_PROFILE).toBe("luandro");
+    expect(env.CF_SEND_TELEMETRY).toBe("false");
+  });
+
+  it("refuses when a token or .env file overrides the profile", async () => {
+    const overridden: Tools = {
+      ...tools,
+      cf: async (args) => {
+        if (args[0] === "auth" && args[1] === "whoami") {
+          return JSON.stringify({
+            authenticated: true,
+            tokenValid: true,
+            profile: { name: "luandro", overridden: true },
+            accounts: [{ id: "a", name: "Rehearsal" }],
+          });
+        }
+        return tools.cf(args);
+      },
+    };
+    await expect(launch("a", sample(), overridden)).rejects.toThrow(
+      "overrode the cf profile",
+    );
+    expect(cloudflare.databases.size).toBe(0);
+  });
+
+  it("honors an explicit rehearsal token passed by the test tools", () => {
+    const env = cfEnv({ CLOUDFLARE_API_TOKEN: "rehearsal" }, true);
+    expect(env.CLOUDFLARE_API_TOKEN).toBe("rehearsal");
+  });
 });

@@ -9,7 +9,7 @@ You need Node 24 and pnpm (see the [README](../../README.md)) and a clone of `ma
     pnpm install --frozen-lockfile
     pnpm launch:login
 
-The second command opens Cloudflare's sign-in in your browser.
+The second command binds this clone to your named `cf` profile (default `luandro`, override with `LAUNCH_PROFILE=<name>`). `cf` 1.4.0 is pinned by `pnpm install --frozen-lockfile`, so no global install is needed. If the profile doesn't exist yet, create it with `env -u CLOUDFLARE_API_TOKEN cf auth create <name>` first. The launch commands ignore `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, the legacy key/email variables, and token values in `.env`, so a token for another account cannot override the profile.
 
 ## 1. The test site
 
@@ -164,4 +164,4 @@ It brings back the version that was online before, with the places, boats and mo
 
 ## Rehearsed without an account
 
-`tools/launch/cloudflare.test.ts` runs the same commands with the real Wrangler against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.
+`tools/launch/cloudflare.test.ts` runs the same commands with the real `cf` CLI against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.

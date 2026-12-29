@@ -1,0 +1,45 @@
+// pnpm launch:login — bind this clone to the owner's named `cf` profile.
+// `CLOUDFLARE_API_TOKEN` overrides every profile, so it is removed from the
+// child environment before `cf` reads it.
+import { spawnSync } from "node:child_process";
+
+import { cfBinary, cfEnv, launchProfile } from "./cf.ts";
+import { repoRoot } from "./worker-config.ts";
+
+const profile = launchProfile();
+const env = cfEnv();
+const list = spawnSync(cfBinary(), ["auth", "list"], { env, encoding: "utf8" });
+if (list.error || list.status !== 0) {
+  console.error(
+    `Could not list cf profiles: ${(list.error?.message ?? list.stderr ?? list.stdout ?? String(list.status)).trim()}\n` +
+      "Install cf with `pnpm install --frozen-lockfile` and try again.",
+  );
+  process.exit(1);
+}
+let profiles: { name: string }[];
+try {
+  profiles = JSON.parse(list.stdout) as { name: string }[];
+} catch {
+  console.error(`Could not read cf profiles: ${list.stdout.trim()}`);
+  process.exit(1);
+}
+if (!profiles.some((p) => p.name === profile)) {
+  console.error(
+    `There is no cf profile "${profile}". Create it with:\n` +
+      `  env -u CLOUDFLARE_API_TOKEN cf auth create ${profile}\n` +
+      "Then run pnpm launch:login again.",
+  );
+  process.exit(1);
+}
+const activate = spawnSync(
+  cfBinary(),
+  ["auth", "activate", profile, repoRoot],
+  { env, stdio: "inherit" },
+);
+if (activate.error || activate.status !== 0) {
+  console.error(
+    activate.error?.message ?? `cf auth activate failed (${activate.status})`,
+  );
+  process.exit(1);
+}
+console.log(`This clone now uses the cf profile "${profile}".`);

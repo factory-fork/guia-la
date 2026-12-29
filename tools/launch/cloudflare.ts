@@ -1,19 +1,26 @@
 // Everything the launch commands ask of the owner's Cloudflare account, in
 // the owner's own words: put a version online, and go back to the one before.
-// Wrangler does the work, signed in as the owner; nothing here holds a token.
+// The `cf` CLI does the work, signed in with the owner's profile; nothing here
+// holds a token.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckedContent } from "../../packages/contracts/src/checked-content.ts";
 import { contentSql, editedSql } from "./content-sql.ts";
 import { prepareSite } from "./site.ts";
-import { buildRoot, nameFor, type LaunchEnv } from "./worker-config.ts";
-import { writeConfig, type RunWrangler } from "./wrangler.ts";
+import {
+  buildRoot,
+  nameFor,
+  repoRoot,
+  type LaunchEnv,
+} from "./worker-config.ts";
+import type { RunCf } from "./cf.ts";
+import { writeCfConfig } from "./worker-config.ts";
 
 export type OnlineEnv = Exclude<LaunchEnv, "local">;
 
 export interface Tools {
-  wrangler: RunWrangler;
+  cf: RunCf;
   say(line: string): void;
   /** Ask the owner a yes-or-no question. */
   confirm(question: string): Promise<boolean>;
@@ -38,25 +45,40 @@ interface Deployment {
 }
 interface Version {
   id: string;
-  metadata: { created_on: string };
+  created_on: string;
   annotations?: Record<string, string>;
 }
 
 const DATA_MARK = /data-before:([0-9a-f-]+)/;
 
-async function json<T>(tools: Tools, args: string[]): Promise<T> {
-  return JSON.parse(await tools.wrangler([...args, "--json"])) as T;
+async function json<T>(tools: Tools, args: string[], cwd?: string): Promise<T> {
+  return JSON.parse(await tools.cf(args, undefined, cwd)) as T;
 }
 
 /** The signed-in account, or a plain instruction on how to sign in. */
 async function account(tools: Tools): Promise<string> {
-  let who: { loggedIn: boolean; accounts?: { name: string; id: string }[] };
+  let who: {
+    authenticated: boolean;
+    tokenValid?: boolean | null;
+    accounts?: { name: string; id: string }[];
+    profile?: { name: string; overridden?: boolean };
+    error?: string;
+  };
   try {
-    who = await json(tools, ["whoami"]);
-  } catch {
-    who = { loggedIn: false };
+    who = await json(tools, ["auth", "whoami", "--json"]);
+  } catch (error) {
+    // Let "cf could not run" through: hiding it sends the owner to login.
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("could not run")) throw error;
+    who = { authenticated: false };
   }
-  if (!who.loggedIn) {
+  if (who.profile?.overridden) {
+    throw new Stopped(
+      `An API token in the environment or a .env file overrode the cf profile "${who.profile.name}". ` +
+        "Remove CLOUDFLARE_API_TOKEN / CF_API_TOKEN from the shell and .env files, then run the command again.",
+    );
+  }
+  if (!who.authenticated || who.tokenValid === false) {
     throw new Stopped(
       "You're not signed in to Cloudflare. Run: pnpm launch:login",
     );
@@ -64,7 +86,19 @@ async function account(tools: Tools): Promise<string> {
   const accounts = who.accounts ?? [];
   const chosen = process.env.CLOUDFLARE_ACCOUNT_ID;
   const [first] = accounts;
-  if (chosen === undefined && accounts.length > 1) {
+  if (chosen !== undefined) {
+    const found = accounts.find((a) => a.id === chosen);
+    if (found === undefined) {
+      throw new Stopped(
+        `CLOUDFLARE_ACCOUNT_ID=${chosen} is not in the accounts of this cf profile:\n` +
+          accounts
+            .map((a) => `  CLOUDFLARE_ACCOUNT_ID=${a.id}   (${a.name})`)
+            .join("\n"),
+      );
+    }
+    return found.name;
+  }
+  if (accounts.length > 1) {
     throw new Stopped(
       "Your sign-in reaches more than one Cloudflare account. Pick one and run the command again with its id:\n" +
         accounts
@@ -72,11 +106,28 @@ async function account(tools: Tools): Promise<string> {
           .join("\n"),
     );
   }
-  const found = accounts.find((a) => a.id === chosen) ?? first;
-  if (found === undefined) {
+  if (first === undefined) {
     throw new Stopped("Your sign-in reaches no Cloudflare account.");
   }
-  return found.name;
+  return first.name;
+}
+
+/** The ids of the named databases, without creating anything. */
+async function databaseIds(
+  tools: Tools,
+  names: string[],
+): Promise<Map<string, string>> {
+  const list = async () =>
+    new Map(
+      (await json<{ name: string; uuid: string }[]>(tools, ["d1", "list"])).map(
+        (db) => [db.name, db.uuid],
+      ),
+    );
+  const found = await list();
+  for (const name of names) {
+    if (!found.has(name)) throw new Error(`the database ${name} is missing`);
+  }
+  return found;
 }
 
 /** The ids of the named databases, creating the missing ones. */
@@ -94,7 +145,14 @@ async function databases(
   const missing = names.filter((name) => !found.has(name));
   for (const name of missing) {
     // enam: the region closest to Belém that D1 offers.
-    await tools.wrangler(["d1", "create", name, "--location", "enam"]);
+    await tools.cf([
+      "d1",
+      "create",
+      "--name",
+      name,
+      "--primary-location-hint",
+      "enam",
+    ]);
     tools.say(`Created the database ${name}.`);
   }
   if (missing.length > 0) found = await list();
@@ -105,8 +163,25 @@ async function databases(
 }
 
 /** Put a database back to where it stood at a Time Travel bookmark. */
-const restore = (tools: Tools, name: string, bookmark: string) =>
-  json(tools, ["d1", "time-travel", "restore", name, "--bookmark", bookmark]);
+const restore = (
+  tools: Tools,
+  databaseId: string,
+  bookmark: string,
+  cwd?: string,
+) =>
+  json(
+    tools,
+    [
+      "d1",
+      "time-travel",
+      "restore",
+      databaseId,
+      "--bookmark",
+      bookmark,
+      "--force",
+    ],
+    cwd,
+  );
 
 export interface Launch {
   env: OnlineEnv;
@@ -153,33 +228,41 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
 
   // Both databases from the start, so the live one is ready to be loaded.
   const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
-  const config = writeConfig(
+  const dbId = ids.get(name) ?? "";
+  const configDir = writeCfConfig(
     {
       env,
       siteDir,
-      databaseId: ids.get(name) ?? "",
+      databaseId: dbId,
       build: { commit, builtAt: tools.now().toISOString() },
       domain,
     },
-    root,
+    join(root, "cf"),
   );
-  const db = ["DB", "-c", config, "--remote"];
 
   // Where the data stands before this version, for going back to it.
-  const { bookmark } = await json<{ bookmark: string }>(tools, [
-    "d1",
-    "time-travel",
-    "info",
-    name,
-  ]);
-  await tools.wrangler(["d1", "migrations", "apply", ...db]);
-  const [result] = await json<{ results: { edited: number }[] }[]>(tools, [
-    "d1",
-    "execute",
-    ...db,
-    "--command",
-    editedSql(content.destination),
-  ]);
+  const { bookmark } = await json<{ bookmark: string }>(
+    tools,
+    ["d1", "time-travel", "get-bookmark", dbId],
+    configDir,
+  );
+  await tools.cf(
+    [
+      "d1",
+      "migrations",
+      "apply",
+      dbId,
+      "--dir",
+      join(repoRoot, "packages/db/drizzle"),
+    ],
+    undefined,
+    configDir,
+  );
+  const [result] = await json<{ results: { edited: number }[] }[]>(
+    tools,
+    ["d1", "query", dbId, "--sql", editedSql(content.destination)],
+    configDir,
+  );
   if (result?.results[0]?.edited !== 0) {
     throw new Stopped(
       `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
@@ -187,23 +270,25 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   }
   const report = join(root, "deploy.ndjson");
   try {
-    await tools.wrangler(["d1", "execute", ...db, "--yes", "--file", sql]);
+    await tools.cf(
+      ["d1", "query", dbId, "--sql:file", sql],
+      undefined,
+      configDir,
+    );
     tools.say("Loaded the content.");
-    await tools.wrangler(
+    await tools.cf(
       [
         "deploy",
-        "-c",
-        config,
-        "--autoconfig",
-        "false",
+        "--force",
         "--message",
         `data-before:${bookmark} code:${commit.slice(0, 7)}`,
       ],
       { WRANGLER_OUTPUT_FILE_PATH: report },
+      configDir,
     );
   } catch (error) {
     // The version online before still answers: give it back its data.
-    await restore(tools, name, bookmark);
+    await restore(tools, dbId, bookmark, configDir);
     tools.say(
       `The new version didn't go online. The ${env} site is as it was.`,
     );
@@ -229,33 +314,45 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
 export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   const name = nameFor(env);
   const accountName = await account(tools);
-  const of = ["--name", name];
-  const deployments = await json<Deployment[]>(tools, [
+  const { deployments } = await json<{ deployments: Deployment[] }>(tools, [
+    "workers",
     "deployments",
     "list",
-    ...of,
+    "--worker",
+    name,
   ]);
-  const versions = await json<Version[]>(tools, ["versions", "list", ...of]);
+  const versionList = await json<Version[] | { items: Version[] }>(tools, [
+    "workers",
+    "versions",
+    "list",
+    "--worker",
+    name,
+  ]);
+  const versions = Array.isArray(versionList)
+    ? versionList
+    : (versionList.items ?? []);
+  // `cf` lists deployments and versions newest first. Going back twice puts
+  // the same current version back on top, so find what came before it first
+  // went online (the last occurrence of current in the newest-first list).
   const online = deployments.map((d) => d.versions[0]?.version_id);
-  const current = online.at(-1);
-  // What was online just before the current version first went online.
-  const previous = online[online.indexOf(current) - 1];
+  const current = online[0];
+  const previous = online[online.lastIndexOf(current ?? "") + 1];
   if (current === undefined || previous === undefined) {
     throw new Stopped(
       `There is no earlier version of the ${env} site to go back to. docs/runbooks/launch.md says how to bring back the old cotiju.app.`,
     );
   }
   const about = (id: string) => versions.find((v) => v.id === id);
-  // Wrangler lists the latest ten of each. After many launches and returns
+  // `cf` lists the latest ten of each. After many launches and returns
   // the list can start too late to say what came before.
-  const since = (id: string) => about(id)?.metadata.created_on ?? "";
+  const since = (id: string) => about(id)?.created_on ?? "";
   if (!(since(previous) !== "" && since(previous) < since(current))) {
     throw new Stopped(
       `Cloudflare's list no longer shows what was online before this version of the ${env} site. Launch the version you want instead.`,
     );
   }
   const when = (id: string) =>
-    about(id)?.metadata.created_on.slice(0, 16).replace("T", " ") ?? id;
+    about(id)?.created_on.slice(0, 16).replace("T", " ") ?? id;
   const bookmark = DATA_MARK.exec(
     about(current)?.annotations?.["workers/message"] ?? "",
   )?.[1];
@@ -277,7 +374,8 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   let dataIsBack = false;
   if (bookmark !== undefined) {
     try {
-      await restore(tools, name, bookmark);
+      const ids = await databaseIds(tools, [name]);
+      await restore(tools, ids.get(name) ?? "", bookmark);
       dataIsBack = true;
     } catch (error) {
       tools.say(
@@ -289,13 +387,18 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
     }
   }
   try {
-    await tools.wrangler([
-      "rollback",
-      previous,
-      ...of,
-      "--yes",
-      "--message",
-      "launch:back",
+    await tools.cf([
+      "workers",
+      "deployments",
+      "create",
+      "--worker",
+      name,
+      "--body",
+      JSON.stringify({
+        strategy: "percentage",
+        versions: [{ version_id: previous, percentage: 100 }],
+        annotations: { "workers/message": "launch:back" },
+      }),
     ]);
   } catch (error) {
     if (dataIsBack) {
