@@ -29,27 +29,35 @@ export const siteContactSchema = z.strictObject({
 });
 export type SiteContact = z.infer<typeof siteContactSchema>;
 
-export const destinationSchema = z.object({
-  id: destinationIdSchema,
-  name: z.string().min(1),
-  defaultLocale: localeSchema,
-  // IANA zone. cotijuba is America/Belem. serra is America/Sao_Paulo: a
-  // SYNTHETIC ASSUMPTION (the fixture has no real data); owner to confirm
-  // (docs/human-todo.md).
-  timeZone: z.string().refine((zone) => {
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: zone });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "IANA time zone"),
-  locales: z.array(localeSchema).min(1),
-  /** "synthetic" for the fixtures; every place must then be one too. */
-  source: z.string().min(1),
-  /** Absent for the fixtures. */
-  contact: siteContactSchema.optional(),
-});
+export const destinationSchema = z
+  .object({
+    id: destinationIdSchema,
+    name: z.string().min(1),
+    defaultLocale: localeSchema,
+    // IANA zone. cotijuba is America/Belem. serra is America/Sao_Paulo: a
+    // SYNTHETIC ASSUMPTION (the fixture has no real data); owner to confirm
+    // (docs/human-todo.md).
+    timeZone: z.string().refine((zone) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: zone });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "IANA time zone"),
+    locales: z
+      .array(localeSchema)
+      .min(1)
+      .refine((l) => new Set(l).size === l.length, "locales must be unique"),
+    /** "synthetic" for the fixtures; every place must then be one too. */
+    source: z.string().min(1),
+    /** Absent for the fixtures. */
+    contact: siteContactSchema.optional(),
+  })
+  .refine((d) => d.locales.includes(d.defaultLocale), {
+    path: ["defaultLocale"],
+    message: "default locale must be one of locales",
+  });
 
 export type Destination = z.infer<typeof destinationSchema>;
 
