@@ -5,14 +5,15 @@
 - `package.json`: `launch:login` -> `tools/launch/login.ts`; `launch:test|live|back` -> `tools/launch/run-launch.ts`, which strips inherited credentials before loading `launch.ts`. `LAUNCH_PROFILE` defaults to `luandro`.
 - `tools/cf-cli/package.json` and `pnpm-lock.yaml`: pin `cf` 1.4.0 in its own workspace importer so CI runs the pinned CLI without changing `tools/web-preview`'s pinned dependency guard or the workspace's `vite@8.3.8` resolution (dependency/lockfile change — cannot auto-merge under D-24 stop list).
 - `tools/launch/cf.ts` (new): run `cf` with `CLOUDFLARE_API_TOKEN` removed from the child env, `--profile <profile>` and `CF_SEND_TELEMETRY=false`; disable autoconfig by generating `cloudflare.config.ts`.
-- `tools/launch/login.ts` (new): verify the profile exists (`cf auth list`), then `cf auth activate <profile> <repoRoot>`; explain how to create the profile if missing.
+- `tools/launch/login.ts` (new): verify the profile exists (`cf auth list`) and is authenticated (`cf auth whoami --json --profile <profile>`), then `cf auth activate <profile> <repoRoot>`; explain how to create/re-authenticate the profile or remove overriding env tokens.
 - `tools/launch/worker-config.ts`: add `cfConfig(settings)` and `wranglerBuildConfig(settings)` alongside the local `workerConfig`; expose the generated config directory settings.
 - `tools/launch/wrangler.ts`: keep `startWrangler`, `runWrangler`, `writeConfig` for local dev/measurement only (used by `local-site.ts`, `measure.ts`).
-- `tools/launch/cloudflare.ts`: replace `RunWrangler` with `RunCf`; translate all online commands; handle `authenticated`, `{deployments}` newest-first, top-level `created_on`, `profile.overridden` refusal, and `cf workers deployments create` for rollback.
+- `tools/launch/cloudflare.ts`: replace `RunWrangler` with `RunCf`; translate all online commands; handle `authenticated`, `{deployments}` newest-first, top-level `created_on`, `profile.overridden` refusal, active traffic-split refusal in `putOnline`, targeted traffic-split checks (`current`..`previous`) in `goBack`, and `cf workers deployments create` for rollback.
 - `tools/launch/checkout.ts` (new) and `launch.ts`: unique `commitMarker` per launch from a dirty checkout so `checkSite` waits for this deployment's static assets rather than an earlier one with the same `-changed` marker.
+- `tools/launch/checkout.test.ts` (new): tests `commitMarker` produces the commit itself for clean checkouts and a unique marker per launch for dirty checkouts.
 - `tools/launch/launch.ts`: pass `runCf` into `Tools`.
-- `tools/launch/fake-cloudflare.ts`: accept the `cf` request shapes (e.g. `--sql:file` still hits `/query`, `deployments create` hits `POST .../deployments`); mark deploy source as `cf`.
-- `tools/launch/cloudflare.test.ts`: run the real `cf` against the stand-in; red first; new tests for overridden profile refusal and going back twice.
+- `tools/launch/fake-cloudflare.ts`: accept the `cf` request shapes (e.g. `--sql:file` still hits `/query`, `deployments create` hits `POST .../deployments`), preserve `sqlite_sequence` across bookmark restores, and mark deploy source as `cf`.
+- `tools/launch/cloudflare.test.ts`: run the real `cf` against the stand-in; red first; new tests for overridden profile refusal, `CLOUDFLARE_ACCOUNT_ID` validation, exact rollback version IDs, active/previous/historical traffic splits, and `sqlite_sequence` restoration.
 - `tools/launch/login.test.ts`, `tools/launch/run-launch.test.ts`: stub `cf` and credential-stripping tests.
 - `tools/launch/worker-config.test.ts` (new): assert generated `cloudflare.config.ts` and `wrangler.config.ts` contain the right worker name, entrypoint, bindings, assets and build info; red first.
 - `docs/runbooks/launch.md`: document `pnpm launch:login` with the `luandro` profile and `LAUNCH_PROFILE`.

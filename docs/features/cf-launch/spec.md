@@ -3,7 +3,7 @@
 ## Commands
 
 - `cf` 1.4.0 is pinned in `tools/cf-cli` (its own workspace package, keeping `cf`'s `vite@7` peer out of the rest of the workspace) and spawned by path from `tools/launch/cf.ts` (`tools/cf-cli/node_modules/.bin/cf`), so CI and the owner run the same parsed output shapes.
-- `pnpm launch:login` runs `cf auth activate <profile> <repoRoot>` (default `luandro`, overridable with `LAUNCH_PROFILE`). It binds the launch directory to the profile so `cf` commands in this clone use it. If `cf` is missing or the profile does not exist, it prints an actionable instruction and fails without touching credentials.
+- `pnpm launch:login` checks `cf auth list` and `cf auth whoami --json --profile <profile>`, then runs `cf auth activate <profile> <repoRoot>` (default `luandro`, overridable with `LAUNCH_PROFILE`). It binds the launch directory to the profile so `cf` commands in this clone use it. If `cf` is missing, the profile does not exist, the profile is signed out/expired, or a token overrides it, it prints an actionable instruction and fails without binding credentials.
 - `pnpm launch:test`, `launch:live`, `launch:back` strip every inherited credential (`CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_API_KEY`, `CF_API_KEY`, `CLOUDFLARE_EMAIL`, `CF_EMAIL`) before `launch.ts` loads, and pass `CLOUDFLARE_AUTH_PROFILE` to `cf` children. `account()` refuses when `cf auth whoami --json` reports `profile.overridden` (a token in `.env` or the environment) and when `CLOUDFLARE_ACCOUNT_ID` is not among the profile's accounts. No owner-facing online command invokes Wrangler directly; `cf` delegates the build/dev-server work to the installed Cloudflare build tool when needed.
 
 ## Command translation (Wrangler -> `cf` 1.4.0)
@@ -20,7 +20,7 @@ All API commands return the unwrapped `result` as JSON on stdout; `result_info` 
 | `wrangler d1 migrations apply DB -c <config> --remote` | `cf d1 migrations apply <uuid> --dir <migrations_dir>` |
 | `wrangler d1 execute ... --remote --command <sql>` | `cf d1 query <uuid> --sql <sql>` |
 | `wrangler d1 execute ... --remote --yes --file <sql>` | `cf d1 query <uuid> --sql:file <sql>` |
-| `wrangler deploy -c <config> --autoconfig false --message <msg>` | `cf deploy --force --message <msg>` (with `WRANGLER_OUTPUT_FILE_PATH` still honored for the deploy report; `--force` replaces an active traffic split without prompting) |
+| `wrangler deploy -c <config> --autoconfig false --message <msg>` | `cf deploy --force --message <msg>` (with `WRANGLER_OUTPUT_FILE_PATH` still honored for the deploy report; `putOnline` checks `workers deployments list` and refuses when the current deployment has a traffic split) |
 | `wrangler deployments list --name <name>` | `cf workers deployments list --worker <name>` (`{deployments:[...]}`, **newest first**) |
 | `wrangler versions list --name <name>` | `cf workers versions list --worker <name>` (`{items:[...]}`, `created_on` top-level) |
 | `wrangler rollback <version> --name <name> --yes --message <msg>` | `cf workers deployments create --worker <name> --body '<json with strategy, versions and annotations>'` |

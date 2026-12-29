@@ -183,6 +183,26 @@ const restore = (
     cwd,
   );
 
+async function currentDeployments(
+  tools: Tools,
+  name: string,
+): Promise<Deployment[]> {
+  try {
+    const { deployments } = await json<{ deployments: Deployment[] }>(tools, [
+      "workers",
+      "deployments",
+      "list",
+      "--worker",
+      name,
+    ]);
+    return deployments;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/10007|does not exist/i.test(message)) return [];
+    throw error;
+  }
+}
+
 export interface Launch {
   env: OnlineEnv;
   content: CheckedContent;
@@ -197,6 +217,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   // Refuses made-up content for the live site, before anything else happens.
   const rows = contentSql(content, env);
   const accountName = await account(tools);
+  const existing = await currentDeployments(tools, name);
+  if ((existing[0]?.versions?.length ?? 0) > 1) {
+    throw new Stopped(
+      `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before launching, so a launch cannot overwrite the split with a 100% rollout.`,
+    );
+  }
   tools.say(
     [
       `This puts the ${env} site online in the Cloudflare account "${accountName}".`,
@@ -321,9 +347,37 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
     "--worker",
     name,
   ]);
-  if (deployments.some((d) => (d.versions?.length ?? 0) > 1)) {
+  // `cf` lists deployments and versions newest first. Going back twice puts
+  // the same current version back on top, so find what came before it first
+  // went online (the last occurrence of current in the newest-first list,
+  // including any split that carried it).
+  const currentDeployment = deployments[0];
+  if ((currentDeployment?.versions?.length ?? 0) > 1) {
     throw new Stopped(
       `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before going back, so rollback cannot send all traffic to a partial version.`,
+    );
+  }
+  const current = currentDeployment?.versions[0]?.version_id;
+  const lastCurrentIndex =
+    current === undefined
+      ? -1
+      : deployments.findLastIndex((d) =>
+          d.versions?.some((v) => v.version_id === current),
+        );
+  const previousIndex = lastCurrentIndex >= 0 ? lastCurrentIndex + 1 : -1;
+  const previousDeployment =
+    previousIndex >= 0 ? deployments[previousIndex] : undefined;
+  const relevant =
+    previousIndex >= 0 ? deployments.slice(0, previousIndex + 1) : deployments;
+  if (relevant.some((d) => (d.versions?.length ?? 0) > 1)) {
+    throw new Stopped(
+      `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before going back, so rollback cannot send all traffic to a partial version.`,
+    );
+  }
+  const previous = previousDeployment?.versions[0]?.version_id;
+  if (current === undefined || previous === undefined) {
+    throw new Stopped(
+      `There is no earlier version of the ${env} site to go back to. docs/runbooks/launch.md says how to bring back the old cotiju.app.`,
     );
   }
   const versionList = await json<Version[] | { items: Version[] }>(tools, [
@@ -336,17 +390,6 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   const versions = Array.isArray(versionList)
     ? versionList
     : (versionList.items ?? []);
-  // `cf` lists deployments and versions newest first. Going back twice puts
-  // the same current version back on top, so find what came before it first
-  // went online (the last occurrence of current in the newest-first list).
-  const online = deployments.map((d) => d.versions[0]?.version_id);
-  const current = online[0];
-  const previous = online[online.lastIndexOf(current ?? "") + 1];
-  if (current === undefined || previous === undefined) {
-    throw new Stopped(
-      `There is no earlier version of the ${env} site to go back to. docs/runbooks/launch.md says how to bring back the old cotiju.app.`,
-    );
-  }
   const about = (id: string) => versions.find((v) => v.id === id);
   // `cf` lists the latest ten of each. After many launches and returns
   // the list can start too late to say what came before.

@@ -31,6 +31,47 @@ if (!profiles.some((p) => p.name === profile)) {
   );
   process.exit(1);
 }
+const whoami = spawnSync(
+  cfBinary(),
+  ["auth", "whoami", "--json", "--profile", profile],
+  { env, encoding: "utf8" },
+);
+if (whoami.error) {
+  console.error(
+    `Could not check cf profile "${profile}": ${whoami.error.message}`,
+  );
+  process.exit(1);
+}
+let who: {
+  authenticated?: boolean;
+  tokenValid?: boolean | null;
+  profile?: { name?: string; overridden?: boolean };
+};
+try {
+  who = JSON.parse(whoami.stdout) as typeof who;
+} catch {
+  console.error(
+    `Could not verify cf profile "${profile}". Re-authenticate it with:\n` +
+      `  env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create ${profile}\n` +
+      "Then run pnpm launch:login again.",
+  );
+  process.exit(1);
+}
+if (who.profile?.overridden) {
+  console.error(
+    `An API token in the environment or a .env file overrode the cf profile "${profile}". ` +
+      "Remove CLOUDFLARE_API_TOKEN / CF_API_TOKEN from the shell and .env files, then run pnpm launch:login again.",
+  );
+  process.exit(1);
+}
+if (!who.authenticated || who.tokenValid === false || whoami.status !== 0) {
+  console.error(
+    `The cf profile "${profile}" is signed out or expired. Re-authenticate it with:\n` +
+      `  env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create ${profile}\n` +
+      "Then run pnpm launch:login again.",
+  );
+  process.exit(1);
+}
 const activate = spawnSync(
   cfBinary(),
   ["auth", "activate", profile, repoRoot],

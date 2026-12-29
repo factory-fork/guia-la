@@ -78,6 +78,18 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid",
       )
       .all() as { type: string; name: string; sql: string }[];
+    const hasSequence =
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'",
+        )
+        .get() !== undefined;
+    const sequences = hasSequence
+      ? (db.prepare("SELECT name, seq FROM sqlite_sequence").all() as {
+          name: string;
+          seq: number;
+        }[])
+      : [];
     return JSON.stringify({
       schema: schema.map(({ type, name, sql }) => ({ type, name, sql })),
       tables: schema
@@ -86,13 +98,19 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
           name,
           rows: db.prepare(`SELECT * FROM "${name}"`).all(),
         })),
+      sequences,
     });
   };
   const fromSnapshot = (state: string): DatabaseSync => {
     const db = new DatabaseSync(":memory:");
-    const { schema, tables } = JSON.parse(state) as {
+    const {
+      schema,
+      tables,
+      sequences = [],
+    } = JSON.parse(state) as {
       schema: { type: string; name: string; sql: string }[];
       tables: { name: string; rows: Record<string, unknown>[] }[];
+      sequences?: { name: string; seq: number }[];
     };
     // The snapshot is a consistent whole. Restore it with foreign key checks
     // off, then turn them back on: table creation order need not match every
@@ -111,6 +129,19 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
       );
       for (const row of table.rows) {
         insert.run(...columns.map((c) => (row[c] ?? null) as SQLInputValue));
+      }
+    }
+    if (sequences.length > 0) {
+      const updateSeq = db.prepare(
+        "UPDATE sqlite_sequence SET seq = ? WHERE name = ?",
+      );
+      const insertSeq = db.prepare(
+        "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)",
+      );
+      for (const { name, seq } of sequences) {
+        if (updateSeq.run(seq, name).changes === 0) {
+          insertSeq.run(name, seq);
+        }
       }
     }
     for (const item of schema) {
