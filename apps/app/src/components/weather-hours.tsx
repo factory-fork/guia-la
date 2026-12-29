@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { type TextStyle, useWindowDimensions, View } from "react-native";
 
 import { Heading, Text, useTheme } from "@guia-la/ui";
 
@@ -29,6 +29,8 @@ import {
 const PLOT = 148;
 /** How tall the bar of a sure rain is. */
 const BAR = 56;
+/** On a phone narrower than this the small texts shrink, to stay apart. */
+const NARROW = 360;
 /** Between a temperature and the label of the tallest bar under it. */
 const CLEARANCE = 6;
 
@@ -112,6 +114,11 @@ function Column({
 }) {
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
+  // Eight of the longest texts ("16 Uhr", "100 %") fit side by side.
+  const tight: TextStyle = {
+    letterSpacing: -0.3,
+    ...(useWindowDimensions().width < NARROW && { fontSize: 11 }),
+  };
   // The hour in the forecast's own zone, never the phone's.
   const name =
     index === 0
@@ -159,7 +166,7 @@ function Column({
           {labelsChance(chance) ? (
             <Text
               variant="caption"
-              style={{ color: colors.focus, fontWeight: "700" }}
+              style={{ ...tight, color: colors.focus, fontWeight: "700" }}
             >
               {percentIn(locale, chance / 100)}
             </Text>
@@ -185,11 +192,7 @@ function Column({
         </View>
       </View>
       <View style={{ marginTop: spacing.xs }}>
-        <Text
-          variant="caption"
-          // Eight of the longest hours ("16 Uhr") fit on a small phone.
-          style={{ textAlign: "center", letterSpacing: -0.3 }}
-        >
+        <Text variant="caption" style={{ ...tight, textAlign: "center" }}>
           {index === 0 ? t("weather.nowShort") : name}
         </Text>
       </View>
