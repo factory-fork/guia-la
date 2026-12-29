@@ -50,6 +50,65 @@
     "start": "Good places to start",
     "allPlaces": "See all the places"
   },
+  "weather": {
+    "title": "Weather",
+    "cardTitle": "Weather on the island",
+    "see": "See the weather",
+    "now": "now",
+    "hour": "{{hour}}:00",
+    "highLow": "high {{high}}°, low {{low}}°",
+    "feels": "Feels like",
+    "feelsLike": "feels like {{temp}}°",
+    "humidity": "Humidity",
+    "sun": "Sun",
+    "wind": "Wind",
+    "windSpeed": "{{speed}} km/h",
+    "windLine": "Wind {{from}}, {{speed}} km/h",
+    "sunrise": "Sunrise {{time}}",
+    "sunset": "Sunset {{time}}",
+    "nextHours": "Next hours",
+    "nextDays": "Next days",
+    "conditions": {
+      "clear": "clear sky",
+      "partly_cloudy": "partly cloudy",
+      "cloudy": "cloudy",
+      "fog": "fog",
+      "rain": "chance of rain",
+      "thunder": "chance of thunderstorms"
+    },
+    "windFrom": {
+      "n": "from the north",
+      "ne": "from the northeast",
+      "e": "from the east",
+      "se": "from the southeast",
+      "s": "from the south",
+      "sw": "from the southwest",
+      "w": "from the west",
+      "nw": "from the northwest"
+    },
+    "uv": {
+      "low": "weak",
+      "moderate": "moderate",
+      "high": "strong",
+      "very_high": "very strong",
+      "extreme": "extreme"
+    },
+    "rain": {
+      "now": "Rain likely now, until {{until}}",
+      "later": "Rain likely from {{from}} to {{to}}",
+      "none": "Rain is not likely in the next 24 hours",
+      "chance": "up to {{chance}}% chance"
+    },
+    "uvNote": "Protect your skin from the sun",
+    "source": "Weather: {{source}}",
+    "license": "License: {{license}}",
+    "area": "Forecast for the area, not a measurement on the spot.",
+    "updatedAt": "Forecast updated at {{time}}.",
+    "rounded": "The numbers are rounded by the guide.",
+    "loading": "Loading the forecast…",
+    "unavailable": "The weather forecast is not available right now.",
+    "retry": "Try again"
+  },
   "places": {
     "listTitle": "Places in {{destination}}",
     "count_one": "{{count}} place",

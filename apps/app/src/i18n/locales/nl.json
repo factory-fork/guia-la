@@ -50,6 +50,65 @@
     "start": "Om te beginnen",
     "allPlaces": "Alle plekken bekijken"
   },
+  "weather": {
+    "title": "Weer",
+    "cardTitle": "Weer op het eiland",
+    "see": "Weer bekijken",
+    "now": "nu",
+    "hour": "{{hour}}:00",
+    "highLow": "maximaal {{high}}°, minimaal {{low}}°",
+    "feels": "Gevoelstemperatuur",
+    "feelsLike": "voelt als {{temp}}°",
+    "humidity": "Luchtvochtigheid",
+    "sun": "Zon",
+    "wind": "Wind",
+    "windSpeed": "{{speed}} km/u",
+    "windLine": "Wind {{from}}, {{speed}} km/u",
+    "sunrise": "Zon op {{time}}",
+    "sunset": "Zon onder {{time}}",
+    "nextHours": "Komende uren",
+    "nextDays": "Komende dagen",
+    "conditions": {
+      "clear": "helder",
+      "partly_cloudy": "half bewolkt",
+      "cloudy": "bewolkt",
+      "fog": "mist",
+      "rain": "kans op regen",
+      "thunder": "kans op onweer"
+    },
+    "windFrom": {
+      "n": "uit het noorden",
+      "ne": "uit het noordoosten",
+      "e": "uit het oosten",
+      "se": "uit het zuidoosten",
+      "s": "uit het zuiden",
+      "sw": "uit het zuidwesten",
+      "w": "uit het westen",
+      "nw": "uit het noordwesten"
+    },
+    "uv": {
+      "low": "zwak",
+      "moderate": "matig",
+      "high": "sterk",
+      "very_high": "zeer sterk",
+      "extreme": "extreem"
+    },
+    "rain": {
+      "now": "Nu waarschijnlijk regen, tot {{until}}",
+      "later": "Waarschijnlijk regen van {{from}} tot {{to}}",
+      "none": "Regen is niet waarschijnlijk in de komende 24 uur",
+      "chance": "kans tot {{chance}}%"
+    },
+    "uvNote": "Bescherm je huid tegen de zon",
+    "source": "Weer: {{source}}",
+    "license": "Licentie: {{license}}",
+    "area": "Verwachting voor de omgeving, geen meting ter plaatse.",
+    "updatedAt": "Verwachting bijgewerkt om {{time}}.",
+    "rounded": "De gids rondt de getallen af.",
+    "loading": "Verwachting laden…",
+    "unavailable": "De weersverwachting is nu niet beschikbaar.",
+    "retry": "Opnieuw proberen"
+  },
   "places": {
     "listTitle": "Plaatsen in {{destination}}",
     "count_one": "{{count}} plaats",

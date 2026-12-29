@@ -12,6 +12,14 @@ import stay from "../../assets/art/kind-stay.svg";
 import trail from "../../assets/art/kind-trail.svg";
 import moto from "../../assets/art/vehicle-moto.svg";
 import motorrete from "../../assets/art/vehicle-motorrete.svg";
+import cloud from "../../assets/art/weather-cloud.svg";
+import fog from "../../assets/art/weather-fog.svg";
+import moon from "../../assets/art/weather-moon.svg";
+import moonCloud from "../../assets/art/weather-moon-cloud.svg";
+import rain from "../../assets/art/weather-rain.svg";
+import sun from "../../assets/art/weather-sun.svg";
+import sunCloud from "../../assets/art/weather-sun-cloud.svg";
+import thunder from "../../assets/art/weather-thunder.svg";
 import type { DestinationKey } from "@/config/env";
 import type { WeatherPicture } from "@/lib/weather";
 
@@ -83,5 +91,14 @@ export const KIND_DRAWINGS: Record<CategoryId, Drawing> = {
 /** What a driver drives. */
 export const VEHICLE_DRAWINGS: Record<Vehicle, Drawing> = { moto, motorrete };
 
-/** The weather, by day and by night. None is drawn yet. */
-export const WEATHER_DRAWINGS: Partial<Record<WeatherPicture, Drawing>> = {};
+/** The weather, by day and by night. */
+export const WEATHER_DRAWINGS: Record<WeatherPicture, Drawing> = {
+  sun,
+  "sun-cloud": sunCloud,
+  cloud,
+  fog,
+  rain,
+  thunder,
+  moon,
+  "moon-cloud": moonCloud,
+};

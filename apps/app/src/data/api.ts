@@ -140,9 +140,14 @@ export async function readTides(): Promise<ApiResult<TideData>> {
   return client.getTides({ slug: getAppConfig().destinationId });
 }
 
-/** GET /weather, whole like the tides. A stub for now. */
+/**
+ * GET /weather, as the whole result like the tides: the envelope says when
+ * the answer was made, which stands in for the server's time while that is
+ * unknown.
+ */
 export async function readWeather(): Promise<ApiResult<WeatherData>> {
-  throw new Error("readWeather is not built yet");
+  const client = requireClient();
+  return client.getWeather({ slug: getAppConfig().destinationId });
 }
 
 /**

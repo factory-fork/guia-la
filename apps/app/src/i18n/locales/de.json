@@ -50,6 +50,65 @@
     "start": "Gute Orte für den Anfang",
     "allPlaces": "Alle Orte ansehen"
   },
+  "weather": {
+    "title": "Wetter",
+    "cardTitle": "Wetter auf der Insel",
+    "see": "Wetter ansehen",
+    "now": "jetzt",
+    "hour": "{{hour}} Uhr",
+    "highLow": "Höchstwert {{high}}°, Tiefstwert {{low}}°",
+    "feels": "Gefühlt",
+    "feelsLike": "gefühlt {{temp}}°",
+    "humidity": "Luftfeuchtigkeit",
+    "sun": "Sonne",
+    "wind": "Wind",
+    "windSpeed": "{{speed}} km/h",
+    "windLine": "Wind {{from}}, {{speed}} km/h",
+    "sunrise": "Aufgang {{time}}",
+    "sunset": "Untergang {{time}}",
+    "nextHours": "Nächste Stunden",
+    "nextDays": "Nächste Tage",
+    "conditions": {
+      "clear": "klar",
+      "partly_cloudy": "teilweise bewölkt",
+      "cloudy": "bewölkt",
+      "fog": "Nebel",
+      "rain": "Regen möglich",
+      "thunder": "Gewitter möglich"
+    },
+    "windFrom": {
+      "n": "aus Norden",
+      "ne": "aus Nordosten",
+      "e": "aus Osten",
+      "se": "aus Südosten",
+      "s": "aus Süden",
+      "sw": "aus Südwesten",
+      "w": "aus Westen",
+      "nw": "aus Nordwesten"
+    },
+    "uv": {
+      "low": "schwach",
+      "moderate": "mäßig",
+      "high": "stark",
+      "very_high": "sehr stark",
+      "extreme": "extrem"
+    },
+    "rain": {
+      "now": "Regen jetzt wahrscheinlich, bis {{until}}",
+      "later": "Regen wahrscheinlich von {{from}} bis {{to}}",
+      "none": "Regen ist in den nächsten 24 Stunden nicht wahrscheinlich",
+      "chance": "bis zu {{chance}} % Wahrscheinlichkeit"
+    },
+    "uvNote": "Schütze deine Haut vor der Sonne",
+    "source": "Wetter: {{source}}",
+    "license": "Lizenz: {{license}}",
+    "area": "Vorhersage für die Umgebung, keine Messung vor Ort.",
+    "updatedAt": "Vorhersage aktualisiert um {{time}} Uhr.",
+    "rounded": "Die Zahlen sind vom Guide gerundet.",
+    "loading": "Vorhersage wird geladen…",
+    "unavailable": "Die Wettervorhersage ist gerade nicht verfügbar.",
+    "retry": "Erneut versuchen"
+  },
   "places": {
     "listTitle": "Orte in {{destination}}",
     "count_one": "{{count}} Ort",

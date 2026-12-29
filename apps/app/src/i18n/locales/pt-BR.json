@@ -50,6 +50,65 @@
     "start": "Para começar",
     "allPlaces": "Ver todos os lugares"
   },
+  "weather": {
+    "title": "Tempo",
+    "cardTitle": "Tempo na ilha",
+    "see": "Ver o tempo",
+    "now": "agora",
+    "hour": "{{hour}}h",
+    "highLow": "máxima {{high}}°, mínima {{low}}°",
+    "feels": "Sensação",
+    "feelsLike": "parece {{temp}}°",
+    "humidity": "Umidade",
+    "sun": "Sol",
+    "wind": "Vento",
+    "windSpeed": "{{speed}} km/h",
+    "windLine": "Vento {{from}}, {{speed}} km/h",
+    "sunrise": "Nasce {{time}}",
+    "sunset": "Põe {{time}}",
+    "nextHours": "Próximas horas",
+    "nextDays": "Próximos dias",
+    "conditions": {
+      "clear": "céu limpo",
+      "partly_cloudy": "sol com nuvens",
+      "cloudy": "nublado",
+      "fog": "neblina",
+      "rain": "chance de chuva",
+      "thunder": "chance de trovoada"
+    },
+    "windFrom": {
+      "n": "do norte",
+      "ne": "do nordeste",
+      "e": "do leste",
+      "se": "do sudeste",
+      "s": "do sul",
+      "sw": "do sudoeste",
+      "w": "do oeste",
+      "nw": "do noroeste"
+    },
+    "uv": {
+      "low": "fraco",
+      "moderate": "moderado",
+      "high": "forte",
+      "very_high": "muito forte",
+      "extreme": "extremo"
+    },
+    "rain": {
+      "now": "Chuva provável agora, até {{until}}",
+      "later": "Chuva provável das {{from}} às {{to}}",
+      "none": "Não é provável que chova nas próximas 24 horas",
+      "chance": "chance de até {{chance}}%"
+    },
+    "uvNote": "Use protetor solar",
+    "source": "Tempo: {{source}}",
+    "license": "Licença: {{license}}",
+    "area": "Previsão para a região, não uma medição no local.",
+    "updatedAt": "Previsão atualizada às {{time}}.",
+    "rounded": "Os números são arredondados pelo guia.",
+    "loading": "Buscando a previsão…",
+    "unavailable": "A previsão do tempo não está disponível agora.",
+    "retry": "Tentar novamente"
+  },
   "places": {
     "listTitle": "Lugares em {{destination}}",
     "count_one": "{{count}} lugar",

@@ -50,6 +50,65 @@
     "start": "Pour commencer",
     "allPlaces": "Voir tous les lieux"
   },
+  "weather": {
+    "title": "Météo",
+    "cardTitle": "Météo sur l’île",
+    "see": "Voir la météo",
+    "now": "maintenant",
+    "hour": "{{hour}} h",
+    "highLow": "maximum {{high}}°, minimum {{low}}°",
+    "feels": "Ressenti",
+    "feelsLike": "ressenti {{temp}}°",
+    "humidity": "Humidité",
+    "sun": "Soleil",
+    "wind": "Vent",
+    "windSpeed": "{{speed}} km/h",
+    "windLine": "Vent {{from}}, {{speed}} km/h",
+    "sunrise": "Lever {{time}}",
+    "sunset": "Coucher {{time}}",
+    "nextHours": "Prochaines heures",
+    "nextDays": "Prochains jours",
+    "conditions": {
+      "clear": "ciel dégagé",
+      "partly_cloudy": "partiellement nuageux",
+      "cloudy": "nuageux",
+      "fog": "brouillard",
+      "rain": "pluie possible",
+      "thunder": "orage possible"
+    },
+    "windFrom": {
+      "n": "du nord",
+      "ne": "du nord-est",
+      "e": "de l’est",
+      "se": "du sud-est",
+      "s": "du sud",
+      "sw": "du sud-ouest",
+      "w": "de l’ouest",
+      "nw": "du nord-ouest"
+    },
+    "uv": {
+      "low": "faible",
+      "moderate": "modéré",
+      "high": "fort",
+      "very_high": "très fort",
+      "extreme": "extrême"
+    },
+    "rain": {
+      "now": "Pluie probable maintenant, jusqu’à {{until}}",
+      "later": "Pluie probable de {{from}} à {{to}}",
+      "none": "La pluie n’est pas probable dans les prochaines 24 heures",
+      "chance": "probabilité jusqu’à {{chance}} %"
+    },
+    "uvNote": "Protégez votre peau du soleil",
+    "source": "Météo : {{source}}",
+    "license": "Licence : {{license}}",
+    "area": "Prévision pour la zone, pas une mesure sur place.",
+    "updatedAt": "Prévision mise à jour à {{time}}.",
+    "rounded": "Les chiffres sont arrondis par le guide.",
+    "loading": "Chargement de la prévision…",
+    "unavailable": "La prévision météo n’est pas disponible pour le moment.",
+    "retry": "Réessayer"
+  },
   "places": {
     "listTitle": "Lieux à {{destination}}",
     "count_one": "{{count}} lieu",
