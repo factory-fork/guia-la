@@ -23,6 +23,12 @@ type Answer = Extract<ApiResult<WeatherData>, { ok: true }>;
 
 const HOUR_MS = 3_600_000;
 const TICK_MS = 15_000;
+/**
+ * The API's job asks for a forecast at 17 minutes past each hour (WEATHER_CRON
+ * in apps/api) and may retry for a minute and a half. By 20 past the new one
+ * is there.
+ */
+const REFRESHED_MS = 20 * 60_000;
 
 /** A failed answer rejects, so that a failed refresh changes nothing. */
 async function readAnswer(): Promise<Answer> {
@@ -60,7 +66,8 @@ function useAnswerTime(answer: Answer | null): number | null {
  * The forecast at the server's present time. The page passes what its own
  * useServerClock says, so that no second clock asks the API.
  *
- * It is read again when the hour or the day changes and when it expires. A
+ * It is read again when the hour or the day changes, when the API's hourly job
+ * is done, and when it expires. A
  * read that fails leaves the forecast we have, which holds the coming hours
  * too, but never past its `expires_at`.
  */
@@ -86,17 +93,22 @@ export function useWeather({
     data !== null && time !== null && time > Date.parse(data.expires_at);
 
   const hourNumber = time === null ? null : Math.floor(time / HOUR_MS);
-  const seen = useRef({ reads, hourNumber, expired, answer });
+  const refreshNumber =
+    time === null ? null : Math.floor((time - REFRESHED_MS) / HOUR_MS);
+  const seen = useRef({ reads, hourNumber, refreshNumber, expired, answer });
   useEffect(() => {
     const before = seen.current;
-    seen.current = { reads, hourNumber, expired, answer };
+    seen.current = { reads, hourNumber, refreshNumber, expired, answer };
     // New `reads` have started a read already, and a time that only now
     // became known is not a new hour.
     if (before.reads !== reads) return;
     if (before.hourNumber === null || hourNumber === null) return;
     const ranOut = expired && !before.expired && before.answer === answer;
-    if (before.hourNumber !== hourNumber || ranOut) refresh();
-  }, [reads, hourNumber, expired, answer, refresh]);
+    const turned =
+      before.hourNumber !== hourNumber ||
+      before.refreshNumber !== refreshNumber;
+    if (turned || ranOut) refresh();
+  }, [reads, hourNumber, refreshNumber, expired, answer, refresh]);
 
   const hour =
     data !== null && time !== null && !expired
