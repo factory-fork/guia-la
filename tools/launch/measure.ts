@@ -149,8 +149,9 @@ async function start() {
   if (pid === undefined) throw new Error("workerd is not running");
   const get = async (path: string) => {
     const res = await fetch(origin + path);
-    await res.arrayBuffer();
+    const body = await res.text();
     if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+    return body;
   };
   const worker = await mf.getWorker();
   const fire = async (cron: string) => {
@@ -218,7 +219,13 @@ async function measure(
 }
 
 for (const [label, path] of Object.entries(ROUTES)) {
-  await measure(label, ({ get }) => get(path));
+  await measure(label, async ({ get }) => {
+    const body = await get(path);
+    // "There is no forecast" is a much cheaper answer than a forecast.
+    if (label === "weather" && !JSON.parse(body).data.data_available) {
+      throw new Error("the weather request got no forecast");
+    }
+  });
 }
 
 console.log(
