@@ -1,16 +1,15 @@
 import { Link } from "expo-router";
 import type { Metadata } from "expo-router/server";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Heading, Text, ThemeProvider, useTheme } from "@guia-la/ui";
 
 import { Screen } from "@/components/screen";
+import { SiteLinks } from "@/components/site-links";
 import type { DestinationKey } from "@/config/env";
 import { getAppConfig } from "@/config/runtime";
-import { fixtureFlagProvider, type WidgetFlags } from "@/data/flag-fixture";
-import { registry } from "@/generated/registry";
 import { createT, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import {
@@ -18,7 +17,6 @@ import {
   destinationTheme,
   initialDestination,
   saveDestination,
-  selectDestinationWidgets,
 } from "@/lib/destination-switcher";
 import { linkTargetStyle } from "@/lib/link-target-style";
 import {
@@ -27,11 +25,11 @@ import {
   ogAlternateLocales,
   ogLocale,
 } from "@/lib/metadata";
-import { applyWidgetFlags } from "@/lib/widget-flags";
+import { useVisibleWidgets, widgetTitleKey } from "@/lib/visible-widgets";
 
 /**
  * Root (task 02-9): the locale entry page. Every published journey starts
- * at /<locale>/places; this page links each locale's list and carries the
+ * at /<locale>, the home page (#219); this page links each one and carries the
  * reciprocal hreflang alternates for them (it is the cluster's x-default —
  * the language picker the list pages point at — so it declares none itself).
  *
@@ -45,7 +43,7 @@ export function generateMetadata(): Metadata {
     title: t("meta.homeTitle"),
     description: t("meta.homeDescription"),
     alternates: {
-      languages: languageAlternates((locale) => `/${locale}/places`, null),
+      languages: languageAlternates((locale) => `/${locale}`, null),
     },
     openGraph: {
       title: t("meta.homeTitle"),
@@ -100,38 +98,12 @@ function Content({
   );
   const [chosenDestination, setChosenDestination] = useState<DestinationKey>();
   const destination = chosenDestination ?? browserDestination;
-  const [loadedFlags, setLoadedFlags] = useState<{
-    destination: DestinationKey;
-    flags: WidgetFlags;
-  }>();
+  const visibleWidgets = useVisibleWidgets(destination);
 
   useEffect(() => {
     if (!showPicker) return;
     setPreset(destinationTheme(destination));
   }, [destination, showPicker, setPreset]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fixtureFlagProvider.getFlags(destination).then(
-      (flags) => {
-        if (!cancelled) setLoadedFlags({ destination, flags });
-      },
-      (error: unknown) => {
-        if (!cancelled) console.warn("Could not load widget flags:", error);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [destination]);
-
-  const destinationWidgets = showPicker
-    ? selectDestinationWidgets(destination, registry)
-    : registry;
-  const visibleWidgets =
-    loadedFlags?.destination === destination
-      ? applyWidgetFlags(destinationWidgets, loadedFlags.flags)
-      : destinationWidgets;
 
   function chooseDestination(selected: DestinationKey) {
     saveDestination(browserDestinationStorage, selected);
@@ -146,8 +118,8 @@ function Content({
 
   return (
     <Screen>
-      <View
-        style={{
+      <ScrollView
+        contentContainerStyle={{
           gap: tokens.spacing.sm,
           padding: tokens.spacing.xl,
         }}
@@ -179,7 +151,7 @@ function Content({
           }}
         >
           {LOCALES.map((locale) => (
-            <Link key={locale} href={`/${locale}/places`} asChild>
+            <Link key={locale} href={`/${locale}`} asChild>
               <Pressable style={linkTargetStyle(tokens)}>
                 <Text variant="body" style={{ color: tokens.colors.primary }}>
                   {t(`locales.${locale}`)}
@@ -198,16 +170,14 @@ function Content({
             <Link key={id} href={`/en/widgets/${id}`} asChild>
               <Pressable style={linkTargetStyle(tokens)}>
                 <Text variant="body" style={{ color: tokens.colors.primary }}>
-                  {t(
-                    widget.manifest.routes[0]?.titleKey ??
-                      `widgets.${id}.title`,
-                  )}
+                  {t(widgetTitleKey(id, widget))}
                 </Text>
               </Pressable>
             </Link>
           ))}
         </View>
-      </View>
+        <SiteLinks locale="en" />
+      </ScrollView>
     </Screen>
   );
 }

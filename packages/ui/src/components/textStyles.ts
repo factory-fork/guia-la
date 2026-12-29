@@ -1,4 +1,4 @@
-import type { TextStyle } from "react-native";
+import { Platform, type TextStyle } from "react-native";
 
 import type { ThemeTokens, TypographyRole } from "../tokens/types";
 
@@ -7,6 +7,15 @@ import type { ThemeTokens, TypographyRole } from "../tokens/types";
  * Heading's `level` resolve to scale tokens through pure functions — a
  * component never writes a font size (phase-03.md forbidden list).
  */
+
+/**
+ * The theme's font, on the web only. A phone that doesn't know the family
+ * would warn (iOS) or fall back (Android), so there text keeps the system's.
+ */
+export function webFont(tokens: ThemeTokens): TextStyle {
+  if (Platform.OS === "ios" || Platform.OS === "android") return {};
+  return tokens.webFontFamily ? { fontFamily: tokens.webFontFamily } : {};
+}
 
 /** Text renders any typography role; omitting it keeps the caller's style. */
 export type TextVariant = TypographyRole;

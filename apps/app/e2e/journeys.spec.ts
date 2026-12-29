@@ -12,20 +12,28 @@ test("runs in the destination's zone", async ({ page }) => {
   expect(zone).toBe("America/Belem");
 });
 
-test("home: language picker links every locale list", async ({ page }) => {
+test("start: the language picker links every home page", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(copy.meta.homeTitle);
   await expect(
     page.getByRole("heading", { level: 1, name: copy.index.title }),
   ).toBeVisible();
   for (const locale of UI_LOCALES) {
-    await expect(page.locator(`a[href="/${locale}/places"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="/${locale}"]`)).toHaveCount(1);
   }
 });
 
-test("home to list to detail and back", async ({ page }) => {
+test("start to home to list to detail and back", async ({ page }) => {
   await page.goto("/");
-  await page.locator('a[href="/en/places"]').click();
+  await expect(page.getByTestId("bottom-bar")).toHaveCount(0);
+  await page.locator('a[href="/en"]').click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByTestId("drawn-map")).toBeVisible();
+  await expect(page.getByTestId("bar-today")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByTestId("bar-places").click();
   await expect(page).toHaveURL(/\/en\/places$/);
 
   const list = page.getByTestId("places-list");
@@ -43,7 +51,10 @@ test("home to list to detail and back", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: first.content.name }),
   ).toBeVisible();
-  await expect(page.getByText(first.content.summary)).toBeVisible();
+  // The home page keeps its card, hidden, under this page.
+  await expect(
+    page.getByText(first.content.summary).filter({ visible: true }),
+  ).toHaveCount(1);
   await expect(
     page.getByText(copy.places.verifiedAt.split("{{date}}")[0]),
   ).toBeVisible();
@@ -54,22 +65,76 @@ test("home to list to detail and back", async ({ page }) => {
   await expect(page.getByTestId("places-list").last()).toBeVisible();
 });
 
-test("place rows fill the list width, so dividers and tap areas line up", async ({
+test("home: the drawn map, its pins and the bottom bar fit a small phone", async ({
   page,
 }) => {
-  await page.goto("/en/places");
-  const list = page.getByTestId("places-list");
-  await expect(list).toBeVisible();
-  const listWidth = (await list.boundingBox())?.width ?? 0;
-  expect(listWidth).toBeGreaterThan(0);
-  for (const place of en) {
-    // The link is the tap area; its child draws the divider.
-    const link = list.locator(`a[href="/en/places/${place.slug}"]`);
-    for (const box of [link, link.locator("> *").first()]) {
-      const width = (await box.boundingBox())?.width ?? 0;
-      expect(Math.abs(width - listWidth), place.slug).toBeLessThanOrEqual(1);
-    }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/en");
+  const map = page.getByTestId("drawn-map");
+  await expect(map).toBeVisible();
+  const box = (await map.boundingBox())!;
+  expect(box.width).toBe(320);
+  const pins = page.locator('[data-testid^="pin-"]');
+  expect(await pins.count()).toBeGreaterThan(0);
+  for (const pin of await pins.all()) {
+    const at = (await pin.boundingBox())!;
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(320);
+    expect(at.y).toBeGreaterThanOrEqual(box.y);
   }
+  // The bar has its own room under the page, whole on the screen.
+  const bar = (await page.getByTestId("bottom-bar").boundingBox())!;
+  const home = (await page.getByTestId("home").boundingBox())!;
+  expect(home.y + home.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(568);
+  // Nothing makes the page itself wider than the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("place cards share one width, inside a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/en/places");
+  const cards = page.locator('[data-testid^="place-"]');
+  await expect(cards).toHaveCount(en.length);
+  const strips = (await cards.all()).slice(1);
+  const widths = await Promise.all(
+    strips.map(async (card) => (await card.boundingBox())!.width),
+  );
+  expect(new Set(widths).size).toBe(1);
+  expect(widths[0]).toBeGreaterThan(240);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("places: search, one kind, and the same kind on the map", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  // The tile host is never asked by a test that isn't about the map.
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.abort(),
+  );
+  await page.goto("/en/places");
+  const cards = page.locator('[data-testid^="place-"]');
+  await page.getByTestId("places-search").fill("northern tip");
+  await expect(cards).toHaveCount(1);
+  await page.getByTestId("places-search").fill("");
+  await expect(cards).toHaveCount(en.length);
+
+  await page.getByTestId("kind-stay").click();
+  await expect(page).toHaveURL(/\/en\/places\?kind=stay$/);
+  await expect(cards).toHaveCount(1);
+  // A reload opens the same list.
+  await page.reload();
+  await expect(cards).toHaveCount(1);
+  await page.getByTestId("map-link").click();
+  await expect(page).toHaveURL(/\/en\/widgets\/places\?kind=stay$/);
+  await expect(page.locator('[data-testid^="dot-"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test("every locale list renders all fixture places", async ({ page }) => {
@@ -92,4 +157,20 @@ test("unknown route shows the branded not-found with a way out", async ({
   await expect(page.getByText(copy.notFound.description)).toBeVisible();
   await page.getByText(copy.notFound.back).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("privacy: a small phone scrolls to its link on the home page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto("/");
+  const link = page.getByRole("link", { name: copy.privacy.title });
+  await expect(link).not.toBeInViewport();
+  await page.mouse.move(180, 240);
+  await page.mouse.wheel(0, 2000);
+  await expect(link).toBeInViewport();
+  await link.click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.privacy.title }),
+  ).toBeVisible();
 });

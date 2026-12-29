@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { Platform } from "react-native";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cotijubaPreset, serraPreset } from "../theme/presets";
 import { selectTokens } from "../theme/resolve";
 import { THEME_MODES } from "../tokens/types";
 import type { ThemeTokens, TypographyRole } from "../tokens/types";
-import { headingVariantForLevel, textStyleFor } from "./textStyles";
+import { headingVariantForLevel, textStyleFor, webFont } from "./textStyles";
 
 /**
  * Typography variant mapping (phase 03, task 5): Text's `variant` prop
@@ -60,5 +61,28 @@ describe("headingVariantForLevel", () => {
   it("defaults an unknown level to the smallest heading", () => {
     expect(headingVariantForLevel(undefined)).toBe("heading");
     expect(headingVariantForLevel(99)).toBe("heading");
+  });
+});
+
+describe("webFont", () => {
+  const tokens = selectTokens(cotijubaPreset, "light");
+  const as = (os: string) => {
+    vi.spyOn(Platform, "OS", "get").mockReturnValue(os as "web");
+    return webFont(tokens);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("gives the web the theme's font, in the exported page too", () => {
+    expect(as("web").fontFamily).toMatch(/^Manrope,/);
+    expect(as("ssr").fontFamily).toMatch(/^Manrope,/);
+  });
+
+  it("leaves phones their own font: they don't have the file", () => {
+    expect(as("ios")).toEqual({});
+    expect(as("android")).toEqual({});
+  });
+
+  it("says nothing for a theme with no font of its own", () => {
+    expect(webFont(selectTokens(serraPreset, "light"))).toEqual({});
   });
 });

@@ -37,6 +37,9 @@ const tFor =
     );
   };
 
+/** Sunday 09:00 on the samples' pier. */
+const NOW = Date.parse("2026-12-06T12:00:00Z");
+
 let view: ReturnType<typeof renderWithTheme> | undefined;
 afterEach(() => {
   view?.unmount();
@@ -46,9 +49,15 @@ const text = (
   data: Parameters<typeof NextDepartureCard>[0]["data"],
   catalog: unknown = en,
   locale = "en",
+  now = NOW,
 ) => {
   view = renderWithTheme(
-    <NextDepartureCard data={data} t={tFor(catalog)} locale={locale} />,
+    <NextDepartureCard
+      data={data}
+      t={tFor(catalog)}
+      locale={locale}
+      now={now}
+    />,
   );
   return view.container.textContent ?? "";
 };
@@ -57,8 +66,7 @@ describe("NextDepartureCard", () => {
   it("names today's next boat with route, operator and provenance", () => {
     const s = text(nextToday);
     expect(s).toContain("Next boat");
-    expect(s).toContain("Today");
-    expect(s).toContain("14:00");
+    expect(s).toContain("14:00in 5 h 0 min");
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");
     expect(s).toContain("Operated by Synthetic River Line");
     expect(s).toContain(
@@ -67,37 +75,65 @@ describe("NextDepartureCard", () => {
     expect(s).not.toContain("No more boats today");
   });
 
-  it("lists the following boats with the server's day labels", () => {
-    const s = text(nextToday);
-    expect(s).toContain("Later");
-    expect(s).toContain("Tomorrow");
-    expect(s).toContain("07:30");
-    expect(s).toContain("Tue, Dec 8");
-  });
-
-  it("shows each following boat's own source and checked date", () => {
-    const [first, second, third] = nextToday.departures;
-    if (!first || !second || !third) throw new Error("sample changed");
-    const s = text({
-      ...nextToday,
-      departures: [
-        first,
-        {
-          ...second,
-          source: "Synthetic Ferry Co. timetable",
-          checked_at: "2026-11-20T12:00:00.000Z",
-        },
-        third,
-      ],
-    });
+  it("adds the next boat the other way, with the server's day label", () => {
+    const [first, second] = nextToday.departures;
+    if (!first || !second) throw new Error("sample changed");
+    const back = {
+      ...second,
+      route_from: "Synthetic Pier B",
+      route_to: "Synthetic Pier A",
+      source: "Synthetic Ferry Co. timetable",
+      checked_at: "2026-11-20T12:00:00.000Z",
+    };
+    const s = text({ ...nextToday, departures: [first, second, back] });
+    expect(s).toContain("Synthetic Pier B → Synthetic Pier A: Tomorrow, 07:30");
+    // One line a route: the timetable under it has the others.
+    expect(s.match(/07:30/g)).toHaveLength(1);
+    // Each source behind a time is named, once.
+    expect(s.match(/Source: Synthetic River Line timetable/g)).toHaveLength(1);
     expect(s).toContain(
       "Source: Synthetic Ferry Co. timetable · checked Nov 20, 2026",
     );
-    // The first and third boats keep their own line.
-    expect(
-      s.split("Source: Synthetic River Line timetable · checked Nov 1, 2026")
-        .length - 1,
-    ).toBe(2);
+  });
+
+  it("puts the boats that leave the visitor's place first, even if later", () => {
+    const [first, second] = nextToday.departures;
+    if (!first || !second) throw new Error("sample changed");
+    const home = {
+      ...second,
+      route_from: "Pier of Synthetic Island",
+      route_to: "Synthetic Pier A",
+    };
+    view = renderWithTheme(
+      <NextDepartureCard
+        data={{ ...nextToday, departures: [first, home] }}
+        t={tFor(en)}
+        locale="en"
+        now={NOW}
+        from="Synthetic Island"
+      />,
+    );
+    const time = view.container.querySelector(
+      '[data-testid="next-departure-time"]',
+    );
+    expect(time?.textContent).toBe("07:30");
+    const s = view.container.textContent;
+    expect(s).toContain("Synthetic Pier A → Synthetic Pier B: 14:00");
+    // There is a boat today, only not from here.
+    expect(s).not.toContain("No more boats today");
+  });
+
+  it("moves on when a boat leaves while the page is open", () => {
+    const s = text(nextToday, en, "en", Date.parse("2026-12-06T17:00:01Z"));
+    expect(s).not.toContain("14:00");
+    expect(s).toContain("No more boats today");
+    expect(s).toContain("07:30Tomorrow");
+  });
+
+  it("shows no time once every boat it was given has left", () => {
+    const s = text(nextToday, en, "en", Date.parse("2026-12-09T00:00:00Z"));
+    expect(s).toContain("Loading");
+    expect(s).not.toMatch(/\d\d:\d\d/);
   });
 
   it("never labels tomorrow's first boat as today's", () => {

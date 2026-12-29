@@ -32,6 +32,9 @@ export {
   UI_LOCALES,
   categorySchema,
   contentEntrySchema,
+  MAX_PLACE_PHOTOS,
+  placePhotoSchema,
+  siteContactSchema,
   destinationSchema,
   localeSchema,
   machineTranslatedFieldsSchema,
@@ -46,12 +49,14 @@ export type {
   DestinationData,
   Locale,
   Place,
+  PlacePhoto,
   Result,
   ReviewedFields,
+  SiteContact,
 } from "./domain";
 export { resolveContent } from "./content";
 export type { ResolvedContent } from "./content";
-export { isBlank } from "./text";
+export { BLANK_TEXT, isBlank } from "./text";
 export {
   WEEKDAYS,
   boatScheduleFileSchema,
@@ -61,3 +66,5 @@ export {
   tideSeriesSchema,
 } from "./schedule";
 export type { BoatSchedule, TidePoint, TideSeries, Weekday } from "./schedule";
+export { PAYMENTS, VEHICLES } from "./driver";
+export type { DriverDetails, Payment, Vehicle } from "./driver";

@@ -4,6 +4,10 @@ import {
 } from "expo-router/html";
 import type { ReactNode } from "react";
 
+import { destinationDefinitions } from "@guia-la/core/identity";
+import { themePresets } from "@guia-la/ui/src/theme/presets";
+
+import { currentFixtureDestinationKey } from "@/data/destination";
 import { langForPath } from "@/lib/html-lang";
 
 /**
@@ -25,6 +29,11 @@ interface RootHtmlProps {
 export default function RootHtml({ children, pathname = "/" }: RootHtmlProps) {
   const { bodyAttributes, bodyNodes, headNodes, htmlAttributes } =
     useServerDocumentContext();
+  const destinationId = currentFixtureDestinationKey();
+  const destinationName =
+    destinationDefinitions.find((d) => d.id === destinationId)?.name ??
+    "guia.la";
+  const colors = themePresets[destinationId].colors;
   return (
     <html lang={langForPath(pathname)} {...htmlAttributes}>
       <head>
@@ -34,7 +43,36 @@ export default function RootHtml({ children, pathname = "/" }: RootHtmlProps) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content={destinationName} />
+        <meta
+          name="theme-color"
+          media="(prefers-color-scheme: light)"
+          content={colors.light.primary}
+        />
+        <meta
+          name="theme-color"
+          media="(prefers-color-scheme: dark)"
+          content={colors.dark.background}
+        />
         <ScrollViewStyleReset />
+        {/* The guide's own font file: no visit is told to a font service. */}
+        <link
+          rel="preload"
+          href="/fonts/manrope-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              '@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}',
+          }}
+        />
         {headNodes}
       </head>
       <body {...bodyAttributes}>

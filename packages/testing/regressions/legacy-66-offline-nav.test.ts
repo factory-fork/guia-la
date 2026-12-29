@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { flagshipRegistry } from "@guia-la/testing/widgets";
 
+import cotijuba from "../../../destinations/cotijuba/destination";
 import { createT } from "../../../apps/app/src/i18n";
 
 /**
@@ -33,6 +35,11 @@ vi.mock("@/data/destination", async () => {
   return { getJourneyDataset: () => ({ ok: true as const, value }) };
 });
 
+// Every destination's widgets, whatever profile was composed last.
+vi.mock("@/generated/registry", async () => ({
+  registry: (await import("@guia-la/testing/widgets")).flagshipRegistry,
+}));
+
 // This trap lives in packages/testing, which does not resolve the app's
 // native dependencies. Mock the router and the safe-area provider through the
 // app's own node_modules path so the mock id matches what the route imports;
@@ -53,8 +60,14 @@ vi.mock("../../../apps/app/node_modules/expo-router", async () => {
         children,
       ),
     useLocalSearchParams: () => ({ locale: "en" }),
+    useRouter: () => ({ setParams: () => {} }),
   };
 });
+
+// Phones draw pictures with it; this page is the website's, with plain ones.
+vi.mock("../../../apps/app/node_modules/expo-image", () => ({
+  Image: () => null,
+}));
 
 vi.mock(
   "../../../apps/app/node_modules/react-native-safe-area-context",
@@ -68,6 +81,22 @@ const { default: PlacesList } = await import("@/app/[locale]/places/index");
 const t = createT("en");
 const destination = loadFixture("cotijuba", "destination");
 const places = loadFixture("cotijuba", "places");
+
+/** The destination's other screens the list links, under the places (MVP M3). */
+const WIDGET_LINKS = Object.keys(flagshipRegistry)
+  .filter((id) => id !== "places" && new Set<string>(cotijuba.widgets).has(id))
+  .map((id) => `/en/widgets/${id}`);
+// The language, then the two views of the places: the list and its map.
+const TOP_LINKS = ["/", "/en/places", "/en/widgets/places"];
+const placeLinks = places.map((place) => `/en/places/${place.slug}`);
+/** Every link of the list, in order; the page's own closing link is last. */
+const LINKS = [...TOP_LINKS, ...placeLinks, ...WIDGET_LINKS, "/en/privacy"];
+
+function hrefs(container: HTMLElement): (string | null)[] {
+  return [...container.querySelectorAll("a")].map((a) =>
+    a.getAttribute("href"),
+  );
+}
 
 const originalOnLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
 
@@ -96,7 +125,8 @@ describe("legacy-66-offline-nav (#66: navigator.onLine blocks navigation)", () =
       expect(status?.textContent).toBe(t("common.offlineHint"));
 
       // Offline is a hint, never a gate (legacy #66): the real list still
-      // renders its heading, count and one link per place.
+      // renders its heading, count, the links to the other screens and one
+      // link per place.
       const headings = [...handle.container.querySelectorAll("h1")];
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent).toBe(
@@ -106,10 +136,7 @@ describe("legacy-66-offline-nav (#66: navigator.onLine blocks navigation)", () =
         t("places.count", { count: places.length }),
       );
 
-      const links = [...handle.container.querySelectorAll("a")];
-      expect(links.map((link) => link.getAttribute("href"))).toEqual(
-        places.map((place) => `/en/places/${place.slug}`),
-      );
+      expect(hrefs(handle.container)).toEqual(LINKS);
 
       expect(handle.container.querySelector('[role="progressbar"]')).toBeNull();
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();
@@ -128,9 +155,7 @@ describe("legacy-66-offline-nav (#66: navigator.onLine blocks navigation)", () =
       const status = handle.container.querySelector('[role="status"]');
       expect(status?.textContent).toBe("");
       expect(handle.container.querySelectorAll("h1")).toHaveLength(1);
-      expect(handle.container.querySelectorAll("a")).toHaveLength(
-        places.length,
-      );
+      expect(hrefs(handle.container)).toEqual(LINKS);
     } finally {
       handle.unmount();
     }

@@ -1,0 +1,191 @@
+# Verification runs: destination-locales-validation (#192)
+
+Branch: fix-192-destination-locales
+Base: 357392337a1477a074c1edcdc25e0d558ca79055 (origin/main)
+Red commit: 03c64706ee2675ffad703a71353ef0355d450f72
+
+## 1. RED run (before editing packages/core/src/domain.ts)
+
+Command:
+NO_COLOR=1 pnpm exec vitest run packages/core/src/domain.test.ts
+Exit code: 1
+
+```text
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-192-destination-locales
+
+ ❯ |packages| packages/core/src/domain.test.ts (13 tests | 2 failed) 79ms
+   ✓ placeSchema.verifiedAt (6)
+     ✓ accepts a real calendar date 14ms
+     ✓ accepts a valid leap-day date 1ms
+     ✓ rejects 2026-02-31 (impossible date, regex-shaped) 1ms
+     ✓ rejects a leap day in a non-leap year 1ms
+     ✓ rejects month 13 and day 32 1ms
+     ✓ still rejects non-shaped strings 1ms
+   ✓ placeSchema, checked places (4)
+     ✓ accepts a real source with its link and terms 2ms
+     ✓ refuses a real source without its link or terms 1ms
+     ✓ keeps fixture ids and the synthetic source together 4ms
+     ✓ accepts up to two photos, each a plain file name with its credit 4ms
+   ❯ destinationSchema.locales (3)
+     × rejects defaultLocale missing from locales with an issue on defaultLocale 40ms
+     × rejects duplicate entries in locales with an issue on locales 4ms
+     ✓ accepts a single-locale destination listing only its defaultLocale 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/core/src/domain.test.ts > destinationSchema.locales > rejects defaultLocale missing from locales with an issue on defaultLocale
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/core/src/domain.test.ts:140:28
+    138|       locales: ["en"],
+    139|     });
+    140|     expect(result.success).toBe(false);
+       |                            ^
+    141|     if (!result.success) {
+    142|       expect(result.error.issues.map((issue) => issue.path)).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |packages| packages/core/src/domain.test.ts > destinationSchema.locales > rejects duplicate entries in locales with an issue on locales
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/core/src/domain.test.ts:154:28
+    152|       locales: ["pt-BR", "pt-BR"],
+    153|     });
+    154|     expect(result.success).toBe(false);
+       |                            ^
+    155|     if (!result.success) {
+    156|       expect(result.error.issues.map((issue) => issue.path)).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 11 passed (13)
+   Start at  10:59:41
+   Duration  875ms (transform 51%, import 28%, tests 16%, setup 3%, worker 2%)
+```
+
+## 2. GREEN run (after editing packages/core/src/domain.ts)
+
+Command:
+NO_COLOR=1 pnpm exec vitest run packages/core/src/domain.test.ts
+Exit code: 0
+
+```text
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-192-destination-locales
+
+ ✓ |packages| packages/core/src/domain.test.ts (13 tests) 69ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  10:59:52
+   Duration  715ms (import 50%, transform 28%, tests 18%, setup 2%, worker 2%)
+```
+
+## 3. Monolithic ./scripts/check.sh attempts (note on host contention)
+
+Two monolithic runs hit the 600s command wall-clock timeout under ~9-12 load average on this 4-core host:
+- `NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh` (exited -1 after ~591s; 264 test files passed before timeout, no test failures)
+- `NO_COLOR=1 VITEST_MAX_WORKERS=3 ./scripts/check.sh` (cancelled at 500s at 156 files under load 11.74)
+
+Therefore every step of `scripts/check.sh` was run directly to completion below (no bare `check: OK` line was produced locally because of the 600s per-command limit).
+
+## 4. Non-vitest steps of scripts/check.sh
+
+Command:
+./scripts/check-docs.sh && bash ./scripts/check-legacy.sh && python3 -I planning/tools/build.py >/dev/null && python3 -I planning/tools/check.py && bash ./scripts/hooks/test-hooks.sh && pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check
+Exit code: 0
+
+```text
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+...
+apps/api typecheck: Done
+apps/app typecheck: Done
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 104 keys (reference: en)
+$ node tools/brand-colors-check/brand-colors-check.mjs
+brand-colors: OK — no color literals outside token files (114 files scanned)
+$ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
+migration-guard: OK (5 file(s))
+$ node tools/flaky-quarantine/quarantine.mjs
+quarantine-check: OK
+```
+
+## 5. Vitest projects: packages, app, api
+
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project packages --project app --project api
+Exit code: 0
+
+```text
+ ✓ |packages| packages/fixtures/src/loader.test.ts (17 tests) 171ms
+ ✓ |packages| packages/core/src/domain.test.ts (13 tests) 161ms
+ ✓ |packages| packages/fixtures/src/profiles.test.ts (2 tests) 181ms
+...
+ Test Files  199 passed (199)
+      Tests  2826 passed (2826)
+   Start at  11:33:14
+   Duration  355.14s (tests 62%, import 30%, environment 6%, transform 1%, worker 1%, setup 1%)
+```
+
+## 6. Vitest project: tools
+
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project tools
+Exit code: 1 (1 timeout under load 11.x)
+
+```text
+ ❯ |tools| tools/launch/cloudflare.test.ts (7 tests | 1 failed) 394680ms
+     × launches, replaces, goes back, launches again, and stops for editors 180025ms
+...
+ Test Files  1 failed | 83 passed (84)
+      Tests  1 failed | 1934 passed (1935)
+   Start at  11:39:14
+   Duration  581.81s (tests 96%, import 4%)
+```
+
+## 7. Standalone rerun of timed-out tools/launch/cloudflare.test.ts (zero edits)
+
+Command:
+NO_COLOR=1 pnpm exec vitest run tools/launch/cloudflare.test.ts
+Exit code: 0
+
+```text
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-192-destination-locales
+
+ ✓ |tools| tools/launch/cloudflare.test.ts (7 tests) 374312ms
+   ✓ putting a version online and going back (7)
+     ✓ changes nothing when the owner says no 2623ms
+     ✓ asks which account when the sign-in reaches several 3405ms
+     ✓ puts checked content on the live site and its domain, and leaves the test site alone 30655ms
+     ✓ launches, replaces, goes back, launches again, and stops for editors 174225ms
+     ✓ finishes going back on a second try, whichever half failed 98670ms
+     ✓ brings back the version alone when its data is too old 64668ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  11:49:04
+   Duration  375.25s (tests 100%)
+```

@@ -108,6 +108,9 @@ function executeBashLocales(
           : [`<link rel="alternate" hreflang="x-default" href="${xDefault}">`]),
         `</head><body><h1>${h1}</h1>${links.join("")}</body></html>`,
       ].join("");
+    const homeLangs = Object.fromEntries(
+      UI_LOCALES.map((locale) => [locale, `/${locale}`]),
+    );
     const listLangs = Object.fromEntries(
       UI_LOCALES.map((locale) => [locale, `/${locale}/places`]),
     );
@@ -122,7 +125,7 @@ function executeBashLocales(
         ? '<!doctype html><html lang="en"><head></head><body></body></html>'
         : page({
             locale: "en",
-            langs: listLangs,
+            langs: homeLangs,
             xDefault: null,
             h1: "fixture",
           }),
@@ -130,11 +133,20 @@ function executeBashLocales(
     for (const locale of UI_LOCALES) {
       mkdirSync(join(dist, locale, "places"), { recursive: true });
       writeFileSync(
+        join(dist, locale, "index.html"),
+        page({
+          locale,
+          langs: homeLangs,
+          xDefault: "/",
+          h1: `fixture ${locale}`,
+        }),
+      );
+      writeFileSync(
         join(dist, locale, "places", "index.html"),
         page({
           locale,
           langs: listLangs,
-          xDefault: "/",
+          xDefault: "/pt-BR/places",
           h1: `fixture ${locale}`,
           links: [`<a href="/${locale}/places/fixture-place">detail</a>`],
         }),
@@ -273,6 +285,7 @@ function executeJsGlobals(
     writeFileSync(join(distDir, "index.html"), FIXTURE_HTML);
     for (const locale of UI_LOCALES) {
       mkdirSync(join(distDir, locale, "places"), { recursive: true });
+      writeFileSync(join(distDir, locale, "index.html"), FIXTURE_HTML);
       writeFileSync(
         join(distDir, locale, "places", "index.html"),
         FIXTURE_HTML,

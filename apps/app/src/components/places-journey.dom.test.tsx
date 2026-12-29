@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, type ReactNode } from "react";
+import { act, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -54,6 +54,8 @@ const harness = vi.hoisted(() => {
     fallback: undefined as unknown,
     calls: 0,
     online: true,
+    /** What the address holds after the "?". */
+    params: {},
   };
   return {
     state,
@@ -77,6 +79,17 @@ vi.mock("@/lib/net", () => ({
   subscribeOnline: () => () => {},
 }));
 
+// Every destination's widgets, whatever profile was composed last.
+vi.mock("@/generated/registry", async () => ({
+  registry: (await import("@guia-la/testing/widgets")).flagshipRegistry,
+}));
+
+vi.mock("expo-image", async () => {
+  const { createElement } = await import("react");
+  return {
+    Image: ({ alt }: { alt?: string }) => createElement("img", { alt }),
+  };
+});
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -84,15 +97,16 @@ vi.mock("react-native-safe-area-context", () => ({
 // Keep the exported anchors the list relies on (SEO/raw HTML) without pulling
 // expo-router's native navigator into the DOM test.
 vi.mock("expo-router", async () => {
-  const { createElement } = await import("react");
+  const { cloneElement } = await import("react");
   return {
     Link: ({ href, children }: { href?: unknown; children?: ReactNode }) =>
-      createElement(
-        "a",
-        { href: typeof href === "string" ? href : undefined },
-        children,
-      ),
-    useLocalSearchParams: () => ({ locale: "en" }),
+      cloneElement(children as ReactElement<{ href?: unknown }>, { href }),
+    useLocalSearchParams: () => ({ locale: "en", ...harness.state.params }),
+    useRouter: () => ({
+      setParams: (params: object) => {
+        harness.state.params = params;
+      },
+    }),
   };
 });
 
@@ -110,6 +124,24 @@ const emptyResult: Result<DestinationData> = {
   ok: true,
   value: { ...filled, places: [] },
 };
+
+/** Every link of the list, in order: top, places, other screens, privacy. */
+const LINKS = [
+  "/",
+  "/en/places",
+  "/en/widgets/places",
+  ...places.map((place) => `/en/places/${place.slug}`),
+  "/en/widgets/local-services",
+  "/en/widgets/tides",
+  "/en/widgets/transport",
+  "/en/privacy",
+];
+
+function hrefs(container: HTMLElement): (string | null)[] {
+  return [...container.querySelectorAll("a")].map((link) =>
+    link.getAttribute("href"),
+  );
+}
 
 function byRole(container: HTMLElement, role: string): Element | null {
   return container.querySelector(`[role="${role}"]`);
@@ -137,10 +169,11 @@ beforeEach(() => {
   harness.state.fallback = filledResult;
   harness.state.calls = 0;
   harness.state.online = true;
+  harness.state.params = {};
 });
 
 describe("places journey state matrix", () => {
-  it("renders loaded content as the page's one h1, the count and one link per place", async () => {
+  it("renders loaded content as the page's one h1, the count and every link by address", async () => {
     const handle = renderWithTheme(<PlacesList />);
     try {
       await settle();
@@ -154,10 +187,7 @@ describe("places journey state matrix", () => {
         t("places.count", { count: places.length }),
       );
 
-      const links = [...handle.container.querySelectorAll("a")];
-      expect(links.map((link) => link.getAttribute("href"))).toEqual(
-        places.map((place) => `/en/places/${place.slug}`),
-      );
+      expect(hrefs(handle.container)).toEqual(LINKS);
       // Content renders the localized name, not the fixture id or raw JSON.
       for (const place of places) {
         const content = resolveContent(place, "en", destination.defaultLocale);
@@ -292,9 +322,7 @@ describe("places journey state matrix", () => {
       expect(status?.textContent).toBe(t("common.offlineHint"));
       // Offline is a hint, never a gate (legacy #66): the list still renders.
       expect(h1s(handle.container)).toHaveLength(1);
-      expect(handle.container.querySelectorAll("a")).toHaveLength(
-        places.length,
-      );
+      expect(hrefs(handle.container)).toEqual(LINKS);
     } finally {
       handle.unmount();
     }
@@ -312,5 +340,95 @@ describe("places journey state matrix", () => {
     } finally {
       handle.unmount();
     }
+  });
+});
+
+describe("search and kinds", () => {
+  const list = <PlacesList />;
+  const open = async (params: object = {}) => {
+    harness.state.params = params;
+    const handle = renderWithTheme(list);
+    await settle();
+    const find = (id: string) =>
+      handle.container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    return {
+      ...handle,
+      find,
+      names: () =>
+        [...handle.container.querySelectorAll('a[data-testid^="place-"]')].map(
+          (link) => link.getAttribute("href")?.split("/").at(-1),
+        ),
+      press: async (id: string) => {
+        act(() => find(id)!.click());
+        // The address changed; the router would render the page again.
+        handle.rerender(<PlacesList />);
+        await settle();
+      },
+      type: (text: string) => {
+        const field = find("places-search") as HTMLInputElement;
+        act(() => {
+          Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+          )!.set!.call(field, text);
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      },
+    };
+  };
+  const of = (kind: string) =>
+    places.filter(({ category }) => category === kind).map(({ slug }) => slug);
+
+  it("finds a place by its text, and says how many there are", async () => {
+    const page = await open();
+    page.type("NORTHERN tip");
+    expect(page.names()).toEqual(["praia-da-ponta-norte"]);
+    expect(page.container.textContent).toContain("1 place");
+    page.unmount();
+  });
+
+  it("offers a way out when nothing matches", async () => {
+    const page = await open();
+    page.type("museum");
+    expect(page.names()).toEqual([]);
+    expect(page.container.textContent).toContain(t("places.noMatch"));
+    const clear = [
+      ...page.container.querySelectorAll<HTMLElement>('[role="button"]'),
+    ].find((button) => button.textContent === t("places.clear"));
+    act(() => clear!.click());
+    expect(page.names()).toHaveLength(places.length);
+    page.unmount();
+  });
+
+  it("shows one kind, keeps it in the address and takes it to the map", async () => {
+    const page = await open();
+    await page.press("kind-beach");
+    expect(harness.state.params).toEqual({ kind: "beach" });
+    expect(page.names()).toEqual(of("beach"));
+    expect(page.find("kind-beach")?.getAttribute("aria-checked")).toBe("true");
+    expect(page.find("map-link")?.getAttribute("href")).toBe(
+      "/en/widgets/places?kind=beach",
+    );
+    await page.press("kind-all");
+    expect(page.names()).toHaveLength(places.length);
+    page.unmount();
+  });
+
+  it("opens filtered from a link, and whole from a link it doesn't know", async () => {
+    const stays = await open({ kind: "stay" });
+    expect(stays.names()).toEqual(of("stay"));
+    stays.unmount();
+    const unknown = await open({ kind: "casino" });
+    expect(unknown.names()).toHaveLength(places.length);
+    unknown.unmount();
+  });
+
+  it("offers only kinds that have a place", async () => {
+    const page = await open();
+    const kinds = new Set(places.map(({ category }) => category));
+    expect(page.container.querySelectorAll('[role="radio"]')).toHaveLength(
+      kinds.size + 1,
+    );
+    page.unmount();
   });
 });

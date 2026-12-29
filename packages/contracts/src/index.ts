@@ -121,6 +121,8 @@ export {
   tideResponseSchema,
 } from "./tides";
 export type { TideData, TidePointPayload } from "./tides";
+export { tideTableOf, tideTableSchema } from "./tide-tables";
+export type { TideTable } from "./tide-tables";
 export {
   localeQuerySchema,
   localizedValueSchema,
@@ -144,6 +146,12 @@ export {
   servicePhoneSchema,
 } from "./local-service";
 export type { LocalServiceData, ServiceContact } from "./local-service";
+export {
+  VEHICLES,
+  WEEKDAYS,
+  type DriverDetails,
+  type Vehicle,
+} from "@guia-la/core";
 export {
   adminServiceCreateBody,
   adminServiceCreateBodySchema,

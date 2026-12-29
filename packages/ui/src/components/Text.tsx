@@ -3,7 +3,7 @@ import { Text as RNText } from "react-native";
 import type { ComponentProps } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
-import { textStyleFor, type TextVariant } from "./textStyles";
+import { textStyleFor, webFont, type TextVariant } from "./textStyles";
 
 /**
  * Text primitive: token-driven since PRs 03-3/03-4, extended in task 5
@@ -21,6 +21,9 @@ export type TextProps = ComponentProps<typeof RNText> & {
 export function Text({ variant, ...props }: TextProps) {
   const { tokens } = useTheme();
   return (
-    <RNText {...props} style={[textStyleFor(tokens, variant), props.style]} />
+    <RNText
+      {...props}
+      style={[webFont(tokens), textStyleFor(tokens, variant), props.style]}
+    />
   );
 }

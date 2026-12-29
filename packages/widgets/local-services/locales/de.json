@@ -1,11 +1,35 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Lokale Dienste werden geladen",
-      "empty": "Keine lokalen Dienste verfügbar",
-      "error": "Lokale Dienste konnten nicht geladen werden",
-      "offline": "Lokale Dienste sind offline nicht verfügbar",
-      "title": "Lokale Dienste"
+      "loading": "Mototaxis werden geladen",
+      "empty": "Hier gibt es noch keine Mototaxis",
+      "error": "Die Mototaxis konnten nicht geladen werden",
+      "offline": "Die Mototaxis sind offline nicht verfügbar",
+      "title": "Mototaxi",
+      "call": "Anrufen",
+      "source": "Quelle",
+      "checked": "geprüft am",
+      "noContact": "Kein Kontakt veröffentlicht",
+      "machineTranslated": "Maschinell übersetzt",
+      "showingOriginal": "Originaltext wird angezeigt",
+      "retry": "Erneut versuchen",
+      "emptyHint": "Wer fährt, erscheint hier nach dem eigenen Ja.",
+      "intro": "Sprich direkt mit der Person, die fährt.",
+      "filter": "Art des Fahrzeugs",
+      "all": "Alle",
+      "moto": "Motorrad",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, {{from}} bis {{until}}",
+      "everyDay": "Jeden Tag",
+      "dayRange": "{{first}} bis {{last}}",
+      "area": "Fährt nach: {{area}}",
+      "priceFrom": "Ab {{price}}",
+      "cash": "bar",
+      "pix": "Pix",
+      "card": "Karte",
+      "join": "Ich fahre ein Mototaxi und möchte hier stehen",
+      "joinNote": "Alle hier haben zugestimmt und werden auf Wunsch entfernt."
     }
   }
 }

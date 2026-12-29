@@ -28,12 +28,15 @@ const t: Translate = (key, options = {}) => {
     : key;
 };
 
+/** Sunday 09:00 on the samples' pier. */
+const NOW = Date.parse("2026-12-06T12:00:00Z");
+
 export default {
   title: "Widgets/Transport/Next departure",
   component: NextDepartureCard,
 };
 const story = (data: Parameters<typeof NextDepartureCard>[0]["data"]) => ({
-  render: () => <NextDepartureCard data={data} t={t} locale="en" />,
+  render: () => <NextDepartureCard data={data} t={t} locale="en" now={NOW} />,
 });
 export const Today = story(nextToday);
 export const NoMoreToday = story(nextTomorrow);

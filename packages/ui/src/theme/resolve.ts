@@ -65,5 +65,6 @@ export function selectTokens(
     spacing: preset.spacing,
     radius: preset.radius,
     elevation: preset.elevation,
+    webFontFamily: preset.webFontFamily,
   };
 }

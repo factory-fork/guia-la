@@ -35,13 +35,19 @@ describe("app accessibility rules", () => {
   it("pins expected locales to the app", () => {
     expect(EXPECTED_LOCALES).toEqual([...LOCALES]);
   });
-  it("plans the root, every locale's list and one detail page per locale", () => {
+  it("plans the root, then the home page, the list, one detail page and the privacy page per locale", () => {
     const { pages, withoutDetail } = planAppPages(["en", "fr"], (locale) =>
       locale === "en" ? ["beach", "forest"] : ["praia"],
     );
     expect(withoutDetail).toEqual([]);
     expect(pages).toEqual([
       { locale: null, kind: "root", path: "/", file: "index.html" },
+      {
+        locale: "en",
+        kind: "home",
+        path: "/en/",
+        file: "en/index.html",
+      },
       {
         locale: "en",
         kind: "list",
@@ -55,6 +61,18 @@ describe("app accessibility rules", () => {
         file: "en/places/beach.html",
       },
       {
+        locale: "en",
+        kind: "privacy",
+        path: "/en/privacy",
+        file: "en/privacy.html",
+      },
+      {
+        locale: "fr",
+        kind: "home",
+        path: "/fr/",
+        file: "fr/index.html",
+      },
+      {
         locale: "fr",
         kind: "list",
         path: "/fr/places/",
@@ -66,11 +84,17 @@ describe("app accessibility rules", () => {
         path: "/fr/places/praia",
         file: "fr/places/praia.html",
       },
+      {
+        locale: "fr",
+        kind: "privacy",
+        path: "/fr/privacy",
+        file: "fr/privacy.html",
+      },
     ]);
   });
   it("chooses the first exported slug in sort order, not directory order", () => {
     const { pages } = planAppPages(["en"], () => ["zebra", "beach"]);
-    expect(pages[2]?.file).toBe("en/places/beach.html");
+    expect(pages[3]?.file).toBe("en/places/beach.html");
   });
   it("reports a locale whose export has no detail page", () => {
     const { pages, withoutDetail } = planAppPages(["en", "fr"], (locale) =>
@@ -79,8 +103,11 @@ describe("app accessibility rules", () => {
     expect(withoutDetail).toEqual(["fr"]);
     expect(pages.map((page) => page.path)).toEqual([
       "/",
+      "/en/",
       "/en/places/",
       "/en/places/beach",
+      "/en/privacy",
+      "/fr/",
       "/fr/places/",
     ]);
   });

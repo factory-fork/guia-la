@@ -5,7 +5,23 @@
       "empty": "No places available",
       "error": "Could not load places",
       "offline": "Places are unavailable offline",
-      "title": "Places"
+      "title": "Places",
+      "mapTitle": "Map of places",
+      "mapHint": "Tap a pin to see the place.",
+      "mapOffline": "The map can't load right now. The pins still work.",
+      "mapUnavailable": "This device can't show the map. Here are the places.",
+      "mapNotLoaded": "The map can't load right now. Here are the places.",
+      "mapDrawn": "The street map can't load right now. This is our own drawing, with the same places below it.",
+      "mapRetry": "Try the street map again",
+      "open": "Open place",
+      "directions": "Open in maps app",
+      "mapLabel": "Map with {{count}} places",
+      "save": "Save for offline",
+      "saveHint": "Keeps the map and photos on this phone, for when there is no signal. Best on Wi-Fi.",
+      "saving": "Saving… {{percent}}%",
+      "saved": "Saved for offline on {{date}}",
+      "saveAgain": "Save again",
+      "saveError": "Not everything was saved. Check your connection and try again."
     }
   }
 }

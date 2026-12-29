@@ -38,6 +38,32 @@ describe("local service contract (08-5)", () => {
     ).toBeNull();
   });
 
+  it("says of a driver what they chose to tell, and nothing else", () => {
+    const driver = {
+      vehicle: "motorrete",
+      whatsapp: true,
+      hours: { days: ["fri", "sat"], from: "07:00", until: "19:00" },
+      area: "Vila e Farol",
+      price_from: 10,
+      payments: ["cash", "pix"],
+    };
+    const nothing = {
+      vehicle: "moto",
+      whatsapp: false,
+      hours: null,
+      area: null,
+      price_from: null,
+      payments: [],
+    };
+    const parses = (value: unknown) =>
+      localServiceDataSchema.safeParse({ ...service, driver: value }).success;
+    expect(parses(driver)).toBe(true);
+    expect(parses(nothing)).toBe(true);
+    expect(parses({ ...driver, consent: { consentedAt: "2026-12-20" } })).toBe(
+      false,
+    );
+  });
+
   it("never carries the consent flags or a place id", () => {
     for (const extra of [
       { contact_consent: true },
@@ -58,7 +84,9 @@ describe("local service contract (08-5)", () => {
 
   it.each([
     "+55 91 90000-0001",
+    "+55 (91) 90000-0001",
     "(91) 90000-0001",
+    "(55) (91) 90000-0001",
     "+5591900000001",
     "91.9000.0001",
     "(00) 0000-0001",
@@ -78,6 +106,17 @@ describe("local service contract (08-5)", () => {
     "++5591900000001",
     "-91 90000-0001",
     "91 90000-0001-",
+    "(91 90000-0001",
+    "91) 90000-0001",
+    "9(1 90000-0001",
+    "((91)) 90000-0001",
+    "+55 ((91)) 90000-0001",
+    "(91 (9) 0000-0001)",
+    ")91( 90000-0001",
+    "(91) 90000-0001(",
+    "(91)) 90000-0001",
+    "(91) 90000-0001)",
+    "(91)( 90000-0001",
   ])("refuses the phone %j", (phone) => {
     expect(servicePhoneSchema.safeParse(phone).success).toBe(false);
   });
@@ -147,7 +186,7 @@ describe("Cotijuba services fixture (08-5)", () => {
       // no real line has, and no email at all (scripts/check-legacy.sh
       // refuses any address or Brazilian number in fixtures).
       expect(s.source_url).toMatch(/\.example\.invalid\//);
-      if (s.contact?.phone) expect(s.contact.phone).toMatch(/^\(00\) /);
+      if (s.contact?.phone) expect(s.contact.phone).toMatch(/^(\(00\)|\+00) /);
       expect(s.contact?.email ?? null).toBeNull();
     }
   });

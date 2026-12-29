@@ -29,10 +29,15 @@ export function validateDestination(
     );
   }
   const routes = new Set<string>();
+  const seenWidgets = new Set<string>();
   for (const id of destination.widgets) {
     if (!Object.hasOwn(widgets, id)) {
       throw new Error(`${source} references unknown widget ${id}`);
     }
+    if (seenWidgets.has(id)) {
+      throw new Error(`${source} lists widget ${id} twice`);
+    }
+    seenWidgets.add(id);
     const widget = widgets[id] as {
       routes?: { pattern: string }[];
       capabilities?: string[];

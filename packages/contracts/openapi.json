@@ -214,7 +214,7 @@
                 "type": "string"
               },
               {
-                "pattern": "^\\s*$",
+                "pattern": "^[\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\u2800]*$",
                 "type": "string"
               }
             ]
@@ -231,7 +231,7 @@
                 "type": "string"
               },
               {
-                "pattern": "^\\s*$",
+                "pattern": "^[\\p{White_Space}\\p{Default_Ignorable_Code_Point}\\u2800]*$",
                 "type": "string"
               }
             ]
@@ -1960,6 +1960,108 @@
               }
             ]
           },
+          "driver": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "anyOf": [
+                  {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hours": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "days": {
+                        "items": {
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ],
+                          "type": "string"
+                        },
+                        "maxItems": 7,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "from": {
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "type": "string"
+                      },
+                      "until": {
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "days",
+                      "from",
+                      "until"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "payments": {
+                "items": {
+                  "enum": [
+                    "cash",
+                    "pix",
+                    "card"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "price_from": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 10000,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "vehicle": {
+                "enum": [
+                  "moto",
+                  "motorrete"
+                ],
+                "type": "string"
+              },
+              "whatsapp": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "vehicle",
+              "whatsapp",
+              "hours",
+              "area",
+              "price_from",
+              "payments"
+            ],
+            "type": "object"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -2470,6 +2572,9 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "table": {
+                "$ref": "#/components/schemas/TideTable"
+              },
               "timezone": {
                 "minLength": 1,
                 "type": "string"
@@ -2549,6 +2654,13 @@
           "local_time": {
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
             "type": "string"
+          },
+          "turn": {
+            "enum": [
+              "high",
+              "low"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2571,6 +2683,39 @@
         "required": [
           "data",
           "meta"
+        ],
+        "type": "object"
+      },
+      "TideTable": {
+        "additionalProperties": false,
+        "properties": {
+          "license": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "license_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "publisher": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "station": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "station",
+          "publisher",
+          "url",
+          "license",
+          "license_url"
         ],
         "type": "object"
       },
