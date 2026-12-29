@@ -1,6 +1,6 @@
 // The scheduled weather job (issue #228): one forecast per target, checked,
 // retried a bounded number of times and stored through the repository.
-import { weatherPayloadSchema } from "@guia-la/db";
+import { InvalidForecastError } from "@guia-la/db";
 import type { Repository, RepositoryContext } from "@guia-la/db";
 
 import { PLAN_LIMITS, readPlan } from "../plan";
@@ -81,13 +81,15 @@ async function ingestForecast(
       Math.min(ATTEMPT_TIMEOUT_MS, budget),
     );
     if (result.ok) {
-      const checked = weatherPayloadSchema.safeParse(result.payload);
-      if (checked.success) {
-        const kind = await repo.weather.store({
-          source,
-          fetchedAt: attemptAt,
-          payload: checked.data,
+      // The store checks the forecast, whoever made it. A check here as well
+      // would cost CPU time that the free plan counts.
+      const kind = await repo.weather
+        .store({ source, fetchedAt: attemptAt, payload: result.payload })
+        .catch((error: unknown) => {
+          if (error instanceof InvalidForecastError) return null;
+          throw error;
         });
+      if (kind !== null) {
         deps.log?.({
           event: kind === "stored" ? "weather_stored" : "weather_superseded",
           attempt: attempts,

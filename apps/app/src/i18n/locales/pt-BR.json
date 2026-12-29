@@ -58,6 +58,7 @@
     "now": "agora",
     "nowShort": "agora",
     "hour": "{{hour}}h",
+    "tomorrow": "{{hour}} de amanhã",
     "highLow": "máxima {{high}}°, mínima {{low}}°",
     "feels": "Sensação",
     "feelsLike": "parece {{temp}}°",
@@ -97,8 +98,13 @@
     },
     "rain": {
       "now": "Chuva provável agora, até {{until}}",
+      "nowOpen": "Chuva provável agora",
       "later": "Chuva provável das {{from}} às {{to}}",
+      "laterOpen": "Chuva provável a partir das {{from}}",
+      "tomorrow": "Chuva provável amanhã, das {{from}} às {{to}}",
+      "tomorrowOpen": "Chuva provável amanhã a partir das {{from}}",
       "none": "Não é provável que chova nas próximas 24 horas",
+      "noneUntil": "Não é provável que chova antes das {{until}}",
       "chance": "chance de até {{chance}}%",
       "chanceOf": "{{chance}}% de chance de chuva"
     },

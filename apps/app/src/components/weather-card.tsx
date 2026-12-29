@@ -57,9 +57,9 @@ export function WeatherCard({
   const temp = `${rounded(hour.temp_c)}°`;
   const feels = t("weather.feelsLike", { temp: rounded(hour.feels_c) });
   const rain = nextRain(weather.hours, now);
-  const rainLine = rain
-    ? rainText(rain, timezone, (key, options) => t(key, { ...options }))
-    : t("weather.rain.none");
+  const rainLine =
+    rain &&
+    rainText(rain, timezone, (key, options) => t(key, { ...options }), now);
   const hours = nextHours(weather.hours, now, SHOWN_HOURS);
   const days = weather.days
     .filter((day) => day.date > weather.local_date)
@@ -119,7 +119,7 @@ export function WeatherCard({
           style={{ width: 72, height: 72 }}
         />
       </View>
-      <Text variant="label">{rainLine}</Text>
+      {rainLine ? <Text variant="label">{rainLine}</Text> : null}
       <View
         testID="weather-hours-grid"
         style={{ flexDirection: "row", width: "100%" }}
@@ -128,6 +128,13 @@ export function WeatherCard({
           <View
             key={item.at}
             testID={`weather-hour-${index}`}
+            role="img"
+            accessible
+            accessibilityLabel={[
+              hourLabel(item.at),
+              `${rounded(item.temp_c)}°`,
+              t("weather.rain.chanceOf", { chance: item.rain_chance }),
+            ].join(", ")}
             style={{
               flexGrow: 1,
               flexShrink: 1,

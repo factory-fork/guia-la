@@ -58,6 +58,7 @@
     "now": "nu",
     "nowShort": "nu",
     "hour": "{{hour}}:00",
+    "tomorrow": "morgen {{hour}}",
     "highLow": "maximaal {{high}}°, minimaal {{low}}°",
     "feels": "Voelt als",
     "feelsLike": "voelt als {{temp}}°",
@@ -97,8 +98,13 @@
     },
     "rain": {
       "now": "Nu waarschijnlijk regen, tot {{until}}",
+      "nowOpen": "Nu waarschijnlijk regen",
       "later": "Waarschijnlijk regen van {{from}} tot {{to}}",
+      "laterOpen": "Waarschijnlijk regen vanaf {{from}}",
+      "tomorrow": "Morgen waarschijnlijk regen van {{from}} tot {{to}}",
+      "tomorrowOpen": "Morgen waarschijnlijk regen vanaf {{from}}",
       "none": "Regen is niet waarschijnlijk in de komende 24 uur",
+      "noneUntil": "Regen is niet waarschijnlijk vóór {{until}}",
       "chance": "kans tot {{chance}}%",
       "chanceOf": "{{chance}}% kans op regen"
     },

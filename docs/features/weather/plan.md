@@ -127,11 +127,37 @@
     ([launch spec](../launch-cotiju-app/spec.md)). The gap between the two
     computers varied from 2 to 9 times between passes, too much to turn the
     weather figure into an estimate for another machine.
+  - **After a review, same day, another computer** (Intel i7-8650U, 8 cores,
+    Node 24.13.0, under load): the forecast was checked against the same schema
+    in the job and again in `weather.store`. The job's check is gone; the store
+    stays the one gate before the database, and the job turns its refusal into
+    `invalid_output` as before. Five alternating passes gave a median of
+    9.1 ms warm with both checks (6.8 to 10.7) and 5.6 ms with one (5.5 to
+    8.1). A fresh start stayed far over 10 ms: medians of 43 to 87 ms.
+  - The request for the forecast, `GET /v1/destinations/:slug/weather`, has the
+    same limit for every request. Three passes on that computer
+    (`pnpm launch:measure weather`) gave 7.6 to 10.9 ms warm, and 46 to 80 ms
+    as the median of a fresh start. The review itself measured 14.0 ms for it
+    and 15.9 ms for the cron. All are upper bounds, and none shows that the
+    route or the cron fits.
   - The fresh start is the open risk: a job that runs once an hour may start
     fresh nearly every time. Only a deployment gives the real figure. After the
     first hours of the test site, read the CPU time of the cron runs under
     **Metrics**, and look for "Exceeded CPU limit", before the live site is
     launched.
+
+- **Four next days just after midnight:** the page lists today and the next 5
+  days, but between 00:00 in Belem and the run at 00:17 it has only 4 next
+  days. The stored forecast is from 23:17 the day before, and 7 days from then
+  end one day earlier; the last hour of the seventh day has no successor
+  either, so that day is not whole and is left out. Seven days is the owner's
+  maximum and an eighth would not fit it, so this stays as it is. If the 00:17
+  run fails, it lasts until a later run succeeds or the forecast expires.
+
+- **The code of an hour:** Open-Meteo documents `weather_code` as "Instant for
+  clouds and fog, preceding hour for precipitation" (docs read 2026-12-29). So
+  the hour from 16:00 takes the 17:00 entry's code when that is rain or a
+  storm, and otherwise the sky of its own 16:00 entry.
 
 - **The lint gate, needs the owner's recorded yes before merge:** the entry reads
   `env.SCHEDULED_JOBS`, and the lint rule `db-boundary/no-raw-db` let the

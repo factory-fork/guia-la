@@ -38,8 +38,8 @@ export type WeatherPayload = {
   hours: {
     /**
      * UTC epoch ms on a whole hour. The entry holds the values of the hour
-     * that STARTS at `at`: the provider labels the same values with the hour's
-     * end, and the adapter shifts them.
+     * that STARTS at `at`: the provider labels rain and UV with the hour's
+     * end, and the adapter shifts those.
      */
     at: number;
     /** °C. */
@@ -158,6 +158,12 @@ export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.strictObject({
       "days must be strictly increasing, oldest first",
     ),
 });
+
+/**
+ * weather.store refused a forecast that is not in the shape above. A class of
+ * its own, so that the weather job can tell it from a failing database.
+ */
+export class InvalidForecastError extends RangeError {}
 
 /** A real IANA zone, as the runtime's ICU knows it. */
 export const ianaZoneSchema = z.string().refine((zone) => {

@@ -16,7 +16,7 @@ export type WeatherFailure =
   "provider_error" | "timeout" | "rate_limited" | "invalid_output";
 
 export type WeatherResult =
-  /** In the shape of weatherPayloadSchema (@guia-la/db); the job checks it. */
+  /** In the shape of weatherPayloadSchema (@guia-la/db); the store checks it. */
   | { ok: true; payload: unknown }
   // The deadline belongs to the job, so an adapter never reports a timeout.
   | { ok: false; reason: Exclude<WeatherFailure, "timeout"> };

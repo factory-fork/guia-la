@@ -165,10 +165,13 @@ export function WeatherNow({
 /** The dark box: one sentence on the next rain, and its highest chance. */
 export function WeatherRain({
   rain,
+  now,
   timeZone,
   t,
 }: {
   rain: Rain;
+  /** The server's time: the sentence names tomorrow by it. */
+  now: number;
   timeZone: string;
   t: Translate;
 }) {
@@ -187,7 +190,7 @@ export function WeatherRain({
       }}
     >
       <Text variant="body" style={{ color: colors.onBar, fontWeight: "700" }}>
-        {rainText(rain, timeZone, t)}
+        {rainText(rain, timeZone, t, now)}
       </Text>
       {rain.kind === "none" ? null : (
         <Text variant="bodySmall" style={{ color: colors.onBar }}>

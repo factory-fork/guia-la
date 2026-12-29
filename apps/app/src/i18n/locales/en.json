@@ -58,6 +58,7 @@
     "now": "now",
     "nowShort": "now",
     "hour": "{{hour}}:00",
+    "tomorrow": "{{hour}} tomorrow",
     "highLow": "high {{high}}°, low {{low}}°",
     "feels": "Feels like",
     "feelsLike": "feels like {{temp}}°",
@@ -97,8 +98,13 @@
     },
     "rain": {
       "now": "Rain likely now, until {{until}}",
+      "nowOpen": "Rain likely now",
       "later": "Rain likely from {{from}} to {{to}}",
+      "laterOpen": "Rain likely from {{from}}",
+      "tomorrow": "Rain likely tomorrow from {{from}} to {{to}}",
+      "tomorrowOpen": "Rain likely tomorrow from {{from}}",
       "none": "Rain is not likely in the next 24 hours",
+      "noneUntil": "Rain is not likely before {{until}}",
       "chance": "up to {{chance}}% chance",
       "chanceOf": "{{chance}}% chance of rain"
     },

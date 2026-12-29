@@ -121,6 +121,19 @@ function withoutTail(list: readonly (number | null)[]): number[] | null {
     : null;
 }
 
+/** WMO codes from here up say that something falls: drizzle to thunderstorm. */
+const FIRST_FALLING = 50;
+
+/**
+ * The code of the hour between two entries. Open-Meteo's docs: "Instant for
+ * clouds and fog, preceding hour for precipitation" (read 2026-12-29). So a
+ * falling code belongs to the hour that ends at its entry, and a sky code to
+ * the moment of its own. When rain that is over fills the first entry, the
+ * sky at the end is the only one known.
+ */
+const codeBetween = (start: number, end: number): number =>
+  end < FIRST_FALLING && start < FIRST_FALLING ? start : end;
+
 /** A raw answer in our shape, or null when it is not what was asked for. */
 function toPayload(raw: unknown): WeatherPayload | null {
   const parsed = answerSchema.safeParse(raw);
@@ -131,11 +144,12 @@ function toPayload(raw: unknown): WeatherPayload | null {
   const humidity = withoutTail(hourly.relative_humidity_2m);
   const windSpeed = withoutTail(hourly.wind_speed_10m);
   const windFrom = withoutTail(hourly.wind_direction_10m);
-  // Rain chance, UV and (for rain) the code describe the hour that ENDS at
-  // their entry. Without their first entry they line up with the hour that
-  // starts: the hour from 16:00 gets the values of the 17:00 entry, and the
-  // last hour, which has no successor, falls away.
-  const code = withoutTail(hourly.weather_code.slice(1));
+  // Rain chance and UV describe the hour that ENDS at their entry. Without
+  // their first entry they line up with the hour that starts: the hour from
+  // 16:00 gets the values of the 17:00 entry, and the last hour, which has no
+  // successor, falls away. The code needs both of its entries.
+  const codes = withoutTail(hourly.weather_code);
+  const code = codes?.slice(1).map((end, i) => codeBetween(codes[i]!, end));
   const rain = withoutTail(hourly.precipitation_probability.slice(1));
   const uv = withoutTail(hourly.uv_index.slice(1));
   if (
@@ -144,7 +158,7 @@ function toPayload(raw: unknown): WeatherPayload | null {
     humidity === null ||
     windSpeed === null ||
     windFrom === null ||
-    code === null ||
+    code === undefined ||
     rain === null ||
     uv === null
   ) {

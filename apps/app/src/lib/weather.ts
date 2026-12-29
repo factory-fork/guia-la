@@ -1,6 +1,6 @@
 import type { WeatherData } from "@guia-la/contracts";
 
-import { hourIn } from "@/lib/river-day";
+import { dayIn, hourIn } from "@/lib/river-day";
 
 /**
  * What the pages say about a forecast (issue #228). Pure: the caller passes
@@ -30,12 +30,15 @@ export type UvLevel = "low" | "moderate" | "high" | "very_high" | "extreme";
 
 /**
  * The next likely rain. Instants are in milliseconds, and the end is when the
- * last rainy hour ENDS. `chance` is the highest of the hours it speaks of.
+ * last rainy hour ENDS. It is null when the rain goes on to the last hour we
+ * look at, because then nobody knows its end. `chance` is the highest of the
+ * hours it speaks of.
  */
 export type Rain =
-  | { kind: "now"; until: number; chance: number }
-  | { kind: "later"; from: number; to: number; chance: number }
-  | { kind: "none"; chance: number };
+  | { kind: "now"; until: number | null; chance: number }
+  | { kind: "later"; from: number; to: number | null; chance: number }
+  /** `until` is where the forecast ends, or null when it holds all 24 h. */
+  | { kind: "none"; until: number | null; chance: number };
 
 const HOUR_MS = 3_600_000;
 /** "The next rain" looks this far ahead. */
@@ -145,36 +148,61 @@ export function nextRain(
 
   const first = ahead.findIndex((hour) => rainIsLikely(hour.rain_chance));
   const start = ahead[first];
-  if (!start) return { kind: "none", chance: highest(ahead) };
+  if (!start) {
+    const end = Date.parse(ahead.at(-1)!.at) + HOUR_MS;
+    const until = end < now + RAIN_AHEAD_MS ? end : null;
+    return { kind: "none", until, chance: highest(ahead) };
+  }
   const dry = ahead.findIndex(
     (hour, i) => i > first && !rainIsLikely(hour.rain_chance),
   );
   const run = ahead.slice(first, dry < 0 ? undefined : dry);
   const from = Date.parse(start.at);
-  const to = Date.parse((run.at(-1) ?? start).at) + HOUR_MS;
+  const to = dry < 0 ? null : Date.parse(ahead[dry]!.at);
   const chance = highest(run);
   return first === 0
     ? { kind: "now", until: to, chance }
     : { kind: "later", from, to, chance };
 }
 
-/** The one sentence on the next rain, in the words of `t`. */
+/**
+ * The one sentence on the next rain, in the words of `t`. It names tomorrow
+ * wherever an hour alone would read as today. No hour is further off: we look
+ * 24 h ahead.
+ */
 export function rainText(
   rain: Rain,
   timeZone: string,
   t: (key: string, options?: Record<string, string | number>) => string,
+  now: number,
 ): string {
+  const today = dayIn(timeZone, now);
   const hour = (at: number) =>
     t("weather.hour", { hour: hourIn(timeZone, at) });
+  // Midnight ends its day, so an end at 0:00 tonight is not tomorrow's.
+  const end = (at: number) =>
+    dayIn(timeZone, at - 1) === today
+      ? hour(at)
+      : t("weather.tomorrow", { hour: hour(at) });
   switch (rain.kind) {
     case "now":
-      return t("weather.rain.now", { until: hour(rain.until) });
-    case "later":
-      return t("weather.rain.later", {
-        from: hour(rain.from),
-        to: hour(rain.to),
-      });
+      return rain.until === null
+        ? t("weather.rain.nowOpen")
+        : t("weather.rain.now", { until: end(rain.until) });
+    case "later": {
+      const { to } = rain;
+      const from = hour(rain.from);
+      if (dayIn(timeZone, rain.from) !== today)
+        return to === null
+          ? t("weather.rain.tomorrowOpen", { from })
+          : t("weather.rain.tomorrow", { from, to: hour(to) });
+      return to === null
+        ? t("weather.rain.laterOpen", { from })
+        : t("weather.rain.later", { from, to: end(to) });
+    }
     case "none":
-      return t("weather.rain.none");
+      return rain.until === null
+        ? t("weather.rain.none")
+        : t("weather.rain.noneUntil", { until: end(rain.until) });
   }
 }

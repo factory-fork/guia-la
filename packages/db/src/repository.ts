@@ -25,8 +25,11 @@ import { mediaWrites } from "./media-writes";
 import { placeWrites } from "./place-writes";
 import { serviceWrites } from "./service-writes";
 import * as s from "./schema";
-import { tidePointsSchema, weatherPayloadSchema } from "./validators";
-import type { WeatherPayload } from "./validators";
+import {
+  InvalidForecastError,
+  tidePointsSchema,
+  weatherPayloadSchema,
+} from "./validators";
 
 export type { D1Like };
 
@@ -363,7 +366,11 @@ export interface Repository {
       source: string;
       /** Freezes the run: orders the forecast and is the time of its attempt. */
       fetchedAt: number;
-      payload: WeatherPayload;
+      /**
+       * Checked here against weatherPayloadSchema, the one gate before the
+       * database: anything else throws InvalidForecastError, stores nothing.
+       */
+      payload: unknown;
     }): Promise<"stored" | "superseded">;
     /** One failed attempt. Never touches payload or fetched_at. */
     recordFailure(input: {
@@ -895,7 +902,7 @@ export function forDestination(
         const source = str(sourceOf(input.source), "source");
         const fetchedAt = int(input.fetchedAt, "fetchedAt", 1, 8.64e15);
         const parsed = weatherPayloadSchema.safeParse(input.payload);
-        if (!parsed.success) throw new RangeError("invalid payload");
+        if (!parsed.success) throw new InvalidForecastError("invalid payload");
         // The stored forecast is older than this one, or there is none yet: a
         // failure can open the row before any success, and the first success
         // must not be refused for not being newer than NULL.

@@ -118,8 +118,13 @@ function WeatherContent() {
             back={t("common.back")}
             picture={ready && pictureOf(ready.hour.code, ready.hour.is_day)}
             rain={
-              rain ? (
-                <WeatherRain rain={rain} timeZone={timeZone} t={t} />
+              ready && rain ? (
+                <WeatherRain
+                  rain={rain}
+                  now={ready.now}
+                  timeZone={timeZone}
+                  t={t}
+                />
               ) : null
             }
           >
