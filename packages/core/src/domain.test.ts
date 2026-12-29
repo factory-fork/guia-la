@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeSchema } from "./domain.js";
+import { destinationSchema, placeSchema } from "./domain.js";
 
 /** A minimal valid place; each test mutates one field. */
 const validPlace = {
@@ -117,5 +117,54 @@ describe("placeSchema, checked places", () => {
     ]) {
       expect(ok({ ...checked, photos: [{ ...photo, ...change }] })).toBe(false);
     }
+  });
+});
+
+/** A minimal valid destination; each test mutates one field. */
+const validDestination = {
+  id: "cotijuba",
+  name: "Cotijuba",
+  defaultLocale: "pt-BR",
+  timeZone: "America/Belem",
+  locales: ["pt-BR", "en"],
+  source: "synthetic",
+};
+
+describe("destinationSchema.locales", () => {
+  it("rejects defaultLocale missing from locales with an issue on defaultLocale", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["en"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual([
+        ["defaultLocale"],
+      ]);
+    }
+  });
+
+  it("rejects duplicate entries in locales with an issue on locales", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR", "pt-BR"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual([
+        ["locales"],
+      ]);
+    }
+  });
+
+  it("accepts a single-locale destination listing only its defaultLocale", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR"],
+    });
+    expect(result.success).toBe(true);
   });
 });

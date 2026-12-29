@@ -166,6 +166,31 @@ describe("parseDestinationDataset (malformed data never throws)", () => {
     );
   });
 
+  it("rejects duplicate category ids within one destination", () => {
+    const result = parseDestinationDataset({
+      ...cotijubaDataset,
+      categories: [
+        ...cotijubaDataset.categories,
+        {
+          id: "beach",
+          label: {
+            "pt-BR": "Orla",
+            en: "Shore",
+            es: "Orilla",
+            fr: "Rivage",
+            nl: "Kust",
+            de: "Ufer",
+          },
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toContain(
+      'duplicate category id "beach" in destination cotijuba',
+    );
+  });
+
   it("never mixes made-up and checked places in one destination", () => {
     const checked = {
       ...cotijubaPlace,

@@ -144,7 +144,17 @@
     "directions": "Openen in kaarten-app",
     "nearby": "In de buurt",
     "photoOf": "{{n}} van {{total}}",
-    "where": "Waar het is"
+    "where": "Waar het is",
+    "favorites": "Favorieten",
+    "favoritesCount_one": "Favorieten ({{count}})",
+    "favoritesCount_other": "Favorieten ({{count}})",
+    "noFavorites": "Nog geen favoriete plekken.",
+    "saveFavorite": "{{name}} opslaan bij favorieten",
+    "removeFavorite": "{{name}} uit favorieten verwijderen",
+    "favoriteSave": "Opslaan",
+    "favoriteSaved": "Opgeslagen",
+    "saveFavoriteLabel": "Opslaan: {{name}} bij favorieten",
+    "removeFavoriteLabel": "Opgeslagen: {{name}} uit favorieten verwijderen"
   },
   "privacy": {
     "title": "Privacy en correcties",
@@ -172,7 +182,7 @@
       },
       "phone": {
         "title": "Wat op je telefoon blijft",
-        "body": "De site kan een kopie van de pagina's, foto's en kaart op je telefoon bewaren, zodat hij zonder bereik werkt. In die kopie staat niets over jou. Als je de sitegegevens in je browser wist, is de kopie weg."
+        "body": "De site kan een kopie van de pagina's, foto's en kaart op je telefoon bewaren, zodat hij zonder bereik werkt. Favoriete plekken die je opslaat blijven alleen op je telefoon en worden nooit naar een server gestuurd. Als je de sitegegevens in je browser wist, is alles weg."
       },
       "email": {
         "title": "Als je ons schrijft",
@@ -208,5 +218,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Zet {{destination}} op je beginscherm",
+    "installBody": "Open de gids als een app, zonder browserbalken.",
+    "installAction": "Toevoegen",
+    "installIosBody": "Tik op Deel in Safari en kies daarna \"Zet op beginscherm\".",
+    "installDismiss": "Niet nu",
+    "updateReady": "Er staat een nieuwe versie van de gids klaar.",
+    "updateAction": "Bijwerken",
+    "updateDismiss": "Later"
   }
 }

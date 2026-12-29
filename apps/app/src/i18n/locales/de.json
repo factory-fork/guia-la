@@ -144,7 +144,17 @@
     "directions": "In Karten-App öffnen",
     "nearby": "In der Nähe",
     "photoOf": "{{n}} von {{total}}",
-    "where": "Wo es liegt"
+    "where": "Wo es liegt",
+    "favorites": "Favoriten",
+    "favoritesCount_one": "Favoriten ({{count}})",
+    "favoritesCount_other": "Favoriten ({{count}})",
+    "noFavorites": "Noch keine Lieblingsorte.",
+    "saveFavorite": "{{name}} als Favorit speichern",
+    "removeFavorite": "{{name}} aus Favoriten entfernen",
+    "favoriteSave": "Speichern",
+    "favoriteSaved": "Gespeichert",
+    "saveFavoriteLabel": "Speichern: {{name}} als Favorit",
+    "removeFavoriteLabel": "Gespeichert: {{name}} aus Favoriten entfernen"
   },
   "privacy": {
     "title": "Datenschutz und Korrekturen",
@@ -172,7 +182,7 @@
       },
       "phone": {
         "title": "Was auf deinem Handy bleibt",
-        "body": "Die Website kann eine Kopie ihrer Seiten, Fotos und der Karte auf deinem Handy speichern, damit sie ohne Empfang funktioniert. Die Kopie enthält nichts über dich. Wenn du die Websitedaten im Browser löschst, ist sie weg."
+        "body": "Die Website kann eine Kopie ihrer Seiten, Fotos und der Karte auf deinem Handy speichern, damit sie ohne Empfang funktioniert. Lieblingsorte, die du speicherst, bleiben nur auf deinem Handy und werden nie an einen Server gesendet. Wenn du die Websitedaten im Browser löschst, ist alles weg."
       },
       "email": {
         "title": "Wenn du uns schreibst",
@@ -208,5 +218,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "{{destination}} zum Startbildschirm hinzufügen",
+    "installBody": "Öffne den Guide wie eine App, ohne Browserleisten.",
+    "installAction": "Hinzufügen",
+    "installIosBody": "Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    "installDismiss": "Jetzt nicht",
+    "updateReady": "Eine neue Version des Guides ist bereit.",
+    "updateAction": "Aktualisieren",
+    "updateDismiss": "Später"
   }
 }

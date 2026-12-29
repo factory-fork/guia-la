@@ -90,4 +90,100 @@ describe("WidgetManifest", () => {
     const valid = manifest;
     expect(defineWidget(valid).id).toBe("places");
   });
+
+  it("rejects a card route that does not match any route pattern via defineWidget", () => {
+    const invalid = {
+      ...manifest,
+      routes: [
+        { pattern: "/widgets/places", titleKey: "widgets.places.title" },
+      ],
+      cards: [{ titleKey: "widgets.places.title", route: "/widgets/plces" }],
+    };
+    let error: unknown;
+    try {
+      defineWidget(invalid);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(z.ZodError);
+    expect((error as z.ZodError).issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ["cards", 0, "route"],
+          message: expect.stringContaining("/widgets/plces"),
+        }),
+      ]),
+    );
+    const parsed = WidgetManifest.safeParse(invalid);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: ["cards", 0, "route"],
+            message: expect.stringContaining("/widgets/plces"),
+          }),
+        ]),
+      );
+    }
+  });
+
+  it("accepts a card whose route matches one of the manifest route patterns", () => {
+    const valid = {
+      ...manifest,
+      routes: [
+        { pattern: "/widgets/places", titleKey: "widgets.places.title" },
+        { pattern: "/widgets/places/[id]", titleKey: "widgets.places.detail" },
+      ],
+      cards: [
+        { titleKey: "widgets.places.detail", route: "/widgets/places/[id]" },
+      ],
+    };
+    expect(defineWidget(valid).cards[0]?.route).toBe("/widgets/places/[id]");
+    expect(WidgetManifest.safeParse(valid).success).toBe(true);
+  });
+
+  it("reports the index and route when a later card does not match any route pattern", () => {
+    const invalid = {
+      ...manifest,
+      routes: [
+        { pattern: "/widgets/places", titleKey: "widgets.places.title" },
+      ],
+      cards: [
+        { titleKey: "widgets.places.title", route: "/widgets/places" },
+        { titleKey: "widgets.places.title", route: "/widgets/missing" },
+      ],
+    };
+    let error: unknown;
+    try {
+      defineWidget(invalid);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(z.ZodError);
+    expect((error as z.ZodError).issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ["cards", 1, "route"],
+          message: expect.stringContaining("/widgets/missing"),
+        }),
+      ]),
+    );
+  });
+
+  it("accepts a manifest with empty cards", () => {
+    const valid = { ...manifest, cards: [] };
+    expect(defineWidget(valid).cards).toEqual([]);
+    expect(WidgetManifest.safeParse(valid).success).toBe(true);
+  });
+
+  it("keeps WidgetManifest.pick working for config schemas and subsets", () => {
+    const emptySchema = WidgetManifest.pick({});
+    expect(emptySchema).toBeInstanceOf(z.ZodType);
+    expect(emptySchema.safeParse({}).success).toBe(true);
+
+    const idSchema = WidgetManifest.pick({ id: true });
+    expect(idSchema.safeParse({ id: "places" }).success).toBe(true);
+    expect(idSchema.safeParse({ id: "unknown-widget" }).success).toBe(false);
+  });
 });

@@ -1,0 +1,119 @@
+# Evidence: duplicate-category-fixture (issue #186)
+
+Branch: fix-186-duplicate-category
+Base: 357392337a1477a074c1edcdc25e0d558ca79055 (origin/main)
+Red commit: 9e42a41a4ec7979808e1e05e0634e7ed49bcde50 (test(fixtures): reject duplicate category ids in dataset (red))
+
+## 1. RED run (before editing packages/core/src/fixture-loader.ts)
+
+Command: NO_COLOR=1 pnpm exec vitest run packages/fixtures/src/loader.test.ts
+Exit code: 1
+
+```
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-186-duplicate-category
+
+ ❯ |packages| packages/fixtures/src/loader.test.ts (18 tests | 1 failed) 88ms
+   ✓ loadDestination (8)
+     ✓ has an exhaustive, working profile for registry id cotijuba 41ms
+     ✓ has an exhaustive, working profile for registry id serra 2ms
+     ✓ loads and validates the cotijuba fixture set 4ms
+     ✓ carries an IANA time zone per destination 2ms
+     ✓ loads and validates the serra fixture set 5ms
+     ✓ errors (never throws) on unknown destination id atlantis 1ms
+     ✓ errors (never throws) on unknown destination id __proto__ 1ms
+     ✓ errors (never throws) on unknown destination id constructor 0ms
+   ❯ parseDestinationDataset (malformed data never throws) (10)
+     ✓ accepts a well-formed dataset 2ms
+     ✓ rejects a place with an invalid slug, naming the place 2ms
+     ✓ rejects a place missing the default-locale content 1ms
+     ✓ rejects a place whose category is not in categories.json 1ms
+     ✓ rejects duplicate slugs within one destination 1ms
+     ✓ rejects duplicate place ids within one destination (React keys collide) 1ms
+     × rejects duplicate category ids within one destination 10ms
+     ✓ never mixes made-up and checked places in one destination 5ms
+     ✓ rejects an out-of-range coordinate 2ms
+     ✓ rejects a destination file with a wrong-typed field 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/fixtures/src/loader.test.ts > parseDestinationDataset (malformed data never throws) > rejects duplicate category ids within one destination
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/fixtures/src/loader.test.ts:187:23
+    185|       ],
+    186|     });
+    187|     expect(result.ok).toBe(false);
+       |                       ^
+    188|     if (result.ok) return;
+    189|     expect(result.error.message).toContain(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 passed (18)
+   Start at  10:59:12
+   Duration  1.09s (transform 67%, import 20%, tests 11%, setup 1%, worker 1%)
+```
+
+## 2. GREEN run (after editing packages/core/src/fixture-loader.ts; red test untouched)
+
+Command: NO_COLOR=1 pnpm exec vitest run packages/fixtures/src/loader.test.ts
+Exit code: 0
+
+```
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-186-duplicate-category
+
+ ✓ |packages| packages/fixtures/src/loader.test.ts (18 tests) 91ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  10:59:33
+   Duration  768ms (import 40%, transform 34%, tests 21%, setup 3%, worker 2%)
+```
+
+## 3. Full check suite
+
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit code: 0
+
+```
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check && pnpm test
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+...
+apps/api typecheck: Done
+apps/app typecheck: Done
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 104 keys (reference: en)
+$ node tools/brand-colors-check/brand-colors-check.mjs
+brand-colors: OK — no color literals outside token files (114 files scanned)
+$ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
+migration-guard: OK (5 file(s))
+$ node tools/flaky-quarantine/quarantine.mjs
+quarantine-check: OK
+$ vitest run
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-186-duplicate-category
+...
+ Test Files  283 passed (283)
+      Tests  4759 passed (4759)
+   Start at  12:02:30
+   Duration  432.59s (tests 82%, import 14%, environment 3%, transform 1%)
+
+check: OK
+```

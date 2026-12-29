@@ -144,7 +144,17 @@
     "directions": "Ouvrir dans l'app de cartes",
     "nearby": "À proximité",
     "photoOf": "{{n}} sur {{total}}",
-    "where": "Où c'est"
+    "where": "Où c'est",
+    "favorites": "Favoris",
+    "favoritesCount_one": "Favoris ({{count}})",
+    "favoritesCount_other": "Favoris ({{count}})",
+    "noFavorites": "Aucun lieu favori pour le moment.",
+    "saveFavorite": "Enregistrer {{name}} aux favoris",
+    "removeFavorite": "Retirer {{name}} des favoris",
+    "favoriteSave": "Enregistrer",
+    "favoriteSaved": "Enregistré",
+    "saveFavoriteLabel": "Enregistrer : {{name}} aux favoris",
+    "removeFavoriteLabel": "Enregistré : retirer {{name}} des favoris"
   },
   "privacy": {
     "title": "Confidentialité et corrections",
@@ -172,7 +182,7 @@
       },
       "phone": {
         "title": "Ce qui reste sur votre téléphone",
-        "body": "Le site peut garder sur votre téléphone une copie de ses pages, de ses photos et de la carte, pour fonctionner sans réseau. Cette copie ne contient rien sur vous. Effacer les données du site dans votre navigateur la supprime."
+        "body": "Le site peut garder sur votre téléphone une copie de ses pages, de ses photos et de la carte, pour fonctionner sans réseau. Les lieux favoris que vous enregistrez restent uniquement sur votre téléphone et ne sont jamais envoyés à aucun serveur. Effacer les données du site dans votre navigateur les supprime."
       },
       "email": {
         "title": "Si vous nous écrivez",
@@ -208,5 +218,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Ajoutez {{destination}} à votre écran d’accueil",
+    "installBody": "Ouvrez le guide comme une application, sans les barres du navigateur.",
+    "installAction": "Ajouter",
+    "installIosBody": "Touchez Partager dans Safari, puis « Sur l’écran d’accueil ».",
+    "installDismiss": "Pas maintenant",
+    "updateReady": "Une nouvelle version du guide est prête.",
+    "updateAction": "Mettre à jour",
+    "updateDismiss": "Plus tard"
   }
 }

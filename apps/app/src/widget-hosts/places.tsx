@@ -1,7 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentType, ReactNode } from "react";
+import { View } from "react-native";
 
 import { resolveContent, type Locale } from "@guia-la/core";
+import { Button, Text, useTheme } from "@guia-la/ui";
 
 import {
   EmptyView,
@@ -16,8 +18,14 @@ import { getAppConfig } from "@/config/runtime";
 import { DRAWN_MAPS } from "@/data/destination-art";
 import { MAP_AREAS, type MapArea } from "@/data/map-area";
 import { useDestination } from "@/hooks/use-destination";
-import { useKind } from "@/hooks/use-kind";
+import { useFavorites } from "@/hooks/use-favorites";
+import {
+  useClearPlaceFilters,
+  useKind,
+  useSavedFilter,
+} from "@/hooks/use-kind";
 import { LocaleProvider } from "@/i18n/provider";
+import { filterActiveFavoriteIds } from "@/lib/favorites";
 
 type Translate = (
   key: string,
@@ -67,9 +75,16 @@ export default function PlacesHost(props: PlacesHostProps) {
 
 function HostBody({ locale, t, widget }: PlacesHostProps) {
   const router = useRouter();
+  const { tokens } = useTheme();
   const { place } = useLocalSearchParams<{ place?: string }>();
   const [asked, pick] = useKind();
+  const [savedOnly, setSavedOnly] = useSavedFilter();
+  const clearFilters = useClearPlaceFilters();
   const { state, retry } = useDestination();
+  const { destinationId } = getAppConfig();
+  const { favoriteIds } = useFavorites(
+    state.data?.destination.id ?? destinationId,
+  );
   if (state.status === "loading") return <LoadingView />;
   if (state.status === "empty") return <EmptyView />;
   if (state.status === "error" && state.error) {
@@ -77,13 +92,22 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   }
   if (!state.data) return null;
   const { destination, categories, places } = state.data;
+  const activeFavoriteIds = new Set(
+    filterActiveFavoriteIds(favoriteIds, new Set(places.map(({ id }) => id))),
+  );
+  const savedCount = activeFavoriteIds.size;
   const kind =
     kindsOf({ categories, places }).find(({ id }) => id === asked)?.id ?? null;
   const shown = places.filter(
-    ({ category }) => kind === null || category === kind,
+    ({ id, category }) =>
+      (kind === null || category === kind) &&
+      (!savedOnly || activeFavoriteIds.has(id)),
   );
-  const { destinationId } = getAppConfig();
   const drawn = DRAWN_MAPS[destinationId];
+  const emptyText =
+    savedOnly && savedCount === 0
+      ? t("places.noFavorites")
+      : t("places.noMatch");
   return (
     <>
       <OfflineHint visible={state.offline} />
@@ -96,13 +120,39 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               title={t("widgets.places.mapTitle")}
               view="map"
               kind={kind}
+              saved={savedOnly}
             />
             <KindChips
               categories={categories}
               places={places}
               kind={kind}
               onPick={pick}
+              saved={savedOnly}
+              savedCount={savedCount}
+              onToggleSaved={() => setSavedOnly(!savedOnly)}
             />
+            {savedOnly && shown.length === 0 ? (
+              <View
+                style={{
+                  gap: tokens.spacing.sm,
+                  paddingHorizontal: tokens.spacing.lg,
+                  paddingBottom: tokens.spacing.md,
+                }}
+              >
+                <Text
+                  variant="bodySmall"
+                  accessibilityLiveRegion="polite"
+                  style={{ color: tokens.colors.textMuted }}
+                >
+                  {emptyText}
+                </Text>
+                <Button
+                  variant="secondary"
+                  label={t("places.clear")}
+                  onPress={clearFilters}
+                />
+              </View>
+            ) : null}
           </>
         }
         // Only a place of the guide, and only while its kind is shown.

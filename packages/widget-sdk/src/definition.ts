@@ -10,7 +10,7 @@ const widgetId = z.enum([
 ]);
 const capability = z.enum(["location", "maps", "offlineMaps"]);
 
-export const WidgetManifest = z.object({
+const WidgetManifestObject = z.object({
   id: widgetId,
   version: z.string(),
   capabilities: z.array(capability),
@@ -22,6 +22,26 @@ export const WidgetManifest = z.object({
   stories: z.array(z.string()),
   analyticsEvents: z.array(z.string()).max(0).optional(),
 });
+
+export const WidgetManifest = WidgetManifestObject.superRefine(
+  (manifest, ctx) => {
+    const routePatterns = new Set(
+      manifest.routes.map((route) => route.pattern),
+    );
+    manifest.cards.forEach((card, index) => {
+      if (!routePatterns.has(card.route)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["cards", index, "route"],
+          message: `Card route ${card.route} does not match any route pattern`,
+        });
+      }
+    });
+  },
+);
+// Zod v4 rejects .pick() on object schemas with refinements; delegate to the
+// unrefined base schema so callers like WidgetManifest.pick({}) keep working.
+WidgetManifest.pick = WidgetManifestObject.pick.bind(WidgetManifestObject);
 export type WidgetManifest = z.infer<typeof WidgetManifest>;
 
 export const capabilityMapping: Record<

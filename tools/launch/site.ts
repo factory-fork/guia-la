@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { buildManifest } from "../offline/build-manifest.mjs";
 import { buildWorker } from "../offline/build-sw.mjs";
 import { redirectsFile } from "./old-app.ts";
 import type { LaunchEnv } from "./worker-config.ts";
@@ -41,6 +42,7 @@ export function prepareSite(
   exportDir: string,
   siteDir: string,
   env: LaunchEnv,
+  destinationId?: string,
 ): void {
   if (!existsSync(join(exportDir, "index.html"))) {
     throw new Error(`no site at ${exportDir}: run pnpm export:web first`);
@@ -72,6 +74,23 @@ export function prepareSite(
   }
   writeFileSync(join(siteDir, "_headers"), headersFile(env));
   writeFileSync(join(siteDir, "_redirects"), redirectsFile());
+  // Ensure the manifest and icons linked from +html.tsx exist before the
+  // worker hashes and lists core assets.
+  const pwaAssets = [
+    "manifest.webmanifest",
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "icons/apple-touch-icon.png",
+  ];
+  if (
+    destinationId !== undefined ||
+    pwaAssets.some((file) => !existsSync(join(siteDir, file)))
+  ) {
+    buildManifest(
+      siteDir,
+      destinationId !== undefined ? { destinationId } : undefined,
+    );
+  }
   // Last: the offline worker lists the files that visitors can really get,
   // with the photos and without the pages removed above.
   buildWorker(siteDir);

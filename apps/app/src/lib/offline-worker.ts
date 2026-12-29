@@ -1,5 +1,139 @@
 import type { Locale } from "@guia-la/core";
 
+type UpdateListener = (waiting: ServiceWorker | null) => void;
+
+const updateListeners = new Set<UpdateListener>();
+const trackedRegistrations = new WeakSet<object>();
+const observedWorkers = new WeakSet<object>();
+const observedWaitingWorkers = new WeakSet<object>();
+const dismissedWorkers = new WeakSet<object>();
+let waitingWorker: ServiceWorker | null = null;
+let reloadingForUpdate = false;
+let controllerChangeAttached = false;
+
+function notifyUpdateListeners(): void {
+  for (const listener of updateListeners) listener(waitingWorker);
+}
+
+function clearWaiting(worker?: ServiceWorker): void {
+  if (waitingWorker === null) return;
+  if (worker && waitingWorker !== worker) return;
+  waitingWorker = null;
+  notifyUpdateListeners();
+}
+
+function announceWaiting(worker: ServiceWorker | null): void {
+  if (worker && dismissedWorkers.has(worker)) return;
+  if (worker && typeof worker.addEventListener === "function") {
+    if (!observedWaitingWorkers.has(worker)) {
+      observedWaitingWorkers.add(worker);
+      worker.addEventListener("statechange", () => {
+        if (
+          worker.state === "activating" ||
+          worker.state === "activated" ||
+          worker.state === "redundant"
+        ) {
+          clearWaiting(worker);
+        }
+      });
+    }
+  }
+  if (waitingWorker === worker) return;
+  waitingWorker = worker;
+  notifyUpdateListeners();
+}
+
+function observeInstalling(worker: ServiceWorker | null | undefined): void {
+  if (
+    !worker ||
+    typeof worker.addEventListener !== "function" ||
+    observedWorkers.has(worker)
+  ) {
+    return;
+  }
+  observedWorkers.add(worker);
+  const check = () => {
+    if (worker.state === "installed" && navigator.serviceWorker.controller) {
+      announceWaiting(worker);
+    }
+  };
+  check();
+  worker.addEventListener("statechange", check);
+}
+
+function trackRegistration(registration: ServiceWorkerRegistration): void {
+  if (
+    !controllerChangeAttached &&
+    typeof navigator.serviceWorker.addEventListener === "function"
+  ) {
+    controllerChangeAttached = true;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      clearWaiting();
+    });
+  }
+  if (registration.waiting && navigator.serviceWorker.controller) {
+    announceWaiting(registration.waiting);
+  }
+  observeInstalling(registration.installing);
+  if (
+    typeof registration.addEventListener !== "function" ||
+    trackedRegistrations.has(registration)
+  ) {
+    return;
+  }
+  trackedRegistrations.add(registration);
+  registration.addEventListener("updatefound", () => {
+    observeInstalling(registration.installing);
+  });
+}
+
+/** Subscribe to waiting service-worker updates (called immediately with current state). */
+export function subscribeOfflineUpdate(listener: UpdateListener): () => void {
+  updateListeners.add(listener);
+  listener(waitingWorker);
+  return () => {
+    updateListeners.delete(listener);
+  };
+}
+
+/**
+ * Ask the waiting worker to take over and reload the page once when it does.
+ * Returns false when no waiting worker is available.
+ */
+export function applyOfflineUpdate(
+  reload: () => void = () => {
+    if (typeof window !== "undefined") window.location.reload();
+  },
+): boolean {
+  if (
+    !waitingWorker ||
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator)
+  ) {
+    return false;
+  }
+  const worker = waitingWorker;
+  reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener(
+    "controllerchange",
+    () => {
+      if (reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      reload();
+    },
+    { once: true },
+  );
+  worker.postMessage({ type: "apply-update" });
+  return true;
+}
+
+/** Hide the update notice for the currently waiting worker without reloading. */
+export function dismissOfflineUpdate(): void {
+  if (waitingWorker) dismissedWorkers.add(waitingWorker);
+  waitingWorker = null;
+  notifyUpdateListeners();
+}
+
 /**
  * Keeps the guide's text on the phone after one visit (D-30 (f), web only).
  * tools/offline writes /sw.js into the export; a build without it, such as
@@ -14,7 +148,8 @@ export function keepPagesOffline(locale: Locale): void {
   }
   const start = async () => {
     try {
-      await navigator.serviceWorker.register("/sw.js");
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      trackRegistration(registration);
       const { active } = await navigator.serviceWorker.ready;
       active?.postMessage({ type: "save-pages", locale });
       await inCharge();

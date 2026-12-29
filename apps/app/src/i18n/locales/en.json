@@ -144,7 +144,17 @@
     "directions": "Open in maps app",
     "nearby": "Nearby",
     "photoOf": "{{n}} of {{total}}",
-    "where": "Where it is"
+    "where": "Where it is",
+    "favorites": "Favorites",
+    "favoritesCount_one": "Favorites ({{count}})",
+    "favoritesCount_other": "Favorites ({{count}})",
+    "noFavorites": "No favorite places yet.",
+    "saveFavorite": "Save {{name}} to favorites",
+    "removeFavorite": "Remove {{name}} from favorites",
+    "favoriteSave": "Save favorite",
+    "favoriteSaved": "Saved",
+    "saveFavoriteLabel": "Save favorite: {{name}}",
+    "removeFavoriteLabel": "Saved: remove {{name}} from favorites"
   },
   "privacy": {
     "title": "Privacy and corrections",
@@ -172,7 +182,7 @@
       },
       "phone": {
         "title": "What stays on your phone",
-        "body": "The site can keep a copy of its pages, photos and map on your phone, so that it works without signal. The copy holds nothing about you. Clearing the site's data in your browser removes it."
+        "body": "The site can keep a copy of its pages, photos and map on your phone, so that it works without signal. Any favorite places you save stay only on your phone and are never sent to any server. Clearing the site's data in your browser removes them."
       },
       "email": {
         "title": "If you write to us",
@@ -208,5 +218,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Add {{destination}} to your home screen",
+    "installBody": "Open the guide like an app, without browser bars.",
+    "installAction": "Add",
+    "installIosBody": "Tap Share in Safari, then \"Add to Home Screen\".",
+    "installDismiss": "Not now",
+    "updateReady": "A new version of the guide is ready.",
+    "updateAction": "Update",
+    "updateDismiss": "Later"
   }
 }
