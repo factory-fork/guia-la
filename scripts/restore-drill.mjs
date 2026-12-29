@@ -579,13 +579,16 @@ async function probeWith(raw, DB, repositoryFor, tenancy, add, fixture) {
     // ...and what was read is the restored row, field by field.
     const restoredWeather = raw
       .prepare(
-        "SELECT source, failure_reason, fetched_at, payload FROM weather_forecasts" +
-          " WHERE destination_id = ?",
+        "SELECT source, status, failure_reason, fetched_at, last_attempt_at," +
+          " payload FROM weather_forecasts WHERE destination_id = ?",
       )
       .get(dest.id);
     if (weather && restoredWeather) {
       const differs = [
         weather.source !== restoredWeather.source && "source",
+        weather.status !== restoredWeather.status && "status",
+        weather.lastAttemptAt.getTime() !== restoredWeather.last_attempt_at &&
+          "last_attempt_at",
         weather.failureReason !== restoredWeather.failure_reason &&
           "failure_reason",
         (weather.fetchedAt ? weather.fetchedAt.getTime() : null) !==
