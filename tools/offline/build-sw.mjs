@@ -54,8 +54,10 @@ export function planOffline(dist) {
     const locale = path?.split("/")[1];
     if (locale && Object.hasOwn(pages, locale)) pages[locale].push(path);
   }
-  const assets = all.filter((file) =>
-    /^(?:_expo\/static|assets|fonts|map)\//.test(file),
+  const assets = all.filter(
+    (file) =>
+      file === "manifest.webmanifest" ||
+      /^(?:_expo\/static|assets|fonts|map|icons)\//.test(file),
   );
   const map = assets.filter((file) => isMapLibrary(file, dist));
   const url = (file) => `/${file}`;

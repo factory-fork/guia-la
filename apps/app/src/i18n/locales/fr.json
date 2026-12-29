@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Ajoutez {{destination}} à votre écran d’accueil",
+    "installBody": "Ouvrez le guide comme une application, sans les barres du navigateur.",
+    "installAction": "Ajouter",
+    "installIosBody": "Touchez Partager dans Safari, puis « Sur l’écran d’accueil ».",
+    "installDismiss": "Pas maintenant",
+    "updateReady": "Une nouvelle version du guide est prête.",
+    "updateAction": "Mettre à jour",
+    "updateDismiss": "Plus tard"
   }
 }

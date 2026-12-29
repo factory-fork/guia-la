@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Adicione {{destination}} à tela inicial",
+    "installBody": "Abra o guia como um aplicativo, sem as barras do navegador.",
+    "installAction": "Adicionar",
+    "installIosBody": "Toque em Compartilhar no Safari e depois em \"Adicionar à Tela de Início\".",
+    "installDismiss": "Agora não",
+    "updateReady": "Uma nova versão do guia está pronta.",
+    "updateAction": "Atualizar",
+    "updateDismiss": "Depois"
   }
 }

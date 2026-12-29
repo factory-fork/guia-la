@@ -1,5 +1,6 @@
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 
 import {
   ThemeProvider as DestinationThemeProvider,
@@ -7,8 +8,11 @@ import {
 } from "@guia-la/ui";
 
 import { BottomBar } from "@/components/bottom-bar";
+import { InstallBanner } from "@/components/install-banner";
 import { PageArea } from "@/components/page-area";
+import { UpdateBanner } from "@/components/update-banner";
 import { navigationThemeFor } from "@/lib/navigation-theme";
+import { subscribeOfflineUpdate } from "@/lib/offline-worker";
 import { getAppConfig } from "@/config/runtime";
 
 /**
@@ -51,8 +55,29 @@ function TokenThemedNavigator() {
             <Stack screenOptions={{ headerShown: false }} />
           </PageArea>
         </View>
+        <PwaNotices />
         <BottomBar />
       </View>
     </NavigationThemeProvider>
+  );
+}
+
+/** Shows the update notice first so two banners never stack above the bar. */
+function PwaNotices() {
+  const [hasUpdate, setHasUpdate] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    return subscribeOfflineUpdate((waiting) => {
+      setHasUpdate(waiting !== null);
+    });
+  }, []);
+
+  if (Platform.OS !== "web") return null;
+  return (
+    <>
+      <UpdateBanner />
+      {!hasUpdate && <InstallBanner />}
+    </>
   );
 }

@@ -218,6 +218,15 @@ describe("prepareSite", () => {
     // Photos arrive after the export, so an earlier list would miss them.
     expect(worker).toContain('"/photos/beach.jpg"');
     expect(worker).toContain('"/en/places/beach"');
+    for (const asset of [
+      "manifest.webmanifest",
+      "icons/icon-192.png",
+      "icons/icon-512.png",
+      "icons/apple-touch-icon.png",
+    ]) {
+      expect(existsSync(join(site, asset)), asset).toBe(true);
+      expect(worker).toContain(`"/${asset}"`);
+    }
     // The first page asks for every file named here: one that is gone from
     // the site would stop the whole copy.
     expect(worker).not.toMatch(/\/\[locale\]|\(widgets\)|_sitemap/);

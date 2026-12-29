@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Add {{destination}} to your home screen",
+    "installBody": "Open the guide like an app, without browser bars.",
+    "installAction": "Add",
+    "installIosBody": "Tap Share in Safari, then \"Add to Home Screen\".",
+    "installDismiss": "Not now",
+    "updateReady": "A new version of the guide is ready.",
+    "updateAction": "Update",
+    "updateDismiss": "Later"
   }
 }

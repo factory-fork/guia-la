@@ -150,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Añade {{destination}} a tu pantalla de inicio",
+    "installBody": "Abre la guía como una aplicación, sin las barras del navegador.",
+    "installAction": "Añadir",
+    "installIosBody": "Toca Compartir en Safari y luego \"Añadir a pantalla de inicio\".",
+    "installDismiss": "Ahora no",
+    "updateReady": "Hay una nueva versión de la guía lista.",
+    "updateAction": "Actualizar",
+    "updateDismiss": "Más tarde"
   }
 }
