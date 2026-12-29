@@ -160,6 +160,21 @@ function inputOf(input: ServiceCreateInput): Values {
 const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
   !v.publishContact || v.contactConsent;
 
+/** Checks that parentheses come in matched, non-nested pairs in one linear pass. */
+function hasBalancedParentheses(value: string): boolean {
+  let open = false;
+  for (const ch of value) {
+    if (ch === "(") {
+      if (open) return false;
+      open = true;
+    } else if (ch === ")") {
+      if (!open) return false;
+      open = false;
+    }
+  }
+  return !open;
+}
+
 /**
  * The public contract's phone rule (servicePhoneSchema in packages/contracts
  * local-service.ts, kept equal by apps/api/test/service-contact-parity.test.ts):
@@ -168,7 +183,7 @@ const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
 function publicPhone(value: string): boolean {
   if (value.length > 32 || !/^\+?[0-9() .-]+$/.test(value)) return false;
   if (!/^\+?\(?[0-9]/.test(value) || !/[0-9]\)?$/.test(value)) return false;
-  if (/[ .-]{2}/.test(value)) return false;
+  if (/[ .-]{2}/.test(value) || !hasBalancedParentheses(value)) return false;
   const digits = value.replace(/[^0-9]/g, "").length;
   return digits >= 6 && digits <= 15;
 }
