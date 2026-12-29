@@ -594,7 +594,7 @@ describe("restore drill", () => {
     );
   });
 
-  it("fails when a weather row is read with a changed reason, source, fetch time or payload", async () => {
+  it("fails when a weather row is read with a changed reason, source, fetch time, payload, status or attempt time", async () => {
     for (const [field, alter] of [
       [
         "failure_reason",
@@ -607,6 +607,17 @@ describe("restore drill", () => {
       [
         "fetched_at",
         (row: Record<string, unknown>) => ({ ...row, fetchedAt: null }),
+      ],
+      [
+        "status",
+        (row: Record<string, unknown>) => ({ ...row, status: "wrong" }),
+      ],
+      [
+        "last_attempt_at",
+        (row: Record<string, unknown>) => ({
+          ...row,
+          lastAttemptAt: new Date(1),
+        }),
       ],
       [
         "payload",
