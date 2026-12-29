@@ -20,6 +20,7 @@ import {
   type Weather,
   type WeatherHour,
 } from "@/lib/weather";
+import { daysAhead } from "@/lib/weather-view";
 
 const SHOWN_HOURS = 5;
 const SHOWN_DAYS = 3;
@@ -61,9 +62,7 @@ export function WeatherCard({
     rain &&
     rainText(rain, timezone, (key, options) => t(key, { ...options }), now);
   const hours = nextHours(weather.hours, now, SHOWN_HOURS);
-  const days = weather.days
-    .filter((day) => day.date > weather.local_date)
-    .slice(0, SHOWN_DAYS);
+  const days = daysAhead(weather.days, now, timezone).slice(0, SHOWN_DAYS);
   const wind = t("weather.windLine", {
     from: t(`weather.windFrom.${windName(hour.wind_deg)}`),
     speed: rounded(hour.wind_kmh),
