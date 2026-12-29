@@ -526,6 +526,14 @@ describe("weather reader", () => {
     );
   });
 
+  it("never takes the forecast from the browser's saved answers", async () => {
+    // The answer allows a minute of caching: without a connection the browser
+    // would hand out the saved one, and the page would show its numbers.
+    fetchMock.mockResolvedValue(answer(WEATHER));
+    await readWeather();
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
   it("settles a request that never reached the API as a failure", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
     await expect(readWeather()).resolves.toMatchObject({
