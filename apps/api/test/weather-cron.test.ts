@@ -20,6 +20,8 @@ let destination: Awaited<ReturnType<typeof seedDestination>>;
 let logged: string[];
 
 beforeEach(async () => {
+  // The recorded answer is a forecast for the week that holds this day.
+  vi.useFakeTimers({ toFake: ["Date"], now: scheduledTime });
   ({ stand } = await testBindings());
   destination = await seedDestination(stand, {
     id: "d-cot",
@@ -37,6 +39,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });

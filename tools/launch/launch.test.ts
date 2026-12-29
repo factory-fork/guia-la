@@ -315,6 +315,11 @@ describe("the scheduled work of a launch", () => {
   let db: ReturnType<typeof createTestD1>;
   let asked: string[];
   beforeEach(async () => {
+    // The recorded answer is a forecast for the week that holds this day.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.parse("2026-12-31T03:00:00Z"),
+    });
     db = createTestD1();
     await applyMigrations(db);
     await seedDestination(db, {
@@ -334,6 +339,7 @@ describe("the scheduled work of a launch", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

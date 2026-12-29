@@ -580,6 +580,18 @@ describe("runWeatherIngest", () => {
   });
 
   const edited = (edit: (a: Answer) => void) => json(answerOf(edit));
+  /** The recorded answer as if it were for other days. */
+  const daysLater = (days: number) =>
+    edited((a) => {
+      const move = (text: string) =>
+        new Date(Date.parse(text.slice(0, 10)) + days * 24 * H)
+          .toISOString()
+          .slice(0, 10) + text.slice(10);
+      a.hourly.time = a.hourly.time.map(move);
+      a.daily.time = a.daily.time.map(move);
+      a.daily.sunrise = a.daily.sunrise.map(move);
+      a.daily.sunset = a.daily.sunset.map(move);
+    });
   const unit = (name: string, value: string): [string, Reply] => [
     `${name} in "${value}"`,
     edited((a) => {
@@ -648,6 +660,18 @@ describe("runWeatherIngest", () => {
       }),
     ],
     ["only 47 good hours", edited((a) => blank(a, HOURLY, 48))],
+    // In the right shape, and useless: the page has no present hour in them,
+    // or cannot tell whether that hour is dark.
+    ["a forecast that ended before now", daysLater(-7)],
+    ["a forecast that starts tomorrow", daysLater(1)],
+    [
+      "a forecast without today's sun",
+      edited((a) => {
+        a.daily.time.shift();
+        a.daily.sunrise.shift();
+        a.daily.sunset.shift();
+      }),
+    ],
     [
       "47 good hours because the rain chance ends early",
       edited((a) => blank(a, PRECEDING, 48)),
@@ -691,6 +715,25 @@ describe("runWeatherIngest", () => {
       { kind: "failed", attempts: 1, reason: "invalid_output" },
     ]);
     await expectKept("invalid_output", T0);
+  });
+
+  it("reads today's sun by the destination's calendar, not by UTC", async () => {
+    // 23:30 on the 28th in Belem is already the 29th in UTC.
+    const late = Date.parse("2026-12-29T02:30:00Z");
+    const only = (date: string) =>
+      edited((a) => {
+        const i = a.daily.time.indexOf(date);
+        a.daily.time = a.daily.time.slice(i, i + 1);
+        a.daily.sunrise = a.daily.sunrise.slice(i, i + 1);
+        a.daily.sunset = a.daily.sunset.slice(i, i + 1);
+      });
+    const at = () => ({ now: () => new Date(late) });
+    const tomorrow = await run(scripted(only("2026-12-29")).fetchImpl, at);
+    expect(tomorrow.outcomes).toMatchObject([
+      { kind: "failed", reason: "invalid_output" },
+    ]);
+    const today = await run(scripted(only("2026-12-28")).fetchImpl, at);
+    expect(today.outcomes).toMatchObject([{ kind: "stored" }]);
   });
 
   it("refuses an answer that says it is over the size cap", async () => {
