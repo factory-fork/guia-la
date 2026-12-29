@@ -21,6 +21,8 @@ const PATHS = {
     '<path d="M12 3l9 9-9 9-9-9zM12 8.500l3.500 3.500-3.500 3.500L8.500 12z"/>',
   call: '<path d="M5 3h4l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
   chat: '<path d="M3.500 20.500l1.300-4.300a8.500 8.500 0 1 1 3.200 3.100zM9 9.500c0 3 2.500 5.500 5.500 5.500"/>',
+  favorite:
+    '<path d="M12 20.500s-7.500-4.700-7.500-10.200a4.300 4.300 0 0 1 7.500-2.900 4.300 4.300 0 0 1 7.500 2.900c0 5.500-7.500 10.200-7.500 10.200z"/>',
   // The kinds of place, by their ids.
   beach:
     '<path d="M12 21l1.500-12M3.500 11C5 5 11 2.500 16.500 4.500S22 11 21 13.500zM3 21h18"/>',
@@ -39,12 +41,15 @@ export function Icon({
   name,
   color,
   size = 24,
+  filled = false,
 }: {
   name: IconName;
   color: string;
   size?: number;
+  filled?: boolean;
 }) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`;
+  const fill = filled ? color : "none";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${fill}" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`;
   return (
     <Picture
       source={{ uri: `data:image/svg+xml;base64,${btoa(svg)}` }}
