@@ -236,3 +236,23 @@ apps/api typecheck: Done
 apps/app typecheck: Done
 
 Note: monolithic `./scripts/check.sh` was intentionally deferred for this round to avoid CPU contention while PR #247 runs it sequentially.
+
+## 9. CI fix — move RootHtml test out of `src/app/`
+
+Cause: Expo Router treats every file inside `apps/app/src/app/` as a route, so Metro attempted to bundle `apps/app/src/app/+html.test.tsx` (which uses Node `createRequire`) during `export:web`. Moved to `apps/app/src/components/root-html.test.tsx` with import `@/app/+html`.
+
+Command:
+NO_COLOR=1 pnpm exec vitest run apps/app/src/components/root-html.test.tsx && NO_COLOR=1 pnpm format:check && NO_COLOR=1 pnpm lint && NO_COLOR=1 pnpm typecheck && NO_COLOR=1 pnpm export:web
+
+Output (exit 0, excerpt):
+ ✓ |app| apps/app/src/components/root-html.test.tsx (2 tests) 32ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+All matched files use Prettier code style!
+$ eslint .
+apps/api typecheck: Done
+apps/app typecheck: Done
+Exported: dist
+$ node tools/offline/build-manifest.mjs && node tools/offline/build-sw.mjs
+manifest: OK, cotijuba (Cotijuba, start /pt-BR, theme #0B4A55)
+offline: OK, version 96f48f9afadd: 52 app files, 84 pages, 2 map files, 0 photos

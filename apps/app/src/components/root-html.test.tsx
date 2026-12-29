@@ -27,7 +27,7 @@ vi.mock("@/data/destination", () => ({
   currentFixtureDestinationKey: () => state.destinationId,
 }));
 
-const { default: RootHtml } = await import("./+html");
+const { default: RootHtml } = await import("@/app/+html");
 
 describe("RootHtml PWA head tags", () => {
   it.each([
