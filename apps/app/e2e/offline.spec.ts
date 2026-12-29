@@ -9,7 +9,12 @@ import { join } from "node:path";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { copy as appCopy, logPageOnFailure, placesFor } from "./support";
+import {
+  copy as appCopy,
+  logPageOnFailure,
+  placesFor,
+  serveWeather,
+} from "./support";
 
 test.afterEach(logPageOnFailure);
 
@@ -124,6 +129,33 @@ test("one visit keeps the whole guide readable without signal", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: first!.content.name }),
   ).toBeVisible();
+});
+
+test("a forecast that was seen is not shown again without signal", async ({
+  page,
+}) => {
+  const host = await site();
+  await serveWeather(page);
+  await page.goto(`${host.url}/en`);
+  await expect(page.getByTestId("weather-pill")).toContainText("31°");
+  await pagesSaved(page, "/en/weather");
+  // Once more, now that the worker is in charge of every request.
+  await page.goto(`${host.url}/en/weather`);
+  await expect(page.getByTestId("weather-tiles")).toBeVisible();
+  await page.context().unrouteAll({ behavior: "wait" });
+  await host.close();
+
+  await page.goto(`${host.url}/en/weather`);
+  await expect(page.getByText(appCopy.weather.unavailable)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: appCopy.weather.retry }),
+  ).toBeVisible();
+  await expect(page.getByTestId("weather")).not.toContainText("°");
+  await page.goto(`${host.url}/en`);
+  await expect(page.getByTestId("river")).toBeVisible();
+  await expect(page.getByTestId("weather-pill")).toHaveCount(0);
+  await expect(page.getByTestId("weather-card")).toHaveCount(0);
+  await expect(page.getByTestId("home")).not.toContainText("°");
 });
 
 test("a language that was not saved leads to the ones there are", async ({

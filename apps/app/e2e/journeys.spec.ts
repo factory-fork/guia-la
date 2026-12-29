@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { copy, placesFor } from "./support";
+import { copy, placesFor, serveWeather } from "./support";
 
 const en = placesFor("en");
 
@@ -91,6 +91,31 @@ test("home: the drawn map, its pins and the bottom bar fit a small phone", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
+});
+
+test("weather: home and its own page fit a small phone, in every language", async ({
+  page,
+}) => {
+  await serveWeather(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const locale of ["en", "pt-BR", "es", "fr", "nl", "de"]) {
+    for (const [path, shown] of [
+      [`/${locale}`, "weather-card"],
+      [`/${locale}/weather`, "weather-tiles"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByTestId(shown), path).toBeVisible();
+      // The page scrolls inside its own scroller, so that must fit too.
+      const scroller = page.getByTestId(
+        shown === "weather-card" ? "home" : "weather",
+      );
+      const widths = await scroller.evaluate((element) => [
+        document.documentElement.scrollWidth,
+        element.scrollWidth,
+      ]);
+      expect(widths, path).toEqual([320, 320]);
+    }
+  }
 });
 
 test("place cards share one width, inside a small phone", async ({ page }) => {
