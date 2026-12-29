@@ -1,0 +1,133 @@
+# Evidence runs — home-screen-pwa (issue #233)
+
+Branch: feat-233-home-screen-pwa
+Base: origin/main (357392337a1477a074c1edcdc25e0d558ca79055)
+Red commit: 2fbd3b319f693ae512ac48e2f734a4e33a23dd18
+Green commit: c9a5c0c245b137ec0e7d56c42a0a6e84c6767837
+
+## 1. RED run (before implementation)
+
+Command:
+NO_COLOR=1 pnpm exec vitest run tools/offline/build-manifest.test.ts apps/app/src/lib/install-prompt.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/components/pwa-banners.dom.test.tsx
+
+Output (exit 1):
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-233-home-screen-pwa
+
+ ❯ |app| apps/app/src/lib/install-prompt.test.ts (0 test)
+ ❯ |tools| tools/offline/build-manifest.test.ts (0 test)
+ ❯ |app| apps/app/src/lib/offline-worker.dom.test.ts (8 tests | 3 failed) 187ms
+   ✓ asks for the boats, tides and services once the worker can keep them 35ms
+   ✓ asks once for each language, however many screens are opened 25ms
+   ✓ asks for nothing in a build without the API, and survives a failure 19ms
+   ✓ keeps the photos the first page showed before the worker was there 41ms
+   ✓ asks again on a later screen when the signal failed the first time 25ms
+   × notifies listeners when a waiting worker already exists under an active controller 18ms
+   × notifies on updatefound only when an older controller is active 1ms
+   × posts apply-update and reloads once on controllerchange, and supports dismiss 1ms
+ ❯ |app| apps/app/src/components/pwa-banners.dom.test.tsx (0 test)
+
+ FAIL  |app| apps/app/src/components/pwa-banners.dom.test.tsx
+Error: Failed to resolve import "./install-banner" from "apps/app/src/components/pwa-banners.dom.test.tsx". Does the file exist?
+ FAIL  |app| apps/app/src/lib/install-prompt.test.ts
+Error: Cannot find module './install-prompt' imported from /home/antigravity/luandro/guia-la/.worktrees/feat-233-home-screen-pwa/apps/app/src/lib/install-prompt.test.ts
+ FAIL  |tools| tools/offline/build-manifest.test.ts
+Error: Cannot find module './build-manifest.mjs' imported from /home/antigravity/luandro/guia-la/.worktrees/feat-233-home-screen-pwa/tools/offline/build-manifest.test.ts
+ FAIL  |app| apps/app/src/lib/offline-worker.dom.test.ts > notifies listeners when a waiting worker already exists under an active controller
+TypeError: mod.subscribeOfflineUpdate is not a function
+ FAIL  |app| apps/app/src/lib/offline-worker.dom.test.ts > notifies on updatefound only when an older controller is active
+TypeError: mod.subscribeOfflineUpdate is not a function
+ FAIL  |app| apps/app/src/lib/offline-worker.dom.test.ts > posts apply-update and reloads once on controllerchange, and supports dismiss
+TypeError: mod.subscribeOfflineUpdate is not a function
+
+ Test Files  4 failed (4)
+      Tests  3 failed | 5 passed (8)
+
+## 2. GREEN targeted run (after implementation)
+
+Command:
+pnpm compose --profile cotijuba-web && NO_COLOR=1 pnpm exec vitest run tools/offline/build-manifest.test.ts apps/app/src/lib/install-prompt.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/components/pwa-banners.dom.test.tsx
+
+Output (exit 0):
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-233-home-screen-pwa
+
+ ✓ |app| apps/app/src/lib/install-prompt.test.ts (10 tests) 33ms
+ ✓ |app| apps/app/src/lib/offline-worker.dom.test.ts (8 tests) 186ms
+ ✓ |tools| tools/offline/build-manifest.test.ts (5 tests) 654ms
+ ✓ |app| apps/app/src/components/pwa-banners.dom.test.tsx (4 tests) 862ms
+
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+   Start at  11:18:59
+   Duration  3.94s
+
+Note: after the initial green implementation attempt, `install-prompt.test.ts` caught an in-memory fallback leak when a working storage instance was used prior to a throwing one; fixed `apps/app/src/lib/install-prompt.ts` to use the in-memory fallback only when storage is null or throws. Prettier also formatted the 4 test files (whitespace/line-wrapping only, no assertion changes).
+
+## 3. Full check.sh (exit 0)
+
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+
+Excerpt (exact lines):
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+All matched files use Prettier code style!
+i18n:check OK — 6 locales x 112 keys (reference: en)
+brand-colors: OK — no color literals outside token files (117 files scanned)
+migration-guard: OK (5 file(s))
+quarantine-check: OK
+ Test Files  286 passed (286)
+      Tests  4780 passed (4780)
+   Start at  12:03:17
+   Duration  414.41s (tests 82%, import 14%, environment 3%, transform 1%)
+
+check: OK
+
+## 4. check:ci subset (exit 0)
+
+Command:
+NO_COLOR=1 pnpm check:ci --only s1,credentials,widgets-cotijuba-web,widgets-serra-web,a11y-app
+
+Excerpt (exact lines):
+manifest: OK, cotijuba (Cotijuba, start /pt-BR, theme #0B4A55)
+offline: OK, version 2b0faa54eb50: 52 app files, 84 pages, 2 map files, 0 photos
+s1-cluster: OK — 49 journey pages (og form + og:image, hreflang cluster + reciprocity, per-locale <html lang>, full list links, exactly one h1 per page)
+s1-assert: OK — 55 journey pages checked against packages/fixtures/cotijuba/places.json (title, og:title, og:description, og:locale, 6 hreflang each); 123 HTML files total in apps/app/dist
+bundle-scan: OK — 0 findings across 158 file(s), 24 binary file(s) skipped
+no-credential-check: OK, 123 page(s), no credential prompt
+# Exclusion assertions: cotijuba-web
+PASS
+# Exclusion assertions: serra-web
+PASS
+manifest: OK, cotijuba (Cotijuba, start /pt-BR, theme #0B4A55)
+offline: OK, version 1dbaaf44d25b: 52 app files, 84 pages, 2 map files, 0 photos
+app-a11y: OK — 0 serious/critical violations across 25 page(s), 42 place links named
+
+check:ci summary
+  PASS  s1
+  PASS  credentials
+  PASS  widgets-cotijuba-web
+  PASS  widgets-serra-web
+  PASS  a11y-app
+check:ci: OK
+
+## 5. Exported HTML head and manifest check (apps/app/dist)
+
+apps/app/dist/icons/:
+-rw-r--r-- 1 antigravity antigravity 3.3K Dec 29 11:39 apple-touch-icon.png
+-rw-r--r-- 1 antigravity antigravity 3.5K Dec 29 11:39 icon-192.png
+-rw-r--r-- 1 antigravity antigravity 9.5K Dec 29 11:39 icon-512.png
+
+apps/app/dist/pt-BR/index.html head tags:
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Cotijuba"/>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0B4A55"/>
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C1F1B"/>
+
+## 6. Note on earlier check.sh runs and fresh-typecheck
+
+Two earlier full `check.sh` runs timed out at the 600s shell ceiling under shared host CPU contention (load avg 10-12 on 4 cores) with zero test failures observed; a subsequent split `tools` project run hit 1 failure in `tools/ci-widgets/fresh-typecheck.test.ts` solely because HEAD was still on the red test commit `2fbd3b3`. After committing the green implementation (`c9a5c0c`), `tools/ci-widgets/fresh-typecheck.test.ts` passed (`3 passed (3)` in 12.875s) and full `check.sh` completed with bare `check: OK` (286/286 files, 4780/4780 tests).
