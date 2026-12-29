@@ -167,6 +167,98 @@ describe("RouteDetail", () => {
     expect(view!.container.textContent).toContain("Weekdays · Unconfirmed");
     expect(view!.container.textContent).toContain("Saturday · R$");
   });
+  it("omits the Fares tab when fares have expired by the server local date while keeping timetable times", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const expired = {
+      ...sampleFares,
+      checkedAt: "2026-12-01",
+      validUntil: "2026-12-06",
+    };
+    const s = show({
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: routeDetail.schedules.map((item) => ({
+        ...item,
+        fares: expired,
+      })),
+    } as typeof routeDetail);
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(s).toContain("17:30");
+    expect(s).not.toContain("R$");
+  });
+  it("hides expired fares when the server clock crosses validUntil midnight", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const expiring = {
+      ...sampleFares,
+      checkedAt: "2026-12-01",
+      validUntil: "2026-12-07",
+    };
+    const data = {
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: routeDetail.schedules.map((item) => ({
+        ...item,
+        fares: expiring,
+      })),
+    } as typeof routeDetail;
+    show(data, { now: Date.parse("2026-12-08T02:59:59Z") }); // 23:59:59 in Belem
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(3);
+    act(() => tabs[2]!.click());
+    expect(view!.container.textContent).toContain("R$");
+    view!.rerender(
+      <RouteDetail
+        data={data}
+        t={catalogT(en)}
+        locale="en"
+        now={Date.parse("2026-12-08T03:00:00Z")} // 00:00:00 Dec 8 in Belem
+      />,
+    );
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(view!.container.textContent).toContain("17:30");
+    expect(view!.container.textContent).not.toContain("R$");
+  });
+  it("passes only unexpired fares to FareTable when schedules mix expired and current quotes", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const base = routeDetail.schedules[0]!;
+    const data = {
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: [
+        {
+          ...base,
+          schedule_id: "fx-expired",
+          operator: "Synthetic Expired Line",
+          fares: {
+            ...sampleFares,
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-06",
+            rates: { saturday: 9999 },
+          },
+        },
+        {
+          ...base,
+          schedule_id: "fx-current",
+          operator: "Synthetic Current Line",
+          fares: {
+            ...sampleFares,
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-31",
+            rates: { saturday: 1234 },
+          },
+        },
+      ],
+    } as typeof routeDetail;
+    show(data);
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(3);
+    act(() => tabs[2]!.click());
+    const panel = view!.container.querySelector('[role="tabpanel"]')!.textContent;
+    expect(panel).toContain("Synthetic Current Line");
+    expect(panel).toContain("12.34");
+    expect(panel).not.toContain("Synthetic Expired Line");
+    expect(panel).not.toContain("99.99");
+  });
   it("opens on today: the boats to come, the first one with the time left", () => {
     const s = show(routeDetail);
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");
