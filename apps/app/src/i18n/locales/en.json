@@ -32,6 +32,7 @@
     "openMap": "Open the street map",
     "pier": "Pier",
     "language": "Language: {{language}}",
+    "fareInfo": "Fare: {{source}} · checked {{checked}} · valid until {{until}}",
     "nextBoat": "Next boat to {{to}}",
     "otherBoat": "From {{from}} to {{to}}",
     "inMinutes": "in {{minutes}} min",

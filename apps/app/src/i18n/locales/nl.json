@@ -32,6 +32,7 @@
     "openMap": "Stratenkaart openen",
     "pier": "Steiger",
     "language": "Taal: {{language}}",
+    "fareInfo": "Tarief: {{source}} · gecontroleerd op {{checked}} · geldig t/m {{until}}",
     "nextBoat": "Volgende boot naar {{to}}",
     "otherBoat": "Van {{from}} naar {{to}}",
     "inMinutes": "over {{minutes}} min",

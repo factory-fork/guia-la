@@ -32,6 +32,7 @@
     "openMap": "Ouvrir le plan des rues",
     "pier": "Embarcadère",
     "language": "Langue : {{language}}",
+    "fareInfo": "Tarif : {{source}} · vérifié le {{checked}} · valable jusqu’au {{until}}",
     "nextBoat": "Prochain bateau pour {{to}}",
     "otherBoat": "De {{from}} à {{to}}",
     "inMinutes": "dans {{minutes}} min",

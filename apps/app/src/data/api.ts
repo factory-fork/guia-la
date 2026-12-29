@@ -104,6 +104,7 @@ export async function readNextBoats(
     { slug: getAppConfig().destinationId },
     {
       provenance: "1",
+      details: "1",
       ...(limit !== undefined && { limit: String(limit) }),
     },
   );
@@ -127,10 +128,13 @@ export async function readBoatRoute(
 ): Promise<BoatRouteData & { fareDeadline?: number }> {
   const client = requireClient(true);
   const start = performance.now();
-  const result = await client.getBoatRoute({
-    slug: getAppConfig().destinationId,
-    routeId,
-  });
+  const result = await client.getBoatRoute(
+    {
+      slug: getAppConfig().destinationId,
+      routeId,
+    },
+    { details: "1" },
+  );
   const { data, meta } = answered(result);
   if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
   return timeFares(data, meta, start);

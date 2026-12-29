@@ -212,7 +212,13 @@ export function tripDetails(s: Schedule, date: string, today: string) {
         ? "sunday"
         : "weekday";
   const amount = fares.rates[key];
-  return amount === undefined ? trip : { ...trip, fareCentavos: amount };
+  if (amount === undefined) return trip;
+  const { source, checkedAt, validUntil } = fares;
+  return {
+    ...trip,
+    fareCentavos: amount,
+    fareInfo: { source, checkedAt, validUntil },
+  };
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

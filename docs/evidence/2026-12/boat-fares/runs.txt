@@ -213,9 +213,23 @@ es keyboard and panel OK [ 390, 390 ]
 fr keyboard and panel OK [ 390, 390 ]
 nl keyboard and panel OK [ 390, 390 ]
 de keyboard and panel OK [ 390, 390 ]
+pnpm check:ci --only s1,credentials,parity,workerd
 check:ci summary
   PASS  s1
   PASS  credentials
   PASS  parity
   PASS  workerd
 check:ci: OK
+
+Strict v1 clients, offline lists and separate fare provenance
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts tools/offline/offline.test.ts apps/app/src/components/home.dom.test.tsx packages/widgets/transport/src/next-departure.test.tsx apps/app/src/data/api.test.ts
+Red 593e35ac
+      Tests  13 failed | 129 passed (142)
+Green with details=1 and fare provenance
+      Tests  142 passed (142)
+
+Previous v1 response schemas (3573923) against a seeded API with enriched content, no details flag
+schedules true
+routes/r-76fe3925c7167317 true
+next true
+next?provenance=1 true

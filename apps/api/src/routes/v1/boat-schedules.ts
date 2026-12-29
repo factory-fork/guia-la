@@ -90,8 +90,10 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
     const scope = await scopeOf(c, params.data.slug);
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
-    const { schedules, provenance, truncated } =
-      await publishedSchedules(scope);
+    const { schedules, provenance, truncated } = await publishedSchedules(
+      scope,
+      query.data.details === "1",
+    );
     const group = [];
     for (const s of schedules) {
       if ((await routeIdOf(s.routeFrom, s.routeTo)) === params.data.routeId) {

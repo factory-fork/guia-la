@@ -30,9 +30,12 @@ function withoutPrices<T extends Boats>(data: T): T {
   };
 }
 
-function withoutQuote<T extends { fareCentavos?: number }>(departure: T) {
+function withoutQuote<T extends { fareCentavos?: number; fareInfo?: unknown }>(
+  departure: T,
+) {
   const copy = { ...departure };
   delete copy.fareCentavos;
+  delete copy.fareInfo;
   return copy;
 }
 

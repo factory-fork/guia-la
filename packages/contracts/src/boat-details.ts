@@ -19,15 +19,18 @@ const rates = z
     (r) => Object.values(r).some((v) => v !== undefined),
     "supply at least one fare",
   );
+const fareInfo = z.strictObject({
+  source: z
+    .string()
+    .trim()
+    .refine((v) => !isBlank(v)),
+  checkedAt: z.iso.date(),
+  validUntil: z.iso.date(),
+});
 export const faresSchema = z
   .strictObject({
     rates,
-    source: z
-      .string()
-      .trim()
-      .refine((v) => !isBlank(v)),
-    checkedAt: z.iso.date(),
-    validUntil: z.iso.date(),
+    ...fareInfo.shape,
     // An explicit assertion of completeness for ordinary-day quotes.
     holidayCoverage: z
       .strictObject({ from: z.iso.date(), until: z.iso.date() })
@@ -37,6 +40,14 @@ export const faresSchema = z
   })
   .refine((f) => f.validUntil >= f.checkedAt, "fare expires before check");
 
+export const detailsQuery = z
+  .literal("1")
+  .meta({
+    description:
+      "Send 1 to include checked boat details and fares. Omit for the original v1 response.",
+  })
+  .optional();
+
 export const tripShape = {
   kind: z.enum(["regular", "fast"]).optional(),
   crossingMinutes: z.int().positive().optional(),
@@ -44,6 +55,7 @@ export const tripShape = {
 export const departureDetailsShape = {
   ...tripShape,
   fareCentavos: centavos.optional(),
+  fareInfo: fareInfo.optional(),
 };
 export const boatDetailsSchema = z.strictObject({
   ...tripShape,

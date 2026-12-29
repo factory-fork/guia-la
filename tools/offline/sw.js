@@ -320,9 +320,11 @@ function mayStore(response) {
 
 async function data(url) {
   const cache = await caches.open(DATA);
-  const boatRoute = url.pathname.includes("/boats/routes/");
+  const boatTimetable =
+    url.pathname.includes("/boats/routes/") ||
+    url.pathname.endsWith("/boats/schedules");
   const network = fetch(url.href, {
-    ...(boatRoute && { cache: "no-store" }),
+    ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
     headers: { Accept: "application/json" },
   }).then(async (response) => {
@@ -336,9 +338,16 @@ async function data(url) {
   const response = await freshOr(saved, network);
   // A saved timetable is useful without a connection, but we cannot
   // establish the age of its prices. This covers pre-upgrade caches too.
-  if (boatRoute && saved && response === saved) {
+  if (
+    boatTimetable &&
+    saved &&
+    response === saved &&
+    saved.headers.get("Content-Type")?.includes("application/json")
+  ) {
     const timetable = JSON.parse(await saved.text(), (key, value) =>
-      key === "fares" || key === "fareCentavos" ? undefined : value,
+      key === "fares" || key === "fareCentavos" || key === "fareInfo"
+        ? undefined
+        : value,
     );
     return Response.json(timetable);
   }

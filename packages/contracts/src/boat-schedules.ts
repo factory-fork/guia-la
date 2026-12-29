@@ -3,7 +3,11 @@
 // that serve it. Every "which day" decision (validity, weekday, exceptions,
 // today, departed) is the server's, made in the destination's zone: the
 // client renders these values and does no date arithmetic (legacy #64).
-import { boatDetailsSchema, departureDetailsShape } from "./boat-details";
+import {
+  boatDetailsSchema,
+  departureDetailsShape,
+  detailsQuery,
+} from "./boat-details";
 import { z } from "zod";
 
 import { slugSchema } from "./destination";
@@ -125,7 +129,9 @@ export const boatRouteParamsSchema = z.strictObject({
   slug: slugSchema,
   routeId: routeIdSchema,
 });
-export const boatRouteQuerySchema = z.strictObject({});
+export const boatRouteQuerySchema = z.strictObject({
+  details: detailsQuery,
+});
 
 /** One departure on one listed day. `departed` is true once it has left. */
 export const routeDepartureSchema = z.strictObject({

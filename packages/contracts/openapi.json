@@ -1813,6 +1813,30 @@
             "maximum": 7036874417766399,
             "type": "integer"
           },
+          "fareInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "checkedAt": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "validUntil": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "checkedAt",
+              "validUntil"
+            ],
+            "type": "object"
+          },
           "kind": {
             "enum": [
               "regular",
@@ -1888,6 +1912,30 @@
             "exclusiveMinimum": 0,
             "maximum": 7036874417766399,
             "type": "integer"
+          },
+          "fareInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "checkedAt": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "validUntil": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "checkedAt",
+              "validUntil"
+            ],
+            "type": "object"
           },
           "kind": {
             "enum": [
@@ -2549,6 +2597,30 @@
             "exclusiveMinimum": 0,
             "maximum": 7036874417766399,
             "type": "integer"
+          },
+          "fareInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "checkedAt": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "validUntil": {
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "checkedAt",
+              "validUntil"
+            ],
+            "type": "object"
           },
           "kind": {
             "enum": [
@@ -4597,6 +4669,16 @@
           },
           {
             "in": "query",
+            "name": "details",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "description": "Send 1 to include checked boat details and fares. Omit for the original v1 response.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -4680,6 +4762,16 @@
             "required": true,
             "schema": {
               "pattern": "^r-[0-9a-f]{16}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "details",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "description": "Send 1 to include checked boat details and fares. Omit for the original v1 response.",
               "type": "string"
             }
           }

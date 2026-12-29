@@ -1,4 +1,4 @@
-import { departureDetailsShape } from "./boat-details";
+import { departureDetailsShape, detailsQuery } from "./boat-details";
 import { z } from "zod";
 
 import { slugSchema } from "./destination";
@@ -27,6 +27,7 @@ const limitSchema = z
  * is a 400, so the flag has exactly one spelling and one cache key.
  */
 export const boatQuerySchema = z.strictObject({
+  details: detailsQuery,
   limit: limitSchema.optional(),
   provenance: z
     .literal("1")

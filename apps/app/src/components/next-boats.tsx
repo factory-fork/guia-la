@@ -33,6 +33,12 @@ export function NextBoats({
       </Heading>
     );
   }
+  const fareDate = new Intl.DateTimeFormat(i18n.language, {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
   const when = (boat: DeparturePayload) => {
     if (boat.day === "tomorrow") return t("home.tomorrow");
     if (boat.day === "later") {
@@ -71,6 +77,15 @@ export function NextBoats({
             .join(" · ")}
         </Text>
       </View>
+      {first.fareCentavos !== undefined && first.fareInfo ? (
+        <Text variant="caption" style={{ color: onBar }}>
+          {t("home.fareInfo", {
+            source: first.fareInfo.source,
+            checked: fareDate.format(new Date(first.fareInfo.checkedAt)),
+            until: fareDate.format(new Date(first.fareInfo.validUntil)),
+          })}
+        </Text>
+      ) : null}
       {others.map((boat) => (
         <Text
           key={`${boat.route_from}-${boat.route_to}`}

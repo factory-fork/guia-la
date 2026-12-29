@@ -37,7 +37,7 @@ export function boatRoutes() {
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
     const withProvenance = query.data.provenance === "1";
-    const read = await publishedSchedules(scope);
+    const read = await publishedSchedules(scope, query.data.details === "1");
     const { rows, provenance, truncated } = read;
     let schedules = read.schedules;
     if (withProvenance) {

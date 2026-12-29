@@ -1,6 +1,7 @@
 // Display helpers for the transport widget (08-3b). They format values the
 // server already computed; none of them reads the device clock or decides
 // which day it is (legacy #64).
+import type { DeparturePayload } from "@guia-la/contracts";
 import { formatBRL } from "@guia-la/ui";
 
 /** A translate function: i18next's t, or a test stand-in. */
@@ -60,17 +61,30 @@ export function dayLabel(
 }
 
 export function tripNotes(
-  trip: { kind?: string; crossingMinutes?: number; fareCentavos?: number },
+  trip: Pick<
+    DeparturePayload,
+    "kind" | "crossingMinutes" | "fareCentavos" | "fareInfo"
+  >,
   t: Translate,
   locale: string,
 ) {
-  return [
-    ...(trip.kind ? [t(k("fare." + trip.kind))] : []),
-    ...(trip.crossingMinutes
-      ? [t(k("fare.minutes"), { count: trip.crossingMinutes })]
-      : []),
-    ...(trip.fareCentavos === undefined
-      ? []
-      : [formatBRL(trip.fareCentavos, locale)]),
-  ];
+  const notes: string[] = [];
+  if (trip.kind) notes.push(t(k("fare." + trip.kind)));
+  if (trip.crossingMinutes)
+    notes.push(t(k("fare.minutes"), { count: trip.crossingMinutes }));
+  if (trip.fareCentavos === undefined) return notes;
+  notes.push(formatBRL(trip.fareCentavos, locale));
+  if (trip.fareInfo) {
+    const { source, checkedAt, validUntil } = trip.fareInfo;
+    notes.push(
+      t(k("provenance"), {
+        source,
+        date: formatCheckedAt(checkedAt, locale, "UTC"),
+      }),
+      t(k("schedules.validUntil"), {
+        date: formatCheckedAt(validUntil, locale, "UTC"),
+      }),
+    );
+  }
+  return notes;
 }
