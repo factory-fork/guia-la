@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
+import { createRequire } from "node:module";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithTheme } from "@guia-la/testing/render";
+
+const { renderToStaticMarkup } = createRequire(import.meta.url)(
+  "react-dom/server",
+) as { renderToStaticMarkup: (element: ReactNode) => string };
 
 const env = vi.hoisted(() => ({
   platform: "web" as "web" | "ios" | "android",
@@ -194,7 +200,6 @@ describe("InstallBanner", () => {
   });
 
   it("renders nothing during SSR without recording a page visit (hydration safe)", async () => {
-    const { renderToStaticMarkup } = await import("react-dom/server");
     Object.defineProperty(navigator, "userAgent", {
       configurable: true,
       value:

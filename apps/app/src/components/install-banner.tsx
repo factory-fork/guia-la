@@ -1,5 +1,5 @@
 import { usePathname } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { destinationDefinitions } from "@guia-la/core/identity";
@@ -11,10 +11,12 @@ import { barLocale } from "@/lib/bottom-bar";
 import {
   captureInstallPrompt,
   dismissInstallPrompt,
+  getInstallPromptVersion,
   hasDeferredInstallPrompt,
   isInstallDismissed,
   isIosSafari,
   isStandalone,
+  notifyInstallPrompt,
   recordPageVisit,
   resolveInstallMode,
   subscribeInstallPrompt,
@@ -23,6 +25,8 @@ import {
 } from "@/lib/install-prompt";
 
 const BANNER_MAX_WIDTH = 480;
+const NOOP_SUBSCRIBE = () => () => {};
+const visitedCache = new Map<string, number>();
 
 // Start listening immediately on web so early `beforeinstallprompt` events
 // are never missed before React mounts.
@@ -30,11 +34,11 @@ if (Platform.OS === "web") {
   captureInstallPrompt();
 }
 
-function computeMode(destinationId: string, pathname: string): InstallMode {
+function readMode(destinationId: string, pathname: string): InstallMode {
   if (Platform.OS !== "web" || typeof window === "undefined") return "none";
   const locale = barLocale(pathname);
   if (locale === null) return "none";
-  const visitedCount = recordPageVisit(destinationId, pathname);
+  const visitedCount = visitedCache.get(destinationId) ?? 0;
   return resolveInstallMode({
     platform: Platform.OS,
     standalone: isStandalone(),
@@ -54,19 +58,32 @@ export function InstallBanner() {
   const pathname = usePathname();
   const { tokens } = useTheme();
   const { destinationId } = getAppConfig();
-  const [tick, setTick] = useState(0);
+  const hydrated = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    () => true,
+    () => false,
+  );
+  const version = useSyncExternalStore(
+    subscribeInstallPrompt,
+    getInstallPromptVersion,
+    () => 0,
+  );
 
   useEffect(() => {
-    if (Platform.OS !== "web") return;
-    return subscribeInstallPrompt(() => {
-      setTick((value) => value + 1);
-    });
-  }, []);
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (barLocale(pathname) === null) return;
+    const count = recordPageVisit(destinationId, pathname);
+    if (visitedCache.get(destinationId) !== count) {
+      visitedCache.set(destinationId, count);
+      notifyInstallPrompt();
+    }
+  }, [destinationId, pathname]);
 
-  void tick;
+  void version;
   const locale = barLocale(pathname);
-  const mode = computeMode(destinationId, pathname);
-  if (Platform.OS !== "web" || locale === null || mode === "none") return null;
+  const mode = hydrated ? readMode(destinationId, pathname) : "none";
+  if (Platform.OS !== "web" || !hydrated || locale === null || mode === "none")
+    return null;
 
   const t = createT(locale);
   const destinationName =

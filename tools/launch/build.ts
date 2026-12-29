@@ -52,6 +52,7 @@ export function exportSite(env: LaunchEnv, file?: ContentFile): string {
     ["--dir", "apps/app", "exec", "expo", "export", "-p", "web", "--clear"],
     build,
   );
+  run("node", ["tools/offline/build-manifest.mjs"], build);
   run("pnpm", ["bundle:scan"], build);
   run("pnpm", ["credentials:check"], build);
   const site = join(repoRoot, "apps/app/dist");

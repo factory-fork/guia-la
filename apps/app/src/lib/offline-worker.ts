@@ -5,16 +5,39 @@ type UpdateListener = (waiting: ServiceWorker | null) => void;
 const updateListeners = new Set<UpdateListener>();
 const trackedRegistrations = new WeakSet<object>();
 const observedWorkers = new WeakSet<object>();
+const observedWaitingWorkers = new WeakSet<object>();
 const dismissedWorkers = new WeakSet<object>();
 let waitingWorker: ServiceWorker | null = null;
 let reloadingForUpdate = false;
+let controllerChangeAttached = false;
 
 function notifyUpdateListeners(): void {
   for (const listener of updateListeners) listener(waitingWorker);
 }
 
+function clearWaiting(worker?: ServiceWorker): void {
+  if (waitingWorker === null) return;
+  if (worker && waitingWorker !== worker) return;
+  waitingWorker = null;
+  notifyUpdateListeners();
+}
+
 function announceWaiting(worker: ServiceWorker | null): void {
   if (worker && dismissedWorkers.has(worker)) return;
+  if (worker && typeof worker.addEventListener === "function") {
+    if (!observedWaitingWorkers.has(worker)) {
+      observedWaitingWorkers.add(worker);
+      worker.addEventListener("statechange", () => {
+        if (
+          worker.state === "activating" ||
+          worker.state === "activated" ||
+          worker.state === "redundant"
+        ) {
+          clearWaiting(worker);
+        }
+      });
+    }
+  }
   if (waitingWorker === worker) return;
   waitingWorker = worker;
   notifyUpdateListeners();
@@ -39,6 +62,15 @@ function observeInstalling(worker: ServiceWorker | null | undefined): void {
 }
 
 function trackRegistration(registration: ServiceWorkerRegistration): void {
+  if (
+    !controllerChangeAttached &&
+    typeof navigator.serviceWorker.addEventListener === "function"
+  ) {
+    controllerChangeAttached = true;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      clearWaiting();
+    });
+  }
   if (registration.waiting && navigator.serviceWorker.controller) {
     announceWaiting(registration.waiting);
   }

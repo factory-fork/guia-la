@@ -177,3 +177,62 @@ apps/api typecheck: Done
 apps/app typecheck: Done
 
 Note: monolithic `./scripts/check.sh` was intentionally deferred for this round to avoid CPU contention while PR #247 runs it sequentially.
+
+## 8. Review-fix round 2 (PR #252 Qodo inline findings)
+
+Red commit: 9f828514951088042cfe532ffb240a33f42dd673
+
+### RED run (exit 1)
+Command:
+NO_COLOR=1 pnpm exec vitest run tools/launch/launch.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/components/pwa-banners.dom.test.tsx apps/app/src/app/+html.test.tsx
+
+Output (excerpt):
+ ❯ |app| apps/app/src/components/pwa-banners.dom.test.tsx (5 tests | 1 failed) 442ms
+   × renders nothing during SSR without recording a page visit (hydration safe) 82ms
+ ❯ |tools| tools/launch/launch.test.ts (28 tests | 1 failed) 32135ms
+   × gives phones the guide and its photos to keep, as the site serves them 35ms
+
+ FAIL  |tools| tools/launch/launch.test.ts > prepareSite > gives phones the guide and its photos to keep, as the site serves them
+AssertionError: manifest.webmanifest: expected false to be true // Object.is equality
+ FAIL  |app| apps/app/src/components/pwa-banners.dom.test.tsx > InstallBanner > renders nothing during SSR without recording a page visit (hydration safe)
+AssertionError: expected '<div class="css-view-g5y9jx" ...Add Cotijuba to your home screen...' to be '' // Object.is equality
+ FAIL  |app| apps/app/src/lib/offline-worker.dom.test.ts > clears the update notice when the waiting worker activates, becomes redundant, or another tab takes over
+AssertionError: expected true to be false // Object.is equality
+
+ Test Files  3 failed | 1 passed (4)
+      Tests  3 failed | 43 passed (46)
+
+### GREEN targeted runs (exit 0)
+Command 1:
+NO_COLOR=1 pnpm exec vitest run tools/launch/launch.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/components/pwa-banners.dom.test.tsx apps/app/src/app/+html.test.tsx
+Output:
+ ✓ |app| apps/app/src/lib/offline-worker.dom.test.ts (11 tests) 273ms
+ ✓ |app| apps/app/src/app/+html.test.tsx (2 tests) 41ms
+ ✓ |app| apps/app/src/components/pwa-banners.dom.test.tsx (5 tests) 491ms
+ ✓ |tools| tools/launch/launch.test.ts (28 tests) 33379ms
+ Test Files  4 passed (4)
+      Tests  46 passed (46)
+
+Command 2 (after switching `react-dom/server` to `createRequire` for typecheck and refactoring `InstallBanner` to `useSyncExternalStore` for `react-hooks/set-state-in-effect`):
+NO_COLOR=1 pnpm exec vitest run apps/app/src/components/pwa-banners.dom.test.tsx apps/app/src/lib/install-prompt.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/app/+html.test.tsx
+Output:
+ ✓ |app| apps/app/src/lib/offline-worker.dom.test.ts (11 tests) 149ms
+ ✓ |app| apps/app/src/app/+html.test.tsx (2 tests) 33ms
+ ✓ |app| apps/app/src/lib/install-prompt.test.ts (11 tests) 12ms
+ ✓ |app| apps/app/src/components/pwa-banners.dom.test.tsx (5 tests) 378ms
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+
+Command 3 (final `createRequire` typecheck verification):
+NO_COLOR=1 pnpm exec vitest run apps/app/src/app/+html.test.tsx apps/app/src/components/pwa-banners.dom.test.tsx && NO_COLOR=1 pnpm format:check && NO_COLOR=1 pnpm lint && NO_COLOR=1 pnpm typecheck
+Output (excerpt):
+ ✓ |app| apps/app/src/app/+html.test.tsx (2 tests) 124ms
+ ✓ |app| apps/app/src/components/pwa-banners.dom.test.tsx (5 tests) 442ms
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+All matched files use Prettier code style!
+$ eslint .
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+Note: monolithic `./scripts/check.sh` was intentionally deferred for this round to avoid CPU contention while PR #247 runs it sequentially.
