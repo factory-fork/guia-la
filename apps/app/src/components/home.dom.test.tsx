@@ -182,6 +182,19 @@ describe("home", () => {
     const page = await render(<Home />);
     expect(byId(page, "next-boats")?.textContent).toContain("15:00R$");
   });
+  it("hides a quote already expired on first render before the timer runs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      await vi.advanceTimersByTimeAsync(1200);
+      harness.time.mockRejectedValue(new Error("offline"));
+      harness.boats.mockResolvedValue({ ...quote, fareDeadline: 1100 });
+      const page = await render(<Home />);
+      expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
+      expect(page.textContent).not.toContain("R$");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("expires a quote and rechecks boats even if the clock stays down", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     try {

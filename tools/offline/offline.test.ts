@@ -730,6 +730,40 @@ describe("what may be stored (legacy #65)", () => {
       data: { routes: [{ schedules: [{ operator: "A" }] }] },
     });
   });
+  it("recovers a saved legacy route on a detailed request without replaying fares", async () => {
+    const { net, worker } = await installed();
+    const route = "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef";
+    const detailed = route + "?details=1";
+    net.answers.set(route, () =>
+      Response.json({
+        data: {
+          operator: "Old",
+          fares: {},
+          fareCentavos: 1234,
+          fareInfo: { source: "A" },
+        },
+      }),
+    );
+    await worker.request(route);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "Old" },
+    });
+    net.online = true;
+    net.answers.set(route, () =>
+      Response.json({ data: { operator: "New", fareCentavos: 1234 } }),
+    );
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "New", fareCentavos: 1234 },
+    });
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "New" },
+    });
+    expect(await (await worker.request(route))!.json()).toEqual({
+      data: { operator: "Old" },
+    });
+  });
   it("retains the offline timetable without replaying unverified prices", async () => {
     const { net, worker } = await installed();
     const url = "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef";
