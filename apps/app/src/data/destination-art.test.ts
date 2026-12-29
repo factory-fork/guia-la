@@ -1,6 +1,9 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
-import { DRAWN_MAPS, spotOn } from "./destination-art";
+import { DRAWN_MAPS, spotOn, WEATHER_DRAWINGS } from "./destination-art";
 import { MAP_AREAS } from "./map-area";
 
 vi.mock("expo-image", () => ({}));
@@ -36,5 +39,37 @@ describe("Cotijuba's drawn map", () => {
     const width = map.lng[1] - map.lng[0];
     const height = map.lat[0] - map.lat[1];
     expect(width / height).toBeCloseTo(map.ratio, 2);
+  });
+});
+
+/** Failure class served: a kind of weather with no picture, or with another's. */
+describe("the weather's drawings", () => {
+  const names = [
+    "sun",
+    "sun-cloud",
+    "cloud",
+    "fog",
+    "rain",
+    "thunder",
+    "moon",
+    "moon-cloud",
+  ] as const;
+
+  it.each(names)("has its own file for %s", (name) => {
+    const file = resolve(
+      import.meta.dirname,
+      `../../assets/art/weather-${name}.svg`,
+    );
+    expect(existsSync(file), file).toBe(true);
+    const svg = readFileSync(file, "utf8");
+    expect(svg).toMatch(/^<svg [^>]*viewBox=/);
+    // A drawing, and nothing that is loaded from elsewhere or runs.
+    expect(svg).not.toMatch(/<(image|script|foreignObject|style)\b|href=/);
+    expect(WEATHER_DRAWINGS[name]).toBeTruthy();
+  });
+
+  it("has eight different ones", () => {
+    const drawings = names.map((name) => WEATHER_DRAWINGS[name]);
+    expect(new Set(drawings).size).toBe(names.length);
   });
 });

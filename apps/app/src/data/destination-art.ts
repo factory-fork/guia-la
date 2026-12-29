@@ -13,6 +13,7 @@ import trail from "../../assets/art/kind-trail.svg";
 import moto from "../../assets/art/vehicle-moto.svg";
 import motorrete from "../../assets/art/vehicle-motorrete.svg";
 import type { DestinationKey } from "@/config/env";
+import type { WeatherPicture } from "@/lib/weather";
 
 /** What a drawing is to the image component: a bundled file. */
 export type Drawing = ImageSource | number | string;
@@ -81,3 +82,6 @@ export const KIND_DRAWINGS: Record<CategoryId, Drawing> = {
 
 /** What a driver drives. */
 export const VEHICLE_DRAWINGS: Record<Vehicle, Drawing> = { moto, motorrete };
+
+/** The weather, by day and by night. None is drawn yet. */
+export const WEATHER_DRAWINGS: Partial<Record<WeatherPicture, Drawing>> = {};

@@ -12,6 +12,7 @@ import type {
   BoatScheduleListData,
   LocalServiceData,
   TideData,
+  WeatherData,
 } from "@guia-la/contracts";
 
 import { apiBaseUrlFor, getAppConfig } from "@/config/runtime";
@@ -137,6 +138,11 @@ export async function readBoatRoute(routeId: string): Promise<BoatRouteData> {
 export async function readTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
   return client.getTides({ slug: getAppConfig().destinationId });
+}
+
+/** GET /weather, whole like the tides. A stub for now. */
+export async function readWeather(): Promise<ApiResult<WeatherData>> {
+  throw new Error("readWeather is not built yet");
 }
 
 /**
