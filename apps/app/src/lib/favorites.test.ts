@@ -127,4 +127,53 @@ describe("favorites storage", () => {
     );
     expect(active).toEqual(["p2", "p1"]);
   });
+
+  it("keeps session changes authoritative when getItem succeeds but setItem throws, then recovers", () => {
+    let persisted = JSON.stringify(["p1"]);
+    let failWrites = true;
+    const quotaStorage: FavoritesStorage = {
+      getItem: () => persisted,
+      setItem: (_key, value) => {
+        if (failWrites) throw new Error("QuotaExceededError: storage full");
+        persisted = value;
+      },
+    };
+
+    const dest = "quota-dest";
+    let seenBySubscriber: string[] = [];
+    const unsub = subscribeFavorites(dest, () => {
+      seenBySubscriber = loadFavorites(dest, quotaStorage);
+    });
+    try {
+      expect(toggleFavorite(dest, "p2", quotaStorage)).toEqual(["p1", "p2"]);
+      expect(seenBySubscriber).toEqual(["p1", "p2"]);
+      expect(loadFavorites(dest, quotaStorage)).toEqual(["p1", "p2"]);
+      expect(persisted).toBe(JSON.stringify(["p1"]));
+
+      // Once writes succeed again, storage becomes authoritative once more.
+      failWrites = false;
+      expect(toggleFavorite(dest, "p1", quotaStorage)).toEqual(["p2"]);
+      expect(JSON.parse(persisted)).toEqual(["p2"]);
+      persisted = JSON.stringify(["p3"]);
+      expect(loadFavorites(dest, quotaStorage)).toEqual(["p3"]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it("caches successful reads in memory so toggling preserves loaded favorites if storage later fails", () => {
+    const dest = "cache-after-read-dest";
+    const working: FavoritesStorage = {
+      getItem: () => JSON.stringify(["p-cached"]),
+      setItem: () => {},
+    };
+    const broken = throwingStorage();
+
+    expect(loadFavorites(dest, working)).toEqual(["p-cached"]);
+    expect(toggleFavorite(dest, "p-new", broken)).toEqual([
+      "p-cached",
+      "p-new",
+    ]);
+    expect(loadFavorites(dest, broken)).toEqual(["p-cached", "p-new"]);
+  });
 });

@@ -99,6 +99,7 @@ const { default: PlacesList } = await import("@/app/[locale]/places/index");
 const { default: PlaceDetail } = await import("@/app/[locale]/places/[slug]");
 const { default: Privacy } = await import("@/app/[locale]/privacy");
 const { PlaceCard } = await import("@/components/place-card");
+const { toggleAccessibilityState } = await import("@/components/places-top");
 const { default: PlacesHost } = await import("@/widget-hosts/places");
 
 const t = createT("en");
@@ -419,5 +420,16 @@ describe("Privacy page favorites disclosure", () => {
     } finally {
       handle.unmount();
     }
+  });
+});
+
+describe("Favorites filter native accessibility state", () => {
+  it("maps active state to accessibilityState on native and omits it on web", () => {
+    expect(toggleAccessibilityState("ios", true)).toEqual({ selected: true });
+    expect(toggleAccessibilityState("android", false)).toEqual({
+      selected: false,
+    });
+    expect(toggleAccessibilityState("web", true)).toBeUndefined();
+    expect(toggleAccessibilityState("web", false)).toBeUndefined();
   });
 });
