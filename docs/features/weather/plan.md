@@ -162,8 +162,9 @@
 - **The lint gate, needs the owner's recorded yes before merge:** the entry reads
   `env.SCHEDULED_JOBS`, and the lint rule `db-boundary/no-raw-db` let the
   entry read only `CF_PLAN` and `RATE_LIMITER` directly. One more name
-  loosens a check (approval list item 7). An earlier draft of this plan said
-  that the owner agreed on 2026-12-29, but the repository holds no record of it.
+  loosens a check (approval list item 7). The
+  owner agreed in the working session on 2026-12-29. That is not a record on
+  GitHub, so the pull request asks for one.
   `SCHEDULED_JOBS` is now in `ENTRY_BINDINGS` in
   `tools/eslint-rules/db-boundary.mjs`, and that line is the whole change to
   the rule. Tests in `db-boundary.scheduled-jobs.test.ts` prove that a fixed read
