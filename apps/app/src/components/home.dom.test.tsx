@@ -875,6 +875,28 @@ describe("weather on the home page", () => {
     },
   );
 
+  it("names no day that has begun among the next days, with yesterday's answer after midnight", async () => {
+    // 00:20 on the 28th, and the answer was made on the 27th: the read after
+    // midnight is still on its way, or it failed.
+    vi.mocked(Date.now).mockReturnValue(belem(28, 0, 20));
+    harness.weather.mockResolvedValue(
+      weatherAnswer(weatherData(belem(27, 23, 30)), belem(27, 23, 30)),
+    );
+    const page = await render(<Home />);
+    await settle();
+    const name = (day: number) =>
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        timeZone: ZONE,
+      }).format(new Date(Date.UTC(2026, 11, day, 12)));
+    const card = byId(page, "weather-card")!;
+    for (const i of [0, 1, 2]) {
+      expect(byId(card, `weather-day-${i}`)?.textContent).toContain(
+        name(29 + i),
+      );
+    }
+  });
+
   it("reads the weather again when the island's day changes, with one server clock", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
