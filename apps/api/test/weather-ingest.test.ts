@@ -245,10 +245,10 @@ describe("the recorded answer in our hours", () => {
   it("crosses Belem midnight, and the new year, without losing the shift", async () => {
     const payload = await payloadOf(answerOf());
     // 23:00 on 31 December in Belem is already 2027 in UTC. Its rain comes
-    // from the entry of 1 January 00:00.
+    // from the entry of 1 January 00:00; its sky, code 2, is its own.
     expect(hourAt(payload, "2027-01-01T02:00:00Z")).toMatchObject({
       temp_c: 25.8,
-      code: 1,
+      code: 2,
       rain_chance: 8,
     });
     expect(hourAt(payload, "2027-01-01T03:00:00Z")).toMatchObject({
