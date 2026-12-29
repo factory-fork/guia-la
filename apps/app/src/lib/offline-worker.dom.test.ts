@@ -113,3 +113,109 @@ it("asks again on a later screen when the signal failed the first time", async (
   await keep("en");
   expect(read.readBoatSchedules).toHaveBeenCalledTimes(2);
 });
+
+it("notifies listeners when a waiting worker already exists under an active controller", async () => {
+  const waitingWorker = { postMessage: vi.fn() };
+  worker.controller = {};
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => ({
+    waiting: waitingWorker,
+    installing: null,
+    addEventListener: vi.fn(),
+  }));
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+  mod.keepPagesOffline("en");
+  await settle();
+  expect(seen.at(-1)).toBe(true);
+  unsubscribe();
+});
+
+it("notifies on updatefound only when an older controller is active", async () => {
+  const reg = Object.assign(new EventTarget(), {
+    waiting: null as object | null,
+    installing: null as (EventTarget & { state: string; postMessage: ReturnType<typeof vi.fn> }) | null,
+  });
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => reg);
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+  mod.keepPagesOffline("en");
+  await settle();
+
+  // First install (no controller yet): must not announce an update.
+  const firstInstall = Object.assign(new EventTarget(), {
+    state: "installing",
+    postMessage: vi.fn(),
+  });
+  reg.installing = firstInstall;
+  reg.dispatchEvent(new Event("updatefound"));
+  firstInstall.state = "installed";
+  firstInstall.dispatchEvent(new Event("statechange"));
+  expect(seen.at(-1)).toBe(false);
+
+  // Subsequent update with an active controller: must announce.
+  worker.controller = {};
+  const nextWorker = Object.assign(new EventTarget(), {
+    state: "installing",
+    postMessage: vi.fn(),
+  });
+  reg.installing = nextWorker;
+  reg.dispatchEvent(new Event("updatefound"));
+  nextWorker.state = "installed";
+  nextWorker.dispatchEvent(new Event("statechange"));
+  expect(seen.at(-1)).toBe(true);
+
+  unsubscribe();
+});
+
+it("posts apply-update and reloads once on controllerchange, and supports dismiss", async () => {
+  const waitingWorker = { postMessage: vi.fn() };
+  worker.controller = {};
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => ({
+    waiting: waitingWorker,
+    installing: null,
+    addEventListener: vi.fn(),
+  }));
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+  mod.keepPagesOffline("en");
+  await settle();
+
+  const reload = vi.fn();
+  expect(mod.applyOfflineUpdate(reload)).toBe(true);
+  expect(waitingWorker.postMessage).toHaveBeenCalledWith({
+    type: "apply-update",
+  });
+  worker.dispatchEvent(new Event("controllerchange"));
+  worker.dispatchEvent(new Event("controllerchange"));
+  expect(reload).toHaveBeenCalledTimes(1);
+
+  mod.dismissOfflineUpdate();
+  expect(seen.at(-1)).toBe(false);
+  expect(mod.applyOfflineUpdate(reload)).toBe(false);
+  unsubscribe();
+});
+
