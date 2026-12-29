@@ -9,24 +9,45 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
-/** Package name -> manifest path, relative to the repo root. */
-const MANIFESTS: Record<string, string> = {
-  "api-client": "packages/api-client/package.json",
-  contracts: "packages/contracts/package.json",
-  ui: "packages/ui/package.json",
-  "widget-sdk": "packages/widget-sdk/package.json",
+/** Package name -> manifest path and exact allowed exports map. */
+const MANIFESTS: Record<
+  string,
+  { manifest: string; exports: Record<string, string> }
+> = {
+  "api-client": {
+    manifest: "packages/api-client/package.json",
+    exports: { ".": "./src/index.ts" },
+  },
+  contracts: {
+    manifest: "packages/contracts/package.json",
+    exports: { ".": "./src/index.ts" },
+  },
+  ui: {
+    manifest: "packages/ui/package.json",
+    exports: {
+      ".": "./src/index.ts",
+      "./theme/presets": "./src/theme/presets.ts",
+    },
+  },
+  "widget-sdk": {
+    manifest: "packages/widget-sdk/package.json",
+    exports: { ".": "./src/index.ts" },
+  },
 };
 
 const readManifest = (path: string) =>
   JSON.parse(readFileSync(resolve(ROOT, path), "utf8"));
 
-describe.each(Object.entries(MANIFESTS))("%s manifest", (name, manifest) => {
-  it(`${name} exports only its existing root`, () => {
-    const { exports } = readManifest(manifest);
+describe.each(Object.entries(MANIFESTS))(
+  "%s manifest",
+  (name, { manifest, exports: expectedExports }) => {
+    it(`${name} exports only its declared entry points`, () => {
+      const { exports } = readManifest(manifest);
 
-    expect(exports).toEqual({ ".": "./src/index.ts" });
-    expect(existsSync(resolve(ROOT, "packages", name, "src/index.ts"))).toBe(
-      true,
-    );
-  });
-});
+      expect(exports).toEqual(expectedExports);
+      for (const target of Object.values(expectedExports)) {
+        expect(existsSync(resolve(ROOT, "packages", name, target))).toBe(true);
+      }
+    });
+  },
+);

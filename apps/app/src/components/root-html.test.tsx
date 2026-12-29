@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { themePresets } from "@guia-la/ui";
+import { themePresets } from "@guia-la/ui/theme/presets";
 
 const { renderToStaticMarkup } = createRequire(import.meta.url)(
   "react-dom/server",

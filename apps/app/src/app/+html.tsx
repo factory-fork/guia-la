@@ -5,7 +5,7 @@ import {
 import type { ReactNode } from "react";
 
 import { destinationDefinitions } from "@guia-la/core/identity";
-import { themePresets } from "@guia-la/ui";
+import { themePresets } from "@guia-la/ui/theme/presets";
 
 import { currentFixtureDestinationKey } from "@/data/destination";
 import { langForPath } from "@/lib/html-lang";
