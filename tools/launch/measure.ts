@@ -14,8 +14,9 @@
 // first run of a fresh one. The second matters for the weather: a job that
 // runs once an hour may start fresh nearly every time.
 //
-// The weather job gets the recorded Open-Meteo answer, so nothing leaves this
-// computer. Name lines to measure only those, as in
+// The weather job gets the recorded Open-Meteo answer, moved to today, so
+// nothing leaves this computer. It runs once before the measuring, so that the
+// weather request has a forecast to answer with. Name lines to measure only those, as in
 // `pnpm launch:measure "no job" "weather cron"`. The line `weather` is the
 // request for the forecast; `weather cron` is the hourly run that stores it.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -93,7 +94,29 @@ const script = readFileSync(join(bundleDir, "index.js"), "utf8");
 const { vars } = JSON.parse(readFileSync(config, "utf8")) as {
   vars: Record<string, string>;
 };
-const forecast = JSON.stringify(recorded.answer);
+
+/** The recorded answer, moved by whole days so that it starts today in Belem. */
+function answerForToday(): string {
+  const DAY_MS = 86_400_000;
+  const { hourly, daily, ...rest } = recorded.answer;
+  const today = Math.floor((Date.now() - 3 * 3_600_000) / DAY_MS) * DAY_MS;
+  const shift = today - Date.parse(daily.time[0]!);
+  // "2026-12-28" or "2026-12-28T16:00".
+  const move = (text: string) =>
+    new Date(Date.parse(text.slice(0, 10)) + shift).toISOString().slice(0, 10) +
+    text.slice(10);
+  return JSON.stringify({
+    ...rest,
+    hourly: { ...hourly, time: hourly.time.map(move) },
+    daily: {
+      ...daily,
+      time: daily.time.map(move),
+      sunrise: daily.sunrise.map(move),
+      sunset: daily.sunset.map(move),
+    },
+  });
+}
+const forecast = answerForToday();
 /** How often the job asked for a forecast; every run must ask once. */
 let asked = 0;
 
@@ -178,6 +201,8 @@ for (const name of readdirSync(migrations)
 for (const statement of sql.split(";\n")) {
   if (statement.trim()) await db.prepare(statement).run();
 }
+// The forecast that the weather request reads, stored before anything is timed.
+await setup.fire(WEATHER_CRON);
 await setup.mf.dispose();
 
 console.log(

@@ -135,11 +135,22 @@
     9.1 ms warm with both checks (6.8 to 10.7) and 5.6 ms with one (5.5 to
     8.1). A fresh start stayed far over 10 ms: medians of 43 to 87 ms.
   - The request for the forecast, `GET /v1/destinations/:slug/weather`, has the
-    same limit for every request. Three passes on that computer
-    (`pnpm launch:measure weather`) gave 7.6 to 10.9 ms warm, and 46 to 80 ms
-    as the median of a fresh start. The review itself measured 14.0 ms for it
-    and 15.9 ms for the cron. All are upper bounds, and none shows that the
-    route or the cron fits.
+    same limit for every request. The tool first timed it without a stored
+    forecast, so the figures that stood here (7.6 to 10.9 ms warm, 46 to 80 ms
+    fresh) described the short answer that there is none. It now stores one
+    before it measures and stops if the answer holds none. Five passes on the
+    same Intel i7-8650U laptop, Node 24.24.0, with the load average falling
+    from 12 to 4 (`pnpm launch:measure "no database" weather "weather cron"`):
+
+    | Line | Warm, ms per run | First of a fresh start, medians of the passes (worst) |
+    |---|---|---|
+    | Request for the forecast | 6.5 to 7.0 | 44 to 57 (63) |
+    | Weather cron run | 5.9 to 6.1 | 45 to 47 (53) |
+    | Request without the database | 2.3 to 2.5 | 10 to 16 (22) |
+
+    The earlier review reported 14.0 ms for the request and 15.9 ms for the
+    cron; how loaded its computer was is not recorded. All are upper bounds,
+    and none shows that the route or the cron fits on Cloudflare.
   - The fresh start is the open risk: a job that runs once an hour may start
     fresh nearly every time. Only a deployment gives the real figure. After the
     first hours of the test site, read the CPU time of the cron runs under
