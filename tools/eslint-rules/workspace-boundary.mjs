@@ -24,6 +24,11 @@ const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 // The one place a package may import app code: the regression suite that
 // reproduces a bug fixed in the app (packages/testing/regressions).
 const REGRESSION_IMPORTER = /^packages\/testing\/regressions\//;
+// Test helper that re-exports the flagship widget registry without creating a
+// circular dependency (every widget depends on @guia-la/testing in devDeps).
+const TESTING_WIDGETS_REGISTRY = "packages/testing/src/widgets.ts";
+const WIDGET_ENTRY_SOURCE =
+  /^packages\/widgets\/[^/]+\/src\/index(?:\.[cm]?[jt]sx?)?$/;
 const ROOT_TEST_TOOLS = new Set(["vitest", "happy-dom"]);
 const PACKAGE_DIR = /^packages\/([^/]+)(?:\/|$)/;
 const WORKSPACE_SRC = /^@guia-la\/[^/]+\/src(?:\/|$)/;
@@ -488,6 +493,13 @@ const rule = {
           return;
         }
         if (
+          !(
+            complete &&
+            rel === TESTING_WIDGETS_REGISTRY &&
+            targets.every((resolvedTarget) =>
+              WIDGET_ENTRY_SOURCE.test(resolvedTarget),
+            )
+          ) &&
           targets.some((resolvedTarget) =>
             hitsOtherPackage(resolvedTarget, spec, complete),
           )
