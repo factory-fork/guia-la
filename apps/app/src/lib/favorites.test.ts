@@ -62,7 +62,7 @@ describe("favorites storage", () => {
     expect(parseFavorites(null)).toEqual([]);
     expect(parseFavorites("{not json")).toEqual([]);
     expect(parseFavorites('{"a":1}')).toEqual([]);
-    expect(parseFavorites("[123, null, \"\", \"ok\", \"ok\"]")).toEqual(["ok"]);
+    expect(parseFavorites('[123, null, "", "ok", "ok"]')).toEqual(["ok"]);
 
     localStorage.setItem(favoritesStorageKey("cotijuba"), "corrupt!");
     expect(loadFavorites("cotijuba")).toEqual([]);

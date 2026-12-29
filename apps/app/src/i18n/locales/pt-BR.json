@@ -76,7 +76,17 @@
     "directions": "Abrir no app de mapas",
     "nearby": "Por perto",
     "photoOf": "{{n}} de {{total}}",
-    "where": "Onde fica"
+    "where": "Onde fica",
+    "favorites": "Favoritos",
+    "favoritesCount_one": "Favoritos ({{count}})",
+    "favoritesCount_other": "Favoritos ({{count}})",
+    "noFavorites": "Nenhum lugar favorito ainda.",
+    "saveFavorite": "Salvar {{name}} nos favoritos",
+    "removeFavorite": "Remover {{name}} dos favoritos",
+    "favoriteSave": "Salvar favorito",
+    "favoriteSaved": "Salvo",
+    "saveFavoriteLabel": "Salvar favorito: {{name}}",
+    "removeFavoriteLabel": "Salvo: remover {{name}} dos favoritos"
   },
   "privacy": {
     "title": "Privacidade e correções",
@@ -104,7 +114,7 @@
       },
       "phone": {
         "title": "O que fica no seu celular",
-        "body": "O site pode guardar no seu celular uma cópia das páginas, das fotos e do mapa, para funcionar sem sinal. A cópia não tem nada sobre você. Limpar os dados do site no navegador apaga a cópia."
+        "body": "O site pode guardar no seu celular uma cópia das páginas, das fotos e do mapa, para funcionar sem sinal. Os lugares favoritos que você salvar ficam só no seu celular e nunca são enviados para nenhum servidor. Limpar os dados do site no navegador apaga tudo."
       },
       "email": {
         "title": "Se você escrever para nós",

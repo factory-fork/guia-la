@@ -1,0 +1,158 @@
+# Verification evidence: local-favorites (issue #232)
+Branch: feat-232-local-favorites
+Base: origin/main (357392337a1477a074c1edcdc25e0d558ca79055)
+Red commit: 351493619e1767b2116a33a2932db63a07afed98
+
+## 1. RED run (before implementation)
+Command: NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/favorites.test.ts apps/app/src/components/favorites.dom.test.tsx
+Exit code: 1
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-232-local-favorites
+
+ ❯ |app| apps/app/src/lib/favorites.test.ts (0 test)
+ ❯ |app| apps/app/src/components/favorites.dom.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/components/favorites.dom.test.tsx [ apps/app/src/components/favorites.dom.test.tsx ]
+Error: Failed to resolve import "@/lib/favorites" from "apps/app/src/components/favorites.dom.test.tsx". Does the file exist?
+
+ FAIL  |app| apps/app/src/lib/favorites.test.ts [ apps/app/src/lib/favorites.test.ts ]
+Error: Failed to resolve import "./favorites" from "apps/app/src/lib/favorites.test.ts". Does the file exist?
+
+ Test Files  2 failed (2)
+      Tests  no tests
+   Start at  11:16:22
+   Duration  1.51s (environment 89%, transform 5%, worker 3%, setup 3%)
+
+## 2. GREEN targeted run (after implementation + prettier)
+Command: NO_COLOR=1 pnpm exec vitest run apps/app/src/lib/favorites.test.ts apps/app/src/components/favorites.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/privacy-page.dom.test.tsx apps/app/src/components/places-widget-nav.dom.test.tsx
+Exit code: 0
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-232-local-favorites
+
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (13 tests) 1852ms
+ ✓ |app| apps/app/src/components/places-widget-nav.dom.test.tsx (11 tests) 2929ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (12 tests) 3179ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (7 tests) 453ms
+ ✓ |app| apps/app/src/components/privacy-page.dom.test.tsx (9 tests) 615ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (11 tests) 2068ms
+ ✓ |app| apps/app/src/lib/favorites.test.ts (6 tests) 13ms
+
+ Test Files  7 passed (7)
+      Tests  69 passed (69)
+   Start at  11:18:13
+   Duration  10.43s (tests 41%, import 28%, environment 21%, transform 9%, worker 1%)
+
+Note: pre-existing `act(...)` stderr warnings appeared in `apps/app/src/widget-hosts/places.dom.test.tsx` (unchanged file).
+
+## 3. Full scripts/check.sh (docs + static checks)
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Note: Shared host load average was 10.15-12.24 on 4 CPUs. The single combined command passed every docs and static gate and ran through the API and packages test suites before hitting the 600s shell runner cap (exit code -1, no test failures prior to kill). All 4 Vitest projects were then run individually to completion below.
+
+Verbatim static gate output from scripts/check.sh:
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check && pnpm test
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck: Done
+packages/widget-sdk typecheck: Done
+tools/d1-parity typecheck: Done
+packages/fixtures typecheck: Done
+packages/contracts typecheck: Done
+packages/map typecheck: Done
+packages/ui typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/api-client typecheck: Done
+packages/db typecheck: Done
+packages/widgets/guides typecheck: Done
+packages/widgets/places typecheck: Done
+packages/widgets/local-services typecheck: Done
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/api typecheck: Done
+apps/app typecheck: Done
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 114 keys (reference: en)
+$ node tools/brand-colors-check/brand-colors-check.mjs
+brand-colors: OK — no color literals outside token files (117 files scanned)
+$ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
+migration-guard: OK (5 file(s))
+$ node tools/flaky-quarantine/quarantine.mjs
+quarantine-check: OK
+
+## 4. All 4 Vitest projects run individually (VITEST_MAX_WORKERS=2)
+
+### app
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project app
+Exit code: 0
+ Test Files  47 passed (47)
+      Tests  428 passed (428)
+   Duration  59.36s (tests 38%, import 33%, environment 22%, transform 4%, worker 1%, setup 1%)
+
+### api
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project api
+Exit code: 0
+ Test Files  46 passed (46)
+      Tests  924 passed (924)
+   Duration  105.10s (tests 64%, import 35%, transform 1%)
+
+### packages
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project packages
+Exit code: 0
+ Test Files  108 passed (108)
+      Tests  1490 passed (1490)
+   Duration  115.58s (tests 57%, import 30%, environment 8%, transform 3%, worker 1%, setup 1%)
+
+### tools
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run --project tools
+Exit code: 1 (only tools/ci-widgets/fresh-typecheck.test.ts failed because the 3 new source files were untracked before staging)
+ Test Files  1 failed | 83 passed (84)
+      Tests  1 failed | 1934 passed (1935)
+   Start at  11:51:06
+   Duration  445.63s (tests 95%, import 4%, transform 1%)
+
+(Includes tools/launch/cloudflare.test.ts: 7 tests passed in 271583ms.)
+
+### tools/ci-widgets/fresh-typecheck.test.ts (after staging the 3 new files)
+Command: NO_COLOR=1 pnpm exec vitest run tools/ci-widgets/fresh-typecheck.test.ts
+Exit code: 0
+ ✓ |tools| tools/ci-widgets/fresh-typecheck.test.ts (3 tests) 15194ms
+   ✓ typechecks the app in a fresh checkout without generated output 12511ms
+   ✓ leaves no fresh checkout in the temp directory after typecheck success 1312ms
+   ✓ leaves no fresh checkout in the temp directory after typecheck failure 1366ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  11:58:39
+   Duration  15.48s (tests 100%)
+
+## 5. check:ci subset + real Chrome axe a11y gates
+Command: NO_COLOR=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm check:ci --only s1,credentials,widgets-cotijuba-web,a11y-storybook,a11y-app
+Note: s1, credentials, widgets-cotijuba-web, and storybook build completed before hitting the 600s runner cap during a11y-storybook. Both a11y gates were then run directly against the built dist outputs below.
+
+offline: OK, version 25d0379cfa90: 48 app files, 84 pages, 2 map files, 0 photos
+s1-cluster: OK — 49 journey pages (og form + og:image, hreflang cluster + reciprocity, per-locale <html lang>, full list links, exactly one h1 per page)
+s1-assert: OK — 55 journey pages checked against packages/fixtures/cotijuba/places.json (title, og:title, og:description, og:locale, 6 hreflang each); 123 HTML files total in apps/app/dist
+bundle-scan: OK — 0 findings across 157 file(s), 21 binary file(s) skipped
+no-credential-check: OK, 123 page(s), no credential prompt
+# Exclusion assertions: cotijuba-web
+PASS
+└  Storybook build completed successfully
+
+Direct a11y gate run:
+Command: NO_COLOR=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm a11y:app && NO_COLOR=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm a11y
+Exit code: 0
+$ node tools/a11y-check/app-a11y-check.mjs
+app-a11y: OK — 0 serious/critical violations across 25 page(s), 42 place links named
+$ node tools/a11y-check/a11y-check.mjs
+a11y: OK — 0 serious/critical violations and 0 render failures across 128 stories (axe wcag2a/2aa/21a/21aa)

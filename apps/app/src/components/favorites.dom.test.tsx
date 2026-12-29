@@ -218,9 +218,9 @@ describe("PlacesList favorites workflow", () => {
 
       expect(harness.params).toEqual({ saved: "1" });
       expect(placeSlugs(handle.container)).toEqual([firstPlace.slug]);
-      expect(
-        byId(handle.container, "map-link")?.getAttribute("href"),
-      ).toBe("/en/widgets/places?saved=1");
+      expect(byId(handle.container, "map-link")?.getAttribute("href")).toBe(
+        "/en/widgets/places?saved=1",
+      );
     } finally {
       handle.unmount();
     }
@@ -269,9 +269,9 @@ describe("PlacesList favorites workflow", () => {
     try {
       await settle();
 
-      expect(
-        byId(handle.container, "map-link")?.getAttribute("href"),
-      ).toBe(`/en/widgets/places?kind=${firstPlace.category}&saved=1`);
+      expect(byId(handle.container, "map-link")?.getAttribute("href")).toBe(
+        `/en/widgets/places?kind=${firstPlace.category}&saved=1`,
+      );
     } finally {
       handle.unmount();
     }
@@ -353,9 +353,9 @@ describe("PlacesHost map favorites filtering", () => {
         <LocaleProvider locale="en">{received?.header}</LocaleProvider>,
       );
       try {
-        expect(
-          byId(header.container, "list-link")?.getAttribute("href"),
-        ).toBe("/en/places?saved=1");
+        expect(byId(header.container, "list-link")?.getAttribute("href")).toBe(
+          "/en/places?saved=1",
+        );
         expect(
           byId(header.container, "filter-favorites")?.getAttribute(
             "aria-pressed",

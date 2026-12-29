@@ -7,6 +7,7 @@ import { resolveContent, type Locale, type Place } from "@guia-la/core";
 import { Heading, Text, useTheme } from "@guia-la/ui";
 
 import { BackButton } from "@/components/back-button";
+import { FavoriteButton } from "@/components/favorite-button";
 import { Icon } from "@/components/icon";
 import {
   ErrorView,
@@ -27,6 +28,7 @@ import { getJourneyDataset } from "@/data/destination";
 import { DRAWN_MAPS, KIND_DRAWINGS, spotOn } from "@/data/destination-art";
 import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
+import { useFavorites } from "@/hooks/use-favorites";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -124,6 +126,8 @@ function DetailContent({ slug }: { slug: string }) {
   const locale = i18n.language as Locale;
   const { tokens } = useTheme();
   const { state, retry } = useDestination();
+  const destinationId = state.data?.destination.id ?? "";
+  const { isFavorite, toggleFavorite } = useFavorites(destinationId);
 
   if (state.status === "loading") {
     return (
@@ -282,6 +286,13 @@ function DetailContent({ slug }: { slug: string }) {
                   {t("places.directions")}
                 </Text>
               </Pressable>
+              <FavoriteButton
+                testID="place-favorite"
+                variant="pill"
+                placeName={content.name}
+                saved={isFavorite(place.id)}
+                onToggle={() => toggleFavorite(place.id)}
+              />
             </View>
             {map && spotOn(map, place.location) ? (
               <View style={{ gap: spacing.md }}>

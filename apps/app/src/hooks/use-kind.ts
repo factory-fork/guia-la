@@ -25,3 +25,23 @@ export function useKind(): [string | null, (kind: string | null) => void] {
     (next) => router.setParams({ kind: next ?? undefined }),
   ];
 }
+
+/**
+ * Whether the visitor is viewing saved favorites only (`?saved=1`).
+ * Lives in the address alongside `?kind=` so list and map share it.
+ */
+export function useSavedFilter(): [boolean, (saved: boolean) => void] {
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const router = useRouter();
+  const open = useOpen();
+  return [
+    open && saved === "1",
+    (next) => router.setParams({ saved: next ? "1" : undefined }),
+  ];
+}
+
+/** Clear both `kind` and `saved` URL params in a single router update. */
+export function useClearPlaceFilters(): () => void {
+  const router = useRouter();
+  return () => router.setParams({ kind: undefined, saved: undefined });
+}

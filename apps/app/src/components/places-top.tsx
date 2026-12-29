@@ -17,17 +17,24 @@ export function PlacesTop({
   title,
   view,
   kind,
+  saved = false,
 }: {
   title: string;
   view: "list" | "map";
   /** The open kind goes along to the other view. */
   kind: string | null;
+  /** Whether the favorites filter goes along to the other view. */
+  saved?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
   const locale = i18n.language as Locale;
-  const query = kind === null ? "" : `?kind=${encodeURIComponent(kind)}`;
+  const params = new URLSearchParams();
+  if (kind !== null) params.set("kind", kind);
+  if (saved) params.set("saved", "1");
+  const search = params.toString();
+  const query = search ? `?${search}` : "";
   const views = [
     { id: "list", path: "/places" },
     { id: "map", path: "/widgets/places" },
@@ -87,26 +94,38 @@ export function PlacesTop({
   );
 }
 
-/** The kinds that have a place, one tap each, and all of them. */
+/** The kinds that have a place, one tap each, all of them, and favorites. */
 export function KindChips({
   categories,
   places,
   kind,
   onPick,
+  saved = false,
+  savedCount = 0,
+  onToggleSaved,
 }: Pick<DestinationData, "categories" | "places"> & {
   kind: string | null;
   onPick: (kind: string | null) => void;
+  saved?: boolean;
+  savedCount?: number;
+  onToggleSaved?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
   const locale = i18n.language as Locale;
   const used = kindsOf({ categories, places });
-  if (used.length < 2) return null;
+  const showKinds = used.length >= 2;
+  if (!showKinds && !onToggleSaved) return null;
   const chips: { id: string | null; label: string; icon?: IconName }[] = [
     { id: null, label: t("places.allKinds") },
     ...used.map(({ id, label }) => ({ id, label: label[locale], icon: id })),
   ];
+  const savedColor = saved ? colors.onPrimary : colors.text;
+  const savedLabel =
+    savedCount > 0
+      ? t("places.favoritesCount", { count: savedCount })
+      : t("places.favorites");
   return (
     <ScrollView
       horizontal
@@ -118,39 +137,63 @@ export function KindChips({
         paddingBottom: spacing.md,
       }}
     >
-      <View
-        role="radiogroup"
-        aria-label={t("places.kinds")}
-        style={{ flexDirection: "row", gap: spacing.sm }}
-      >
-        {chips.map(({ id, label, icon }) => {
-          const on = id === kind;
-          const color = on ? colors.onHighlight : colors.text;
-          return (
-            <Pressable
-              key={id ?? "all"}
-              testID={`kind-${id ?? "all"}`}
-              role="radio"
-              aria-checked={on}
-              onPress={() => onPick(id)}
-              style={{
-                minHeight: MIN_HIT_TARGET,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.xs,
-                paddingHorizontal: spacing.lg,
-                borderRadius: radius.full,
-                backgroundColor: on ? colors.highlight : colors.soft,
-              }}
-            >
-              {icon ? <Icon name={icon} color={color} size={20} /> : null}
-              <Text variant="label" style={{ color }}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {onToggleSaved ? (
+        <Pressable
+          testID="filter-favorites"
+          accessibilityRole="button"
+          aria-pressed={saved}
+          onPress={onToggleSaved}
+          style={{
+            minHeight: MIN_HIT_TARGET,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.xs,
+            paddingHorizontal: spacing.lg,
+            borderRadius: radius.full,
+            backgroundColor: saved ? colors.primary : colors.soft,
+          }}
+        >
+          <Icon name="favorite" color={savedColor} size={20} filled={saved} />
+          <Text variant="label" style={{ color: savedColor }}>
+            {savedLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+      {showKinds ? (
+        <View
+          role="radiogroup"
+          aria-label={t("places.kinds")}
+          style={{ flexDirection: "row", gap: spacing.sm }}
+        >
+          {chips.map(({ id, label, icon }) => {
+            const on = id === kind;
+            const color = on ? colors.onHighlight : colors.text;
+            return (
+              <Pressable
+                key={id ?? "all"}
+                testID={`kind-${id ?? "all"}`}
+                role="radio"
+                aria-checked={on}
+                onPress={() => onPick(id)}
+                style={{
+                  minHeight: MIN_HIT_TARGET,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.xs,
+                  paddingHorizontal: spacing.lg,
+                  borderRadius: radius.full,
+                  backgroundColor: on ? colors.highlight : colors.soft,
+                }}
+              >
+                {icon ? <Icon name={icon} color={color} size={20} /> : null}
+                <Text variant="label" style={{ color }}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

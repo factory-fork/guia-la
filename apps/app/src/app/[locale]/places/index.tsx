@@ -29,9 +29,15 @@ import { getJourneyDataset } from "@/data/destination";
 import { MAP_AREAS } from "@/data/map-area";
 import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
-import { useKind } from "@/hooks/use-kind";
+import { useFavorites } from "@/hooks/use-favorites";
+import {
+  useClearPlaceFilters,
+  useKind,
+  useSavedFilter,
+} from "@/hooks/use-kind";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
+import { filterActiveFavoriteIds } from "@/lib/favorites";
 import { linkTargetStyle } from "@/lib/link-target-style";
 import {
   destinationOgImage,
@@ -133,12 +139,25 @@ function Places({
   const { tokens } = useTheme();
   const { colors, radius, spacing } = tokens;
   const [asked, pick] = useKind();
+  const [savedOnly, setSavedOnly] = useSavedFilter();
+  const clearFilters = useClearPlaceFilters();
+  const { favoriteIds, isFavorite, toggleFavorite } = useFavorites(
+    destination.id,
+  );
   const [query, setQuery] = useState("");
+  // Ignore stored IDs for places that are no longer in the dataset.
+  const activeFavoriteIds = new Set(
+    filterActiveFavoriteIds(favoriteIds, new Set(places.map(({ id }) => id))),
+  );
+  const savedCount = activeFavoriteIds.size;
   // A kind that no place has can only come from an old link: show the list.
   const kind =
     kindsOf({ categories, places }).find(({ id }) => id === asked)?.id ?? null;
+  const candidates = savedOnly
+    ? places.filter(({ id }) => activeFavoriteIds.has(id))
+    : places;
   const shown = registry.places.filterPlaces(
-    places.map((place) => ({
+    candidates.map((place) => ({
       ...resolveContent(place, locale, destination.defaultLocale),
       category: place.category,
       kind: categories.find(({ id }) => id === place.category)?.label[locale],
@@ -146,6 +165,10 @@ function Places({
     })),
     { query, category: kind ?? undefined },
   );
+  const emptyText =
+    savedOnly && savedCount === 0
+      ? t("places.noFavorites")
+      : t("places.noMatch");
   return (
     // Plain ScrollView + map (no virtualization): a virtualized list
     // renders only its initial window in the static export, dropping
@@ -157,6 +180,7 @@ function Places({
           title={t("places.listTitle", { destination: destination.name })}
           view="list"
           kind={kind}
+          saved={savedOnly}
         />
         <View
           style={{
@@ -190,6 +214,9 @@ function Places({
           places={places}
           kind={kind}
           onPick={pick}
+          saved={savedOnly}
+          savedCount={savedCount}
+          onToggleSaved={() => setSavedOnly(!savedOnly)}
         />
         <View style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}>
           <Text
@@ -198,7 +225,7 @@ function Places({
             style={{ color: colors.textMuted }}
           >
             {shown.length === 0
-              ? t("places.noMatch")
+              ? emptyText
               : t("places.count", { count: shown.length })}
           </Text>
           {shown.length === 0 ? (
@@ -207,7 +234,7 @@ function Places({
               label={t("places.clear")}
               onPress={() => {
                 setQuery("");
-                pick(null);
+                clearFilters();
               }}
             />
           ) : null}
@@ -222,6 +249,8 @@ function Places({
                 ]
               }
               large={index === 0}
+              saved={isFavorite(place.id)}
+              onToggleFavorite={() => toggleFavorite(place.id)}
             />
           ))}
           <View style={{ paddingTop: spacing.md }}>
