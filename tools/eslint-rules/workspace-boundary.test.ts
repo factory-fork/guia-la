@@ -1124,6 +1124,29 @@ describe("enforces workspace boundaries through the root config", () => {
     }
   });
 
+  it("allows packages/testing/src/widgets.ts to import widget entry points only", () => {
+    const registryFile = "packages/testing/src/widgets.ts";
+    expectClean(
+      'import * as places from "../../widgets/places/src/index";',
+      registryFile,
+    );
+    expectOne(
+      'import { loadMap } from "../../widgets/places/src/load-map";',
+      registryFile,
+      "../../widgets/places/src/load-map",
+    );
+    expectOne(
+      'import * as core from "../../core/src/index";',
+      registryFile,
+      "../../core/src/index",
+    );
+    expectOne(
+      'import * as places from "../../widgets/places/src/index";',
+      "packages/testing/src/other.ts",
+      "../../widgets/places/src/index",
+    );
+  });
+
   it("enforces boundaries when ESLint runs with cwd apps/app", async () => {
     const appEslint = new ESLint({ cwd: join(ROOT, "apps/app") });
     const [result] = await appEslint.lintText(DEEP_SOURCE, {
