@@ -119,6 +119,23 @@ describe("install prompt persistence and engagement", () => {
     expect(recordPageVisit("cotijuba", "/en", storage)).toBe(1);
     expect(recordPageVisit("cotijuba", "/en/places", storage)).toBe(2);
   });
+
+  it("honors in-memory dismissal and visits when reads succeed but writes throw", () => {
+    const storage: StorageLike = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(isInstallDismissed("cotijuba", storage)).toBe(false);
+    expect(() => markInstallDismissed("cotijuba", storage)).not.toThrow();
+    expect(isInstallDismissed("cotijuba", storage)).toBe(true);
+    expect(isInstallDismissed("serra", storage)).toBe(false);
+
+    expect(recordPageVisit("cotijuba", "/pt-BR", storage)).toBe(1);
+    expect(recordPageVisit("cotijuba", "/pt-BR/places", storage)).toBe(2);
+    expect(recordPageVisit("serra", "/pt-BR", storage)).toBe(1);
+  });
 });
 
 describe("resolveInstallMode", () => {

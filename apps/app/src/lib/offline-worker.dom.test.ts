@@ -220,3 +220,39 @@ it("posts apply-update and reloads once on controllerchange, and supports dismis
   expect(mod.applyOfflineUpdate(reload)).toBe(false);
   unsubscribe();
 });
+
+it("observes a worker that is already installing when tracking starts without double-binding", async () => {
+  const installingWorker = Object.assign(new EventTarget(), {
+    state: "installing",
+    postMessage: vi.fn(),
+  });
+  const reg = Object.assign(new EventTarget(), {
+    waiting: null as object | null,
+    installing: installingWorker,
+  });
+  worker.controller = {};
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => reg);
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+
+  mod.keepPagesOffline("en");
+  await settle();
+  // Calling keepPagesOffline again with the same installing worker must not double-bind.
+  mod.keepPagesOffline("pt-BR");
+  await settle();
+
+  installingWorker.state = "installed";
+  installingWorker.dispatchEvent(new Event("statechange"));
+  expect(seen.at(-1)).toBe(true);
+  expect(seen.filter(Boolean)).toHaveLength(1);
+
+  unsubscribe();
+});
