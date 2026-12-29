@@ -103,7 +103,18 @@ export function parseDestinationDataset(
     };
   }
 
-  const categoryIds = new Set(categories.map((category) => category.id));
+  const categoryIds = new Set<string>();
+  for (const category of categories) {
+    if (categoryIds.has(category.id)) {
+      return {
+        ok: false,
+        error: {
+          message: `duplicate category id "${category.id}" in destination ${destination.id}`,
+        },
+      };
+    }
+    categoryIds.add(category.id);
+  }
   const ids = new Set<string>();
   const slugs = new Set<string>();
   const synthetic = destination.source === "synthetic";
