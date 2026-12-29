@@ -139,7 +139,7 @@ describe("WidgetManifest", () => {
         { titleKey: "widgets.places.detail", route: "/widgets/places/[id]" },
       ],
     };
-    expect(defineWidget(valid).cards[0].route).toBe("/widgets/places/[id]");
+    expect(defineWidget(valid).cards[0]?.route).toBe("/widgets/places/[id]");
     expect(WidgetManifest.safeParse(valid).success).toBe(true);
   });
 
