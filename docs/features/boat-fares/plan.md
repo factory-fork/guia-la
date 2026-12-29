@@ -27,3 +27,5 @@
 ## Deviations
 
 The generated table rebuild was replaced with one nullable column for D1 compatibility. The sixth migration exposed a test fixture request limit, so the test migrator probes for its log once per invocation. The review added explicit holiday coverage because a nonempty list alone could be stale. The shared UI formatter and previous-release rehearsal replace duplicated formatting and an incomplete rollback check.
+
+Follow-up review found that a failed clock request could leave prices visible indefinitely. The app API readers and use-boat-read hook now apply the server interval to Home and Transport. The offline worker removes prices when serving saved routes, including older caches. The checked-content contract checks nested fare sources. Cover these paths in the reader, Home, Transport host, offline and contract suites.

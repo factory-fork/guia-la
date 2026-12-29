@@ -235,6 +235,13 @@ export const checkedContentSchema = z
     // The database keeps one timetable per route, operator and start date.
     const timetables = new Map<string, number>();
     file.boats.forEach((boat, index) => {
+      if (!file.sample && boat.fares && /synthetic/i.test(boat.fares.source)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["boats", index, "fares", "source"],
+          message: "made-up content belongs in a file marked sample: true",
+        });
+      }
       const key = JSON.stringify([
         boat.from,
         boat.to,

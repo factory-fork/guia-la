@@ -7,3 +7,5 @@ Use the existing tabs for a third, conditional panel. Show all four categories t
 A listed holiday needs a holiday rate. An unlisted date needs explicit inclusive holiday coverage and at least one listed holiday inside that range before the API can select an ordinary rate. A missing, empty or unrelated calendar cannot establish an ordinary fare. The check and expiry dates still bound publication. A malformed stored fare set is dropped as a unit and logged by field name only. Other valid crossing facts remain available.
 
 The payment sentence belongs to the locale and is absent when there are no methods. Home joins only nonempty time and price labels. Both surfaces format integer centavos through the same BRL helper.
+
+A live file rejects synthetic fare sources independently of the timetable source. Home and Transport recheck priced responses at the server's freshness deadline, even if clock synchronization fails. Keep timetable facts when a refresh fails. A saved route cannot establish current prices offline, so omit both fare tables and individual quotes from the fallback.

@@ -37,9 +37,15 @@ function platform(): string {
  * The API client of this build, or null when the build has no API address
  * (spec mvp-cotijuba 3).
  */
-export function getApiClient(): ApiClient | null {
+export function getApiClient(fresh = false): ApiClient | null {
   const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
-  return baseUrl === null ? null : createClient({ baseUrl });
+  if (baseUrl === null) return null;
+  return createClient({
+    baseUrl,
+    fetch: fresh
+      ? (input, init) => fetch(input, { ...init, cache: "no-store" })
+      : undefined,
+  });
 }
 
 /** Can this build read the API? A host hands useApiRead a reader, or null. */
@@ -48,8 +54,8 @@ export function hasApi(): boolean {
 }
 
 /** The client of this build. A reader called in a build without one rejects. */
-function requireClient(): ApiClient {
-  const client = getApiClient();
+function requireClient(fresh = false): ApiClient {
+  const client = getApiClient(fresh);
   if (client === null) {
     throw new Error("this build has no API address (APP_API_URL is unset)");
   }
@@ -79,12 +85,7 @@ function answered<T>(result: ApiResult<T>) {
  * offline worker never keeps it.
  */
 export async function readServerTime(): Promise<number> {
-  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
-  if (baseUrl === null) throw new Error("this build has no API address");
-  const result = await createClient({
-    baseUrl,
-    fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
-  }).getMetaBuild();
+  const result = await requireClient(true).getMetaBuild();
   return Date.parse(answered(result).meta.generated_at);
 }
 
@@ -96,8 +97,9 @@ export async function readServerTime(): Promise<number> {
 export async function readNextBoats(
   /** How many, from 1 to 20; the API's own number when left out. */
   limit?: number,
-): Promise<BoatData | BoatProvenanceData> {
-  const client = requireClient();
+): Promise<(BoatData | BoatProvenanceData) & { fareDeadline?: number }> {
+  const client = requireClient(true);
+  const start = performance.now();
   const result = await client.getNextBoats(
     { slug: getAppConfig().destinationId },
     {
@@ -105,7 +107,9 @@ export async function readNextBoats(
       ...(limit !== undefined && { limit: String(limit) }),
     },
   );
-  return dataOf(result);
+  const { data, meta } = answered(result);
+  if (!data.departures.some((d) => d.fareCentavos !== undefined)) return data;
+  return timeFares(data, meta, start);
 }
 
 /** GET /boats/schedules: every route with its current and upcoming timetables. */
@@ -118,13 +122,32 @@ export async function readBoatSchedules(): Promise<BoatScheduleListData> {
 }
 
 /** GET /boats/routes/:routeId: one route, its timetables and its week. */
-export async function readBoatRoute(routeId: string): Promise<BoatRouteData> {
-  const client = requireClient();
+export async function readBoatRoute(
+  routeId: string,
+): Promise<BoatRouteData & { fareDeadline?: number }> {
+  const client = requireClient(true);
+  const start = performance.now();
   const result = await client.getBoatRoute({
     slug: getAppConfig().destinationId,
     routeId,
   });
-  return dataOf(result);
+  const { data, meta } = answered(result);
+  if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
+  return timeFares(data, meta, start);
+}
+
+// Start at request time to include latency. Only the server decides the
+// local day and the next departure. A phone only counts elapsed time.
+function timeFares<T>(
+  data: T,
+  meta: { generated_at: string; valid_until: string | null },
+  start: number,
+) {
+  const ttl = meta.valid_until
+    ? Date.parse(meta.valid_until) - Date.parse(meta.generated_at)
+    : 0;
+  const deadline = start + ttl;
+  return { ...data, fareDeadline: deadline > performance.now() ? deadline : 0 };
 }
 
 /**
