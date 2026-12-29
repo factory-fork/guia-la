@@ -192,6 +192,26 @@ describe("InstallBanner", () => {
       handle.container.querySelector('[data-testid="install-banner"]'),
     ).toBeNull();
   });
+
+  it("renders nothing during SSR without recording a page visit (hydration safe)", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+    });
+    localStorage.setItem(
+      "guia-la:install-pages:cotijuba",
+      JSON.stringify(["/en", "/en/places"]),
+    );
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    const { InstallBanner } = await import("./install-banner");
+    env.pathname = "/en/places";
+
+    expect(renderToStaticMarkup(<InstallBanner />)).toBe("");
+    expect(setItemSpy).not.toHaveBeenCalled();
+    setItemSpy.mockRestore();
+  });
 });
 
 describe("UpdateBanner", () => {

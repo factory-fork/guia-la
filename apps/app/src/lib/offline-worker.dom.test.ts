@@ -256,3 +256,87 @@ it("observes a worker that is already installing when tracking starts without do
 
   unsubscribe();
 });
+
+it("clears the update notice when the waiting worker activates, becomes redundant, or another tab takes over", async () => {
+  const waitingWorker = Object.assign(new EventTarget(), {
+    state: "installed",
+    postMessage: vi.fn(),
+  });
+  worker.controller = {};
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => ({
+    waiting: waitingWorker,
+    installing: null,
+    addEventListener: vi.fn(),
+  }));
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+  mod.keepPagesOffline("en");
+  await settle();
+  expect(seen.at(-1)).toBe(true);
+
+  waitingWorker.state = "activating";
+  waitingWorker.dispatchEvent(new Event("statechange"));
+  expect(seen.at(-1)).toBe(false);
+
+  // Another waiting update clears when controllerchange fires (applied in another tab).
+  const secondWaiting = Object.assign(new EventTarget(), {
+    state: "installed",
+    postMessage: vi.fn(),
+  });
+  const reg2 = Object.assign(new EventTarget(), {
+    waiting: secondWaiting,
+    installing: null,
+  });
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => reg2);
+  mod.keepPagesOffline("pt-BR");
+  await settle();
+  expect(seen.at(-1)).toBe(true);
+
+  worker.dispatchEvent(new Event("controllerchange"));
+  expect(seen.at(-1)).toBe(false);
+
+  unsubscribe();
+});
+
+it("skips announcing when an installing worker moves straight to activating", async () => {
+  const installingWorker = Object.assign(new EventTarget(), {
+    state: "installing",
+    postMessage: vi.fn(),
+  });
+  const reg = Object.assign(new EventTarget(), {
+    waiting: null as object | null,
+    installing: installingWorker,
+  });
+  worker.controller = {};
+  (
+    worker as unknown as {
+      register: ReturnType<typeof vi.fn>;
+    }
+  ).register = vi.fn(async () => reg);
+
+  const mod = await import("./offline-worker");
+  const seen: boolean[] = [];
+  const unsubscribe = mod.subscribeOfflineUpdate((waiting) => {
+    seen.push(waiting !== null);
+  });
+  mod.keepPagesOffline("en");
+  await settle();
+
+  installingWorker.state = "activating";
+  installingWorker.dispatchEvent(new Event("statechange"));
+  expect(seen.some(Boolean)).toBe(false);
+
+  unsubscribe();
+});
