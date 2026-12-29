@@ -9,7 +9,7 @@ You need Node 24 and pnpm (see the [README](../../README.md)) and a clone of `ma
     pnpm install --frozen-lockfile
     pnpm launch:login
 
-The second command binds this clone to your named `cf` profile (default `luandro`, override with `LAUNCH_PROFILE=<name>`). `cf` 1.4.0 is pinned by `pnpm install --frozen-lockfile`, so no global install is needed. If the profile doesn't exist yet, create it with `env -u CLOUDFLARE_API_TOKEN cf auth create <name>` first. The launch commands ignore `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, the legacy key/email variables, and token values in `.env`, so a token for another account cannot override the profile.
+The second command binds this clone to your named `cf` profile (default `luandro`, override with `LAUNCH_PROFILE=<name>`). `cf` 1.4.0 is pinned by `pnpm install --frozen-lockfile`, so no global install is needed. If the profile doesn't exist yet, create it with `env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create <name>` first. The launch commands strip `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN` and the legacy key/email variables from their environment; if a token in a `.env` file still overrides the profile, the command stops and tells you so rather than using the wrong account.
 
 ## 1. The test site
 

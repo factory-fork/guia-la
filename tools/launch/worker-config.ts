@@ -70,35 +70,41 @@ export function workerConfig(settings: WorkerSettings) {
   };
 }
 
-/** The `cloudflare.config.ts` that `cf` reads (plain object: no local `cf` install needed). */
+/** The `cloudflare.config.ts` that `cf` reads (plain object: no local `cf` import needed). */
 export function cfConfig(settings: WorkerSettings) {
-  const { env, databaseId, domain } = settings;
+  const base = workerConfig(settings);
+  const db = base.d1_databases[0] ?? {
+    binding: "DB",
+    database_name: nameFor(settings.env),
+    database_id: settings.databaseId,
+  };
   return {
     worker: {
-      name: nameFor(env),
-      entrypoint: join(repoRoot, "apps/api/src/index.ts"),
-      compatibilityDate: "2026-07-01",
-      workersDev: true,
-      previewUrls: false,
-      observability: { enabled: false },
+      name: base.name,
+      entrypoint: base.main,
+      compatibilityDate: base.compatibility_date,
+      workersDev: base.workers_dev,
+      previewUrls: base.preview_urls,
+      observability: base.observability,
       assets: {
-        htmlHandling: "drop-trailing-slash",
-        notFoundHandling: "404-page",
-        runWorkerFirst: ["/v1/*"],
+        htmlHandling: base.assets.html_handling,
+        notFoundHandling: base.assets.not_found_handling,
+        runWorkerFirst: base.assets.run_worker_first,
       },
       env: {
-        DB: { type: "d1", name: nameFor(env), id: databaseId },
+        DB: { type: "d1", name: db.database_name, id: db.database_id },
       },
-      ...(domain === undefined ? {} : { domains: [domain] }),
+      ...(settings.domain === undefined ? {} : { domains: [settings.domain] }),
     },
   };
 }
 
 /** Build settings for the Wrangler bundler that `cf` delegates to. */
 export function wranglerBuildConfig(settings: WorkerSettings) {
+  const base = workerConfig(settings);
   return {
-    define: { __BUILD_INFO__: JSON.stringify(settings.build) },
-    assetsDirectory: settings.siteDir,
+    define: base.define,
+    assetsDirectory: base.assets.directory,
   };
 }
 

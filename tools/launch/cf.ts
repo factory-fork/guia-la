@@ -34,16 +34,15 @@ export function cfBinary(): string {
   return existsSync(pinned) ? pinned : "cf";
 }
 
-/** Environment for one `cf` child process. `allowToken` is for the rehearsal stand-in. */
+/** Environment for one `cf` child process. Inherited credentials are always removed first. */
 export function cfEnv(
   extraEnv: Record<string, string> = {},
-  allowToken = false,
 ): Record<string, string> {
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    ...extraEnv,
-  };
-  if (!allowToken) stripTokens(env);
+  const env: Record<string, string | undefined> = { ...process.env };
+  stripTokens(env);
+  // Only an explicit extraEnv (the rehearsal token in tests) may add a
+  // credential back; inherited ones never survive.
+  Object.assign(env, extraEnv);
   return {
     ...env,
     CLOUDFLARE_AUTH_PROFILE: launchProfile(),
@@ -60,11 +59,9 @@ export type RunCf = (
 ) => Promise<string>;
 
 export const runCf: RunCf = async (args, extraEnv = {}, cwd = repoRoot) => {
-  // A test tool passes an explicit rehearsal token; production never does.
-  const allowToken = "CLOUDFLARE_API_TOKEN" in extraEnv;
   const child = spawn(cfBinary(), ["--profile", launchProfile(), ...args], {
     cwd,
-    env: cfEnv(extraEnv, allowToken),
+    env: cfEnv(extraEnv),
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";

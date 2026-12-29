@@ -321,6 +321,11 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
     "--worker",
     name,
   ]);
+  if (deployments.some((d) => (d.versions?.length ?? 0) > 1)) {
+    throw new Stopped(
+      `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before going back, so rollback cannot send all traffic to a partial version.`,
+    );
+  }
   const versionList = await json<Version[] | { items: Version[] }>(tools, [
     "workers",
     "versions",

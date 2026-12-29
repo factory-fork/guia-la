@@ -4,7 +4,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import {
   parseCheckedContent,
@@ -255,50 +263,77 @@ describe("putting a version online and going back", () => {
     expect(said.at(-1)).toContain("with today's data");
   }, 180_000);
 
-  it("goes back twice to the version before the current one first went online", async () => {
+  it("goes back twice: A -> B -> C -> B -> A with their data", async () => {
     const test = "guia-la-test";
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
+    const none = sample({ places: all.places.slice(4) });
     const online = () =>
       cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
     await launch("a", all);
-    const first = online();
     await launch("b", fewer);
+    await launch("c", none);
+    const third = online();
 
     await goBack(tools, "test");
-    expect(online()).toBe(first);
-    const afterFirstBack = online();
-    await launch("c", fewer);
-    expect(online()).not.toBe(afterFirstBack);
+    expect(online()).not.toBe(third);
+    expect(places(test)).toBe(fewer.places.length);
+    const second = online();
+
     await goBack(tools, "test");
-    expect(online()).toBe(afterFirstBack);
+    expect(online()).not.toBe(second);
     expect(places(test)).toBe(all.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
+
+  it("refuses to go back when a deployment has a traffic split", async () => {
+    const split: Tools = {
+      ...tools,
+      cf: async (args) => {
+        if (args[0] === "workers" && args[1] === "deployments") {
+          return JSON.stringify({
+            deployments: [
+              {
+                created_on: "2026-12-27T10:00:00Z",
+                versions: [
+                  { version_id: "a", percentage: 50 },
+                  { version_id: "b", percentage: 50 },
+                ],
+              },
+              {
+                created_on: "2026-12-27T09:00:00Z",
+                versions: [{ version_id: "c", percentage: 100 }],
+              },
+            ],
+          });
+        }
+        return tools.cf(args);
+      },
+    };
+    await expect(goBack(split, "test")).rejects.toThrow("traffic split");
+    expect(said).toEqual([]);
+  });
 });
 
 describe("cf profile selection", () => {
   it("unsets every inherited credential so the chosen profile wins", () => {
-    const env = cfEnv({
-      CLOUDFLARE_API_TOKEN: "inherited",
-      CF_API_TOKEN: "inherited",
-      CLOUDFLARE_API_KEY: "inherited",
-      CF_API_KEY: "inherited",
-      CLOUDFLARE_EMAIL: "inherited",
-      CF_EMAIL: "inherited",
-    });
-    for (const key of [
+    const vars = [
       "CLOUDFLARE_API_TOKEN",
       "CF_API_TOKEN",
       "CLOUDFLARE_API_KEY",
       "CF_API_KEY",
       "CLOUDFLARE_EMAIL",
       "CF_EMAIL",
-    ]) {
-      expect(env[key]).toBeUndefined();
+    ];
+    for (const key of vars) vi.stubEnv(key, "inherited");
+    try {
+      const env = cfEnv();
+      for (const key of vars) expect(env[key]).toBeUndefined();
+      expect(env.CLOUDFLARE_AUTH_PROFILE).toBe("luandro");
+      expect(env.CF_SEND_TELEMETRY).toBe("false");
+    } finally {
+      vi.unstubAllEnvs();
     }
-    expect(env.CLOUDFLARE_AUTH_PROFILE).toBe("luandro");
-    expect(env.CF_SEND_TELEMETRY).toBe("false");
   });
 
   it("refuses when a token or .env file overrides the profile", async () => {
@@ -322,8 +357,10 @@ describe("cf profile selection", () => {
     expect(cloudflare.databases.size).toBe(0);
   });
 
-  it("honors an explicit rehearsal token passed by the test tools", () => {
-    const env = cfEnv({ CLOUDFLARE_API_TOKEN: "rehearsal" }, true);
+  it("strips inherited credentials even when a rehearsal token is injected", () => {
+    const env = cfEnv({ CLOUDFLARE_API_TOKEN: "rehearsal" });
     expect(env.CLOUDFLARE_API_TOKEN).toBe("rehearsal");
+    expect(env.CF_API_TOKEN).toBeUndefined();
+    expect(env.CLOUDFLARE_API_KEY).toBeUndefined();
   });
 });

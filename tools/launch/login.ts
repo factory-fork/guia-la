@@ -26,7 +26,7 @@ try {
 if (!profiles.some((p) => p.name === profile)) {
   console.error(
     `There is no cf profile "${profile}". Create it with:\n` +
-      `  env -u CLOUDFLARE_API_TOKEN cf auth create ${profile}\n` +
+      `  env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create ${profile}\n` +
       "Then run pnpm launch:login again.",
   );
   process.exit(1);
