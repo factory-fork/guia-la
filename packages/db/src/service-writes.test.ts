@@ -410,6 +410,43 @@ describe("Codex review on #172, second round", () => {
   });
 });
 
+describe("phone parentheses (#189)", () => {
+  it.each([
+    "(91 90000-0001",
+    "91) 90000-0001",
+    "9(1 90000-0001",
+    "((91)) 90000-0001",
+    "+55 ((91)) 90000-0001",
+    "(91 (9) 0000-0001)",
+    ")91( 90000-0001",
+    "(91) 90000-0001(",
+    "(91)) 90000-0001",
+    "(91) 90000-0001)",
+    "(91)( 90000-0001",
+  ])("refuses visible phone with invalid parentheses %j", async (phone) => {
+    expect(
+      await repoA.localServices.create(
+        input({ slug: "fone-paren", contactPhone: phone }),
+        EDITOR,
+      ),
+    ).toEqual({ ok: false, reason: "invalid_contact" });
+  });
+
+  it.each([
+    "(91) 90000-0001",
+    "+55 (91) 90000-0001",
+    "+55 91 90000-0001",
+    "(55) (91) 90000-0001",
+  ])("accepts visible phone %j", async (phone) => {
+    const slug = `fone-ok-${phone.replace(/[^0-9]/g, "").slice(0, 4)}-${phone.length}`;
+    const result = await repoA.localServices.create(
+      input({ slug, contactPhone: phone }),
+      EDITOR,
+    );
+    expect(result).toMatchObject({ ok: true, row: { contactPhone: phone } });
+  });
+});
+
 describe("localServices.publish and unpublish", () => {
   it("lets only the creator or an admin change the state", async () => {
     const row = await created();
