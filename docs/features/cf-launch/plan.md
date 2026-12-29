@@ -3,7 +3,7 @@
 ## Files that change
 
 - `package.json`: `launch:login` -> `tools/launch/login.ts`; `launch:test|live|back` -> `tools/launch/run-launch.ts`, which strips inherited credentials before loading `launch.ts`. `LAUNCH_PROFILE` defaults to `luandro`.
-- `tools/cf-cli/package.json` and `pnpm-lock.yaml`: pin `cf` 1.4.0 in its own workspace importer so CI runs the pinned CLI without changing `tools/web-preview`'s pinned dependency guard or the workspace's `vite@8.3.8` resolution (dependency/lockfile change — cannot auto-merge under D-24 stop list).
+- `tools/cf-cli/package.json` and `pnpm-lock.yaml`: pin `cf` 1.4.0 in its own workspace importer so CI runs the pinned CLI without changing `tools/web-preview`'s pinned dependency guard or the workspace's `vite@7.3.8` resolution (dependency/lockfile change — cannot auto-merge under D-24 stop list).
 - `tools/launch/cf.ts` (new): run `cf` with `CLOUDFLARE_API_TOKEN` removed from the child env, `--profile <profile>` and `CF_SEND_TELEMETRY=false`; disable autoconfig by generating `cloudflare.config.ts`.
 - `tools/launch/login.ts` (new): verify the profile exists (`cf auth list`) and is authenticated (`cf auth whoami --json --profile <profile>`), then `cf auth activate <profile> <repoRoot>`; explain how to create/re-authenticate the profile or remove overriding env tokens.
 - `tools/launch/worker-config.ts`: add `cfConfig(settings)` and `wranglerBuildConfig(settings)` alongside the local `workerConfig`; expose the generated config directory settings.
