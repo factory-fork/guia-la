@@ -15,12 +15,27 @@ import {
   placeQuerySchema,
 } from "./place";
 
+/** Checks that parentheses come in matched, non-nested pairs in one linear pass. */
+function hasBalancedParentheses(value: string): boolean {
+  let open = false;
+  for (const ch of value) {
+    if (ch === "(") {
+      if (open) return false;
+      open = true;
+    } else if (ch === ")") {
+      if (!open) return false;
+      open = false;
+    }
+  }
+  return !open;
+}
+
 /**
  * A published phone number, as the `tel:` action dials it: an optional
- * leading +, then digits with single spaces, dots, dashes or parentheses
- * between them; 6 to 15 digits in all (E.164 caps a number at 15). The
- * character class is matched in one linear pass and the shape rules are
- * plain checks, so no input can make the validator backtrack.
+ * leading +, then digits with single spaces, dots, dashes or matched,
+ * non-nested parentheses between them; 6 to 15 digits in all (E.164 caps a
+ * number at 15). The character class is matched in one linear pass and the
+ * shape rules are plain checks, so no input can make the validator backtrack.
  */
 export const servicePhoneSchema = z
   .string()
@@ -30,7 +45,8 @@ export const servicePhoneSchema = z
     (value) =>
       /^\+?\(?[0-9]/.test(value) &&
       /[0-9]\)?$/.test(value) &&
-      !/[ .-]{2}/.test(value),
+      !/[ .-]{2}/.test(value) &&
+      hasBalancedParentheses(value),
     "phone number",
   )
   .refine((value) => {
