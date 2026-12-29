@@ -5,7 +5,8 @@
     "offlineHint": "Du scheinst offline zu sein. Gespeicherte Informationen werden angezeigt.",
     "showingOriginal": "Original wird angezeigt ($t(locales.{{locale}}))",
     "machineTranslated": "Maschinell übersetzt",
-    "backToList": "Zurück zu allen Orten"
+    "backToList": "Zurück zu allen Orten",
+    "back": "Zurück"
   },
   "index": {
     "destinationPicker": "Reiseziel",
@@ -16,17 +17,118 @@
     "title": "Wähle deine Sprache",
     "subtitle": "guia.la — lokale Reiseführer, in deiner Sprache"
   },
+  "nav": {
+    "label": "Hauptseiten",
+    "today": "Heute",
+    "places": "Orte",
+    "boats": "Boote",
+    "mototaxi": "Mototaxi"
+  },
+  "home": {
+    "title": "{{destination}} heute",
+    "description": "Die nächsten Boote, die Gezeiten und die Orte in {{destination}}.",
+    "map": "Gezeichnete Karte von {{destination}}",
+    "mapCredit": "Gezeichnete Karte: {{credit}}",
+    "openMap": "Straßenkarte öffnen",
+    "pier": "Anleger",
+    "language": "Sprache: {{language}}",
+    "nextBoat": "Nächstes Boot nach {{to}}",
+    "otherBoat": "Von {{from}} nach {{to}}",
+    "inMinutes": "in {{minutes}} Min.",
+    "inHours": "in {{hours}} Std. {{minutes}} Min.",
+    "leaving": "fährt jetzt ab",
+    "tomorrow": "morgen",
+    "boatsLoading": "Boote werden gesucht…",
+    "boatsError": "Die Bootszeiten wurden nicht geladen.",
+    "boatsNone": "Gerade gibt es keine Bootszeiten.",
+    "seeBoats": "Alle Boote ansehen",
+    "river": "Später heute auf dem Fluss",
+    "highTide": "Hochwasser",
+    "lowTide": "Niedrigwasser",
+    "tideNote": "Gezeiten für {{station}}. Nicht zur Navigation.",
+    "seeTides": "Gezeiten ansehen",
+    "start": "Gute Orte für den Anfang",
+    "allPlaces": "Alle Orte ansehen"
+  },
   "places": {
     "listTitle": "Orte in {{destination}}",
     "count_one": "{{count}} Ort",
     "count_other": "{{count}} Orte",
     "loading": "Orte werden geladen…",
     "verifiedAt": "Geprüft am {{date}}",
+    "source": "Quelle: {{source}} ({{license}})",
+    "photoCredit": "Foto: {{credit}} ({{license}})",
     "timeout": "Das dauert länger als erwartet.",
     "errorTitle": "Etwas ist schiefgelaufen",
     "errorDetail": "Die Orte konnten nicht geladen werden.",
     "empty": "Noch keine Orte hier.",
-    "emptyDetail": "Für dieses Reiseziel gibt es noch keine veröffentlichten Orte."
+    "emptyDetail": "Für dieses Reiseziel gibt es noch keine veröffentlichten Orte.",
+    "views": "Liste oder Karte",
+    "list": "Liste",
+    "map": "Karte",
+    "kinds": "Art des Ortes",
+    "allKinds": "Alle",
+    "search": "Ort suchen",
+    "searchHint": "Strand, Restaurant, Wanderweg",
+    "noMatch": "Kein Ort passt zur Suche.",
+    "clear": "Alle Orte zeigen",
+    "onMap": "Auf der Karte ansehen",
+    "directions": "In Karten-App öffnen",
+    "nearby": "In der Nähe",
+    "photoOf": "{{n}} von {{total}}",
+    "where": "Wo es liegt",
+    "favorites": "Favoriten",
+    "favoritesCount_one": "Favoriten ({{count}})",
+    "favoritesCount_other": "Favoriten ({{count}})",
+    "noFavorites": "Noch keine Lieblingsorte.",
+    "saveFavorite": "{{name}} als Favorit speichern",
+    "removeFavorite": "{{name}} aus Favoriten entfernen",
+    "favoriteSave": "Speichern",
+    "favoriteSaved": "Gespeichert",
+    "saveFavoriteLabel": "Speichern: {{name}} als Favorit",
+    "removeFavoriteLabel": "Gespeichert: {{name}} aus Favoriten entfernen"
+  },
+  "privacy": {
+    "title": "Datenschutz und Korrekturen",
+    "description": "Was diese Website über dich weiß, wer sie ausliefert und wie du einen Fehler meldest.",
+    "changed": "Zuletzt geändert am {{date}}",
+    "reportPage": "Fehler auf dieser Seite melden",
+    "reportSubject": "Korrektur: {{name}}",
+    "write": "An {{email}} schreiben",
+    "sections": {
+      "corrections": {
+        "title": "Fehler melden",
+        "body": "Stimmt etwas nicht oder ist es veraltet? Schreib uns und nenne den Ort oder die Seite."
+      },
+      "notDone": {
+        "title": "Was diese Website nicht tut",
+        "body": "Es gibt keine Konten, keine Werbung und keine Besucherstatistik. Sie setzt keine Cookies und fragt nie, wo du bist."
+      },
+      "host": {
+        "title": "Wer die Website ausliefert",
+        "body": "Cloudflare liefert die Seiten aus. Dafür sieht es deine Internetadresse (IP), die geöffnete Seite und deinen Browsertyp, wie jeder Webhoster. Wir speichern nichts über deine Besuche."
+      },
+      "map": {
+        "title": "Die Karte",
+        "body": "Die Karte kommt von OpenFreeMap. Wenn du sie öffnest, sieht OpenFreeMap deine IP-Adresse und welchen Teil der Karte du lädst."
+      },
+      "phone": {
+        "title": "Was auf deinem Handy bleibt",
+        "body": "Die Website kann eine Kopie ihrer Seiten, Fotos und der Karte auf deinem Handy speichern, damit sie ohne Empfang funktioniert. Lieblingsorte, die du speicherst, bleiben nur auf deinem Handy und werden nie an einen Server gesendet. Wenn du die Websitedaten im Browser löschst, ist alles weg."
+      },
+      "email": {
+        "title": "Wenn du uns schreibst",
+        "body": "Wir sehen deine E-Mail-Adresse und was du geschrieben hast. Wir nutzen das nur, um dir zu antworten und den Guide zu korrigieren, und löschen deine Nachricht innerhalb von 6 Monaten."
+      },
+      "people": {
+        "title": "Menschen und Betriebe im Guide",
+        "body": "Wir veröffentlichen den Namen und die Telefonnummer einer Person nur, wenn sie zugestimmt hat. Wenn du im Guide stehst und etwas ändern oder entfernen lassen willst, schreib uns, und wir tun es."
+      },
+      "rights": {
+        "title": "Deine Rechte",
+        "body": "{{name}} ist für diese Website verantwortlich. Du kannst fragen, was wir über dich haben, und es berichtigen oder löschen lassen. Das brasilianische Datenschutzgesetz (LGPD) gibt dir diese Rechte, und du kannst dich auch bei der Behörde ANPD beschweren."
+      }
+    }
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -48,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "{{destination}} zum Startbildschirm hinzufügen",
+    "installBody": "Öffne den Guide wie eine App, ohne Browserleisten.",
+    "installAction": "Hinzufügen",
+    "installIosBody": "Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    "installDismiss": "Jetzt nicht",
+    "updateReady": "Eine neue Version des Guides ist bereit.",
+    "updateAction": "Aktualisieren",
+    "updateDismiss": "Später"
   }
 }

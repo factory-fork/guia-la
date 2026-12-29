@@ -1,0 +1,105 @@
+# Evidence runs for #191 (widget-card-route)
+
+## 1. RED run (commit 919b2c0c1d565b8d342ce082605d89e7eab8744b)
+Command:
+  pnpm exec vitest run packages/widget-sdk/src/definition.test.ts
+Exit code: 1
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-191-widget-card-route
+
+ ❯ packages packages/widget-sdk/src/definition.test.ts (25 tests | 2 failed) 58ms
+      × rejects a card route that does not match any route pattern via defineWidget 15ms
+      × reports the index and route when a later card does not match any route pattern 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages packages/widget-sdk/src/definition.test.ts > WidgetManifest > rejects a card route that does not match any route pattern via defineWidget
+AssertionError: expected undefined to be an instance of ZodError
+ ❯ packages/widget-sdk/src/definition.test.ts:108:19
+    106|       error = caught;
+    107|     }
+    108|     expect(error).toBeInstanceOf(z.ZodError);
+
+ FAIL  packages packages/widget-sdk/src/definition.test.ts > WidgetManifest > reports the index and route when a later card does not match any route pattern
+AssertionError: expected undefined to be an instance of ZodError
+ ❯ packages/widget-sdk/src/definition.test.ts:163:19
+    161|       error = caught;
+    162|     }
+    163|     expect(error).toBeInstanceOf(z.ZodError);
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 23 passed (25)
+   Start at  10:37:54
+   Duration  1.08s (transform 46%, import 39%, tests 11%, setup 3%, worker 2%)
+
+## 2. First check.sh run (caught TS2532 in positive test)
+Command:
+  VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit code: 1
+
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+All matched files use Prettier code style!
+packages/widget-sdk typecheck: src/definition.test.ts(142,12): error TS2532: Object is possibly 'undefined'.
+packages/widget-sdk typecheck: Failed
+
+Fixed line 142 in the positive test to use `cards[0]?.route`. Reproducing red tests were not edited.
+
+## 3. GREEN run (after definition.ts fix and cards[0]?.route type fix)
+Command:
+  pnpm exec vitest run packages/widget-sdk/src/definition.test.ts
+Exit code: 0
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-191-widget-card-route
+
+ ✓ packages packages/widget-sdk/src/definition.test.ts (25 tests) 122ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  10:41:18
+   Duration  1.22s (import 42%, transform 31%, tests 15%, setup 10%, worker 1%)
+
+## 4. Full sequential check.sh run
+Command:
+  NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit code: 0
+
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+All matched files use Prettier code style!
+packages/core typecheck: Done
+packages/widget-sdk typecheck: Done
+packages/fixtures typecheck: Done
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/ui typecheck: Done
+tools/d1-parity typecheck: Done
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/widgets/guides typecheck: Done
+packages/widgets/places typecheck: Done
+packages/widgets/local-services typecheck: Done
+packages/db typecheck: Done
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/api typecheck: Done
+apps/app typecheck: Done
+i18n:check OK — 6 locales x 104 keys (reference: en)
+brand-colors: OK — no color literals outside token files (114 files scanned)
+quarantine-check: OK
+ ✓ |packages| packages/widget-sdk/src/definition.test.ts (25 tests) 26ms
+ ✓ |tools| tools/launch/cloudflare.test.ts (7 tests) 203689ms
+ Test Files  283 passed (283)
+      Tests  4763 passed (4763)
+   Start at  12:24:46
+   Duration  414.91s (tests 79%, import 17%, environment 2%, transform 1%)
+check: OK
+
+## 5. Supporting context (prior contended host run)
+An earlier `VITEST_MAX_WORKERS=2 ./scripts/check.sh` run under concurrent host load (~11-12) timed out in `tools/launch/cloudflare.test.ts` (180s), after which an isolated rerun passed 7/7 (374.19s). The clean sequential run in section 4 superseded it with exit code 0 and bare `check: OK`.

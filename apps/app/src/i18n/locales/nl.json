@@ -5,7 +5,8 @@
     "offlineHint": "Je lijkt offline te zijn. Opgeslagen informatie wordt getoond.",
     "showingOriginal": "Origineel wordt getoond ($t(locales.{{locale}}))",
     "machineTranslated": "Automatisch vertaald",
-    "backToList": "Terug naar alle plaatsen"
+    "backToList": "Terug naar alle plaatsen",
+    "back": "Terug"
   },
   "index": {
     "destinationPicker": "Bestemming",
@@ -16,17 +17,118 @@
     "title": "Kies je taal",
     "subtitle": "guia.la — lokale gidsen, in jouw taal"
   },
+  "nav": {
+    "label": "Hoofdpagina's",
+    "today": "Vandaag",
+    "places": "Plekken",
+    "boats": "Boten",
+    "mototaxi": "Mototaxi"
+  },
+  "home": {
+    "title": "{{destination}} vandaag",
+    "description": "De volgende boten, het getij en de plekken om te zien in {{destination}}.",
+    "map": "Getekende kaart van {{destination}}",
+    "mapCredit": "Getekende kaart: {{credit}}",
+    "openMap": "Stratenkaart openen",
+    "pier": "Steiger",
+    "language": "Taal: {{language}}",
+    "nextBoat": "Volgende boot naar {{to}}",
+    "otherBoat": "Van {{from}} naar {{to}}",
+    "inMinutes": "over {{minutes}} min",
+    "inHours": "over {{hours}} u {{minutes}} min",
+    "leaving": "vertrekt nu",
+    "tomorrow": "morgen",
+    "boatsLoading": "Boten opzoeken…",
+    "boatsError": "De boottijden zijn niet geladen.",
+    "boatsNone": "Nu geen boottijden om te tonen.",
+    "seeBoats": "Alle boten bekijken",
+    "river": "Later vandaag op de rivier",
+    "highTide": "hoogwater",
+    "lowTide": "laagwater",
+    "tideNote": "Getijden van {{station}}. Niet voor navigatie.",
+    "seeTides": "Getijden bekijken",
+    "start": "Om te beginnen",
+    "allPlaces": "Alle plekken bekijken"
+  },
   "places": {
     "listTitle": "Plaatsen in {{destination}}",
     "count_one": "{{count}} plaats",
     "count_other": "{{count}} plaatsen",
     "loading": "Plaatsen laden…",
     "verifiedAt": "Gecontroleerd op {{date}}",
+    "source": "Bron: {{source}} ({{license}})",
+    "photoCredit": "Foto: {{credit}} ({{license}})",
     "timeout": "Dit duurt langer dan verwacht.",
     "errorTitle": "Er ging iets mis",
     "errorDetail": "De plaatsen konden niet worden geladen.",
     "empty": "Nog geen plaatsen hier.",
-    "emptyDetail": "Deze bestemming heeft nog geen gepubliceerde plaatsen."
+    "emptyDetail": "Deze bestemming heeft nog geen gepubliceerde plaatsen.",
+    "views": "Lijst of kaart",
+    "list": "Lijst",
+    "map": "Kaart",
+    "kinds": "Soort plek",
+    "allKinds": "Alles",
+    "search": "Zoek een plek",
+    "searchHint": "Strand, restaurant, pad",
+    "noMatch": "Geen plek past bij je zoekopdracht.",
+    "clear": "Alle plekken tonen",
+    "onMap": "Bekijk op de kaart",
+    "directions": "Openen in kaarten-app",
+    "nearby": "In de buurt",
+    "photoOf": "{{n}} van {{total}}",
+    "where": "Waar het is",
+    "favorites": "Favorieten",
+    "favoritesCount_one": "Favorieten ({{count}})",
+    "favoritesCount_other": "Favorieten ({{count}})",
+    "noFavorites": "Nog geen favoriete plekken.",
+    "saveFavorite": "{{name}} opslaan bij favorieten",
+    "removeFavorite": "{{name}} uit favorieten verwijderen",
+    "favoriteSave": "Opslaan",
+    "favoriteSaved": "Opgeslagen",
+    "saveFavoriteLabel": "Opslaan: {{name}} bij favorieten",
+    "removeFavoriteLabel": "Opgeslagen: {{name}} uit favorieten verwijderen"
+  },
+  "privacy": {
+    "title": "Privacy en correcties",
+    "description": "Wat deze site over je weet, wie hem levert en hoe je een fout meldt.",
+    "changed": "Laatst gewijzigd op {{date}}",
+    "reportPage": "Meld een fout op deze pagina",
+    "reportSubject": "Correctie: {{name}}",
+    "write": "Schrijf naar {{email}}",
+    "sections": {
+      "corrections": {
+        "title": "Meld een fout",
+        "body": "Klopt er iets niet of is iets verouderd? Schrijf ons en noem de plek of de pagina."
+      },
+      "notDone": {
+        "title": "Wat deze site niet doet",
+        "body": "Er zijn geen accounts, geen advertenties en geen bezoekersstatistieken. De site plaatst geen cookies en vraagt nooit waar je bent."
+      },
+      "host": {
+        "title": "Wie de site levert",
+        "body": "Cloudflare levert de pagina's. Daarvoor ziet het je internetadres (IP), de pagina die je opent en je type browser, zoals elke webhost. Wij bewaren niets over je bezoeken."
+      },
+      "map": {
+        "title": "De kaart",
+        "body": "De kaart komt van OpenFreeMap. Als je de kaart opent, ziet OpenFreeMap je IP-adres en welk deel van de kaart je laadt."
+      },
+      "phone": {
+        "title": "Wat op je telefoon blijft",
+        "body": "De site kan een kopie van de pagina's, foto's en kaart op je telefoon bewaren, zodat hij zonder bereik werkt. Favoriete plekken die je opslaat blijven alleen op je telefoon en worden nooit naar een server gestuurd. Als je de sitegegevens in je browser wist, is alles weg."
+      },
+      "email": {
+        "title": "Als je ons schrijft",
+        "body": "We zien je e-mailadres en wat je schreef. We gebruiken dat alleen om je te antwoorden en de gids te verbeteren, en we verwijderen je bericht binnen 6 maanden."
+      },
+      "people": {
+        "title": "Mensen en bedrijven in de gids",
+        "body": "We publiceren iemands naam en telefoonnummer alleen als diegene akkoord ging. Sta je in de gids en wil je iets laten wijzigen of verwijderen? Schrijf ons, dan doen we dat."
+      },
+      "rights": {
+        "title": "Je rechten",
+        "body": "{{name}} is verantwoordelijk voor deze site. Je kunt vragen wat we over je hebben en het laten verbeteren of verwijderen. De Braziliaanse wet op gegevensbescherming (LGPD) geeft je die rechten, en je kunt ook een klacht indienen bij de toezichthouder, de ANPD."
+      }
+    }
   },
   "notFound": {
     "title": "Pagina niet gevonden",
@@ -48,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Zet {{destination}} op je beginscherm",
+    "installBody": "Open de gids als een app, zonder browserbalken.",
+    "installAction": "Toevoegen",
+    "installIosBody": "Tik op Deel in Safari en kies daarna \"Zet op beginscherm\".",
+    "installDismiss": "Niet nu",
+    "updateReady": "Er staat een nieuwe versie van de gids klaar.",
+    "updateAction": "Bijwerken",
+    "updateDismiss": "Later"
   }
 }

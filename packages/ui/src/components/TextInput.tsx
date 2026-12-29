@@ -14,6 +14,7 @@ import {
 } from "./fieldStyles";
 import { MIN_HIT_TARGET } from "./hitSlop";
 import { Text } from "./Text";
+import { webFont } from "./textStyles";
 
 /**
  * TextInput with field scaffolding (phase 03, task 6): label, hint and
@@ -87,6 +88,7 @@ export function TextInput({
         }}
         placeholderTextColor={input.placeholderColor}
         style={[
+          webFont(tokens),
           {
             backgroundColor: input.backgroundColor,
             borderColor: fieldBorderColor(tokens.colors, {

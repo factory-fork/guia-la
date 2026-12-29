@@ -131,4 +131,46 @@ describe("destination validation", () => {
       ),
     ).toThrow(new RegExp(`${paths.destinationFile}.*${paths.fixtureFile}`));
   });
+
+  it("rejects a widget with routes listed twice and names the widget", () => {
+    expect(() =>
+      validateDestination(
+        { id: "cotijuba", widgets: ["places", "places"] },
+        { places: { routes: [{ pattern: "/places" }] } },
+      ),
+    ).toThrow(/^Destination cotijuba lists widget places twice$/);
+  });
+
+  it("rejects a widget without routes listed twice and names the widget", () => {
+    expect(() =>
+      validateDestination(
+        { id: "cotijuba", widgets: ["guides", "guides"] },
+        { guides: { routes: [] } },
+      ),
+    ).toThrow(/^Destination cotijuba lists widget guides twice$/);
+  });
+
+  it("names the destination file when a widget is listed twice", () => {
+    expect(() =>
+      validate(
+        { ...destination, widgets: ["guides", "guides"] },
+        { guides: { routes: [] } },
+        context,
+      ),
+    ).toThrow(
+      /^destinations\/cotijuba\/destination\.ts lists widget guides twice$/,
+    );
+  });
+
+  it("still rejects two different widgets sharing a route pattern", () => {
+    expect(() =>
+      validateDestination(
+        { id: "cotijuba", widgets: ["places", "trails"] },
+        {
+          places: { routes: [{ pattern: "/places" }] },
+          trails: { routes: [{ pattern: "/places" }] },
+        },
+      ),
+    ).toThrow(/^Destination cotijuba has duplicate route \/places$/);
+  });
 });

@@ -10,8 +10,30 @@ test("home: title and every locale link in raw HTML", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(copy.meta.homeTitle);
   for (const locale of ["en", "pt-BR", "es", "fr", "nl", "de"]) {
-    await expect(page.locator(`a[href="/${locale}/places"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="/${locale}"]`)).toHaveCount(1);
   }
+});
+
+test("a language's home: the drawn map, places and the main links in raw HTML", async ({
+  page,
+}) => {
+  await page.goto("/en");
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(
+    page.getByRole("img", { name: copy.home.map.split(" {{")[0] }),
+  ).toBeVisible();
+  const bar = page.getByRole("navigation", { name: copy.nav.label });
+  for (const path of [
+    "/en",
+    "/en/places",
+    "/en/widgets/transport",
+    "/en/widgets/local-services",
+  ]) {
+    await expect(bar.locator(`a[href="${path}"]`)).toHaveCount(1);
+  }
+  await expect(
+    page.locator(`[data-testid="starter-${en[0].slug}"]`),
+  ).toContainText(en[0].content.name);
 });
 
 test("list: every place name and detail link in raw HTML", async ({ page }) => {

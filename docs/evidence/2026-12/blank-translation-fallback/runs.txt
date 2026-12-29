@@ -1,0 +1,218 @@
+# Evidence: Blank translation fallback (#190)
+
+## 1. RED run (before editing apps/api/src/locale.ts)
+Commit: 95192879613527c9e97841654f23b1e45856cd2c
+Command: NO_COLOR=1 pnpm exec vitest run apps/api/test/locale.test.ts
+Exit code: 1
+
+```
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-190-blank-translation
+
+ ❯ |api| apps/api/test/locale.test.ts (4 tests | 3 failed) 23ms
+   ❯ localize (4)
+     × falls back to the default locale when the requested translation is only spaces 17ms
+     × returns null when the default locale text is also blank 2ms
+     ✓ returns non-blank text unchanged, preserving surrounding spaces 1ms
+     × falls back when the requested translation holds only invisible blank characters 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api| apps/api/test/locale.test.ts > localize > falls back to the default locale when the requested translation is only spaces
+AssertionError: expected { value: '  ', …(3) } to deeply equal { value: 'Praia', …(3) }
+
+- Expected
++ Received
+
+  {
+-   "fallback": true,
+-   "locale": "pt-BR",
++   "fallback": false,
++   "locale": "en",
+    "machineTranslated": false,
+-   "value": "Praia",
++   "value": "  ",
+  }
+
+ ❯ apps/api/test/locale.test.ts:22:54
+     20|     };
+     21|
+     22|     expect(localize(content, "name", "en", "pt-BR")).toEqual({
+       |                                                      ^
+     23|       value: "Praia",
+     24|       locale: "pt-BR",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |api| apps/api/test/locale.test.ts > localize > returns null when the default locale text is also blank
+AssertionError: expected { value: '  ', …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "fallback": false,
+  "locale": "en",
+  "machineTranslated": false,
+  "value": "  ",
+}
+
+ ❯ apps/api/test/locale.test.ts:44:54
+     42|     };
+     43|
+     44|     expect(localize(content, "name", "en", "pt-BR")).toBeNull();
+       |                                                      ^
+     45|   });
+     46|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |api| apps/api/test/locale.test.ts > localize > falls back when the requested translation holds only invisible blank characters
+AssertionError: expected { value: ' ​⠀', …(3) } to deeply equal { value: 'Praia', …(3) }
+
+- Expected
++ Received
+
+  {
+-   "fallback": true,
+-   "locale": "pt-BR",
++   "fallback": false,
++   "locale": "en",
+    "machineTranslated": false,
+-   "value": "Praia",
++   "value": " ​⠀",
+  }
+
+ ❯ apps/api/test/locale.test.ts:83:54
+     81|     };
+     82|
+     83|     expect(localize(content, "name", "en", "pt-BR")).toEqual({
+       |                                                      ^
+     84|       value: "Praia",
+     85|       locale: "pt-BR",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  10:37:01
+   Duration  472ms (import 55%, transform 25%, tests 10%, setup 7%, worker 3%)
+```
+
+## 2. GREEN run (after editing apps/api/src/locale.ts)
+Command: NO_COLOR=1 pnpm exec vitest run apps/api/test/locale.test.ts
+Exit code: 0
+
+```
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-190-blank-translation
+
+ ✓ |api| apps/api/test/locale.test.ts (4 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  10:37:18
+   Duration  448ms (import 47%, transform 41%, setup 5%, worker 3%, tests 3%)
+```
+
+## 3. Full check.sh run (bare `check: OK`)
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+Exit code: 0
+
+```
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check && pnpm test
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck$ tsc --noEmit
+packages/widget-sdk typecheck$ tsc --noEmit
+tools/d1-parity typecheck$ tsc --noEmit
+packages/core typecheck: Done
+packages/contracts typecheck$ tsc --noEmit
+packages/fixtures typecheck$ tsc --noEmit
+packages/widget-sdk typecheck: Done
+packages/map typecheck$ tsc --noEmit
+packages/fixtures typecheck: Done
+packages/ui typecheck$ tsc --noEmit
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/api-client typecheck$ tsc --noEmit
+packages/ui typecheck: Done
+packages/testing typecheck$ tsc --noEmit
+apps/storybook typecheck$ tsc --noEmit
+tools/d1-parity typecheck: Done
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/widgets/places typecheck$ tsc --noEmit
+packages/widgets/guides typecheck$ tsc --noEmit
+packages/widgets/local-services typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/widgets/guides typecheck: Done
+packages/widgets/tides typecheck$ tsc --noEmit
+packages/widgets/places typecheck: Done
+packages/widgets/trails typecheck$ tsc --noEmit
+packages/widgets/local-services typecheck: Done
+packages/widgets/transport typecheck$ tsc --noEmit
+packages/db typecheck: Done
+apps/api typecheck$ tsc --noEmit
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/app typecheck$ (test -f src/generated/registry.ts || pnpm --dir ../.. compose --profile cotijuba-web) && tsc --noEmit
+apps/api typecheck: Done
+apps/app typecheck: Done
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 104 keys (reference: en)
+$ node tools/brand-colors-check/brand-colors-check.mjs
+brand-colors: OK — no color literals outside token files (114 files scanned)
+$ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
+migration-guard: OK (5 file(s))
+$ node tools/flaky-quarantine/quarantine.mjs
+quarantine-check: OK
+$ vitest run
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-190-blank-translation
+...
+ ✓ |api| apps/api/test/locale.test.ts (4 tests) 8ms
+...
+ Test Files  284 passed (284)
+      Tests  4762 passed (4762)
+   Start at  12:13:57
+   Duration  440.00s (tests 79%, import 17%, environment 3%, transform 1%)
+
+check: OK
+```
+
+## 4. Supporting evidence: earlier split Vitest invocations (all 284 files, 4762 tests)
+
+### 4a. api, app, and packages projects
+Command: NO_COLOR=1 pnpm exec vitest run --project api --project app --project packages --maxWorkers=2
+Exit code: 0
+
+```
+ ✓ |api| apps/api/test/locale.test.ts (4 tests) 18ms
+...
+ Test Files  200 passed (200)
+      Tests  2827 passed (2827)
+   Start at  11:06:17
+   Duration  264.89s (tests 58%, import 33%, environment 6%, transform 1%, worker 1%, setup 1%)
+```
+
+### 4b. tools project
+Command: NO_COLOR=1 pnpm exec vitest run --project tools --maxWorkers=2
+Exit code: 0
+
+```
+ Test Files  84 passed (84)
+      Tests  1935 passed (1935)
+   Start at  10:47:39
+   Duration  504.73s (tests 95%, import 4%, transform 1%)
+```

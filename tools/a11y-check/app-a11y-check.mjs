@@ -25,8 +25,8 @@
 //      the binary in the Playwright cache via PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 //      or the first chromium-* build it finds under ~/.cache/ms-playwright;
 //   3. plans the pages (app-a11y-rules.mjs): / (index.html), every
-//      /<locale>/places/ and one /<locale>/places/<slug> per locale, the
-//      first exported slug in sort order; every planned file must exist or
+//      /<locale>/places/, one /<locale>/places/<slug> per locale (the first
+//      exported slug in sort order) and every /<locale>/privacy; every planned file must exist or
 //      the gate fails before launching a browser;
 //   4. loads each page once and runs axe with wcag2a/wcag2aa/wcag21a/wcag21aa
 //      — one axe run per page, no second pass;
@@ -243,8 +243,9 @@ async function run() {
         });
       }
       for (const link of links) {
+        // A place card's name is its heading.
         const title = (
-          (await link.locator("span").first().textContent()) ?? ""
+          (await link.locator("h2, h3").first().textContent()) ?? ""
         ).trim();
         try {
           if (!title) throw new Error("empty title");

@@ -1,11 +1,35 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Carregando serviços locais",
-      "empty": "Nenhum serviço local disponível",
-      "error": "Não foi possível carregar os serviços locais",
-      "offline": "Serviços locais indisponíveis sem conexão",
-      "title": "Serviços locais"
+      "loading": "Carregando os mototaxistas",
+      "empty": "Ainda não há mototaxistas aqui",
+      "error": "Não foi possível carregar os mototaxistas",
+      "offline": "Os mototaxistas não estão disponíveis sem conexão",
+      "title": "Mototáxi",
+      "call": "Ligar",
+      "source": "Fonte",
+      "checked": "verificado em",
+      "noContact": "Sem contato publicado",
+      "machineTranslated": "Tradução automática",
+      "showingOriginal": "Mostrando o texto original",
+      "retry": "Tentar de novo",
+      "emptyHint": "Cada mototaxista aparece aqui depois de dizer que sim.",
+      "intro": "Fale direto com quem dirige.",
+      "filter": "Tipo de veículo",
+      "all": "Todos",
+      "moto": "Moto",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, das {{from}} às {{until}}",
+      "everyDay": "Todo dia",
+      "dayRange": "{{first}} a {{last}}",
+      "area": "Atende: {{area}}",
+      "priceFrom": "A partir de {{price}}",
+      "cash": "dinheiro",
+      "pix": "Pix",
+      "card": "cartão",
+      "join": "Sou mototaxista e quero aparecer",
+      "joinNote": "Cada pessoa concordou em aparecer aqui, e sai quando pedir."
     }
   }
 }

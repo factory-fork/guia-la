@@ -5,7 +5,8 @@
     "offlineHint": "Parece que no tienes conexión. Se muestra información guardada.",
     "showingOriginal": "Mostrando original ($t(locales.{{locale}}))",
     "machineTranslated": "Traducido automáticamente",
-    "backToList": "Volver a todos los lugares"
+    "backToList": "Volver a todos los lugares",
+    "back": "Atrás"
   },
   "index": {
     "destinationPicker": "Destino",
@@ -16,17 +17,118 @@
     "title": "Elige tu idioma",
     "subtitle": "guia.la — guías locales, en tu idioma"
   },
+  "nav": {
+    "label": "Páginas principales",
+    "today": "Hoy",
+    "places": "Lugares",
+    "boats": "Barcos",
+    "mototaxi": "Mototaxi"
+  },
+  "home": {
+    "title": "{{destination}} hoy",
+    "description": "Los próximos barcos, la marea y los lugares para ver en {{destination}}.",
+    "map": "Mapa dibujado de {{destination}}",
+    "mapCredit": "Mapa dibujado: {{credit}}",
+    "openMap": "Abrir el mapa de calles",
+    "pier": "Muelle",
+    "language": "Idioma: {{language}}",
+    "nextBoat": "Próximo barco a {{to}}",
+    "otherBoat": "De {{from}} a {{to}}",
+    "inMinutes": "en {{minutes}} min",
+    "inHours": "en {{hours}} h {{minutes}} min",
+    "leaving": "sale ahora",
+    "tomorrow": "mañana",
+    "boatsLoading": "Buscando los barcos…",
+    "boatsError": "Los horarios de los barcos no se cargaron.",
+    "boatsNone": "No hay horarios de barcos para mostrar ahora.",
+    "seeBoats": "Ver todos los barcos",
+    "river": "Más tarde en el río",
+    "highTide": "marea alta",
+    "lowTide": "marea baja",
+    "tideNote": "Horarios de marea en {{station}}. No sirven para navegar.",
+    "seeTides": "Ver las mareas",
+    "start": "Para empezar",
+    "allPlaces": "Ver todos los lugares"
+  },
   "places": {
     "listTitle": "Lugares en {{destination}}",
     "count_one": "{{count}} lugar",
     "count_other": "{{count}} lugares",
     "loading": "Cargando lugares…",
     "verifiedAt": "Verificado el {{date}}",
+    "source": "Fuente: {{source}} ({{license}})",
+    "photoCredit": "Foto: {{credit}} ({{license}})",
     "timeout": "Esto está tardando más de lo esperado.",
     "errorTitle": "Algo salió mal",
     "errorDetail": "No se pudieron cargar los lugares.",
     "empty": "Todavía no hay lugares aquí.",
-    "emptyDetail": "Este destino aún no tiene lugares publicados."
+    "emptyDetail": "Este destino aún no tiene lugares publicados.",
+    "views": "Lista o mapa",
+    "list": "Lista",
+    "map": "Mapa",
+    "kinds": "Tipo de lugar",
+    "allKinds": "Todos",
+    "search": "Buscar un lugar",
+    "searchHint": "Playa, restaurante, sendero",
+    "noMatch": "Ningún lugar coincide con la búsqueda.",
+    "clear": "Mostrar todos los lugares",
+    "onMap": "Ver en el mapa",
+    "directions": "Abrir en la app de mapas",
+    "nearby": "Cerca",
+    "photoOf": "{{n}} de {{total}}",
+    "where": "Dónde está",
+    "favorites": "Favoritos",
+    "favoritesCount_one": "Favoritos ({{count}})",
+    "favoritesCount_other": "Favoritos ({{count}})",
+    "noFavorites": "Aún no hay lugares favoritos.",
+    "saveFavorite": "Guardar {{name}} en favoritos",
+    "removeFavorite": "Quitar {{name}} de favoritos",
+    "favoriteSave": "Guardar favorito",
+    "favoriteSaved": "Guardado",
+    "saveFavoriteLabel": "Guardar favorito: {{name}}",
+    "removeFavoriteLabel": "Guardado: quitar {{name}} de favoritos"
+  },
+  "privacy": {
+    "title": "Privacidad y correcciones",
+    "description": "Qué sabe este sitio de ti, quién lo entrega y cómo avisar de un error.",
+    "changed": "Último cambio el {{date}}",
+    "reportPage": "Avisar de un error en esta página",
+    "reportSubject": "Corrección: {{name}}",
+    "write": "Escribir a {{email}}",
+    "sections": {
+      "corrections": {
+        "title": "Avisa de un error",
+        "body": "¿Algo está mal o desactualizado? Escríbenos y dinos de qué lugar o página se trata."
+      },
+      "notDone": {
+        "title": "Lo que este sitio no hace",
+        "body": "No tiene cuentas, anuncios ni estadísticas de visitantes. No usa cookies y nunca pregunta dónde estás."
+      },
+      "host": {
+        "title": "Quién entrega el sitio",
+        "body": "Cloudflare entrega las páginas. Para ello ve tu dirección de internet (IP), la página que abres y tu tipo de navegador, como cualquier alojamiento web. No guardamos registro de tus visitas."
+      },
+      "map": {
+        "title": "El mapa",
+        "body": "El mapa viene de OpenFreeMap. Cuando lo abres, OpenFreeMap ve tu dirección IP y qué parte del mapa cargas."
+      },
+      "phone": {
+        "title": "Lo que queda en tu teléfono",
+        "body": "El sitio puede guardar en tu teléfono una copia de sus páginas, fotos y mapa, para funcionar sin señal. Los lugares favoritos que guardes se quedan solo en tu teléfono y nunca se envían a ningún servidor. Al borrar los datos del sitio en el navegador, se eliminan."
+      },
+      "email": {
+        "title": "Si nos escribes",
+        "body": "Vemos tu dirección de correo y lo que escribiste. Lo usamos solo para responderte y corregir la guía, y borramos tu mensaje en un plazo de 6 meses."
+      },
+      "people": {
+        "title": "Personas y negocios en la guía",
+        "body": "Solo publicamos el nombre y el teléfono de una persona si estuvo de acuerdo. Si estás en la guía y quieres cambiar o retirar algo, escríbenos y lo haremos."
+      },
+      "rights": {
+        "title": "Tus derechos",
+        "body": "{{name}} es responsable de este sitio. Puedes preguntarnos qué tenemos sobre ti y pedir que se corrija o se borre. La ley brasileña de protección de datos (LGPD) te da estos derechos, y también puedes reclamar ante la autoridad, la ANPD."
+      }
+    }
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -48,5 +150,15 @@
     "fr": "Français",
     "nl": "Nederlands",
     "de": "Deutsch"
+  },
+  "pwa": {
+    "installTitle": "Añade {{destination}} a tu pantalla de inicio",
+    "installBody": "Abre la guía como una aplicación, sin las barras del navegador.",
+    "installAction": "Añadir",
+    "installIosBody": "Toca Compartir en Safari y luego \"Añadir a pantalla de inicio\".",
+    "installDismiss": "Ahora no",
+    "updateReady": "Hay una nueva versión de la guía lista.",
+    "updateAction": "Actualizar",
+    "updateDismiss": "Más tarde"
   }
 }

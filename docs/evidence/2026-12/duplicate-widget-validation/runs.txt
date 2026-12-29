@@ -1,0 +1,136 @@
+=== RED run (commit 8587b08acf01fa2f70f9fac9624bb406106649a6) ===
+$ NO_COLOR=1 pnpm exec vitest run packages/widget-sdk/src/destination.test.ts
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-188-duplicate-widget
+
+ ❯ |packages| packages/widget-sdk/src/destination.test.ts (16 tests | 3 failed) 22ms
+   ❯ destination validation (16)
+     ✓ accepts known widget ids from a plain registry 3ms
+     ✓ rejects an unknown widget id and names it 1ms
+     ✓ defines a destination 0ms
+     ✓ names the destination file and unknown widget id 1ms
+     ✓ names the file and duplicate route pattern 1ms
+     ✓ names the file and undeclared capability 0ms
+     ✓ accepts cotijuba when its slug and locales match its fixture 0ms
+     ✓ accepts serra when its slug and locales match its fixture 0ms
+     ✓ rejects cotijuba slug mismatch naming both files 1ms
+     ✓ rejects serra slug mismatch naming both files 1ms
+     ✓ rejects cotijuba locale mismatch naming both files 0ms
+     ✓ rejects serra locale mismatch naming both files 0ms
+     × rejects a widget with routes listed twice and names the widget 8ms
+     × rejects a widget without routes listed twice and names the widget 1ms
+     × names the destination file when a widget is listed twice 1ms
+     ✓ still rejects two different widgets sharing a route pattern 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/widget-sdk/src/destination.test.ts > destination validation > rejects a widget with routes listed twice and names the widget
+AssertionError: expected [Function] to throw error matching /^Destination cotijuba lists widget pl…/ but got 'Destination cotijuba has duplicate ro…'
+
+- Expected:
+/^Destination cotijuba lists widget places twice$/
+
++ Received:
+"Destination cotijuba has duplicate route /places"
+
+ ❯ packages/widget-sdk/src/destination.test.ts:138:7
+    136|         { places: { routes: [{ pattern: "/places" }] } },
+    137|       ),
+    138|     ).toThrow(/^Destination cotijuba lists widget places twice$/);
+       |       ^
+    139|   });
+    140|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |packages| packages/widget-sdk/src/destination.test.ts > destination validation > rejects a widget without routes listed twice and names the widget
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/widget-sdk/src/destination.test.ts:147:7
+    145|         { guides: { routes: [] } },
+    146|       ),
+    147|     ).toThrow(/^Destination cotijuba lists widget guides twice$/);
+       |       ^
+    148|   });
+    149|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |packages| packages/widget-sdk/src/destination.test.ts > destination validation > names the destination file when a widget is listed twice
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/widget-sdk/src/destination.test.ts:157:7
+    155|         context,
+    156|       ),
+    157|     ).toThrow(
+       |       ^
+    158|       /^destinations\/cotijuba\/destination\.ts lists widget guides tw…
+    159|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 13 passed (16)
+   Start at  10:37:03
+   Duration  401ms (import 63%, transform 15%, tests 13%, setup 6%, worker 4%)
+
+
+=== GREEN run ===
+$ NO_COLOR=1 pnpm exec vitest run packages/widget-sdk/src/destination.test.ts
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/fix-188-duplicate-widget
+
+ ✓ |packages| packages/widget-sdk/src/destination.test.ts (16 tests) 16ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  10:37:14
+   Duration  525ms (import 58%, transform 30%, tests 5%, setup 4%, worker 3%)
+
+
+=== Full check run (excerpt) ===
+$ NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+$ pnpm compose --profile cotijuba-web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm brand-colors:check && pnpm check:migrations && pnpm quarantine:check && pnpm test
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+...
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 104 keys (reference: en)
+$ node tools/brand-colors-check/brand-colors-check.mjs
+brand-colors: OK — no color literals outside token files (114 files scanned)
+$ node tools/migration-guard/migration-guard.mjs packages/db/drizzle
+migration-guard: OK (5 file(s))
+$ node tools/flaky-quarantine/quarantine.mjs
+quarantine-check: OK
+$ vitest run
+
+...
+ ✓ |app| apps/app/src/hooks/use-destination.test.ts (9 tests) 43ms
+ ✓ |packages| packages/widget-sdk/src/destination.test.ts (16 tests) 56ms
+...
+ Test Files  283 passed (283)
+      Tests  4762 passed (4762)
+   Start at  10:40:36
+   Duration  895.74s (tests 79%, import 15%, environment 3%, transform 2%)
+
+check: OK

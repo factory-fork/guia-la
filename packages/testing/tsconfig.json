@@ -8,5 +8,5 @@
       "@/*": ["../../apps/app/src/*"]
     }
   },
-  "include": ["src", "regressions"]
+  "include": ["src", "regressions", "../../apps/app/src/svg.d.ts"]
 }

@@ -160,6 +160,21 @@ function inputOf(input: ServiceCreateInput): Values {
 const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
   !v.publishContact || v.contactConsent;
 
+/** Checks that parentheses come in matched, non-nested pairs in one linear pass. */
+function hasBalancedParentheses(value: string): boolean {
+  let open = false;
+  for (const ch of value) {
+    if (ch === "(") {
+      if (open) return false;
+      open = true;
+    } else if (ch === ")") {
+      if (!open) return false;
+      open = false;
+    }
+  }
+  return !open;
+}
+
 /**
  * The public contract's phone rule (servicePhoneSchema in packages/contracts
  * local-service.ts, kept equal by apps/api/test/service-contact-parity.test.ts):
@@ -168,7 +183,7 @@ const consentHolds = (v: Pick<Values, "contactConsent" | "publishContact">) =>
 function publicPhone(value: string): boolean {
   if (value.length > 32 || !/^\+?[0-9() .-]+$/.test(value)) return false;
   if (!/^\+?\(?[0-9]/.test(value) || !/[0-9]\)?$/.test(value)) return false;
-  if (/[ .-]{2}/.test(value)) return false;
+  if (/[ .-]{2}/.test(value) || !hasBalancedParentheses(value)) return false;
   const digits = value.replace(/[^0-9]/g, "").length;
   return digits >= 6 && digits <= 15;
 }
@@ -590,6 +605,12 @@ export function serviceWrites(
       const changed = WRITABLE.filter(
         ([key]) => !same(key, before[key], next[key]),
       ).map(([, column]) => column.name);
+      // A driver said that their old number is on WhatsApp, not this one.
+      const driver =
+        before.driver?.whatsapp && before.contactPhone !== next.contactPhone
+          ? { ...before.driver, whatsapp: false }
+          : undefined;
+      if (driver) changed.push(t.driver.name);
       const summary = JSON.stringify({ version: version + 1, changed });
       const token = crypto.randomUUID();
       let written: Written;
@@ -599,6 +620,7 @@ export function serviceWrites(
             .update(t)
             .set({
               ...next,
+              ...(driver && { driver }),
               version: sql`${t.version} + 1`,
               writeToken: token,
             })

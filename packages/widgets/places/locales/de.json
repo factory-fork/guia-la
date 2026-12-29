@@ -5,7 +5,23 @@
       "empty": "Keine Orte verfügbar",
       "error": "Orte konnten nicht geladen werden",
       "offline": "Orte sind offline nicht verfügbar",
-      "title": "Orte"
+      "title": "Orte",
+      "mapTitle": "Karte der Orte",
+      "mapHint": "Tippe auf einen Punkt, um den Ort zu sehen.",
+      "mapOffline": "Die Karte kann gerade nicht geladen werden. Die Punkte funktionieren weiter.",
+      "mapUnavailable": "Dieses Gerät kann die Karte nicht anzeigen. Hier sind die Orte.",
+      "mapNotLoaded": "Die Karte kann gerade nicht geladen werden. Hier sind die Orte.",
+      "mapDrawn": "Die Straßenkarte lässt sich gerade nicht laden. Das ist unsere eigene Zeichnung, mit denselben Orten darunter.",
+      "mapRetry": "Straßenkarte noch einmal laden",
+      "open": "Ort öffnen",
+      "directions": "In Karten-App öffnen",
+      "mapLabel": "Karte mit {{count}} Orten",
+      "save": "Für offline speichern",
+      "saveHint": "Behält die Karte und Fotos auf diesem Handy, falls kein Netz da ist. Am besten im WLAN.",
+      "saving": "Wird gespeichert… {{percent}} %",
+      "saved": "Für offline gespeichert am {{date}}",
+      "saveAgain": "Erneut speichern",
+      "saveError": "Nicht alles wurde gespeichert. Prüfe deine Verbindung und versuche es erneut."
     }
   }
 }

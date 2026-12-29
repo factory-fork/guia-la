@@ -1,11 +1,35 @@
 {
   "widgets": {
     "local-services": {
-      "loading": "Lokale diensten laden",
-      "empty": "Geen lokale diensten beschikbaar",
-      "error": "Lokale diensten konden niet worden geladen",
-      "offline": "Lokale diensten zijn offline niet beschikbaar",
-      "title": "Lokale diensten"
+      "loading": "Mototaxi's laden",
+      "empty": "Hier staan nog geen mototaxi's",
+      "error": "De mototaxi's konden niet worden geladen",
+      "offline": "De mototaxi's zijn offline niet beschikbaar",
+      "title": "Mototaxi",
+      "call": "Bellen",
+      "source": "Bron",
+      "checked": "gecontroleerd op",
+      "noContact": "Geen contact gepubliceerd",
+      "machineTranslated": "Automatisch vertaald",
+      "showingOriginal": "Originele tekst getoond",
+      "retry": "Opnieuw proberen",
+      "emptyHint": "Een bestuurder staat hier zodra die ja heeft gezegd.",
+      "intro": "Praat rechtstreeks met wie rijdt.",
+      "filter": "Soort voertuig",
+      "all": "Alle",
+      "moto": "Motor",
+      "motorrete": "Motorrete",
+      "whatsapp": "WhatsApp",
+      "hours": "{{days}}, {{from}} tot {{until}}",
+      "everyDay": "Elke dag",
+      "dayRange": "{{first}} t/m {{last}}",
+      "area": "Rijdt naar: {{area}}",
+      "priceFrom": "Vanaf {{price}}",
+      "cash": "contant",
+      "pix": "Pix",
+      "card": "kaart",
+      "join": "Ik rijd een mototaxi en wil hier staan",
+      "joinNote": "Iedereen hier heeft ja gezegd, en gaat eraf op eigen verzoek."
     }
   }
 }

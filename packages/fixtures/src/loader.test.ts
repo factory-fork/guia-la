@@ -166,6 +166,49 @@ describe("parseDestinationDataset (malformed data never throws)", () => {
     );
   });
 
+  it("rejects duplicate category ids within one destination", () => {
+    const result = parseDestinationDataset({
+      ...cotijubaDataset,
+      categories: [
+        ...cotijubaDataset.categories,
+        {
+          id: "beach",
+          label: {
+            "pt-BR": "Orla",
+            en: "Shore",
+            es: "Orilla",
+            fr: "Rivage",
+            nl: "Kust",
+            de: "Ufer",
+          },
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toContain(
+      'duplicate category id "beach" in destination cotijuba',
+    );
+  });
+
+  it("never mixes made-up and checked places in one destination", () => {
+    const checked = {
+      ...cotijubaPlace,
+      id: "cotijuba-outra-praia",
+      slug: "outra-praia",
+      source: "Associação de moradores",
+      sourceUrl: "https://example.org/praias",
+      license: "Used with permission",
+    };
+    const destination = { ...cotijubaDataset.destination, source: "checked" };
+    const load = (dataset: object) =>
+      parseDestinationDataset({ ...cotijubaDataset, ...dataset });
+    expect(load({ destination, places: [checked] }).ok).toBe(true);
+    const mixed = load({ destination, places: [checked, cotijubaPlace] });
+    expect(mixed.ok ? "" : mixed.error.message).toMatch(/fx-cotijuba-001/);
+    expect(load({ places: [checked] }).ok).toBe(false);
+  });
+
   it("rejects an out-of-range coordinate", () => {
     const result = parseDestinationDataset({
       ...cotijubaDataset,

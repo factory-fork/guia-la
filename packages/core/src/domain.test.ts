@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeSchema } from "./domain.js";
+import { destinationSchema, placeSchema } from "./domain.js";
 
 /** A minimal valid place; each test mutates one field. */
 const validPlace = {
@@ -69,5 +69,102 @@ describe("placeSchema.verifiedAt", () => {
     expect(
       placeSchema.safeParse({ ...validPlace, verifiedAt: "26-02-03" }).success,
     ).toBe(false);
+  });
+});
+
+describe("placeSchema, checked places", () => {
+  const checked = {
+    ...validPlace,
+    id: "cotijuba-praia-da-ponta-norte",
+    source: "Associação de moradores",
+    sourceUrl: "https://example.org/praias",
+    license: "Used with permission",
+  };
+  const photo = {
+    file: "ponta-norte.jpg",
+    width: 1600,
+    height: 1200,
+    alt: { "pt-BR": "A praia na maré baixa" },
+    credit: "Nome de exemplo",
+    license: "Used with permission",
+    checkedAt: "2026-12-20",
+  };
+  const ok = (place: unknown) => placeSchema.safeParse(place).success;
+
+  it("accepts a real source with its link and terms", () => {
+    expect(ok(checked)).toBe(true);
+  });
+
+  it("refuses a real source without its link or terms", () => {
+    expect(ok({ ...checked, sourceUrl: undefined })).toBe(false);
+    expect(ok({ ...checked, license: undefined })).toBe(false);
+  });
+
+  it("keeps fixture ids and the synthetic source together", () => {
+    expect(ok({ ...checked, id: validPlace.id })).toBe(false);
+    expect(ok({ ...validPlace, id: checked.id })).toBe(false);
+  });
+
+  it("accepts up to two photos, each a plain file name with its credit", () => {
+    expect(ok({ ...checked, photos: [photo] })).toBe(true);
+    expect(ok({ ...checked, photos: [photo, photo, photo] })).toBe(false);
+    for (const change of [
+      { file: "../secret.jpg" },
+      { file: "photo.svg" },
+      { credit: "" },
+      { alt: {} },
+      { width: 0 },
+    ]) {
+      expect(ok({ ...checked, photos: [{ ...photo, ...change }] })).toBe(false);
+    }
+  });
+});
+
+/** A minimal valid destination; each test mutates one field. */
+const validDestination = {
+  id: "cotijuba",
+  name: "Cotijuba",
+  defaultLocale: "pt-BR",
+  timeZone: "America/Belem",
+  locales: ["pt-BR", "en"],
+  source: "synthetic",
+};
+
+describe("destinationSchema.locales", () => {
+  it("rejects defaultLocale missing from locales with an issue on defaultLocale", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["en"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual([
+        ["defaultLocale"],
+      ]);
+    }
+  });
+
+  it("rejects duplicate entries in locales with an issue on locales", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR", "pt-BR"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual([
+        ["locales"],
+      ]);
+    }
+  });
+
+  it("accepts a single-locale destination listing only its defaultLocale", () => {
+    const result = destinationSchema.safeParse({
+      ...validDestination,
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR"],
+    });
+    expect(result.success).toBe(true);
   });
 });
