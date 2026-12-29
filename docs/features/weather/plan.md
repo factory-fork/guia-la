@@ -16,9 +16,11 @@
     repository read/write in `packages/db/src/`, new weather adapter/job
     files under `apps/api/src/ingest/` (provider interface, Open-Meteo adapter,
     validation, retry/job, D1 store), touching `apps/api/src/scheduled.ts`.
-  - **API:** new weather route handler under `apps/api/src/routes/v1/`
-    (or `apps/api/src/weather.ts` if kept beside `tides.ts`), wired in
-    `apps/api/src/index.ts` and `apps/api/src/route-table.ts`.
+  - **API:** new route handler `apps/api/src/routes/v1/weather.ts` over the
+    pure `apps/api/src/weather.ts`, wired in `apps/api/src/app.ts` and
+    `apps/api/src/route-table.ts`; the launch check and measurement ask it too
+    (`tools/launch/{check-site,measure}.ts`), and the local browser tests get a
+    labelled made-up forecast (`tools/local-api/synthetic-seed.ts`).
   - **Launch worker:** `tools/launch/worker-config.ts` (weather-only cron),
     `tools/launch/launch.test.ts` (replace the no-cron test), and any launch
     build/config test it affects.

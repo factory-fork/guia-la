@@ -127,6 +127,7 @@ export {
   weatherQuerySchema,
   weatherResponseSchema,
 } from "./weather";
+export type { WeatherData } from "./weather";
 export { tideTableOf, tideTableSchema } from "./tide-tables";
 export type { TideTable } from "./tide-tables";
 export {

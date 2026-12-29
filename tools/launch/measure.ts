@@ -40,6 +40,7 @@ const ROUTES = {
   "places list": `${API}/places`,
   "one place": `${API}/places/praia-da-ponta-norte`,
   tides: `${API}/tides`,
+  weather: `${API}/weather`,
 };
 const REQUESTS = 400;
 const FRESH_STARTS = 8;
