@@ -497,6 +497,7 @@ describe("DestinationId cannot be forged", () => {
   });
   it("index exports no unscoped query or minting function", () => {
     expect(Object.keys(api).sort()).toEqual([
+      "InvalidForecastError",
       "createCostLedger",
       "createRepositoryContext",
       "forDestination",
