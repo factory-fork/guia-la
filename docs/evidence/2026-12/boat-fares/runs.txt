@@ -233,3 +233,14 @@ schedules true
 routes/r-76fe3925c7167317 true
 next true
 next?provenance=1 true
+
+Offline upgrade and delayed first render
+Red 0862760d
+pnpm exec vitest run apps/app/src/components/home.dom.test.tsx tools/offline/offline.test.ts -t 'already expired on first render|recovers a saved legacy route'
+      Tests  2 failed | 83 skipped (85)
+Green with the cache fallback and elapsed-time check
+      Tests  2 passed | 83 skipped (85)
+
+React deadline subscription and offline cache regression run
+pnpm exec vitest run apps/app/src/components/home.dom.test.tsx apps/app/src/widget-hosts/transport.dom.test.tsx tools/offline/offline.test.ts
+      Tests  103 passed (103)

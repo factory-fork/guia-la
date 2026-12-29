@@ -320,9 +320,8 @@ function mayStore(response) {
 
 async function data(url) {
   const cache = await caches.open(DATA);
-  const boatTimetable =
-    url.pathname.includes("/boats/routes/") ||
-    url.pathname.endsWith("/boats/schedules");
+  const boatRoute = url.pathname.includes("/boats/routes/");
+  const boatTimetable = boatRoute || url.pathname.endsWith("/boats/schedules");
   const network = fetch(url.href, {
     ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
@@ -334,7 +333,12 @@ async function data(url) {
     }
     return response;
   });
-  const saved = await cache.match(url.href);
+  let saved = await cache.match(url.href);
+  // An upgraded app can still open a timetable saved before details=1.
+  // Never serve an enriched entry to a strict, older client.
+  if (!saved && boatRoute && url.search === "?details=1") {
+    saved = await cache.match(url.origin + url.pathname);
+  }
   const response = await freshOr(saved, network);
   // A saved timetable is useful without a connection, but we cannot
   // establish the age of its prices. This covers pre-upgrade caches too.
@@ -342,7 +346,8 @@ async function data(url) {
     boatTimetable &&
     saved &&
     response === saved &&
-    saved.headers.get("Content-Type")?.includes("application/json")
+    (boatRoute ||
+      saved.headers.get("Content-Type")?.includes("application/json"))
   ) {
     const timetable = JSON.parse(await saved.text(), (key, value) =>
       key === "fares" || key === "fareCentavos" || key === "fareInfo"

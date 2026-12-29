@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type {
   BoatData,
   BoatProvenanceData,
@@ -47,22 +47,28 @@ export function useBoatRead<T extends Boats & { fareDeadline?: number }>(
   const { state, refresh } = result;
   const deadline =
     state.status === "loaded" ? state.data.fareDeadline : undefined;
-  const [expired, setExpired] = useState<number>();
-  useEffect(() => {
-    if (deadline === undefined) return;
-    const remaining = deadline - performance.now();
-    // A very slow or already expired answer must not cause a tight loop.
-    const timer = setTimeout(
-      () => {
-        setExpired(deadline);
-        refresh();
-      },
-      deadline === 0 ? 15_000 : Math.max(0, remaining),
-    );
-    return () => clearTimeout(timer);
-  }, [deadline, refresh]);
-  const stale =
-    deadline !== undefined && (deadline === expired || deadline === 0);
+  // Subscribe to the deadline, not every clock tick. React also checks the
+  // boolean snapshot before committing a render delayed past the deadline.
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (deadline === undefined) return () => {};
+      const remaining = deadline - performance.now();
+      const timer = setTimeout(
+        () => {
+          notify();
+          refresh();
+        },
+        deadline === 0 ? 15_000 : Math.max(0, Math.ceil(remaining)),
+      );
+      return () => clearTimeout(timer);
+    },
+    [deadline, refresh],
+  );
+  const stale = useSyncExternalStore(
+    subscribe,
+    () => deadline !== undefined && deadline <= performance.now(),
+    () => false,
+  );
   useMoreBoats(stale, refresh);
   if (state.status === "loaded" && stale) {
     return { ...result, state: { ...state, data: withoutPrices(state.data) } };

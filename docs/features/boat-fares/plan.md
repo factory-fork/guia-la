@@ -31,3 +31,5 @@ The generated table rebuild was replaced with one nullable column for D1 compati
 Follow-up review found that a failed clock request could leave prices visible indefinitely. The app API readers and use-boat-read hook now apply the server interval to Home and Transport. The offline worker removes prices when serving saved routes, including older caches. The checked-content contract checks nested fare sources. Cover these paths in the reader, Home, Transport host, offline and contract suites.
 
 The previous client validates strict response schemas. Keep default v1 responses unchanged and opt into details by query string so caches distinguish the two formats. Test legacy payloads, separate fare attribution, four distinct day rates and saved schedule lists. The node-forge security update is already on main (see docs/features/node-forge-audit).
+
+A delayed first render checks the elapsed deadline before showing any price. Detailed offline reads prefer their own saved response and fall back to a sanitized pre-upgrade timetable when necessary. Legacy requests never use a detailed cache entry.
