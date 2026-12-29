@@ -29,7 +29,7 @@ export interface TideRow {
   source: string;
   fetchedAt: number;
   validFrom: number;
-  /** Inclusive at second precision, as the database column. */
+  /** The last millisecond before the next local midnight, inclusive. */
   validUntil: number;
   points: Point[];
 }
@@ -87,7 +87,7 @@ export function tideRows(table: TideTable): TideRow[] {
       // Midday, so the day reads the same in every zone of Brazil.
       fetchedAt: Date.parse(`${checkedAt}T12:00:00Z`),
       validFrom,
-      validUntil: validFrom + days.length * DAY_MS - 1000,
+      validUntil: validFrom + days.length * DAY_MS - 1,
       points: days.flatMap(({ points }) => points),
     };
   });

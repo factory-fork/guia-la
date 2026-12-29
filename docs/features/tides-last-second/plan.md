@@ -17,7 +17,7 @@
 - **Risks and the riskiest step:**
   - Off-by-one at the month boundary: subtracting 1 ms keeps 23:59:59.999 in the current month and leaves 00:00:00.000 to the next month. Subtracting 0 would wrongly include midnight in the previous month; subtracting more than 1 leaves a gap.
   - Databases already loaded keep the old row ends (`valid_until` ending at .000) until the owner's next launch, when `contentSql` deletes and reinserts the tide rows (`tools/launch/content-sql.ts:136` and `:187`). No published file or migration has to be remade, and nothing was run against a real service.
-  - `series.validUntil` in the API answer now ends in `.999Z` instead of `.000Z`. The widget (`packages/widgets/tides/src/view.ts`, `toTidesView`) considers the end instant expired, so it still shows unavailable for the last 1 ms of a month; left untouched because #256 changes that package.
+  - `series.valid_until` in the API answer now ends in `.999Z` instead of `.000Z`. The widget (`packages/widgets/tides/src/view.ts`, `toTidesView`) considers the end instant expired, so it still shows unavailable for the last 1 ms of a month; left untouched because #256 changes that package.
   - `apps/api/src/ingest/fixture-provider.ts` has the same `- 1000` for made-up ingest data; outside #257.
 - **Rejected options:**
   - Subtracting 0: would make January's row include midnight, which belongs to February.

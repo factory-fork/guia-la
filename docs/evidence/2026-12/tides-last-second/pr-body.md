@@ -9,8 +9,8 @@ tides-last-second (issue #257).
 ## Commands run
 
 - `NO_COLOR=1 pnpm exec vitest run --project tools tools/launch/tide-table.test.ts --reporter=verbose` (red) — "Tests  1 failed | 10 passed (11)"
-- `NO_COLOR=1 pnpm exec vitest run --project tools tools/launch/tide-table.test.ts --reporter=verbose` (green) — "Tests  11 passed (11)"
-- `NO_COLOR=1 VITEST_MAX_WORKERS=2 ./scripts/check.sh` — "check: OK"
+- `pnpm exec vitest run --project tools tools/launch/tide-table.test.ts --reporter=verbose` (green) — "Tests  11 passed (11)"
+- `./scripts/check.sh` — "check: OK"
 
 ## Artifacts
 
@@ -21,7 +21,7 @@ Test report: <link to the `test-report-<sha>` artifact of this PR's CI run>
 ## Risks
 
 - No published file or migration has to be remade. Databases already loaded keep the old month ends until the owner's next launch: `contentSql` (`tools/launch/content-sql.ts:136` and `:187`) deletes and reinserts the tide rows. Nobody ran that here.
-- `series.validUntil` in the API answer now ends in `.999Z` instead of `.000Z`.
+- `series.valid_until` in the API answer now ends in `.999Z` instead of `.000Z`.
 - The widget (`packages/widgets/tides/src/view.ts`, `toTidesView`) counts the end instant itself as expired, so it still shows unavailable for the last 1 ms of a month. Left alone because #256 changes that package.
 - `fixture-provider.ts` has the same `- 1000` for made-up ingest data; outside #257.
 
