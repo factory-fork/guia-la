@@ -29,7 +29,10 @@
       "pix": "Pix",
       "card": "kaart",
       "join": "Ik rijd een mototaxi en wil hier staan",
-      "joinNote": "Iedereen hier heeft ja gezegd, en gaat eraf op eigen verzoek."
+      "joinNote": "Iedereen hier heeft ja gezegd, en gaat eraf op eigen verzoek.",
+      "email": "E-mail",
+      "callFailed": "Bellen is niet gelukt. Toets dit nummer in:",
+      "whatsappFailed": "WhatsApp kon niet worden geopend. Kopieer dit nummer:"
     }
   }
 }
