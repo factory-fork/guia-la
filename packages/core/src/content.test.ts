@@ -49,6 +49,61 @@ describe("resolveContent", () => {
     });
   });
 
+  it("falls back when the requested locale's name or summary is blank", () => {
+    for (const blank of ["   ", "\u200B"]) {
+      for (const field of ["name", "summary"] as const) {
+        const withBlank: Place = {
+          ...place,
+          content: {
+            "pt-BR": {
+              name: "Praia",
+              summary: "Resumo",
+              machineTranslated: false,
+            },
+            en: {
+              name: "Quiet beach.",
+              summary: "Quiet beach.",
+              machineTranslated: true,
+              [field]: blank,
+            },
+          },
+        };
+        expect(resolveContent(withBlank, "en", "pt-BR")).toEqual({
+          name: "Praia",
+          summary: "Resumo",
+          locale: "pt-BR",
+          isFallback: true,
+          machineTranslated: false,
+        });
+      }
+    }
+  });
+
+  it("keeps non-blank text exactly as it is, including surrounding spaces", () => {
+    const spaced: Place = {
+      ...place,
+      content: {
+        "pt-BR": {
+          name: "Praia",
+          summary: "Resumo",
+          machineTranslated: false,
+        },
+        en: {
+          name: "  Quiet beach.  ",
+          summary: "  Quiet beach.  ",
+          machineTranslated: true,
+        },
+      },
+    };
+    expect(resolveContent(spaced, "en", "pt-BR")).toEqual({
+      name: "  Quiet beach.  ",
+      summary: "  Quiet beach.  ",
+      locale: "en",
+      isFallback: false,
+      machineTranslated: true,
+    });
+  });
+
   it("keeps machineTranslated true through a fallback", () => {
     const onlyMachineTranslated: Place = {
       ...place,
