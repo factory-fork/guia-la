@@ -688,3 +688,21 @@ Exit code: 0
  Test Files  1 passed (1)
       Tests  56 passed (56)
    Duration  4.30s (tests 52%, import 38%, transform 9%)
+
+## 8. A phone with no room keeps its saved answer
+
+### RED run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1
+     × keeps the saved answer when the phone has no room for the newer one 16ms
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > keeps the saved answer when the phone has no room for the newer one
+ Test Files  1 failed (1)
+      Tests  1 failed | 56 passed (57)
+   Duration  2.79s (tests 50%, import 37%, transform 13%)
+
+### GREEN run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  57 passed (57)
+   Duration  4.81s (tests 45%, import 42%, transform 12%, setup 1%)

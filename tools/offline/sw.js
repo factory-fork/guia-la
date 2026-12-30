@@ -361,10 +361,13 @@ async function data(url) {
       : mayStore(response) && response.clone();
     if (kept) {
       // A phone without room still gets the answer.
-      await cache.put(url.href, kept).catch(() => {});
+      const stored = await cache.put(url.href, kept).then(
+        () => true,
+        () => false,
+      );
       // An old tab read the tides last: an older detailed answer must not
       // hide this one from the new app offline.
-      if (url.pathname.endsWith("/tides") && !url.search) {
+      if (stored && url.pathname.endsWith("/tides") && !url.search) {
         await cache.delete(url.href + "?details=1").catch(() => {});
       }
     }
