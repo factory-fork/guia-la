@@ -12,7 +12,7 @@ import { PlacesMap, type PlacesMapProps } from "./map";
  * leaves a visitor with nothing when the browser cannot draw it.
  */
 const view = vi.hoisted(() => ({ props: undefined as unknown }));
-vi.mock("@guia-la/map/src/map", () => ({
+vi.mock("@guia-la/map/view", () => ({
   MapView: (props: unknown) => {
     view.props = props;
     return null;
