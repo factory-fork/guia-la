@@ -39,25 +39,25 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
+const LOCALES = Object.freeze(["en", "pt-BR", "es", "fr", "nl", "de"]);
 // Explicit per-locale mapping (mirrors apps/app/src/lib/metadata.ts): the OG
 // protocol defines og:locale as language_TERRITORY, and the territory is not
 // derivable from the language code alone (en -> en_US, not "en").
-const OG_LOCALES = {
+const OG_LOCALES = Object.freeze({
   en: "en_US",
   "pt-BR": "pt_BR",
   es: "es_ES",
   fr: "fr_FR",
   nl: "nl_NL",
   de: "de_DE",
-};
+});
 // Territory-qualified only: a bare "en" fails this (PR #14 review round B).
 const OG_FORM = /^[a-z]{2}_[A-Z]{2}$/;
 
 // --print-locales prints the two lists above as one JSON object and stops
 // before any other work: scripts/locale-parity.test.ts compares them with
 // core's UI_LOCALES and the app's ogLocale() without an export.
-if (process.argv[2] === "--print-locales") {
+if (process.argv.length === 3 && process.argv[2] === "--print-locales") {
   console.log(JSON.stringify({ locales: LOCALES, ogLocales: OG_LOCALES }));
   process.exit(0);
 }
