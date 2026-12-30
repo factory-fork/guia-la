@@ -154,7 +154,8 @@ function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
     if (!open) return;
     const trigger = triggerRef.current as MeasuredNode | null;
     trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
-      setButtonBottom(y + measuredHeight);
+      // No height: the button is not laid out, so there is nothing to use.
+      if (measuredHeight > 0) setButtonBottom(y + measuredHeight);
     });
   }, [open, triggerRef, height, width]);
   const onFrameLayout = (event: LayoutChangeEvent) => {

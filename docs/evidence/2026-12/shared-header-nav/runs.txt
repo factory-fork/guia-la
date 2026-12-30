@@ -374,3 +374,22 @@ Exit code: 0 (tsc --noEmit, no output)
 
 Not checked on a device (also listed in spec.md): on iOS and Android, resize
 with the menu open, check the 4 dp gap, and scroll to the last language.
+
+## A button with no layout keeps the estimate
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × keeps the one-row estimate when the button has no layout to measure 120ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps the one-row estimate when the button has no layout to measure
+AssertionError: expected '1016px' to be '964px' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Duration  4.09s (import 32%, environment 29%, tests 27%, transform 12%, setup 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Duration  3.45s (tests 33%, import 31%, environment 23%, transform 12%, setup 1%)
