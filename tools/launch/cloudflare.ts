@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckedContent } from "../../packages/contracts/src/checked-content.ts";
-import { contentSql, editedSql } from "./content-sql.ts";
+import { allEditsSql, contentSql, editedSql } from "./content-sql.ts";
 import { prepareSite } from "./site.ts";
 import {
   buildRoot,
@@ -501,6 +501,7 @@ export async function goBack(
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
   let undo: (() => Promise<string>) | undefined;
+  let savedSince: (() => Promise<boolean>) | undefined;
   let today = "";
   if (bookmark !== undefined) {
     try {
@@ -510,6 +511,21 @@ export async function goBack(
       today = await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today);
       dataIsBack = true;
+      const edits = async () => {
+        const [result] = await json<{ results: { edited: number }[] }[]>(
+          tools,
+          ["d1", "query", id, "--sql", allEditsSql],
+        );
+        const count = result?.results[0]?.edited;
+        if (count === undefined) throw new Error("D1 gave no count of edits.");
+        return count;
+      };
+      // A failed count doesn't stop going back. It only matters for an undo.
+      const before = await edits().catch((failure: unknown) => failure);
+      savedSince = async () => {
+        if (typeof before !== "number") throw before;
+        return (await edits()) !== before;
+      };
     } catch (error) {
       tools.say(
         `The data didn't go back: ${error instanceof Error ? error.message : String(error)}\nCloudflare keeps it for 7 days on the free plan. If this version is newer than that, say no and run the same command again.`,
@@ -536,10 +552,21 @@ export async function goBack(
     ]);
   } catch (error) {
     // 10220: a secret changed since that version was online. The same command
-    // would fail again, so give the version online its data back.
+    // would fail again, so give the version online its data back, unless that
+    // would undo work that someone saved since the restore.
     if (/10220|secrets have changed/i.test(String(error))) {
       let failed = "";
       let saved = "";
+      const kept = await savedSince?.().then(
+        (yes) => yes && "someone saved work while this command ran.",
+        (failure: unknown) =>
+          `this command couldn't check whether someone saved work while it ran.\n${failure instanceof Error ? failure.message : String(failure)}\n`,
+      );
+      if (kept) {
+        throw new Stopped(
+          `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one. But it now has the older data, because ${kept} The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan.\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets. That puts the older data back once more, without work saved since.`,
+        );
+      }
       try {
         const undone = await undo?.();
         if (undone !== undefined) {
