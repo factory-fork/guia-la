@@ -221,6 +221,11 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   const menuId = useId();
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
+  // The focused option goes away with the menu: the keyboard keeps its place.
+  const closeToTrigger = () => {
+    setOpen(false);
+    (triggerRef.current as { focus?: () => void } | null)?.focus?.();
+  };
 
   useEffect(() => {
     if (!open || typeof document === "undefined") {
@@ -288,7 +293,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
           pathname={pathname}
           search={search}
           menuId={menuId}
-          onSelect={() => setOpen(false)}
+          onSelect={closeToTrigger}
           style={{
             position: "absolute",
             top: "100%",
@@ -350,7 +355,9 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
         visible={open}
         onRequestClose={close}
       >
-        <View style={{ flex: 1 }}>
+        {/* VoiceOver's escape gesture: iOS has no back button, and the
+            backdrop is hidden from it. */}
+        <View style={{ flex: 1 }} onAccessibilityEscape={close}>
           <Pressable
             testID="language-menu-backdrop"
             accessible={false}

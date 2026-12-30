@@ -168,3 +168,23 @@ Output:
    Duration  93.41s
 
 The browser test's green run is the E2E job of CI on the head that holds this file.
+
+## Round 4: keyboard, VoiceOver and large text
+
+### RED run (test commit 2657cee9)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 1
+ FAIL  gives the keyboard its place back after a language is chosen (document.activeElement was the body)
+ FAIL  lets VoiceOver leave the menu with its escape gesture
+AssertionError: expected undefined to be defined
+ FAIL  wraps the wide navigation when the text is too large for one row
+AssertionError: expected '' to be 'wrap' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+Exit code: 0
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Duration  6.58s (import 41%, environment 28%, tests 24%, transform 5%, setup 1%)

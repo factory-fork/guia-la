@@ -47,7 +47,8 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
    - On wide screens (`>= 768px`): the exact same widget-filtered `BAR_ITEMS`
      from `@/lib/bottom-bar`, with `role="navigation"`,
      `aria-label={t("nav.label")}`, `testID="top-nav"`, `testID="bar-${id}"`,
-     `aria-current="page"` and `accessibilityState={{ selected: on }}`.
+     `aria-current="page"` and `accessibilityState={{ selected: on }}`. The
+     links wrap onto another row when large text needs it.
    - The same-page `LanguageLink` switcher (`variant="menu"`).
 4. Wraps the page `<Stack>` in `<SharedHeaderContext.Provider value={true}>` so
    inner `<LanguageLink />` instances inside `Home`, `PlaceDetail`, `PlacesTop`,
@@ -70,12 +71,12 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
    - On web, opening renders an accessible disclosure group (`testID="language-menu"`,
      `role="group"`, `aria-label={t("nav.chooseLanguage")}`) positioned below
      the trigger, reading `window.location.search` only on the client when open,
-     and closing on `Escape` (returning focus to trigger), link press, or
-     outside `mousedown`.
+     and closing on `Escape` or a link press (both return focus to the
+     trigger), or outside `mousedown`.
    - On native (`Platform.OS !== "web"`), opening renders the same 6-locale
      option list inside a transparent `<Modal>` with a full-screen dismiss
      backdrop (`testID="language-menu-backdrop"`) and `onRequestClose` (Android
-     back button) so taps outside the header bounds reach every option. Query
+     back button) and `onAccessibilityEscape` (VoiceOver) so taps outside the header bounds reach every option. Query
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).

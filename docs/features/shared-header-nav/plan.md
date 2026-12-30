@@ -11,6 +11,7 @@ New files:
 - `apps/app/src/components/site-header.dom.test.tsx` — DOM + SSR tests for `SiteHeader`, `BottomBar` responsiveness, `LanguageLink` menu, and `SharedHeaderContext` deduplication.
 - `apps/app/src/lib/locale-path-query.test.ts` — unit tests for `serializeQueryParams`.
 - `apps/app/src/components/site-header-review-fixes.dom.test.tsx` — regression tests for PR #262 review findings (no-JS anchor, native `Modal`, native query params, and `PageArea` safe-area insets).
+- `apps/app/src/components/site-header-access.dom.test.tsx` — focus returns to the trigger after a choice, VoiceOver's escape closes the native menu, wide navigation wraps for large text.
 - `apps/app/e2e/language-menu.spec.ts` — every language can be reached by scrolling the menu at 640x280 and 320x256.
 - `docs/features/shared-header-nav/{intent.md,spec.md,plan.md}`.
 - `docs/evidence/2026-12/shared-header-nav/runs.txt`.

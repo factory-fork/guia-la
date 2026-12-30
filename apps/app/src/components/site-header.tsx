@@ -94,6 +94,8 @@ export function SiteHeader() {
             style={{
               flex: 1,
               flexDirection: "row",
+              // Large text needs more than one row.
+              flexWrap: "wrap",
               alignItems: "center",
               gap: tokens.spacing.xs,
             }}
