@@ -351,9 +351,16 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     );
   } catch (error) {
     // Putting the data back would undo work saved since the check above.
-    if (await edited()) {
+    const kept = await edited().then(
+      (yes) =>
+        yes &&
+        `An editor saved work during this launch, so the database ${name} keeps it, with the new content.`,
+      (failure: unknown) =>
+        `The database ${name} may still have the new content: this command couldn't check whether an editor saved work during this launch, so it didn't put the earlier data back.\n${failure instanceof Error ? failure.message : String(failure)}\n`,
+    );
+    if (kept) {
       tools.say(
-        `The new version didn't go online. An editor saved work during this launch, so the database ${name} keeps it, with the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.`,
+        `The new version didn't go online. ${kept} The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.`,
       );
       throw error;
     }
@@ -519,14 +526,18 @@ export async function goBack(
     // 10220: a secret changed since that version was online. The same command
     // would fail again, so give the version online its data back.
     if (/10220|secrets have changed/i.test(String(error))) {
-      const data = await undo?.().then(
-        ({ previous_bookmark: replaced }) =>
-          ` If someone saved work while this command ran, it is at the Time Travel bookmark ${replaced} for 7 days on the free plan.`,
-        (failure: unknown) =>
-          ` But the newer version still has the older data, because putting its own data back failed: ${failure instanceof Error ? failure.message : String(failure)}`,
-      );
+      let failed = "";
+      let saved = "";
+      try {
+        const undone = await undo?.();
+        if (undone) {
+          saved = `\n\nIf someone saved work while this command ran, it is at the Time Travel bookmark ${undone.previous_bookmark} for 7 days on the free plan.`;
+        }
+      } catch (failure) {
+        failed = ` But the newer version still has the older data, because putting its own data back failed: ${failure instanceof Error ? failure.message : String(failure)}`;
+      }
       throw new Stopped(
-        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one.${data ?? ""}\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets.`,
+        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one.${failed}\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets.${saved}`,
       );
     }
     if (dataIsBack) {
