@@ -327,18 +327,34 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       configDir,
     );
     tools.say("Loaded the content.");
-    // No --force: without it cf itself cancels the deploy, and changes no
-    // traffic, when a split starts after the check at the top of this
-    // function. Nobody can answer its prompt here.
-    await tools.cf(
-      [
-        "deploy",
-        "--message",
-        `data-before:${bookmark} code:${commit.slice(0, 7)}`,
-      ],
-      { WRANGLER_OUTPUT_FILE_PATH: report },
-      configDir,
-    );
+    const deploy = (...flags: string[]) =>
+      tools.cf(
+        [
+          "deploy",
+          ...flags,
+          "--message",
+          `data-before:${bookmark} code:${commit.slice(0, 7)}`,
+        ],
+        { WRANGLER_OUTPUT_FILE_PATH: report },
+        configDir,
+      );
+    try {
+      // No --force: without it cf itself cancels the deploy, and changes no
+      // traffic, when a split starts after the check at the top of this
+      // function. Nobody can answer its prompt here.
+      await deploy();
+    } catch (error) {
+      // cf also refuses when the Worker was last changed outside cf, which
+      // may include going back. Only the owner can say that it may go on.
+      if (!/because of conflicts/.test(String(error))) throw error;
+      const [now] = await currentDeployments(tools, name);
+      if ((now?.versions?.length ?? 0) > 1) throw error;
+      tools.say(
+        `The ${env} site's Worker was last changed outside this command: by going back, in the Cloudflare dashboard or through the API. Going on replaces any settings changed there.`,
+      );
+      if (!(await tools.confirm("Go on?"))) throw error;
+      await deploy("--force");
+    }
   } catch (error) {
     // The version online before still answers: give it back its data.
     await restore(tools, dbId, bookmark, configDir);
@@ -463,13 +479,14 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
       }
     }
   }
-  try {
-    await tools.cf([
+  const rollBack = (...flags: string[]) =>
+    tools.cf([
       "workers",
       "deployments",
       "create",
       "--worker",
       name,
+      ...flags,
       "--body",
       JSON.stringify({
         strategy: "percentage",
@@ -477,6 +494,20 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
         annotations: { "workers/message": "launch:back" },
       }),
     ]);
+  try {
+    try {
+      await rollBack();
+    } catch (error) {
+      // 10220: a secret changed since that version was online.
+      if (!/10220|secrets have changed/i.test(String(error))) throw error;
+      tools.say(
+        `A Worker secret changed since that version was online:\n${error instanceof Error ? error.message : String(error)}`,
+      );
+      if (!(await tools.confirm("Bring that version back anyway?"))) {
+        throw error;
+      }
+      await rollBack("--bypass-deployment-checks");
+    }
   } catch (error) {
     if (dataIsBack) {
       tools.say(

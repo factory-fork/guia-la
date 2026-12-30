@@ -19,7 +19,7 @@ try {
 const list = spawnSync(binary, ["auth", "list"], { env, encoding: "utf8" });
 if (list.error || list.status !== 0) {
   console.error(
-    `Could not list cf profiles: ${(list.error?.message ?? list.stderr ?? list.stdout ?? String(list.status)).trim()}\n` +
+    `Could not list cf profiles: ${(list.error?.message ?? (list.stderr || list.stdout || String(list.status))).trim()}\n` +
       installCf,
   );
   process.exit(1);
