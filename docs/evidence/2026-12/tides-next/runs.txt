@@ -254,3 +254,216 @@ Exit status: 0
    Start at  14:29:28
    Duration  2.94s (tests 38%, import 28%, environment 24%, transform 9%, setup 1%)
 
+## 5. ROUND 3: don't break apps that are already installed
+
+The next day's tide is now only sent with `details=1`, the app asks with it,
+and the offline worker keeps the two addresses apart with the old-address
+fallback. Two of the new tests passed already in the red run: the screen's
+midnight test (the widget already drops the band when the host's now passes
+the day) and the offline worker's separate-entries test (the cache is already
+keyed by the full address). Only the fallback needed the change.
+
+### RED run (before implementation; commit 6a2564d8)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides-route.test.ts apps/app/src/data/api.test.ts tools/offline/offline.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 1
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |app| apps/app/src/data/api.test.ts (40 tests | 2 failed) 196ms
+   ❯ tide reader (5)
+     × reads the tides whole, for the build's destination, and asks for details 22ms
+     × reads for the destination the build serves 2ms
+ ❯ |tools| tools/offline/offline.test.ts (55 tests | 1 failed) 1236ms
+   ❯ a tides answer, asked for with details (2)
+     × opens the answer the previous release saved when the detailed one is not saved 16ms
+ ❯ |api| apps/api/test/tides-route.test.ts (41 tests | 3 failed) 5911ms
+   ❯ tides: a published table (6)
+     × carries the next day's first tide when the table covers that day 107ms
+     × keeps the previous release's answer unless details=1 is asked 102ms
+     × omits the next day's tide on the table's last covered day 94ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > carries the next day's first tide when the table covers that day
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:717:41
+    715|     ]);
+    716|     const res = await w.get(BASE + "?details=1");
+    717|     const { data } = tideResponseSchema.parse(await res.json());
+       |                                         ^
+    718|     if (!data.data_available) throw new Error("expected available");
+    719|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > keeps the previous release's answer unless details=1 is asked
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:751:41
+    749|     ]);
+    750|     const plain = tideResponseSchema.parse(await (await w.get(BASE)).j…
+    751|     const detailed = tideResponseSchema.parse(
+       |                                         ^
+    752|       await (await w.get(BASE + "?details=1")).json(),
+    753|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > omits the next day's tide on the table's last covered day
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:791:41
+    789|     ]);
+    790|     const res = await w.get(BASE + "?details=1");
+    791|     const { data } = tideResponseSchema.parse(await res.json());
+       |                                         ^
+    792|     if (!data.data_available) throw new Error("expected available");
+    793|     expect(data).not.toHaveProperty("next_day_tide");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > opens the answer the previous release saved when the detailed one is not saved
+TypeError: offline
+ ❯ Net.fetch tools/offline/offline.test.ts:57:29
+     55|     const url = new URL(typeof input === "string" ? input : input.url,…
+     56|     this.calls.push({ url: url.href, credentials: init?.credentials });
+     57|     if (!this.online) throw new TypeError("offline");
+       |                             ^
+     58|     if (this.stuck) return new Promise<Response>(() => {});
+     59|     const answer = this.answers.get(url.href) ?? this.answers.get(url.…
+ ❯ fetch tools/offline/offline.test.ts:123:11
+ ❯ data evalmachine.<anonymous>:347:19
+ ❯ tools/offline/offline.test.ts:962:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > reads the tides whole, for the build's destination, and asks for details
+AssertionError: expected 'https://api.example.test/v1/destinati…' to be 'https://api.example.test/v1/destinati…' // Object.is equality
+
+Expected: "https://api.example.test/v1/destinations/cotijuba/tides?details=1"
+Received: "https://api.example.test/v1/destinations/cotijuba/tides"
+
+ ❯ apps/app/src/data/api.test.ts:424:28
+    422|
+    423|     // details=1 opts in to fields the previous release does not know.
+    424|     expect(requestedUrl()).toBe(
+       |                            ^
+    425|       "https://api.example.test/v1/destinations/cotijuba/tides?details…
+    426|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > reads for the destination the build serves
+AssertionError: expected 'https://api.example.test/v1/destinati…' to be 'https://api.example.test/v1/destinati…' // Object.is equality
+
+Expected: "https://api.example.test/v1/destinations/serra/tides?details=1"
+Received: "https://api.example.test/v1/destinations/serra/tides"
+
+ ❯ apps/app/src/data/api.test.ts:435:28
+    433|     await readTides();
+    434|
+    435|     expect(requestedUrl()).toBe(
+       |                            ^
+    436|       "https://api.example.test/v1/destinations/serra/tides?details=1",
+    437|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed | 1 passed (4)
+      Tests  6 failed | 163 passed (169)
+   Start at  14:59:26
+   Duration  7.57s (tests 64%, import 26%, transform 5%, environment 5%)
+
+### GREEN run (after implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides-route.test.ts apps/app/src/data/api.test.ts tools/offline/offline.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 0
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  4 passed (4)
+      Tests  169 passed (169)
+   Start at  15:00:36
+   Duration  8.21s (tests 67%, import 25%, environment 5%, transform 4%)
+
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm api:generate
+Exit status: 0; openapi.json gained the tides details query, operations.gen.ts its query list entry.
+
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides.test.ts packages/contracts/src/tides.test.ts packages/contracts/src/openapi.test.ts packages/api-client/src/codegen.test.ts packages/api-client/src/client.types.test.ts --maxWorkers=2
+Exit status: 0; 5 files passed, 76 tests passed.
+
+

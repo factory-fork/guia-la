@@ -179,11 +179,15 @@ function timeFares<T>(
  * mvp-cotijuba 7). The tide screen reads the envelope: meta.valid_until ends
  * the answer's validity, and an answer that is not ok is what makes the
  * screen show its own error and retry. So nothing is cut down or rejected
- * here; only a build with no API rejects.
+ * here; only a build with no API rejects. details=1 opts in to the next day's
+ * first tide; without it the answer is the one the previous release parses.
  */
 export async function readTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
-  return client.getTides({ slug: getAppConfig().destinationId });
+  return client.getTides(
+    { slug: getAppConfig().destinationId },
+    { details: "1" },
+  );
 }
 
 /**

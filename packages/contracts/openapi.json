@@ -5272,6 +5272,16 @@
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "details",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "description": "Send 1 to include the next day's first tide. Omit for the original v1 response.",
+              "type": "string"
+            }
           }
         ],
         "responses": {

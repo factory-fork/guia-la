@@ -3,13 +3,18 @@
 - **Files that change:**
   - `docs/features/tides-next/{intent.md,spec.md,plan.md}`
   - `apps/api/test/tides.test.ts` (red tests first)
-  - `apps/api/test/tides-route.test.ts` (red tests first)
+  - `apps/api/test/tides-route.test.ts` (red tests first; the details query)
+  - `apps/app/src/data/api.test.ts` (red test first: the reader asks with details=1)
+  - `tools/offline/offline.test.ts` (red tests first: separate entries, old-address fallback)
   - `packages/contracts/src/tides.test.ts` (new red test)
   - `packages/widgets/tides/src/fixtures.ts` (test fixture with `next_day_tide`)
   - `packages/widgets/tides/src/view.test.ts` (red test first)
   - `packages/widgets/tides/src/screen.test.tsx` (red tests first; existing band expectation updated for the station line)
   - `apps/api/src/tides.ts`, `apps/api/src/routes/v1/tides.ts`
+  - `apps/app/src/data/api.ts`
+  - `tools/offline/sw.js`
   - `packages/contracts/src/tides.ts`, `packages/contracts/openapi.json` (regenerated)
+  - `packages/api-client/src/operations.gen.ts` (regenerated)
   - `packages/widgets/tides/src/view.ts`, `packages/widgets/tides/src/tides-panel.tsx`
   - `packages/widgets/tides/src/manifest.ts`, `packages/widgets/tides/locales/*.json`
   - `docs/evidence/2026-12/tides-next/runs.txt`
@@ -20,12 +25,15 @@
   4. Implement the optional `next_day_tide` field end to end, the view field, the panel tomorrow fallback and station line, and the six locale strings plus manifest key. Do not edit the committed tests.
   5. Run the same test files green, run `pnpm api:generate` for the OpenAPI snapshot and generated client, and run `./scripts/check.sh` (or the needed subset) as feasible.
   6. Save the real red and green runs in `docs/evidence/2026-12/tides-next/runs.txt`, commit the change with it (second commit), and confirm the worktree is clean.
+  7. Compatibility round (review): gate `next_day_tide` behind `details=1`, ask with it in `readTides`, keep the offline addresses apart with the old-address fallback, and prove the band drops at midnight. Regenerate the client, rerun the same files, and append the real red and green runs to the evidence.
 - **Tests that prove it:**
   - `apps/api/test/tides.test.ts`: published table returns `nextDayTide` for the first point of the next local day with its turn; last covered day has none even when points exist for the next day.
-  - `apps/api/test/tides-route.test.ts`: route serializes `next_day_tide` with destination local time, and omits it on the last covered day.
+  - `apps/api/test/tides-route.test.ts`: route serializes `next_day_tide` with destination local time, and omits it on the last covered day; without `details=1` the answer has no field and is exactly the detailed one minus it; `details=2` is a 400.
   - `packages/contracts/src/tides.test.ts`: `tideDataSchema` parses both a table answer without `next_day_tide` (old saved answer) and one with it.
   - `packages/widgets/tides/src/view.test.ts`: `toTidesView` carries `nextDayTide` from the payload and keeps validUntil expiry.
-  - `packages/widgets/tides/src/screen.test.tsx`: after the last tide with a next-day tide the band shows tomorrow's heading, time, height, countdown and station; the normal band also shows the station next to the time.
+  - `packages/widgets/tides/src/screen.test.tsx`: after the last tide with a next-day tide the band shows tomorrow's heading, time, height, countdown and station; the normal band also shows the station next to the time; at midnight the host's updated now removes the band and shows the expired state.
+  - `apps/app/src/data/api.test.ts`: `readTides` asks with `?details=1` for the build's destination.
+  - `tools/offline/offline.test.ts`: the address with `details=1` is its own entry, and offline it opens the answer saved under the address without it.
 - **Risks and the riskiest step:**
   - Month/year ends: reusing the `validFrom`/`validUntil` coverage rule (with the `- 1000 ms` second precision) is what keeps the next-day tide from leaking past the table's window.
   - DST/skipped days: compute the next local day's bounds with the existing `startOfLocalDay`/`endOfLocalDay` on the current day end, not a 24 h guess.

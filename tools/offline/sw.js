@@ -342,7 +342,12 @@ async function data(url) {
   const cache = await caches.open(DATA);
   const boatRoute = url.pathname.includes("/boats/routes/");
   const boatTimetable = boatRoute || url.pathname.endsWith("/boats/schedules");
-  const detailed = boatRoute && url.search === "?details=1";
+  // The query is part of the address: an answer asked for with details=1 is
+  // its own entry, so an older page asking without it never reads the newer
+  // body. Only the boats' price rules below treat it specially.
+  const detailed = url.search === "?details=1";
+  const detailedRoute = boatRoute && detailed;
+  const detailedTide = url.pathname.endsWith("/tides") && detailed;
   const network = fetch(url.href, {
     ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
@@ -351,7 +356,7 @@ async function data(url) {
     // A detailed timetable is kept whatever its Cache-Control, and without
     // its prices: the saved timetable still opens offline, and no worker can
     // replay a price from it.
-    const kept = detailed
+    const kept = detailedRoute
       ? response.ok && (await withoutPrices(response.clone()).catch(() => null))
       : mayStore(response) && response.clone();
     if (kept) {
@@ -361,9 +366,10 @@ async function data(url) {
     return response;
   });
   let saved = await cache.match(url.href);
-  // An upgraded app can still open a timetable saved before details=1.
+  // An upgraded app can still open a timetable saved before details=1, or a
+  // tide answer saved by the previous release under the address without it.
   // Never serve an enriched entry to a strict, older client.
-  if (!saved && detailed) {
+  if (!saved && (detailedRoute || detailedTide)) {
     saved = await cache.match(url.origin + url.pathname);
   }
   const response = await freshOr(saved, network);
