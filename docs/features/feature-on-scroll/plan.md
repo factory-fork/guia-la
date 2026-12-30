@@ -7,12 +7,16 @@
   `pickFeatured`); type-checking stubs land with the red tests, the behaviour
   lands in the next commit.
 - `apps/app/src/lib/featured-card.test.ts` — new unit and simulation tests.
-- `apps/app/src/app/[locale]/places/index.tsx` — later, small wiring: measure
-  compact positions, read scroll offset/range, switch the featured index, turn
-  off scroll anchoring (`overflow-anchor: none`), keep the first card featured
-  in static HTML, keep focus stable, and make keyboard reach the same details.
-  Do not copy #264, #262 or #263 and do not touch `places-top.tsx`,
-  `use-kind.ts`, `place-photos.tsx` or `places/[slug].tsx`.
+- `apps/app/src/hooks/use-featured-card.ts` — new hook: measures the page,
+  calls `pickFeatured`, and returns the featured index with the props for the
+  ScrollView, the list View and each card. Its tests are beside it.
+- `apps/app/src/components/place-card.tsx` — passes `onLayout`, `onFocus` and
+  `onPointerEnter` to its outer View, and draws the picture in one place of the
+  tree, so a switch keeps the same link and image.
+- `apps/app/src/components/featured-card.dom.test.tsx` — the page's DOM tests.
+- `apps/app/src/app/[locale]/places/index.tsx` — wiring only: call the hook and
+  spread its props. Do not copy #264, #262 or #263 and do not touch
+  `places-top.tsx`, `use-kind.ts`, `place-photos.tsx` or `places/[slug].tsx`.
 - No locale files expected (no new user-facing text). No new dependency or
   lockfile change.
 
@@ -59,6 +63,25 @@
   so a switch cannot cause another switch.
 - No size animation, so reduced motion needs no special case.
 
+## How the hook measures and chooses
+
+- **Range:** the smallest `content - viewport` seen since the ids, the width or
+  the viewport height changed, and since the page was last at its top. The last
+  part is needed because the page also grows by itself: the offline panel under
+  the list appears after the first measurement. Without it a short list that
+  fitted for a moment kept a range of 0 and never left its first card. At the
+  top the first card is featured whatever the range is, so starting over there
+  cannot flip a card.
+- **Another list** (search, kind, saved) starts at its first card, then chooses
+  again from the current offset.
+- **Keyboard:** focus with `:focus-visible` on a card's link or favorite button
+  features that card and holds it until the visitor scrolls 96 px away from
+  where the focus left the page. One frame after the focus the card is brought
+  fully into view with `scrollIntoView({ block: "nearest" })`. This is the only
+  place where the page moves itself. Focus from a press is ignored.
+- **Mouse:** pointing at a card features it only while the page cannot scroll.
+- Phones skip the keyboard part: it needs browser calls.
+
 ## Tests that prove it
 
 `apps/app/src/lib/featured-card.test.ts`:
@@ -80,10 +103,14 @@
 - Source/API guard: no React import, no `scrollTop`, and extra drawn-position
   fields passed to `pickFeatured` do not change its choice.
 
-Later integration tests in the app project cover static HTML first-card
-featured and all links present, filtered lists, keyboard/focus and reduced
-motion. Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that
-apply.
+`apps/app/src/components/featured-card.dom.test.tsx`: the real page with stubbed
+sizes: scrolling down and up, the end of full, filtered and searched lists,
+server HTML, same link and image nodes, keyboard focus, and the short list.
+
+`apps/app/src/hooks/use-featured-card.dom.test.tsx`: a page that grows after it
+fitted, a switch that makes the page longer, and another list while scrolled.
+
+Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 
 ## Risks and the riskiest step
 

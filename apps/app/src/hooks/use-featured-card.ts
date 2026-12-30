@@ -1,0 +1,183 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  Platform,
+  type FocusEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type PointerEvent,
+  type ScrollViewInstance,
+  type ViewStyle,
+} from "react-native";
+
+import { compactTops, pickFeatured } from "@/lib/featured-card";
+
+/** Px the visitor scrolls on before a card opened by keyboard is let go. */
+const RELEASE = 96;
+
+/** The scroll container as last reported; `content` is the drawn height. */
+type Metrics = { y: number; viewport: number; width: number; content: number };
+
+/** Off, so the browser does not move the page a second time at a switch. */
+const NO_ANCHOR =
+  Platform.OS === "web"
+    ? ({ overflowAnchor: "none" } as unknown as ViewStyle)
+    : undefined;
+
+/**
+ * Which place of the list is large (issue #259): the first one, then the one
+ * the visitor scrolls to, points at or reaches by keyboard. Measures the page
+ * for `pickFeatured`; see docs/features/feature-on-scroll/plan.md.
+ */
+export function useFeaturedCard(ids: readonly string[], gap: number) {
+  const key = ids.join("\n");
+  // A choice counts only for the list it was made in: another starts at 0.
+  const [choice, setChoice] = useState({ key, index: 0 });
+  const featured = choice.key === key ? choice.index : 0;
+
+  const scroller = useRef<ScrollViewInstance>(null);
+  /** The last choice asked for; it may not be drawn yet. */
+  const latest = useRef(0);
+  /** The large card on the page now, so a large height is never saved. */
+  const drawnId = useRef(ids[0]);
+  const metrics = useRef<Metrics>({ y: 0, viewport: 0, width: 0, content: 0 });
+  const listTop = useRef(0);
+  const firstCardTop = useRef(0);
+  const compact = useRef({ width: 0, heights: new Map<string, number>() });
+  /**
+   * The smallest range seen at this viewport size since the page was at its
+   * top. The drawn one changes a little at every switch and would flip cards
+   * at the end of the page. At the top the first card is featured whatever
+   * the range is, so there it follows a page that grows while it loads.
+   */
+  const smallest = useRef({ viewport: 0, width: 0, range: Infinity });
+  /** Opened by keyboard or mouse. `y` is unset until its focus has scrolled. */
+  const held = useRef<{ y: number | undefined } | null>(null);
+
+  function feature(index: number) {
+    if (index === latest.current) return;
+    latest.current = index;
+    setChoice({ key, index });
+  }
+
+  function choose(range: number) {
+    const { y, viewport } = metrics.current;
+    const { heights } = compact.current;
+    if (viewport === 0 || heights.size === 0) return;
+    if (held.current) {
+      const from = held.current.y;
+      if (from === undefined || Math.abs(y - from) <= RELEASE) return;
+      held.current = null;
+    }
+    const tops = compactTops({
+      firstTop: listTop.current + firstCardTop.current,
+      heights: ids.map((id) => heights.get(id)),
+      gap,
+    });
+    const current = latest.current;
+    feature(pickFeatured({ tops, scrollY: y, viewport, range, current }));
+  }
+
+  function measured(next: Partial<Metrics>) {
+    metrics.current = { ...metrics.current, ...next };
+    const { y, viewport, width, content } = metrics.current;
+    if (viewport === 0 || content === 0) return;
+    const seen = smallest.current;
+    const same = y > 0 && seen.viewport === viewport && seen.width === width;
+    const range = Math.min(same ? seen.range : Infinity, content - viewport);
+    smallest.current = { viewport, width, range };
+    choose(range);
+  }
+
+  useLayoutEffect(() => {
+    drawnId.current = ids[featured];
+  });
+
+  useLayoutEffect(() => {
+    latest.current = 0;
+    held.current = null;
+    smallest.current = { viewport: 0, width: 0, range: Infinity };
+    // The page may still be scrolled, and no event tells so when the new list
+    // is as tall as the old one. If it is not, its size is reported next; so
+    // the old range is used here but not remembered.
+    choose(metrics.current.content - metrics.current.viewport);
+    // Only another list starts over; the rest is read from refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  function onCardLayout(id: string, { nativeEvent }: LayoutChangeEvent) {
+    const { y, width, height } = nativeEvent.layout;
+    // A screen behind another one can be measured as nothing.
+    if (width === 0) return;
+    if (id === ids[0]) firstCardTop.current = y;
+    if (id === drawnId.current) return;
+    if (compact.current.width !== width) {
+      compact.current = { width, heights: new Map() };
+    }
+    compact.current.heights.set(id, height);
+  }
+
+  function onCardFocus(index: number, event: FocusEvent) {
+    if (Platform.OS !== "web") return;
+    // Focus from a press must not move the card before the release.
+    const target = event.target as unknown as HTMLElement;
+    if (!target.matches(":focus-visible")) return;
+    const card = event.currentTarget as unknown as HTMLElement;
+    const hold: { y: number | undefined } = { y: undefined };
+    held.current = hold;
+    feature(index);
+    // By the next frame the card is open and the browser has scrolled to it.
+    requestAnimationFrame(() => {
+      const node = scroller.current as unknown as HTMLElement | null;
+      if (held.current !== hold || !node) return;
+      card.scrollIntoView({ block: "nearest" });
+      hold.y = node.scrollTop;
+    });
+  }
+
+  function onCardPointerEnter(index: number, event: PointerEvent) {
+    const { y, viewport, content } = metrics.current;
+    if (event.nativeEvent.pointerType !== "mouse") return;
+    if (content === 0 || content > viewport) return;
+    held.current = { y };
+    feature(index);
+  }
+
+  return {
+    featured,
+    scrollProps: {
+      ref: scroller,
+      style: NO_ANCHOR,
+      // Without it react-native-web reports only the start and the end.
+      scrollEventThrottle: 16,
+      onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
+        measured({
+          y: nativeEvent.contentOffset.y,
+          viewport: nativeEvent.layoutMeasurement.height,
+          width: nativeEvent.layoutMeasurement.width,
+          content: nativeEvent.contentSize.height,
+        }),
+      onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
+        const { width, height } = nativeEvent.layout;
+        if (width > 0) measured({ viewport: height, width });
+      },
+      onContentSizeChange: (width: number, height: number) => {
+        if (width > 0) measured({ content: height });
+      },
+    },
+    listProps: {
+      onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
+        if (nativeEvent.layout.width > 0) {
+          listTop.current = nativeEvent.layout.y;
+        }
+      },
+    },
+    cardProps: (index: number) => ({
+      large: index === featured,
+      onLayout: (event: LayoutChangeEvent) =>
+        onCardLayout(ids[index] ?? "", event),
+      onFocus: (event: FocusEvent) => onCardFocus(index, event),
+      onPointerEnter: (event: PointerEvent) => onCardPointerEnter(index, event),
+    }),
+  };
+}
