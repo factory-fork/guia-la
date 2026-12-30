@@ -192,6 +192,17 @@ describe("pickFeatured", () => {
     expect(up.order).toEqual([4, 3, 2, 1, 0]);
   });
 
+  it("reaches every card in both directions on a 10 px desktop range", () => {
+    const metrics = {
+      tops: Array.from({ length: 10 }, (_, k) => 100 + k * 100),
+      viewport: 800,
+      range: 10,
+    };
+    const order = Array.from({ length: 10 }, (_, k) => k);
+    expect(sweepDown(metrics).order).toEqual(order);
+    expect(sweepUp(metrics, metrics.range).order).toEqual(order.reverse());
+  });
+
   it("reaches every card on the shortest page a touchscreen gets", () => {
     for (const count of [2, 3, 10]) {
       const range = leastRange(count);

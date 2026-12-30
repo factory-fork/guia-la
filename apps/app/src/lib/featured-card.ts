@@ -72,7 +72,9 @@ function bordersOf({
 }: Pick<PickFeaturedInput, "tops" | "viewport" | "range">): number[] {
   const last = tops.length - 1;
   const line = Math.min(READING_LINE * viewport, tops[0] ?? 0);
-  const end = range - Math.min(END_MARGIN, range / 4);
+  // Leave at least one pixel per transition when the range permits it.
+  const end =
+    range - Math.min(END_MARGIN, range / 4, Math.max(0, range - last));
   const step = Math.min(MAX_STEP, end / last);
   return tops.map((top, k) => Math.min(top - line, end - (last - k) * step));
 }
