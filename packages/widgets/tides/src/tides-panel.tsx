@@ -196,6 +196,15 @@ function NextTide({
           </View>
           <Text variant="heading" style={{ color: tokens.colors.next }}>
             {[
+              ...(tomorrow && shown.turn !== null
+                ? [
+                    t(
+                      shown.turn === "high"
+                        ? "widgets.tides.high"
+                        : "widgets.tides.low",
+                    ),
+                  ]
+                : []),
               hours > 0
                 ? t("widgets.tides.next.hours", {
                     hours: String(hours),

@@ -7,7 +7,7 @@
   3. The tide API writes that point as the optional field `next_day_tide` on an available table answer, with `at` (ISO UTC), `local_time` (destination's wall time), `height_m` and optional `turn`. Other answers carry no `next_day_tide`.
   4. The contract's available branch accepts `next_day_tide` as an optional `tidePointSchema`, and still parses a table answer without it.
   5. `toTidesView` maps `next_day_tide` to `nextDayTide` on the table view (same shape as `TableTide`), or `null` when absent. It does no date arithmetic on the device clock and keeps the existing expiry rule.
-  6. The next-tide band, when there is no tide left today and the table view has `nextDayTide`, shows the tomorrow heading, the tide's destination time, its height and a countdown to its instant. It still uses the API's `now`; nothing is shown past the answer's validity.
+  6. The next-tide band, when there is no tide left today and the table view has `nextDayTide`, shows the tomorrow heading, the tide's destination time, its height and a countdown to its instant. When that tide's turn is not null, the countdown line starts with the existing high or low string; when the turn is null the line is unchanged. It still uses the API's `now`; nothing is shown past the answer's validity.
   7. The band shows the station line `widgets.tides.tableStation` (`Times for {{station}}`) with the table's station, next to the time. The note below the list stays.
   8. New string `widgets.tides.next.tomorrow` exists in `en`, `pt-BR`, `es`, `fr`, `nl`, `de`, is declared in the widget manifest, and no other string is added.
 - **Design:**
