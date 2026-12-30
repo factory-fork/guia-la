@@ -159,8 +159,8 @@ describe("header access", () => {
     stubButtonBounds(byId("language-link")!);
     await act(async () => byId("language-link")!.click());
     await flushMeasurement();
-    // 1024 (window) - 200 (button bottom) - 4 (smallest bottom inset).
-    expect(byId("language-menu")!.style.maxHeight).toBe("820px");
+    // 1024 (window) - 200 (button bottom) - 4 (gap) - 4 (smallest bottom inset).
+    expect(byId("language-menu")!.style.maxHeight).toBe("816px");
   });
 
   it("starts the native menu below a button the wrapped header pushed down", async () => {
@@ -171,8 +171,8 @@ describe("header access", () => {
     await act(async () => byId("language-link")!.click());
     await flushMeasurement();
     const menu = byId("language-menu")!;
-    expect(menu.style.top).toBe("200px");
-    expect(menu.style.maxHeight).toBe("820px");
+    expect(menu.style.top).toBe("204px");
+    expect(menu.style.maxHeight).toBe("816px");
   });
 
   it("keeps the header clear of the side safe areas", async () => {
