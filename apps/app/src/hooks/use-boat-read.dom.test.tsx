@@ -53,3 +53,35 @@ it("reads again when the connection returns, and not once closed", async () => {
   await flush();
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the answer read after the connection returned when the first read ends later", async () => {
+  const answers: ((route: BoatRouteData) => void)[] = [];
+  const read = vi.fn(
+    () => new Promise<BoatRouteData>((resolve) => answers.push(resolve)),
+  );
+  function Reason() {
+    const { state } = useBoatRead("route", read);
+    return (
+      <output>
+        {state.status === "loaded" ? JSON.stringify(state.data) : state.status}
+      </output>
+    );
+  }
+  const view = renderWithTheme(<Reason />);
+  await flush();
+  act(() => void window.dispatchEvent(new Event("online")));
+  await flush();
+  expect(answers).toHaveLength(2);
+
+  answers[1]!({ ...ROUTE, local_date: "live" } as BoatRouteData);
+  await flush();
+  expect(view.container.textContent).toContain("live");
+  // The offline worker gives up on the first request and hands out its copy.
+  answers[0]!({ ...ROUTE, local_date: "saved" } as BoatRouteData);
+  await flush();
+  expect(view.container.textContent).toContain("live");
+  // Nor does the first read's own deadline turn the page into an error.
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  expect(view.container.textContent).toContain("live");
+  view.unmount();
+});
