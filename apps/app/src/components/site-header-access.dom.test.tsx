@@ -13,6 +13,7 @@ import { renderWithTheme } from "@guia-la/testing/render";
 const env = vi.hoisted(() => ({
   platform: "web" as "web" | "ios",
   escape: undefined as undefined | (() => void),
+  insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }));
 
 vi.mock("react-native", async () => {
@@ -47,7 +48,7 @@ vi.mock("react-native", async () => {
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => env.insets,
 }));
 vi.mock("expo-image", async () => {
   const react = await import("react");
@@ -91,10 +92,32 @@ const open = async () => {
   await act(async () => byId("language-link")!.click());
   expect(byId("language-menu")).not.toBeNull();
 };
+/** A button whose bottom edge is at 200 in a 1024-tall window. */
+const stubButtonBounds = (element: HTMLElement) => {
+  element.getBoundingClientRect = () =>
+    ({
+      top: 150,
+      y: 150,
+      bottom: 200,
+      height: 50,
+      left: 0,
+      x: 0,
+      right: 0,
+      width: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
+};
+/** The window measurement runs in a timer, as it does on a device. */
+const flushMeasurement = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
 
 beforeEach(() => {
   env.platform = "web";
   env.escape = undefined;
+  env.insets = { top: 0, bottom: 0, left: 0, right: 0 };
 });
 afterEach(() => handle.unmount());
 
@@ -128,5 +151,37 @@ describe("header access", () => {
     const link = byId("bar-places")!;
     expect(getComputedStyle(link).maxWidth).toBe("100%");
     expect(getComputedStyle(link.lastElementChild!).flexShrink).toBe("1");
+  });
+
+  it("caps the web menu to the room below a button the wrapped header pushed down", async () => {
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!);
+    await act(async () => byId("language-link")!.click());
+    await flushMeasurement();
+    // 1024 (window) - 200 (button bottom) - 4 (smallest bottom inset).
+    expect(byId("language-menu")!.style.maxHeight).toBe("820px");
+  });
+
+  it("starts the native menu below a button the wrapped header pushed down", async () => {
+    env.platform = "ios";
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!);
+    await act(async () => byId("language-link")!.click());
+    await flushMeasurement();
+    const menu = byId("language-menu")!;
+    expect(menu.style.top).toBe("200px");
+    expect(menu.style.maxHeight).toBe("820px");
+  });
+
+  it("keeps the header clear of the side safe areas", async () => {
+    env.insets = { top: 0, bottom: 0, left: 40, right: 6 };
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    const header = byId("site-header")!;
+    expect(getComputedStyle(header).paddingLeft).toBe("40px");
+    // The base spacing stays the least padding on the other side.
+    expect(getComputedStyle(header).paddingRight).toBe("16px");
   });
 });
