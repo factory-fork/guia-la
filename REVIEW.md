@@ -10,7 +10,8 @@ Read `docs/features/<slug>/spec.md` and `plan.md` first when they exist.
 2. **Security and privacy** — secrets, injection, auth or tenancy gaps,
    personal data in logs or analytics, anything on
    [docs/security/APPROVAL-LIST.md](docs/security/APPROVAL-LIST.md) done
-   without a recorded owner yes.
+   without a recorded owner yes (the owner's yes in chat, quoted on the PR,
+   counts: D-32).
 3. **Compliance** — the diff matches `spec.md` and `plan.md`; decisions in
    [planning/decisions.md](planning/decisions.md) are respected (i18n D-14,
    guardrails and TDD D-15, free tiers D-08); no hardcoded user-facing string.
@@ -35,7 +36,8 @@ Head <40-char sha>; base main@<sha>; merge commit <sha>
 Senior A <model id> VERDICT: MERGE @<head sha>: <link> | Senior B <model id> VERDICT: MERGE @<head sha>: <link>
 Senior C sakana VERDICT: MERGE @<head sha>: <link> (D-29 deadlock rule only; write the dissenting senior's real verdict, NEEDS-CHANGES, in its own entry above); dissent filed as <links>
 CI <run id and url> success against current main @<head sha> | Threads: 0 unresolved
-Stop list: none touched
+QA proof @<head sha>: <link>, or "not needed": <why>
+Stop list: none touched, or: <item>, owner's yes in chat on <date>, quoted by the agent: "<words>"
 ```
 
 The record never says "verified", "works" or "passed" without a linked run,
