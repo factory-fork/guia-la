@@ -212,9 +212,10 @@ function ServiceCard({
   const tel = telHref(phone);
   const chat = driver?.whatsapp ? whatsappHref(phone) : null;
   const attempt = useRef(0);
-  const [failure, setFailure] = useState<
-    "callFailed" | "whatsappFailed" | null
-  >(null);
+  const [failure, setFailure] = useState<{
+    reason: "callFailed" | "whatsappFailed";
+    attempt: number;
+  } | null>(null);
   async function contact(href: string) {
     const current = ++attempt.current;
     setFailure(null);
@@ -222,7 +223,10 @@ function ServiceCard({
       await onCall(href);
     } catch {
       if (current === attempt.current) {
-        setFailure(href === tel ? "callFailed" : "whatsappFailed");
+        setFailure({
+          reason: href === tel ? "callFailed" : "whatsappFailed",
+          attempt: current,
+        });
       }
     }
   }
@@ -313,24 +317,28 @@ function ServiceCard({
           {t(key("noContact"))}
         </Text>
       )}
-      {/* The failure's live region stays mounted while empty, as TextInput and
-          OfflineBanner keep theirs: Android reads a change only inside a
-          region that already existed, and one that mounts together with its
-          message may stay silent. The group closes its gap while the region
-          is empty, so the card looks the same as before a failure. */}
+      {/* The failure's live region stays mounted while empty, as OfflineBanner
+          keeps its own: Android reads a change only inside a region that
+          already existed. It is a View, because an empty Text can hold a
+          blank line on native. The group closes its gap while the region is
+          empty, so the card looks the same as before a failure. */}
       <View style={{ gap: failure ? spacing.md : 0 }}>
-        <Text
+        <View
           // Assertive is the level role="alert" implies. This prop is what
           // Android reads; on web react-native-web renders it as aria-live,
           // which overrides the role's level, so polite would have queued the
           // web alert instead of interrupting.
           accessibilityLiveRegion="assertive"
           role={failure ? "alert" : undefined}
-          selectable
-          style={on}
         >
-          {failure ? `${t(key(failure))} ${phone}` : ""}
-        </Text>
+          {failure ? (
+            // Keyed by attempt: a press that clears and fails at once is one
+            // render, and the same words in the same node announce nothing.
+            <Text key={failure.attempt} selectable style={on}>
+              {t(key(failure.reason))} {phone}
+            </Text>
+          ) : null}
+        </View>
         <Text variant="caption" style={on}>
           {provenance}
         </Text>
