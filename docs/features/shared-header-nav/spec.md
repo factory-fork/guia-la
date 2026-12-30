@@ -96,11 +96,22 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      phone on its side or at 400% zoom nothing else could reach the last
      languages. With large text the navigation wraps and the button sits
      lower; the measured edge keeps the menu in the window then too.
-   - On native, the transparent `Modal`'s content view is measured as well,
-     because the Modal can have a window of its own that starts below the
-     status bar (Android). The button's edge is mapped into that window and the
-     cap is the Modal's height, so the menu is neither pushed down nor cut at
-     the bottom by the difference.
+   - On native, the transparent `Modal` shares the app window's origin, so
+     the button's measured edge needs no mapping. Expo SDK 58 makes Android
+     edge-to-edge mandatory (`@expo/prebuild-config` `withEdgeToEdge.js:40-44`
+     says `edgeToEdgeEnabled` is no longer available), and React Native 0.88.2
+     treats `statusBarTranslucent`/`navigationBarTranslucent` as on when it is
+     (`ReactModalHostView.kt:83-94`; the Dialog window then gets
+     `enableEdgeToEdge()` at `:396-400`, and `WindowUtil.kt:38-66` tracks the
+     flag). The `Modal` sets both props explicitly. Fabric's `measureInWindow`
+     is shadow-tree geometry, not screen geometry
+     (`ReactCommon/react/renderer/dom/DOM.cpp:527-539`), so it is never asked
+     to report the Dialog's offset.
+   - The native menu's cap follows the Modal content view's `onLayout`
+     (`nativeEvent.layout.height`), not a one-time measurement: Android can
+     lay the Dialog out after the app window changes, and `onLayout` reports
+     every change. The button stays in the app window, so it is not measured
+     again for that.
    - A window size change while the menu is open (resize, rotation) measures
      the button again, so a re-wrapped header never leaves a stale limit. The
      menu stays open and the keyboard keeps its place.
@@ -108,7 +119,13 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      short enough that the 4 px gap plus one option does not fit below the
      button: the menu then starts higher, giving up the gap rather than the
      option. When even one option does not fit in the window, the excess is
-     clipped; nothing smaller would be usable.
+     clipped; nothing smaller would be usable. Web places the menu with CSS
+     below the trigger, so it follows the clamp by the same amount as a
+     margin: the margin is the 4 px gap off the clamp and shrinks (even below
+     zero) when the clamp moves the start up.
+   - Not checked on a device (only reasoned from source and the DOM tests):
+     on iOS and Android, resize with the menu open; check the 4 dp gap; scroll
+     to the last language.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

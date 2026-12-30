@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  type LayoutChangeEvent,
   Modal,
   Platform,
   Pressable,
@@ -123,9 +124,6 @@ type MeasuredNode = {
   ) => void;
 };
 
-/** A node's place and height, in the window it was measured in. */
-type MeasuredFrame = { top: number; height: number };
-
 /**
  * Where the menu starts, below the header's button, and the most room it has
  * from there. The page around it never scrolls, so the menu must.
@@ -137,48 +135,52 @@ type MeasuredFrame = { top: number; height: number };
  * instead. Until it is measured (and in the static export) the estimate is
  * used, so the first render never changes (React hydration).
  *
- * A native `Modal` can have a window of its own, starting below the status bar
- * on Android. `frameRef` is the Modal's content view: when it is measured, the
- * button's edge is mapped into that window and the room is its height, not the
- * app window's.
+ * A native `Modal` gets its own window, but it is edge-to-edge: Expo SDK 58
+ * makes edge-to-edge mandatory on Android, and React Native 0.88.2 treats
+ * `statusBarTranslucent`/`navigationBarTranslucent` as on when it is, so the
+ * Dialog shares the app window's origin and the button's measured edge needs
+ * no mapping. The Modal's height comes from its content view's `onLayout`
+ * (`onFrameLayout`), because Android can lay the Dialog out after the app
+ * window changes; the button lives in the app window, so it need not be
+ * measured again for that.
  */
-function useMenuFrame(
-  open: boolean,
-  triggerRef: RefObject<unknown>,
-  frameRef?: RefObject<unknown>,
-) {
+function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
   const [buttonBottom, setButtonBottom] = useState<number | null>(null);
-  const [frame, setFrame] = useState<MeasuredFrame | null>(null);
+  const [frameHeight, setFrameHeight] = useState<number | null>(null);
   useEffect(() => {
     if (!open) return;
     const trigger = triggerRef.current as MeasuredNode | null;
     trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
       setButtonBottom(y + measuredHeight);
     });
-    const container = frameRef?.current as MeasuredNode | null;
-    container?.measureInWindow?.((_x, y, _width, measuredHeight) => {
-      setFrame({ top: y, height: measuredHeight });
-    });
-  }, [open, triggerRef, frameRef, height, width]);
+  }, [open, triggerRef, height, width]);
+  const onFrameLayout = (event: LayoutChangeEvent) => {
+    setFrameHeight(event.nativeEvent.layout.height);
+  };
   const gap = spacing.xs;
   const bottomInset = Math.max(insets.bottom, spacing.xs);
-  // A zero-height frame means the Modal has not been laid out yet.
-  const measured = frame !== null && frame.height > 0 ? frame : null;
-  const origin = measured?.top ?? 0;
-  const room = measured?.height ?? height;
-  const below =
-    buttonBottom === null
-      ? Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2
-      : buttonBottom - origin + gap;
+  // A zero-height layout means the Modal has not been laid out yet.
+  const room = frameHeight !== null && frameHeight > 0 ? frameHeight : height;
+  const anchor =
+    buttonBottom ??
+    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs;
   // Keep at least one option on screen: near the window's bottom the menu may
   // give up the gap, never the option.
-  const top = Math.min(below, Math.max(0, room - bottomInset - MIN_HIT_TARGET));
+  const top = Math.min(
+    anchor + gap,
+    Math.max(0, room - bottomInset - MIN_HIT_TARGET),
+  );
   return {
     top,
+    // Web places the menu with CSS below the trigger, so a top the clamp
+    // moved up becomes a smaller (even negative) margin. Off the clamp it is
+    // exactly the gap.
+    marginTop: top - anchor,
     maxHeight: Math.max(room - top - bottomInset, MIN_HIT_TARGET),
+    onFrameLayout,
   };
 }
 
@@ -268,7 +270,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   const menuId = useId();
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
-  const { maxHeight } = useMenuFrame(open, triggerRef);
+  const { marginTop, maxHeight } = useMenuFrame(open, triggerRef);
   // The focused option goes away with the menu: the keyboard keeps its place.
   const closeToTrigger = () => {
     setOpen(false);
@@ -346,7 +348,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
             position: "absolute",
             top: "100%",
             right: 0,
-            marginTop: tokens.spacing.xs,
+            marginTop,
             maxHeight,
             zIndex: 30,
           }}
@@ -367,8 +369,7 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
-  const modalRef = useRef<ComponentRef<typeof View>>(null);
-  const { top, maxHeight } = useMenuFrame(open, triggerRef, modalRef);
+  const { top, maxHeight, onFrameLayout } = useMenuFrame(open, triggerRef);
   const search = open ? serializeQueryParams(pathname, params) : "";
   const close = () => setOpen(false);
 
@@ -405,10 +406,20 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
         animationType="fade"
         visible={open}
         onRequestClose={close}
+        // Edge-to-edge is mandatory on Android (Expo SDK 58), and these keep
+        // the Dialog's window on the app window's origin. React Native turns
+        // both on anyway when edge-to-edge is on; saying it here keeps the
+        // assumption if that handling changes.
+        statusBarTranslucent
+        navigationBarTranslucent
       >
         {/* VoiceOver's escape gesture: iOS has no back button, and the
             backdrop is hidden from it. */}
-        <View ref={modalRef} style={{ flex: 1 }} onAccessibilityEscape={close}>
+        <View
+          style={{ flex: 1 }}
+          onAccessibilityEscape={close}
+          onLayout={onFrameLayout}
+        >
           <Pressable
             testID="language-menu-backdrop"
             accessible={false}

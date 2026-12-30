@@ -318,3 +318,59 @@ Exit code: 0 (tsc --noEmit, no output)
 
 The corrected E2E case in apps/app/e2e/language-menu.spec.ts was not run
 here (Playwright was not run); the E2E job of CI runs it.
+
+## Round 8: the Modal is edge-to-edge, its onLayout caps the menu, web follows the clamp
+
+The DOM test "places the native menu in the Modal's window, not the app's"
+modeled a shared coordinate space the Fabric renderer does not have:
+measureInWindow is shadow-tree geometry (DOM.cpp:527-539), and a Modal is its
+own layout root. It is replaced by a test for the real design: the Modal gets
+the edge-to-edge window props, and a later onLayout with a smaller height
+lowers maxHeight. No other test is weakened.
+
+### RED run (test commit 9fd7f86f)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × gives the native Modal the edge-to-edge window and follows its later layout 93ms
+     × moves the web menu up by the amount the clamp took from the gap 98ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > gives the native Modal the edge-to-edge window and follows its later layout
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > moves the web menu up by the amount the clamp took from the gap
+AssertionError: expected '4px' to be '-28px' // Object.is equality
+
+Expected: "-28px"
+Received: "4px"
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Duration  4.09s (import 36%, tests 30%, environment 23%, transform 9%, setup 1%, worker 1%)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Duration  3.27s (tests 35%, import 32%, environment 26%, transform 6%, setup 1%, worker 1%)
+
+Related suites (site-header, review fixes, home, places journey, place page) after the fix:
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  6 passed (6)
+      Tests  110 passed (110)
+   Duration  11.70s (tests 61%, import 20%, environment 15%, transform 3%)
+
+Lint and typecheck for apps/app:
+Command: pnpm exec eslint apps/app/src/components/language-link.tsx apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 0 (no output)
+Command: pnpm --dir apps/app typecheck
+Exit code: 0 (tsc --noEmit, no output)
+
+Not checked on a device (also listed in spec.md): on iOS and Android, resize
+with the menu open, check the 4 dp gap, and scroll to the last language.
