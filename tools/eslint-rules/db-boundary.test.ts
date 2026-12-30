@@ -218,6 +218,24 @@ describe("wiring from a package directory", () => {
     );
   const PLANTED = "apps/api/src/planted.ts";
 
+  it.each(["packages/core", "apps/api"])(
+    "runs the standalone config with cwd %s",
+    async (dir) => {
+      const eslint = new ESLint({
+        cwd: ROOT + dir,
+        overrideConfigFile: ROOT + "eslint.db-boundary.config.mjs",
+      });
+      const planted = dir + "/src/planted.ts";
+      const results = await eslint.lintText('import "drizzle-orm";\n', {
+        filePath: ROOT + planted,
+      });
+      expect(rawDb(results, planted).map((m) => m.message)).toEqual([
+        expect.stringContaining("importing drizzle-orm"),
+      ]);
+    },
+    120_000,
+  );
+
   it("leaves packages/db/src/repository.ts clean with cwd packages/db", async () => {
     const results = await from("packages/db").lintFiles(["src/repository.ts"]);
     expect(messages(results, "packages/db/src/repository.ts")).toEqual([]);
