@@ -1,0 +1,209 @@
+# Verification runs — feat-218-shared-header-nav (issue #218)
+
+Base: main@952477f
+Red commit: 37f934fefe5a49cd89c3928cfd49c7a354dfa942
+
+## 1. RED run (before implementation)
+
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path.test.ts apps/app/src/components/site-header.dom.test.tsx
+
+Exit code: 1
+Output:
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-218-shared-header-nav
+
+ ❯ |app| apps/app/src/components/site-header.dom.test.tsx (0 test)
+ ❯ |app| apps/app/src/lib/locale-path.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/components/site-header.dom.test.tsx [ apps/app/src/components/site-header.dom.test.tsx ]
+Error: Failed to resolve import "./site-header" from "apps/app/src/components/site-header.dom.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/antigravity/luandro/guia-la/.worktrees/feat-218-shared-header-nav/apps/app/src/components/site-header.dom.test.tsx:78:36
+
+ FAIL  |app| apps/app/src/lib/locale-path.test.ts [ apps/app/src/lib/locale-path.test.ts ]
+Error: Cannot find module './locale-path' imported from /home/antigravity/luandro/guia-la/.worktrees/feat-218-shared-header-nav/apps/app/src/lib/locale-path.test.ts
+ ❯ apps/app/src/lib/locale-path.test.ts:5:1
+
+ Test Files  2 failed (2)
+      Tests  no tests
+   Start at  00:16:16
+   Duration  2.98s (environment 75%, transform 17%, worker 6%, setup 3%)
+
+## 2. GREEN run (after implementation and final edit to language-link.tsx)
+
+Command:
+NO_COLOR=1 pnpm exec eslint apps/app/src/components/language-link.tsx apps/app/src/components/site-header.tsx && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path.test.ts apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/lib/bottom-bar.test.ts
+
+Exit code: 0
+Output:
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-218-shared-header-nav
+
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 7806ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (15 tests) 3045ms
+ ✓ |app| apps/app/src/components/home.dom.test.tsx (32 tests) 5304ms
+ ✓ |app| apps/app/src/components/site-header.dom.test.tsx (16 tests) 524ms
+ ✓ |app| apps/app/src/lib/bottom-bar.test.ts (15 tests) 9ms
+ ✓ |app| apps/app/src/lib/locale-path.test.ts (14 tests) 9ms
+
+ Test Files  6 passed (6)
+      Tests  107 passed (107)
+   Start at  00:20:22
+   Duration  30.83s (tests 58%, import 21%, environment 13%, transform 8%, worker 1%)
+
+## 3. compose, i18n, brand-colors, eslint, prettier, typecheck, docs-only check.sh
+
+- `pnpm compose --profile cotijuba-web` (exit 0):
+  $ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+
+- `NO_COLOR=1 pnpm i18n:check` (exit 0):
+  $ node tools/i18n-check/i18n-check.mjs
+  i18n:check OK — 6 locales x 139 keys (reference: en)
+
+- `NO_COLOR=1 pnpm brand-colors:check` (exit 0):
+  $ node tools/brand-colors-check/brand-colors-check.mjs
+  brand-colors: OK — no color literals outside token files (125 files scanned)
+
+- `NO_COLOR=1 pnpm exec eslint <all 13 changed TS/TSX files>` (exit 0, no output)
+  Re-run on `language-link.tsx` and `site-header.tsx` after ref type fix (exit 0, no output).
+
+- `NO_COLOR=1 pnpm exec prettier --check <all 13 changed TS/TSX files> 'apps/app/src/i18n/locales/*.json'` (exit 0):
+  Checking formatting...
+  All matched files use Prettier code style!
+
+- `NO_COLOR=1 pnpm typecheck` (exit 0):
+  All workspace packages including `apps/app`, `apps/api`, `apps/storybook`, `packages/*`, and `tools/d1-parity`: `Done`.
+
+- `NO_COLOR=1 CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0):
+  check-docs: OK
+  check-legacy: OK
+  OK: 12 file(s) validated (11 phase page(s)), no problems.
+  test-hooks: OK
+  note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+  check: OK (docs only; workspace checks skipped)
+
+## Note on full check.sh and browser suites
+Full `./scripts/check.sh` and Playwright E2E/a11y suites were not run locally per orchestrator environment instructions; CI runs the full matrix on the PR.
+
+## 4. Review-fix round (PR #262: 2 Codex P2 + 4 Qodo Medium)
+
+Red commit: 8767c73966d2be16e89ac0e0de7fe9d5e30c6f5b
+
+### RED run (before review fixes)
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path-query.test.ts apps/app/src/components/site-header-review-fixes.dom.test.tsx
+
+Exit code: 1
+Output excerpts:
+- `renders a real anchor linking to / before hydration / without JS` — FAIL (received `<button ... data-testid="language-link">EN</button>` instead of `<a href="/" data-testid="language-link">`)
+- `renders native language menu inside a transparent Modal with backdrop and back-button close (android)` — FAIL (`AssertionError: expected null not to be null` for `native-modal`)
+- `renders native language menu inside a transparent Modal with backdrop and back-button close (ios)` — FAIL (`AssertionError: expected null not to be null` for `native-modal`)
+- `avoids double top safe-area gap on notched phones and preserves bottom inset on wide tablets` — FAIL (`expected [ '47px', '0px' ] to deeply equal [ '0px', '0px' ]`)
+- `serializeQueryParams` (4 tests) — FAIL (`TypeError: serializeQueryParams is not a function`)
+Summary: `Test Files  2 failed (2)` / `Tests  8 failed | 1 passed (9)`
+
+### GREEN run (after review fixes)
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path-query.test.ts apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/lib/locale-path.test.ts apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/page-area.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/lib/bottom-bar.test.ts
+
+Exit code: 0
+Output:
+ ✓ |app| apps/app/src/components/site-header-review-fixes.dom.test.tsx (5 tests) 242ms
+ ✓ |app| apps/app/src/lib/locale-path-query.test.ts (4 tests) 7ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 3171ms
+ ✓ |app| apps/app/src/components/home.dom.test.tsx (32 tests) 3939ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (15 tests) 1512ms
+ ✓ |app| apps/app/src/components/site-header.dom.test.tsx (16 tests) 563ms
+ ✓ |app| apps/app/src/components/page-area.dom.test.tsx (2 tests) 63ms
+ ✓ |app| apps/app/src/lib/bottom-bar.test.ts (15 tests) 10ms
+ ✓ |app| apps/app/src/lib/locale-path.test.ts (14 tests) 10ms
+
+ Test Files  9 passed (9)
+      Tests  118 passed (118)
+   Start at  00:30:48
+   Duration  19.12s
+
+### Targeted checks
+- `NO_COLOR=1 pnpm i18n:check` (exit 0): `i18n:check OK — 6 locales x 139 keys (reference: en)`
+- `NO_COLOR=1 pnpm brand-colors:check` (exit 0): `brand-colors: OK — no color literals outside token files (125 files scanned)`
+- `NO_COLOR=1 pnpm typecheck` (exit 0): all workspace packages `Done`
+- `NO_COLOR=1 pnpm exec eslint` on all 5 changed TS/TSX files (exit 0, no output)
+- `NO_COLOR=1 pnpm exec prettier --check` on all 5 changed TS/TSX files (exit 0): `All matched files use Prettier code style!`
+- `NO_COLOR=1 CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0): `check-docs: OK` / `check-legacy: OK` / `OK: 12 file(s) validated (11 phase page(s)), no problems.` / `test-hooks: OK` / `check: OK (docs only; workspace checks skipped)`
+
+## Round 3: the language menu on short screens
+
+### RED run, browser (test commit a57b9006, against the PR preview of 72e2617e)
+Command: playwright test language-menu (Chrome, baseURL https://pr-262-guia-la-preview.mangadl.workers.dev)
+
+Exit code: 1
+Output (first failure; 320x256 fails the same way):
+  ✘  1 apps/app/e2e/language-menu.spec.ts:10:3 › every language can be reached at 640x280 (8.9s)
+  ✘  2 apps/app/e2e/language-menu.spec.ts:10:3 › every language can be reached at 320x256 (10.6s)
+    Error: expect(locator).toBeInViewport() failed
+    Locator:  getByTestId('language-option-de')
+    Expected: in viewport
+    Received: viewport ratio 0
+  2 failed
+
+### RED run, DOM (test commit a57b9006)
+Command: pnpm exec vitest run apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+
+Exit code: 1
+Output:
+     × keeps the open menu inside a short window (web) 338ms
+     × keeps the open menu inside a short window (android) 247ms
+AssertionError: expected NaN to be greater than 0
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 21 passed (23)
+
+### GREEN run, DOM (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx
+
+Exit code: 0
+Output:
+ Test Files  3 passed (3)
+      Tests  55 passed (55)
+   Duration  93.41s
+
+The browser test's green run is the E2E job of CI on the head that holds this file.
+
+## Round 4: keyboard, VoiceOver and large text
+
+### RED run (test commit 2657cee9)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 1
+ FAIL  gives the keyboard its place back after a language is chosen (document.activeElement was the body)
+ FAIL  lets VoiceOver leave the menu with its escape gesture
+AssertionError: expected undefined to be defined
+ FAIL  wraps the wide navigation when the text is too large for one row
+AssertionError: expected '' to be 'wrap' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+Exit code: 0
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Duration  6.58s (import 41%, environment 28%, tests 24%, transform 5%, setup 1%)
+
+## Round 5: one link longer than the row
+
+### RED run (test commit 820b2a1e)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 1
+     × keeps one long link inside the navigation, its label cut short 152ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one long link inside the navigation, its label cut short
+AssertionError: expected '' to be '100%' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Duration  10.70s (import 38%, environment 36%, transform 15%, tests 10%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+Exit code: 0
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+   Duration  5.26s (import 42%, environment 29%, tests 23%, transform 5%, setup 1%)

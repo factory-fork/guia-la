@@ -22,7 +22,9 @@
     "today": "Hoy",
     "places": "Lugares",
     "boats": "Barcos",
-    "mototaxi": "Mototaxi"
+    "mototaxi": "Mototaxi",
+    "offline": "Sin conexión",
+    "chooseLanguage": "Elegir idioma"
   },
   "home": {
     "title": "{{destination}} hoy",

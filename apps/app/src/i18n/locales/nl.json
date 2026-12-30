@@ -22,7 +22,9 @@
     "today": "Vandaag",
     "places": "Plekken",
     "boats": "Boten",
-    "mototaxi": "Mototaxi"
+    "mototaxi": "Mototaxi",
+    "offline": "Offline",
+    "chooseLanguage": "Kies taal"
   },
   "home": {
     "title": "{{destination}} vandaag",

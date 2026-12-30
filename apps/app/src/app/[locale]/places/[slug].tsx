@@ -224,7 +224,7 @@ function DetailContent({ slug }: { slug: string }) {
               href={`/${locale}/places`}
               label={t("common.backToList")}
             />
-            <LanguageLink locale={locale} />
+            <LanguageLink locale={locale} variant="link" />
           </View>
           <View style={{ gap: spacing.xl, padding: spacing.lg }}>
             <View style={{ gap: spacing.sm }}>

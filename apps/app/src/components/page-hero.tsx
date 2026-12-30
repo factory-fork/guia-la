@@ -74,7 +74,7 @@ export function PageHero({
         >
           {title}
         </Heading>
-        <LanguageLink locale={locale} />
+        <LanguageLink locale={locale} variant="link" />
       </View>
     </View>
   );
