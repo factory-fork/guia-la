@@ -364,6 +364,9 @@ describe("driver contact", () => {
     });
   const alert = (container: HTMLElement) =>
     container.querySelector('[role="alert"]');
+  /** The failure's live region: what Android reads, as RNW renders it. */
+  const live = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[aria-live]");
 
   it("shows the published email alone when there is no phone", () => {
     const row = {
@@ -404,6 +407,103 @@ describe("driver contact", () => {
       }
     },
   );
+
+  it("announces a failure inside a live region that was mounted empty before it", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"))
+      .mockResolvedValueOnce(undefined);
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      // Android reads a change only in a live region that already existed:
+      // one that mounts together with its message may stay silent.
+      const region = live(view.container);
+      expect(region).not.toBeNull();
+      expect(region!.textContent).toBe("");
+      // Assertive is the level role="alert" implies. RNW renders the prop
+      // as aria-live, which overrides that level: polite would queue the
+      // web alert instead of interrupting.
+      expect(region!.getAttribute("aria-live")).toBe("assertive");
+      expect(alert(view.container)).toBeNull();
+      await press(view.container);
+      // The message lands in that same region, which is now the alert.
+      expect(alert(view.container)).toBe(region);
+      expect(region!.textContent).toContain("callFailed");
+      await press(view.container);
+      // A success clears the message and keeps the region for the next one.
+      expect(alert(view.container)).toBeNull();
+      expect(live(view.container)).toBe(region);
+      expect(region!.textContent).toBe("");
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  it("closes the gap while the failure live region is empty", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"));
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container);
+      expect(region).not.toBeNull();
+      // The region stays mounted while empty (the test above), so its group
+      // must not space it from the provenance line until it has words.
+      const gap = () =>
+        parseFloat(getComputedStyle(region!.parentElement!).gap);
+      expect(gap()).toBe(0);
+      await press(view.container);
+      expect(gap()).toBeGreaterThan(0);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  const joiners: [string, () => unknown][] = [
+    [
+      "throws",
+      () => {
+        throw new Error("blocked");
+      },
+    ],
+    ["rejects", () => Promise.reject(new Error("blocked"))],
+  ];
+  it.each(joiners)("keeps Join quiet when the opener %s", async (_, open) => {
+    const onCall = vi.fn(open);
+    // What a visitor's browser reports as an uncaught error. A throw that
+    // leaves a DOM listener lands here in happy-dom, as it does on a page.
+    const uncaught: unknown[] = [];
+    const onUncaught = (event: ErrorEvent) => uncaught.push(event.error);
+    window.addEventListener("error", onUncaught);
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        {...props}
+        joinHref="mailto:guide@example.invalid"
+        onCall={onCall}
+      />,
+    );
+    try {
+      await act(async () => {
+        view.container
+          .querySelector<HTMLElement>('[data-testid="local-services-join"]')!
+          .click();
+        // The opener runs inside the press, not after it: a link opened
+        // outside the user gesture can be blocked.
+        expect(onCall).toHaveBeenCalledExactlyOnceWith(
+          "mailto:guide@example.invalid",
+        );
+      });
+      // Before the fix the throw left the press handler.
+      expect(uncaught).toEqual([]);
+      // Join reports nothing: only the call and the chat do.
+      expect(alert(view.container)).toBeNull();
+    } finally {
+      window.removeEventListener("error", onUncaught);
+      view.unmount();
+    }
+  });
 
   it("drops a synchronous failure when the phone changes", async () => {
     const view = renderWithTheme(
