@@ -46,6 +46,11 @@ export function usePriceRecovery(
   const immediate = useRef(false);
   // When the last read began: the next delay counts from it.
   const last = useRef(0);
+  const used = useRef(0);
+  useEffect(() => {
+    used.current = 0;
+    last.current = performance.now();
+  }, [input, stale]);
 
   const ask = useCallback(() => {
     owed.current = false;
@@ -72,9 +77,7 @@ export function usePriceRecovery(
   useEffect(() => {
     let online = isOnline();
     let foreground = AppState.currentState === "active";
-    let used = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    last.current = performance.now();
 
     const pause = () => {
       clearTimeout(timer);
@@ -83,31 +86,21 @@ export function usePriceRecovery(
     const resume = () => {
       pause();
       if (!online || !foreground || !focused || !isVisible()) return;
-      if (owed.current) {
-        const minimumWait =
-          last.current + RETRY_DELAYS_MS[0]! - performance.now();
-        if (
-          (immediate.current || minimumWait <= 0) &&
-          used < RETRY_DELAYS_MS.length
-        ) {
-          const nowImmediate = immediate.current;
-          immediate.current = false;
-          if (!nowImmediate) used += 1;
-          ask();
-        }
+      if (immediate.current || (owed.current && !stale)) {
+        immediate.current = false;
+        ask();
       }
-      const delay = RETRY_DELAYS_MS[used];
-      if (!stale || delay === undefined || used >= RETRY_DELAYS_MS.length)
-        return;
+      if (!stale) return;
+      // Once the budget is spent, only a reconnect can request another read.
+      if (used.current >= RETRY_DELAYS_MS.length && !owed.current) return;
+      const delay =
+        RETRY_DELAYS_MS[Math.min(used.current, RETRY_DELAYS_MS.length - 1)]!;
       const wait = last.current + delay - performance.now();
       timer = setTimeout(
         () => {
-          // Another read may have begun since: then wait from that one.
           if (last.current + delay <= performance.now()) {
-            if (used < RETRY_DELAYS_MS.length) {
-              used += 1;
-              ask();
-            }
+            if (used.current < RETRY_DELAYS_MS.length) used.current += 1;
+            ask();
           }
           resume();
         },
@@ -121,7 +114,6 @@ export function usePriceRecovery(
       // has no prices. Read again on the return.
       if (value) {
         owed.current = true;
-        immediate.current = true;
       }
       resume();
     });

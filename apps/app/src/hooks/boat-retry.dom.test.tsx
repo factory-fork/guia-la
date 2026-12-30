@@ -14,7 +14,8 @@ import { useBoatRead } from "./use-boat-read";
  * visible and online.
  */
 
-vi.mock("expo-router", () => ({ useIsFocused: () => true }));
+const focus = vi.hoisted(() => ({ value: true }));
+vi.mock("expo-router", () => ({ useIsFocused: () => focus.value }));
 vi.mock("react-native", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-native")>()),
   Platform: { OS: "web" },
@@ -138,6 +139,7 @@ const connect = (online: boolean) =>
 
 beforeEach(() => {
   hidden = false;
+  focus.value = true;
   vi.useFakeTimers();
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() =>
     hidden ? "hidden" : "visible",
@@ -256,6 +258,54 @@ describe("retry budget", () => {
     await advance(3_600_000);
     expect(read).toHaveBeenCalledTimes(5);
     expect(view.container.textContent).toContain("14:00");
+    view.unmount();
+  });
+
+  it("coalesces flapping connections and recovers after exhaustion", async () => {
+    const read = vi.fn(async () => saved());
+    const view = renderWithTheme(<Probe read={read} />);
+    await advance(0);
+    for (const delay of [15_000, 30_000, 60_000, 120_000]) {
+      for (let elapsed = 0; elapsed < delay; elapsed += 5_000) {
+        connect(false);
+        connect(true);
+        await advance(Math.min(5_000, delay - elapsed));
+      }
+    }
+    expect(read).toHaveBeenCalledTimes(5);
+    read.mockImplementation(async () => priced(2222, 60_000));
+    connect(false);
+    connect(true);
+    await advance(119_999);
+    expect(read).toHaveBeenCalledTimes(5);
+    await advance(1);
+    expect(read).toHaveBeenCalledTimes(6);
+    expect(view.container.textContent).toContain("2222");
+    view.unmount();
+  });
+
+  it("keeps the retry budget and last read across focus changes", async () => {
+    const read = vi.fn(async () => saved());
+    const view = renderWithTheme(<Probe read={read} />);
+    await advance(0);
+    await advance(15_000);
+    focus.value = false;
+    view.rerender(<Probe read={read} />);
+    await advance(10_000);
+    focus.value = true;
+    view.rerender(<Probe read={read} />);
+    await advance(19_999);
+    expect(read).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(read).toHaveBeenCalledTimes(3);
+    await advance(180_000);
+    expect(read).toHaveBeenCalledTimes(5);
+    focus.value = false;
+    view.rerender(<Probe read={read} />);
+    focus.value = true;
+    view.rerender(<Probe read={read} />);
+    await advance(600_000);
+    expect(read).toHaveBeenCalledTimes(5);
     view.unmount();
   });
 
