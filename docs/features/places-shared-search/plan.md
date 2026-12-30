@@ -12,8 +12,10 @@ New files:
 
 Modified files:
 - `apps/app/src/hooks/use-kind.ts` — add SSR-safe `usePlaceQuery()`, add
-  `useSyncedPlaceQuery()` helper (or local state sync inside callers) and
-  update `useClearPlaceFilters()` to clear `{ kind: undefined, saved: undefined, q: undefined }`.
+  `useSyncedPlaceQuery()` (FIFO array tracking pending sent values so delayed
+  router echoes cannot clobber newer typing while external Back/Forward still
+  applies; bails out when `prev === urlQuery`), and update
+  `useClearPlaceFilters()` to clear `{ kind: undefined, saved: undefined, q: undefined }`.
 - `apps/app/src/components/places-top.tsx` — accept optional `searchQuery?: string`
   on `PlacesTop` and export shared `PlaceSearchInput`.
 - `apps/app/src/app/[locale]/places/index.tsx` — sync search input with

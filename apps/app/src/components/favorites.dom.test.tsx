@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveContent, type DestinationData } from "@guia-la/core";
 import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { flagshipRegistry } from "@guia-la/testing/widgets";
 
 import { createT, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
@@ -341,6 +342,7 @@ describe("PlacesHost map favorites filtering", () => {
         received = props;
         return null;
       },
+      filterPlaces: flagshipRegistry.places.filterPlaces,
     };
 
     const handle = renderWithTheme(
@@ -379,6 +381,7 @@ describe("PlacesHost map favorites filtering", () => {
         received = props;
         return null;
       },
+      filterPlaces: flagshipRegistry.places.filterPlaces,
     };
 
     const handle = renderWithTheme(

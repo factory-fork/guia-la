@@ -1,0 +1,124 @@
+=== RED RUN (commit 98d51b2) ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ❯ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests | 9 failed) 1160ms
+   ❯ usePlaceQuery and useClearPlaceFilters (3)
+     × returns empty string on SSR even when ?q= is present, and reads string ?q= on client 15ms
+     × ignores non-string ?q= array values 33ms
+     × clears kind, saved, and q in a single router.setParams call 11ms
+   ❯ PlacesTop searchQuery param preservation (2)
+     × preserves trimmed ?q= alongside ?kind= and ?saved=1 in both tab links 85ms
+     ✓ omits ?q= when searchQuery is empty or whitespace-only 27ms
+   ❯ PlacesList shared URL search (2)
+     × initializes input and filters places accent-insensitively from ?q= and preserves it on map-link 416ms
+     × updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 433ms
+   ❯ PlacesHost shared URL search and filtering (3)
+     × delegates filtering to widget.filterPlaces, renders accessible search input, and filters both pins and StillMap 20ms
+     × updates URL ?q= when typing in the map search input and filters pins live 69ms
+     × shows empty state and Clear button on map for zero search matches even without savedOnly, and clears kind/saved/q 48ms
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  00:15:53
+   Duration  7.24s (transform 51%, import 18%, tests 17%, environment 13%, worker 1%)
+
+Exit code: 1
+
+Note on test harness adjustments after red commit:
+1. In apps/app/src/components/places-shared-search.dom.test.tsx, added optional
+   `deliveredParams` to the mock router so the stale-echo test simulates a
+   lagging async router echo of `"p"` instead of replaying an already-committed
+   URL value (keeping every assertion intact, plus verifying the router catches
+   up to `"ponta"`).
+2. Replaced the direct `import { renderToString } from "react-dom/server"` with
+   `createRequire(import.meta.url)("react-dom/server")` to match repo convention
+   (no `@types/react-dom` package in `apps/app`).
+
+=== GREEN RUN (compose + targeted vitest) ===
+Command:
+pnpm compose --profile cotijuba-web && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx packages/widgets/places/
+
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 1633ms
+   ✓ PlacesList shared URL search (2)
+     ✓ updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 938ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 4791ms
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests) 3747ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (8 tests) 809ms
+ ✓ |packages| packages/widgets/places/src/save-offline.test.ts (13 tests) 3309ms
+ ✓ |packages| packages/widgets/places/src/map.test.tsx (10 tests) 804ms
+ ✓ |packages| packages/widgets/places/src/screen.test.tsx (7 tests) 199ms
+ ✓ |packages| packages/widgets/places/src/map-load.test.tsx (3 tests) 276ms
+ ✓ |packages| packages/widgets/places/src/save-offline-button.test.tsx (4 tests) 288ms
+ ✓ |packages| packages/widgets/places/src/search.test.ts (10 tests) 12ms
+
+ Test Files  10 passed (10)
+      Tests  94 passed (94)
+   Start at  00:18:01
+   Duration  42.34s (tests 41%, import 32%, environment 20%, transform 5%, worker 1%)
+
+Exit code: 0
+
+=== RE-RUN AFTER createRequire CHANGE ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 1296ms
+   ✓ PlacesList shared URL search (2)
+     ✓ updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 706ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  00:21:06
+   Duration  3.64s (tests 38%, import 27%, transform 20%, environment 14%)
+
+Exit code: 0
+
+=== pnpm i18n:check ===
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 137 keys (reference: en)
+
+=== pnpm typecheck ===
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck: Done
+packages/contracts typecheck: Done
+packages/fixtures typecheck: Done
+packages/widget-sdk typecheck: Done
+packages/map typecheck: Done
+packages/ui typecheck: Done
+packages/api-client typecheck: Done
+tools/d1-parity typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/db typecheck: Done
+packages/widgets/guides typecheck: Done
+packages/widgets/places typecheck: Done
+packages/widgets/local-services typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/trails typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+=== eslint ===
+(exited 0, no output)
+
+=== prettier --check ===
+Checking formatting...
+All matched files use Prettier code style!
+
+=== CHECK_DOCS_ONLY=1 ./scripts/check.sh ===
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+check: OK (docs only; workspace checks skipped)

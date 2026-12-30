@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
+import { createRequire } from "node:module";
 import { act, type ReactElement, type ReactNode } from "react";
-import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DestinationData } from "@guia-la/core";
@@ -13,9 +13,16 @@ import { LocaleProvider } from "@/i18n/provider";
 import { favoritesStorageKey } from "@/lib/favorites";
 import type { PlacesWidget } from "@/widget-hosts/places";
 
+const { renderToString } = createRequire(import.meta.url)(
+  "react-dom/server",
+) as { renderToString: (element: ReactNode) => string };
+
 const harness = vi.hoisted(() => ({
   locale: "en",
   params: {} as Record<string, string | string[] | undefined>,
+  /** When set, useLocalSearchParams returns this instead of `params` to model async router updates. */
+  deliveredParams: undefined as
+    Record<string, string | string[] | undefined> | undefined,
   setParamsCalls: [] as Record<string, string | string[] | undefined>[],
   mergeParams: true,
   push: vi.fn(),
@@ -69,7 +76,7 @@ vi.mock("expo-router", async () => {
   return {
     useLocalSearchParams: () => ({
       locale: harness.locale,
-      ...harness.params,
+      ...(harness.deliveredParams ?? harness.params),
     }),
     useRouter: () => ({
       push: harness.push,
@@ -151,6 +158,7 @@ beforeEach(() => {
   localStorage.clear();
   harness.locale = "en";
   harness.params = {};
+  harness.deliveredParams = undefined;
   harness.setParamsCalls = [];
   harness.mergeParams = true;
   harness.push.mockClear();
@@ -316,6 +324,8 @@ describe("PlacesList shared URL search", () => {
       await settle();
       const input = byId(handle.container, "places-search") as HTMLInputElement;
 
+      // Simulate an async router where setParams lags behind keystrokes.
+      harness.deliveredParams = {};
       typeInInput(input, "p");
       typeInInput(input, "ponta");
       expect(input.value).toBe("ponta");
@@ -325,7 +335,13 @@ describe("PlacesList shared URL search", () => {
       );
 
       // Simulate a stale echo of the earlier keystroke "p" arriving after "ponta".
-      harness.params = { q: "p" };
+      harness.deliveredParams = { q: "p" };
+      handle.rerender(<PlacesList />);
+      await settle();
+      expect(input.value).toBe("ponta");
+
+      // Router catches up to "ponta".
+      harness.deliveredParams = undefined;
       handle.rerender(<PlacesList />);
       await settle();
       expect(input.value).toBe("ponta");
