@@ -255,3 +255,25 @@ Exit code: 0
 
 The new E2E case in apps/app/e2e/language-menu.spec.ts was not run here;
 the E2E job of CI runs it.
+
+## Gap below the button
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × caps the web menu to the room below a button the wrapped header pushed down 68ms
+     × starts the native menu below a button the wrapped header pushed down 43ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > caps the web menu to the room below a button the wrapped header pushed down
+AssertionError: expected '820px' to be '816px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > starts the native menu below a button the wrapped header pushed down
+AssertionError: expected '200px' to be '204px' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Duration  2.30s (import 37%, environment 29%, tests 19%, transform 13%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Duration  2.12s (import 37%, environment 32%, tests 17%, transform 12%, setup 1%)
