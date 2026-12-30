@@ -270,10 +270,14 @@ export async function routeDetail(
     // share it (as nextDepartures does).
     const converted = new Map<string, Date | null>();
     for (const s of live) {
-      if (date >= s.validFrom && date <= s.validUntil) {
-        if (s.exceptions.some((e) => e.date === date)) exception = true;
+      const times = timesOnDate(s, date);
+      if (!exception && s.exceptions.some((e) => e.date === date)) {
+        const regular = timesOnDate({ ...s, exceptions: [] }, date);
+        exception =
+          times.length !== regular.length ||
+          times.some((time, index) => time !== regular[index]);
       }
-      for (const time of timesOnDate(s, date)) {
+      for (const time of times) {
         let at = converted.get(time);
         if (at === undefined) {
           at = localInstant(date, time, zone);

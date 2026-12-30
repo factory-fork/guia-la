@@ -230,3 +230,144 @@ describe("routeDetail", () => {
     expect(spy.mock.calls.length).toBeLessThanOrEqual(14);
   });
 });
+
+it.each([
+  { date: "2026-12-22", kind: "cancelled" },
+  { date: "2026-12-21", kind: "cancelled", departures: ["09:00"] },
+  { date: "2026-12-21", kind: "added", departures: ["08:00"] },
+] satisfies boats.ScheduleException[])(
+  "keeps the normal timetable for %j",
+  async (entry) => {
+    const exception = entry;
+    const { data } = await detail(
+      [
+        sched("a", {
+          daysOfWeek: 1,
+          departures: ["08:00"],
+          validFrom: "2026-12-01",
+          exceptions: [exception],
+        }),
+      ],
+      new Date("2026-12-21T12:00:00Z"),
+    );
+    if (!data.data_available) throw new Error("missing route");
+    expect(
+      data.days.find((day) => day.local_date === entry.date)?.exception,
+    ).toBe(false);
+  },
+);
+
+// SPEC.md: schedule code needs property tests around 21:00 local (midnight
+// UTC) and at the validity edges. Every combination below is checked against
+// a rule written from the spec, not from the code: a day is marked only when
+// it is inside the validity window and its listed sailings changed.
+describe("the exception marker at 21:00 local and at the validity edges", () => {
+  const VALID_FROM = "2026-12-08";
+  const VALID_UNTIL = "2026-12-10";
+  const changes = [
+    { name: "cancels the day", kind: "cancelled", changed: true },
+    {
+      name: "cancels a time that is not listed",
+      kind: "cancelled",
+      departures: ["09:00"],
+      changed: false,
+    },
+    {
+      name: "adds a time already listed",
+      kind: "added",
+      departures: ["08:00"],
+      changed: false,
+    },
+    {
+      name: "adds a new time",
+      kind: "added",
+      departures: ["09:00"],
+      changed: true,
+    },
+  ] as const;
+  // Belem is UTC-3: 21:00 local is 00:00 UTC on the next date.
+  const instants = ["00:00", "20:59", "21:00", "23:59"];
+  const todays = ["06", "07", "08", "09", "10"].map((d) => "2026-12-" + d);
+  // From two days before the window to two days after it.
+  const dates = ["06", "07", "08", "09", "10", "11", "12"].map(
+    (d) => "2026-12-" + d,
+  );
+
+  it.each(changes)("when an exception $name", async (change) => {
+    for (const today of todays) {
+      for (const time of instants) {
+        const now = new Date(`${today}T${time}:00-03:00`);
+        for (const date of dates) {
+          const entry: boats.ScheduleException = {
+            date,
+            kind: change.kind,
+            ...("departures" in change
+              ? { departures: [...change.departures] }
+              : {}),
+          };
+          const { data } = await detail(
+            [
+              sched("a", {
+                daysOfWeek: 127,
+                departures: ["08:00", "21:30"],
+                validFrom: VALID_FROM,
+                validUntil: VALID_UNTIL,
+                exceptions: [entry],
+              }),
+            ],
+            now,
+          );
+          if (!data.data_available) throw new Error("missing route");
+          const where = `${today} ${time}, exception on ${date}`;
+          expect(data.days[0]!.local_date, where).toBe(today);
+          const inWindow = date >= VALID_FROM && date <= VALID_UNTIL;
+          expect(
+            data.days.filter((d) => d.exception).map((d) => d.local_date),
+            where,
+          ).toEqual(change.changed && inWindow && date >= today ? [date] : []);
+        }
+      }
+    }
+  });
+
+  it("marks a day whose times changed but not their number", async () => {
+    const { data } = await detail(
+      [
+        sched("a", {
+          daysOfWeek: 127,
+          departures: ["08:00", "21:30"],
+          validFrom: VALID_FROM,
+          validUntil: VALID_UNTIL,
+          exceptions: [
+            { date: VALID_UNTIL, kind: "cancelled", departures: ["08:00"] },
+            { date: VALID_UNTIL, kind: "added", departures: ["09:00"] },
+          ],
+        }),
+      ],
+      new Date(`${VALID_UNTIL}T21:00:00-03:00`),
+    );
+    if (!data.data_available) throw new Error("missing route");
+    const [today] = data.days;
+    expect(today!.departures.map((d) => d.local_time)).toEqual([
+      "09:00",
+      "21:30",
+    ]);
+    expect(today!.exception).toBe(true);
+  });
+
+  it("marks the day when a later schedule on it is the one that changed", async () => {
+    const one = { daysOfWeek: 127, departures: ["08:00"] };
+    const date = "2026-12-08";
+    const { data } = await detail([
+      sched("a", {
+        ...one,
+        exceptions: [{ date, kind: "added", departures: ["08:00"] }],
+      }),
+      sched("b", { ...one, exceptions: [{ date, kind: "cancelled" }] }),
+    ]);
+    if (!data.data_available) throw new Error("missing route");
+    expect(
+      data.days.filter((d) => d.exception).map((d) => d.local_date),
+    ).toEqual([date]);
+  });
+});
