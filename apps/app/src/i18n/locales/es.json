@@ -100,7 +100,10 @@
     "about": "Acerca de",
     "howToGetThere": "Cómo llegar",
     "offers": "Qué ofrece",
-    "tips": "Consejos"
+    "tips": "Consejos",
+    "backToPlace": "Volver a {{name}}",
+    "offlineNote": "Sin señal, los detalles guardados del lugar y las fotos sin conexión siguen funcionando. Abrir indicaciones en una app de mapas externa necesita señal o mapas sin conexión.",
+    "offlineNoteWithMap": "Sin señal, los detalles guardados del lugar, las fotos sin conexión y el mapa dibujado siguen funcionando. Abrir indicaciones en una app de mapas externa necesita señal o mapas sin conexión."
   },
   "offers": {
     "food": "Comida",
