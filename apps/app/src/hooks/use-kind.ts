@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const never = () => () => {};
 
@@ -40,8 +40,86 @@ export function useSavedFilter(): [boolean, (saved: boolean) => void] {
   ];
 }
 
-/** Clear both `kind` and `saved` URL params in a single router update. */
+/**
+ * The search text the visitor typed (`?q=`). Lives in the address alongside
+ * `?kind=` and `?saved=1` so the list and map share it. The exported page is
+ * the whole list: a query counts once the page is open.
+ */
+export function usePlaceQuery(): [string, (q: string) => void] {
+  const { q } = useLocalSearchParams<{ q?: string | string[] }>();
+  const router = useRouter();
+  const open = useOpen();
+  return [
+    open && typeof q === "string" ? q : "",
+    (next) => router.setParams({ q: next.trim() ? next : undefined }),
+  ];
+}
+
+const normalizeQuery = (q: string) => (q.trim() ? q : "");
+
+/**
+ * Local search input state kept in sync with `?q=`. Typing updates local
+ * state immediately and writes the URL param. Expo Router dispatches
+ * `setParams` FIFO (and may coalesce intermediate values) without attaching
+ * an update ID to `useLocalSearchParams`, so we track pending normalized
+ * values in order and retire through `lastIndexOf`:
+ * - Lagging in-order echoes are ignored while newer text is still pending.
+ * - Coalesced delivery of the latest value (including duplicates like
+ *   `a` -> `ab` -> `a`) retires every superseded entry so later external
+ *   navigation to `?q=ab` applies cleanly.
+ * - `reset()` queues `""` when clearing a committed or in-flight query so
+ *   delayed pre-clear echoes cannot undo pressing Clear.
+ * Note: without a router update ID, an out-of-order echo identical to a
+ * previous keystroke arriving after catch-up cannot be distinguished from
+ * external Back navigation without polluting shareable URLs. For the same
+ * reason, edits that the router merges into the value the address already had
+ * (`a` -> `ab` -> `a` in one update) stay queued until the next change: no
+ * link in the app moves from one query to another on the same screen.
+ */
+export function useSyncedPlaceQuery(): [
+  string,
+  (q: string) => void,
+  () => void,
+] {
+  const [urlQuery, setUrlQuery] = usePlaceQuery();
+  const [query, setQuery] = useState(urlQuery);
+  const pendingRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    const normalized = normalizeQuery(urlQuery);
+    const idx = pendingRef.current.lastIndexOf(normalized);
+    if (idx !== -1) {
+      pendingRef.current.splice(0, idx + 1);
+      return;
+    }
+    pendingRef.current.length = 0;
+    setQuery((prev) => (prev === urlQuery ? prev : urlQuery));
+  }, [urlQuery]);
+
+  const onChange = (next: string) => {
+    const normalized = normalizeQuery(next);
+    const currentUrl = normalizeQuery(urlQuery);
+    if (normalized !== currentUrl || pendingRef.current.length > 0) {
+      pendingRef.current.push(normalized);
+    }
+    setQuery(next);
+    setUrlQuery(next);
+  };
+
+  const reset = () => {
+    const currentUrl = normalizeQuery(urlQuery);
+    if (currentUrl !== "" || pendingRef.current.length > 0) {
+      pendingRef.current.push("");
+    }
+    setQuery("");
+  };
+
+  return [query, onChange, reset];
+}
+
+/** Clear `kind`, `saved`, and `q` URL params in a single router update. */
 export function useClearPlaceFilters(): () => void {
   const router = useRouter();
-  return () => router.setParams({ kind: undefined, saved: undefined });
+  return () =>
+    router.setParams({ kind: undefined, saved: undefined, q: undefined });
 }

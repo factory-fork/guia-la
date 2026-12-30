@@ -1,6 +1,8 @@
 // Display helpers for the transport widget (08-3b). They format values the
 // server already computed; none of them reads the device clock or decides
 // which day it is (legacy #64).
+import type { DeparturePayload } from "@guia-la/contracts";
+import { formatBRL } from "@guia-la/ui";
 
 /** A translate function: i18next's t, or a test stand-in. */
 export type Translate = (
@@ -56,4 +58,33 @@ export function dayLabel(
   if (departure.day === "today") return t(k("day.today"));
   if (departure.day === "tomorrow") return t(k("day.tomorrow"));
   return formatLocalDate(departure.local_date, locale);
+}
+
+export function tripNotes(
+  trip: Pick<
+    DeparturePayload,
+    "kind" | "crossingMinutes" | "fareCentavos" | "fareInfo"
+  >,
+  t: Translate,
+  locale: string,
+) {
+  const notes: string[] = [];
+  if (trip.kind) notes.push(t(k("fare." + trip.kind)));
+  if (trip.crossingMinutes)
+    notes.push(t(k("fare.minutes"), { count: trip.crossingMinutes }));
+  if (trip.fareCentavos === undefined) return notes;
+  notes.push(formatBRL(trip.fareCentavos, locale));
+  if (trip.fareInfo) {
+    const { source, checkedAt, validUntil } = trip.fareInfo;
+    notes.push(
+      t(k("provenance"), {
+        source,
+        date: formatCheckedAt(checkedAt, locale, "UTC"),
+      }),
+      t(k("schedules.validUntil"), {
+        date: formatCheckedAt(validUntil, locale, "UTC"),
+      }),
+    );
+  }
+  return notes;
 }

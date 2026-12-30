@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadDestination } from "@guia-la/fixtures/profile";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { flagshipRegistry } from "@guia-la/testing/widgets";
 
 import { MAP_AREAS } from "@/data/map-area";
 import { createT } from "@/i18n";
@@ -62,6 +63,7 @@ const widget: PlacesWidget = {
     props = given;
     return null;
   },
+  filterPlaces: flagshipRegistry.places.filterPlaces,
 };
 
 const dataset = loadDestination("cotijuba");

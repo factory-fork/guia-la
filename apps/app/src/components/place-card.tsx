@@ -1,6 +1,6 @@
 import { Link, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View, type ViewProps } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
 import { Heading, Text, useTheme } from "@guia-la/ui";
@@ -22,8 +22,10 @@ const SMALL = 96;
 /**
  * A place in the list: one link, with its photo or the drawing of its kind,
  * and an optional favorite toggle as a sibling (never nested inside the link).
- * The first of a list is large and the others are strips. Text sits on a
- * plain color, never on the picture, so any photo leaves it readable.
+ * One card of a list is large, the one the visitor scrolled to, and the others
+ * are strips. A switch keeps the link and the picture, so focus stays and the
+ * photo does not flash. Text sits on a plain color, never on the picture, so
+ * any photo leaves it readable.
  */
 export function PlaceCard({
   place,
@@ -32,7 +34,10 @@ export function PlaceCard({
   large,
   saved = false,
   onToggleFavorite,
-}: {
+  onLayout,
+  onFocus,
+  onPointerEnter,
+}: Pick<ViewProps, "onLayout" | "onFocus" | "onPointerEnter"> & {
   place: Place;
   defaultLocale: Locale;
   /** The name of its kind, in the page's language. */
@@ -52,20 +57,11 @@ export function PlaceCard({
       : []),
     ...(content.machineTranslated ? [t("common.machineTranslated")] : []),
   ];
-  const picture = (
-    <Picture
-      source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
-      alt=""
-      eager={large}
-      style={
-        large
-          ? { width: "100%", height: LARGE }
-          : { width: "34%", height: "100%", minHeight: SMALL }
-      }
-    />
-  );
   return (
     <View
+      onLayout={onLayout}
+      onFocus={onFocus}
+      onPointerEnter={onPointerEnter}
       style={{
         marginHorizontal: large ? 0 : spacing.sm,
         borderRadius: large ? radius.xl : radius.lg,
@@ -84,10 +80,19 @@ export function PlaceCard({
             markers: large ? [content.summary, ...markers] : markers,
           })}
           style={{
-            flexDirection: large ? "column" : "row",
+            flexDirection: large ? "column" : "row-reverse",
           }}
         >
-          {large ? picture : null}
+          <Picture
+            source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
+            alt=""
+            eager={large}
+            style={
+              large
+                ? { width: "100%", height: LARGE }
+                : { width: "34%", height: "100%", minHeight: SMALL }
+            }
+          />
           <View
             style={{
               flex: large ? undefined : 1,
@@ -120,7 +125,6 @@ export function PlaceCard({
               </View>
             ) : null}
           </View>
-          {large ? null : picture}
         </Pressable>
       </Link>
       {onToggleFavorite ? (

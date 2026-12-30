@@ -53,6 +53,21 @@
         "minutes": "in {{minutes}} min",
         "now": "leaving now",
         "last": "last of the day"
+      },
+      "fare": {
+        "heading": "Fares",
+        "weekday": "Weekdays",
+        "saturday": "Saturday",
+        "sunday": "Sunday",
+        "holiday": "Holidays",
+        "unknown": "Unconfirmed",
+        "regular": "Regular boat",
+        "fast": "Fast boat",
+        "minutes": "{{count}} min",
+        "cash": "Cash",
+        "pix": "Pix",
+        "card": "Card",
+        "payment": "Payment: {{methods}}"
       }
     }
   }

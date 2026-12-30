@@ -9,6 +9,7 @@ import {
   manifest,
 } from "@guia-la/widgets-local-services";
 import { act } from "react";
+import { Linking } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 
 import { SYNTHETIC_SERVICES } from "./fixture";
@@ -344,4 +345,264 @@ describe("local-services directory", () => {
     ) as { services: unknown };
     expect(SYNTHETIC_SERVICES).toEqual(fixture.services);
   });
+});
+
+describe("driver contact", () => {
+  const driver = SYNTHETIC_SERVICES[1]!;
+  const props = {
+    state: "ready" as const,
+    t: (key: string) => key,
+    services: [driver],
+  };
+  const press = (container: HTMLElement, action = "call") =>
+    act(async () => {
+      container
+        .querySelector<HTMLElement>(
+          `[data-testid^="local-service-${action}-"]`,
+        )!
+        .click();
+    });
+  const alert = (container: HTMLElement) =>
+    container.querySelector('[role="alert"]');
+  /** The failure's live region: what Android reads, as RNW renders it. */
+  const live = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[aria-live]");
+
+  it("shows the published email alone when there is no phone", () => {
+    const row = {
+      ...driver,
+      contact: { phone: null, email: "driver@example.invalid" },
+    };
+    const view = renderWithTheme(
+      <LocalServicesScreen {...props} services={[row]} />,
+    );
+    try {
+      expect(view.container.textContent).toContain("driver@example.invalid");
+      expect(view.container.textContent).not.toContain("noContact");
+      expect(view.container.querySelector('[role="button"]')).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(["call", "whatsapp"])(
+    "reports a rejected %s through Linking and clears on success",
+    async (action) => {
+      const open = vi
+        .spyOn(Linking, "openURL")
+        .mockRejectedValueOnce(new Error("blocked"))
+        .mockResolvedValueOnce(undefined);
+      const view = renderWithTheme(<LocalServicesScreen {...props} />);
+      try {
+        await press(view.container, action);
+        expect(alert(view.container)?.textContent).toContain(action + "Failed");
+        expect(alert(view.container)?.textContent).toContain(
+          driver.contact!.phone,
+        );
+        await press(view.container, action);
+        expect(alert(view.container)).toBeNull();
+      } finally {
+        open.mockRestore();
+        view.unmount();
+      }
+    },
+  );
+
+  it("announces a failure inside a live region that was mounted empty before it", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"))
+      .mockResolvedValueOnce(undefined);
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      // Android reads a change only in a live region that already existed:
+      // one that mounts together with its message may stay silent.
+      const region = live(view.container);
+      expect(region).not.toBeNull();
+      expect(region!.textContent).toBe("");
+      // Assertive is the level role="alert" implies. RNW renders the prop
+      // as aria-live, which overrides that level: polite would queue the
+      // web alert instead of interrupting.
+      expect(region!.getAttribute("aria-live")).toBe("assertive");
+      expect(alert(view.container)).toBeNull();
+      await press(view.container);
+      // The message lands in that same region, which is now the alert.
+      expect(alert(view.container)).toBe(region);
+      expect(region!.textContent).toContain("callFailed");
+      await press(view.container);
+      // A success clears the message and keeps the region for the next one.
+      expect(alert(view.container)).toBeNull();
+      expect(live(view.container)).toBe(region);
+      expect(region!.textContent).toBe("");
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  it("announces each failure when the opener throws twice in a row", async () => {
+    const open = vi.spyOn(Linking, "openURL").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container)!;
+      await press(view.container);
+      const first = region.firstElementChild;
+      expect(first?.textContent).toContain("callFailed");
+      await press(view.container);
+      // Clearing and failing in one press is one render: the same words in
+      // the same node change nothing for a screen reader to announce.
+      expect(region.firstElementChild?.textContent).toBe(first!.textContent);
+      expect(region.firstElementChild).not.toBe(first);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  it("keeps the idle live region free of text, which would hold a blank line", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"));
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container)!;
+      // The region is a box with nothing in it; the message is its child.
+      expect(region.childNodes).toHaveLength(0);
+      await press(view.container);
+      expect(region.childElementCount).toBe(1);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  it("closes the gap while the failure live region is empty", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"));
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container);
+      expect(region).not.toBeNull();
+      // The region stays mounted while empty (the test above), so its group
+      // must not space it from the provenance line until it has words.
+      const gap = () =>
+        parseFloat(getComputedStyle(region!.parentElement!).gap);
+      expect(gap()).toBe(0);
+      await press(view.container);
+      expect(gap()).toBeGreaterThan(0);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  const joiners: [string, () => unknown][] = [
+    [
+      "throws",
+      () => {
+        throw new Error("blocked");
+      },
+    ],
+    ["rejects", () => Promise.reject(new Error("blocked"))],
+  ];
+  it.each(joiners)("keeps Join quiet when the opener %s", async (_, open) => {
+    const onCall = vi.fn(open);
+    // What a visitor's browser reports as an uncaught error. A throw that
+    // leaves a DOM listener lands here in happy-dom, as it does on a page.
+    const uncaught: unknown[] = [];
+    const onUncaught = (event: ErrorEvent) => uncaught.push(event.error);
+    window.addEventListener("error", onUncaught);
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        {...props}
+        joinHref="mailto:guide@example.invalid"
+        onCall={onCall}
+      />,
+    );
+    try {
+      await act(async () => {
+        view.container
+          .querySelector<HTMLElement>('[data-testid="local-services-join"]')!
+          .click();
+        // The opener runs inside the press, not after it: a link opened
+        // outside the user gesture can be blocked.
+        expect(onCall).toHaveBeenCalledExactlyOnceWith(
+          "mailto:guide@example.invalid",
+        );
+      });
+      // Before the fix the throw left the press handler.
+      expect(uncaught).toEqual([]);
+      // Join reports nothing: only the call and the chat do.
+      expect(alert(view.container)).toBeNull();
+    } finally {
+      window.removeEventListener("error", onUncaught);
+      view.unmount();
+    }
+  });
+
+  it("drops a synchronous failure when the phone changes", async () => {
+    const view = renderWithTheme(
+      <LocalServicesScreen
+        {...props}
+        onCall={() => {
+          throw new Error("blocked");
+        }}
+      />,
+    );
+    try {
+      await press(view.container);
+      expect(alert(view.container)?.textContent).toContain("callFailed");
+      view.rerender(
+        <LocalServicesScreen
+          {...props}
+          services={[
+            { ...driver, contact: { phone: "(00) 0000-0009", email: null } },
+          ]}
+        />,
+      );
+      expect(alert(view.container)).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(["successful WhatsApp press", "phone change"])(
+    "ignores a late call rejection after a %s",
+    async (change) => {
+      let reject!: () => void;
+      const pending = new Promise<void>((_, fail) => {
+        reject = () => fail(new Error("late"));
+      });
+      const open = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(true);
+      const view = renderWithTheme(
+        <LocalServicesScreen {...props} onCall={open} />,
+      );
+      try {
+        await press(view.container);
+        if (change === "phone change") {
+          view.rerender(
+            <LocalServicesScreen
+              {...props}
+              services={[
+                {
+                  ...driver,
+                  contact: { phone: "(00) 0000-0009", email: null },
+                },
+              ]}
+            />,
+          );
+        } else {
+          await press(view.container, "whatsapp");
+          expect(open).toHaveBeenCalledTimes(2);
+        }
+        await act(async () => reject());
+        expect(alert(view.container)).toBeNull();
+      } finally {
+        view.unmount();
+      }
+    },
+  );
 });

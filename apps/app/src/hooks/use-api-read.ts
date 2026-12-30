@@ -122,6 +122,9 @@ export function useApiRead<T>(
     reader.current = read;
   });
 
+  // Ends the current attempt's own read, once a refresh has a newer answer.
+  const cancelRead = useRef<() => void>(undefined);
+
   useEffect(() => {
     const current = reader.current;
     if (current === null) return;
@@ -145,6 +148,7 @@ export function useApiRead<T>(
       }
       setSettled({ input, attempt, state });
     });
+    cancelRead.current = cancel;
     // A settlement belongs to this effect run alone. Going back to an earlier
     // input reuses its attempt number, so the old answer would otherwise show
     // again while the new read runs.
@@ -162,7 +166,9 @@ export function useApiRead<T>(
     if (current === null || refreshed.current === refreshes) return;
     refreshed.current = refreshes;
     return startApiReadAttempt(current, (state) => {
-      if (state.status === "loaded") setSettled({ input, attempt, state });
+      if (state.status !== "loaded") return;
+      cancelRead.current?.();
+      setSettled({ input, attempt, state });
     });
   }, [refreshes, input, attempt]);
 

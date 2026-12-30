@@ -1,3 +1,4 @@
+import { boatDetailsSchema } from "./boat-details";
 import { z } from "zod";
 
 import {
@@ -100,6 +101,7 @@ const boatExceptionSchema = z
 
 export const checkedBoatSchema = z
   .strictObject({
+    ...boatDetailsSchema.shape,
     slug: slugSchema,
     from: text,
     to: text,
@@ -238,6 +240,13 @@ export const checkedContentSchema = z
     // The database keeps one timetable per route, operator and start date.
     const timetables = new Map<string, number>();
     file.boats.forEach((boat, index) => {
+      if (!file.sample && boat.fares && /synthetic/i.test(boat.fares.source)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["boats", index, "fares", "source"],
+          message: "made-up content belongs in a file marked sample: true",
+        });
+      }
       const key = JSON.stringify([
         boat.from,
         boat.to,
@@ -280,10 +289,17 @@ export function parseCheckedContent(
           ...(row.tips !== undefined
             ? ([[`places.${index}.tips`, row.tips] as const] as const)
             : []),
-          ...(row.photos ?? []).map(
-            (photo, n) =>
-              [`places.${index}.photos.${n}.alt`, photo.alt] as const,
-          ),
+          ...(row.photos ?? []).flatMap((photo, n) => [
+            [`places.${index}.photos.${n}.alt`, photo.alt] as const,
+            ...(photo.caption !== undefined
+              ? ([
+                  [
+                    `places.${index}.photos.${n}.caption`,
+                    photo.caption,
+                  ] as const,
+                ] as const)
+              : []),
+          ]),
         ]),
       ].flatMap(([path, text]) =>
         text[defaultLocale] === undefined
