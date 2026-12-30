@@ -48,6 +48,7 @@
     "tideNote": "Gezeiten für {{station}}. Nicht zur Navigation.",
     "seeTides": "Gezeiten ansehen",
     "start": "Gute Orte für den Anfang",
+    "exploreKinds": "Nach Art entdecken",
     "allPlaces": "Alle Orte ansehen"
   },
   "places": {
@@ -76,6 +77,12 @@
     "directions": "In Karten-App öffnen",
     "nearby": "In der Nähe",
     "photoOf": "{{n}} von {{total}}",
+    "photoOpen": "Foto größer öffnen: {{alt}}",
+    "photoDialog": "Fotoansicht",
+    "photoClose": "Foto schließen",
+    "photoPrev": "Vorheriges Foto",
+    "photoNext": "Nächstes Foto",
+    "photoOfflineNote": "Offline: Auf diesem Gerät gespeicherte Fotos erscheinen hier; andere werden geladen, sobald du wieder online bist.",
     "where": "Wo es liegt",
     "favorites": "Favoriten",
     "favoritesCount_one": "Favoriten ({{count}})",
@@ -86,7 +93,23 @@
     "favoriteSave": "Speichern",
     "favoriteSaved": "Gespeichert",
     "saveFavoriteLabel": "Speichern: {{name}} als Favorit",
-    "removeFavoriteLabel": "Gespeichert: {{name}} aus Favoriten entfernen"
+    "removeFavoriteLabel": "Gespeichert: {{name}} aus Favoriten entfernen",
+    "about": "Über diesen Ort",
+    "howToGetThere": "Anreise",
+    "offers": "Was es dort gibt",
+    "tips": "Tipps"
+  },
+  "offers": {
+    "food": "Essen",
+    "drinks": "Getränke",
+    "toilets": "Toiletten",
+    "shower": "Dusche",
+    "shade": "Schatten",
+    "parking": "Parkplatz",
+    "stay": "Unterkunft",
+    "wheelchair": "Rollstuhlgerecht",
+    "card": "Kartenzahlung",
+    "pix": "Pix"
   },
   "privacy": {
     "title": "Datenschutz und Korrekturen",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { destinationIdSchema } from "./identity";
+import { localizedNoteSchema, placeOffersSchema } from "./place-details";
 import { isSlug } from "./slug";
 
 /**
@@ -67,6 +68,9 @@ export const CATEGORY_IDS = [
   "stay",
   "waterfall",
   "trail",
+  "culture",
+  "attraction",
+  "service",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -131,6 +135,10 @@ const calendarDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
   .refine(isCalendarDate, "real calendar date");
 
+const photoLocaleTextSchema = z
+  .partialRecord(localeSchema, z.string().trim().min(1))
+  .refine((text) => Object.keys(text).length > 0, "at least one locale");
+
 /** A photo of a place, served by the site at /photos/<file> (D-30 d). */
 export const placePhotoSchema = z.strictObject({
   file: z
@@ -139,9 +147,9 @@ export const placePhotoSchema = z.strictObject({
   width: z.int().positive(),
   height: z.int().positive(),
   /** What the photo shows, for someone who can't see it. */
-  alt: z
-    .partialRecord(localeSchema, z.string().trim().min(1))
-    .refine((alt) => Object.keys(alt).length > 0, "at least one locale"),
+  alt: photoLocaleTextSchema,
+  /** Optional visible caption, distinct from `alt`. */
+  caption: photoLocaleTextSchema.optional(),
   /** The author, as they want to be named. */
   credit: z.string().trim().min(1),
   license: z.string().trim().min(1),
@@ -182,6 +190,9 @@ const placeFields = z.object({
       (content) => Object.keys(content).length > 0,
       "at least one locale entry",
     ),
+  offers: placeOffersSchema.optional(),
+  howToGetThere: localizedNoteSchema.optional(),
+  tips: localizedNoteSchema.optional(),
 });
 
 /**
