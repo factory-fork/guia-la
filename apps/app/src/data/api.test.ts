@@ -236,12 +236,12 @@ function answer(data: unknown, status = 200): Response {
 }
 
 /** The API's error envelope, as an answer that did not succeed. */
-function refusal(status: number): Response {
+function refusal(status: number, code = "not_found"): Response {
   return new Response(
     JSON.stringify({
       error: {
-        code: "not_found",
-        reason: "not_found",
+        code,
+        reason: code,
         message: "no destination",
         requestId: "req-1",
       },
@@ -488,6 +488,73 @@ describe("how many next boats a page asks for", () => {
     expect(requestedUrl()).toBe(
       `https://api.example.test/v1/destinations/cotijuba/boats/next${query}`,
     );
+  });
+});
+
+describe("an API without the details key", () => {
+  // After `launch:back` the release before this one answers again. It knows
+  // no details key and refuses the whole request (400 bad_request). The boats
+  // are still there, so the reader asks once more without the key.
+  const BASE = "https://api.example.test/v1/destinations/cotijuba/boats";
+  const urls = () => fetchMock.mock.calls.map((call) => String(call[0]));
+
+  it.each([
+    [undefined, "?provenance=1&details=1", "?provenance=1"],
+    [3, "?provenance=1&details=1&limit=3", "?provenance=1&limit=3"],
+  ])(
+    "asks again for the next boats without it (%s)",
+    async (limit, first, again) => {
+      fetchMock
+        .mockResolvedValueOnce(refusal(400, "bad_request"))
+        .mockResolvedValueOnce(answer(NEXT));
+
+      await expect(readNextBoats(limit)).resolves.toEqual(NEXT);
+
+      expect(urls()).toEqual([BASE + "/next" + first, BASE + "/next" + again]);
+    },
+  );
+
+  it("asks again for the route without it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(refusal(400, "bad_request"))
+      .mockResolvedValueOnce(answer(ROUTE));
+
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
+
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/routes/${ROUTE_ID}`,
+    ]);
+  });
+
+  it("asks once more only: a second refusal is the read's failure", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(refusal(400, "bad_request")),
+    );
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow(
+      "API 400 bad_request",
+    );
+    expect(urls()).toHaveLength(2);
+  });
+
+  it.each([
+    [403, "forbidden"],
+    [404, "not_found"],
+    [422, "unprocessable"],
+    [429, "rate_limited"],
+  ])("does not ask again after %s %s", async (status, code) => {
+    fetchMock.mockImplementation(() => Promise.resolve(refusal(status, code)));
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow(
+      `API ${status} ${code}`,
+    );
+    await expect(readNextBoats()).rejects.toThrow(`API ${status} ${code}`);
+    // One request per read: neither was repeated.
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/next?provenance=1&details=1`,
+    ]);
   });
 });
 
