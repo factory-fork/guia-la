@@ -1,6 +1,5 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import type { Metadata } from "expo-router/server";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -9,9 +8,7 @@ import {
   type DestinationData,
   type Locale,
 } from "@guia-la/core";
-import { Button, MIN_HIT_TARGET, Text, TextInput, useTheme } from "@guia-la/ui";
-
-import { Icon } from "@/components/icon";
+import { Button, Text, useTheme } from "@guia-la/ui";
 
 import {
   EmptyView,
@@ -21,7 +18,12 @@ import {
 } from "@/components/journey-ui";
 import { NotFoundView } from "@/components/not-found-view";
 import { PlaceCard } from "@/components/place-card";
-import { KindChips, kindsOf, PlacesTop } from "@/components/places-top";
+import {
+  KindChips,
+  kindsOf,
+  PlaceSearchInput,
+  PlacesTop,
+} from "@/components/places-top";
 import { Screen } from "@/components/screen";
 import { SiteLinks } from "@/components/site-links";
 import type { DestinationKey } from "@/config/env";
@@ -35,6 +37,7 @@ import {
   useClearPlaceFilters,
   useKind,
   useSavedFilter,
+  useSyncedPlaceQuery,
 } from "@/hooks/use-kind";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
@@ -138,14 +141,14 @@ function Places({
   const { t, i18n } = useTranslation();
   const locale = i18n.language as Locale;
   const { tokens } = useTheme();
-  const { colors, radius, spacing } = tokens;
+  const { colors, spacing } = tokens;
   const [asked, pick] = useKind();
   const [savedOnly, setSavedOnly] = useSavedFilter();
+  const [query, setQuery, resetQuery] = useSyncedPlaceQuery();
   const clearFilters = useClearPlaceFilters();
   const { favoriteIds, isFavorite, toggleFavorite } = useFavorites(
     destination.id,
   );
-  const [query, setQuery] = useState("");
   // Ignore stored IDs for places that are no longer in the dataset.
   const activeFavoriteIds = new Set(
     filterActiveFavoriteIds(favoriteIds, new Set(places.map(({ id }) => id))),
@@ -193,34 +196,9 @@ function Places({
           view="list"
           kind={kind}
           saved={savedOnly}
+          searchQuery={query}
         />
-        <View
-          style={{
-            paddingHorizontal: spacing.lg,
-            paddingBottom: spacing.sm,
-          }}
-        >
-          <TextInput
-            testID="places-search"
-            accessibilityLabel={t("places.search")}
-            placeholder={t("places.searchHint")}
-            value={query}
-            onChangeText={setQuery}
-            inputMode="search"
-            autoCorrect={false}
-            style={{ paddingLeft: 48, borderRadius: radius.full }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              left: spacing.lg + 14,
-              top: (MIN_HIT_TARGET - 22) / 2,
-              pointerEvents: "none",
-            }}
-          >
-            <Icon name="search" color={colors.text} size={22} />
-          </View>
-        </View>
+        <PlaceSearchInput value={query} onChangeText={setQuery} />
         <KindChips
           categories={categories}
           places={places}
@@ -248,7 +226,7 @@ function Places({
               variant="secondary"
               label={t("places.clear")}
               onPress={() => {
-                setQuery("");
+                resetQuery();
                 clearFilters();
               }}
             />
