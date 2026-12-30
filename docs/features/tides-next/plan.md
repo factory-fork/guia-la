@@ -34,7 +34,7 @@
   - `packages/widgets/tides/src/view.test.ts`: `toTidesView` carries `nextDayTide` from the payload and keeps validUntil expiry.
   - `packages/widgets/tides/src/screen.test.tsx`: after the last tide with a next-day tide the band shows tomorrow's heading, time, height, countdown and station; the normal band also shows the station next to the time; at midnight the host's updated now removes the band and shows the expired state.
   - `apps/app/src/data/api.test.ts`: `readTides` asks with `?details=1` for the build's destination; it asks once more without it when the API refuses the key or does not answer, returns the second failure instead of throwing, and does not ask again after a 500.
-  - `tools/offline/offline.test.ts`: the address with `details=1` is its own entry, and offline it opens the answer saved under the address without it.
+  - `tools/offline/offline.test.ts`: the address with `details=1` is its own entry, and offline it opens the answer saved under the address without it; when both are saved, the one with the later `meta.generated_at` opens, also after a rollback; a phone with no room keeps what it had.
 - **Risks and the riskiest step:**
   - Month/year ends: reusing the `validFrom`/`validUntil` coverage rule (with the `- 1000 ms` second precision) is what keeps the next-day tide from leaking past the table's window.
   - DST/skipped days: compute the next local day's bounds with the existing `startOfLocalDay`/`endOfLocalDay` on the current day end, not a 24 h guess.
