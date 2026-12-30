@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Locale } from "@guia-la/core";
+import { UI_LOCALES, type Locale } from "@guia-la/core";
 
 import { nextRain, rainText, type WeatherHour } from "@/lib/weather";
 
@@ -9,6 +9,11 @@ import { LOCALES, catalogs, createT, getI18n } from "./index.js";
 describe("i18n catalogs (D-14)", () => {
   it("ships all six locales", () => {
     expect([...LOCALES]).toEqual(["en", "pt-BR", "es", "fr", "nl", "de"]);
+  });
+
+  it("uses the core UI locale tuple and ships exactly its catalogs", () => {
+    expect(LOCALES).toBe(UI_LOCALES);
+    expect(Object.keys(catalogs).sort()).toEqual([...UI_LOCALES].sort());
   });
 
   it("translates a shared key in every locale", () => {

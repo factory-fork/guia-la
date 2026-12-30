@@ -7,14 +7,18 @@ import type { BoatData, BoatProvenanceData } from "@guia-la/contracts";
 import { Hono } from "hono";
 
 import type { ApiEnv } from "../../app";
-import { localParts, nextDepartures, nextLocalDateChange } from "../../boats";
+import {
+  tripDetails,
+  localParts,
+  nextDepartures,
+  nextLocalDateChange,
+} from "../../boats";
 import { instantOf } from "../../clock";
 import { scopeOf } from "../../context";
 import { fail, ok } from "../../envelope";
 import { publishedSchedules } from "../../boat-reads";
-import { cache } from "../../middleware/cache";
 import { parseQuery } from "../../query";
-import { scheduleRoutes } from "./boat-schedules";
+import { scheduleRoutes, timetableCache } from "./boat-schedules";
 
 /** A data_available: false answer is cached briefly so recovery shows fast. */
 const UNAVAILABLE_MAX_AGE = 15;
@@ -23,7 +27,7 @@ export function boatRoutes() {
   const r = new Hono<ApiEnv>();
   // 08-3a: the schedule list (and route detail) live in their own file.
   scheduleRoutes(r);
-  r.get("/next", cache("public-short"), async (c) => {
+  r.get("/next", timetableCache, async (c) => {
     const params = OPERATIONS.getNextBoats.params.safeParse(c.req.param());
     if (!params.success) return fail(c, 400, "bad_request");
     const query = parseQuery(c, OPERATIONS.getNextBoats.query);
@@ -32,7 +36,7 @@ export function boatRoutes() {
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
     const withProvenance = query.data.provenance === "1";
-    const read = await publishedSchedules(scope);
+    const read = await publishedSchedules(scope, query.data.details === "1");
     const { rows, provenance, truncated } = read;
     let schedules = read.schedules;
     if (withProvenance) {
@@ -84,6 +88,7 @@ export function boatRoutes() {
         valid_until: result.validUntil,
       };
     } else {
+      const byId = new Map(schedules.map((s) => [s.id, s]));
       const first = result.departures[0];
       if (first !== undefined && first.departsAt < validUntil) {
         validUntil = first.departsAt; // the list changes when it leaves
@@ -93,6 +98,11 @@ export function boatRoutes() {
         timezone: zone,
         local_date: result.localDate,
         departures: result.departures.map((d) => ({
+          ...tripDetails(
+            byId.get(d.scheduleId)!,
+            d.localDate,
+            result.localDate,
+          ),
           schedule_id: d.scheduleId,
           route_from: d.routeFrom,
           route_to: d.routeTo,

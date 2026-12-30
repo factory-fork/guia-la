@@ -8,7 +8,7 @@ import {
   boatScheduleListDataSchema,
 } from "@guia-la/contracts";
 import type { BoatRouteData, BoatScheduleListData } from "@guia-la/contracts";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 
 import type { ApiEnv } from "../../app";
 import { publishedSchedules } from "../../boat-reads";
@@ -22,6 +22,15 @@ import { parseQuery } from "../../query";
 
 /** A data_available: false answer is cached briefly so recovery shows fast. */
 const UNAVAILABLE_MAX_AGE = 15;
+
+/**
+ * A timetable answer is public-short, unless it carries prices (details=1):
+ * those end with their day, and no cache may keep them. The previous
+ * release's offline worker replays a public one after they expired.
+ */
+export const timetableCache = cache("public-short", {
+  noStore: (c: Context<ApiEnv>) => c.req.query("details") === "1",
+});
 
 export function scheduleRoutes(r: Hono<ApiEnv>) {
   r.get("/schedules", cache("public-short"), async (c) => {
@@ -82,7 +91,7 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
     });
   });
 
-  r.get("/routes/:routeId", cache("public-short"), async (c) => {
+  r.get("/routes/:routeId", timetableCache, async (c) => {
     const params = OPERATIONS.getBoatRoute.params.safeParse(c.req.param());
     if (!params.success) return fail(c, 400, "bad_request");
     const query = parseQuery(c, OPERATIONS.getBoatRoute.query);
@@ -90,8 +99,10 @@ export function scheduleRoutes(r: Hono<ApiEnv>) {
     const scope = await scopeOf(c, params.data.slug);
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
-    const { schedules, provenance, truncated } =
-      await publishedSchedules(scope);
+    const { schedules, provenance, truncated } = await publishedSchedules(
+      scope,
+      query.data.details === "1",
+    );
     const group = [];
     for (const s of schedules) {
       if ((await routeIdOf(s.routeFrom, s.routeTo)) === params.data.routeId) {

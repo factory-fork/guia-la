@@ -1,10 +1,16 @@
 // `pnpm lint:db-boundary`: only db-boundary/no-raw-db, nothing else.
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 import dbBoundary from "./tools/eslint-rules/db-boundary.config.mjs";
 
-export default defineConfig(
+// The globs below are repository paths, wherever ESLint is started from.
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+const configs = defineConfig(
   globalIgnores([
     "**/node_modules/",
     "**/dist/",
@@ -21,3 +27,5 @@ export default defineConfig(
   },
   ...dbBoundary,
 );
+
+export default configs.map((config) => ({ basePath: ROOT, ...config }));

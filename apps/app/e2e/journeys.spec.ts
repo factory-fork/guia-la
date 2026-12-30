@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { copy, placesFor, serveWeather } from "./support";
+import { copy, placesFor, serveWeather, UI_LOCALES } from "./support";
 
 const en = placesFor("en");
 
@@ -18,7 +18,7 @@ test("start: the language picker links every home page", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: copy.index.title }),
   ).toBeVisible();
-  for (const locale of ["en", "pt-BR", "es", "fr", "nl", "de"]) {
+  for (const locale of UI_LOCALES) {
     await expect(page.locator(`a[href="/${locale}"]`)).toHaveCount(1);
   }
 });
@@ -191,7 +191,7 @@ test("places: search, one kind, and the same kind on the map", async ({
 });
 
 test("every locale list renders all fixture places", async ({ page }) => {
-  for (const locale of ["pt-BR", "es", "fr", "nl", "de"] as const) {
+  for (const locale of UI_LOCALES.filter((locale) => locale !== "en")) {
     await page.goto(`/${locale}/places`);
     const list = page.getByTestId("places-list");
     for (const place of placesFor(locale)) {
@@ -226,4 +226,57 @@ test("privacy: a small phone scrolls to its link on the home page", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: copy.privacy.title }),
   ).toBeVisible();
+});
+
+test("home kind tiles open the filtered list for each new kind", async ({
+  page,
+}) => {
+  for (const kind of ["culture", "attraction", "service"]) {
+    await page.goto("/en");
+    await page.getByTestId(`kind-tile-${kind}`).click();
+    await expect(page).toHaveURL(new RegExp(`/en/places\\?kind=${kind}$`));
+    const cards = page.locator('[data-testid^="place-"]');
+    await expect(cards).toHaveCount(1);
+  }
+});
+
+test("place page sections and home kind tiles fit a 320 px phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/en");
+  await expect(page.getByTestId("kind-tile-culture")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+
+  await page.goto("/en/places/praia-da-ponta-norte");
+  const ids = await page
+    .locator(
+      '[data-testid="section-about"], [data-testid="section-how-to-get-there"], [data-testid="section-offers"], [data-testid="section-tips"]',
+    )
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
+  expect(ids).toEqual([
+    "section-about",
+    "section-how-to-get-there",
+    "section-offers",
+    "section-tips",
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+
+  await page.goto("/en/places/praia-do-vento-leste");
+  await expect(page.getByTestId("section-about")).toBeVisible();
+  await expect(page.getByTestId("section-how-to-get-there")).toHaveCount(0);
+  await expect(page.getByTestId("section-offers")).toHaveCount(0);
+  await expect(page.getByTestId("section-tips")).toHaveCount(0);
+
+  await page.goto("/en/places/casa-de-cultura-do-porto");
+  await expect(page.getByTestId("section-tips")).toContainText(
+    "Showing original",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });

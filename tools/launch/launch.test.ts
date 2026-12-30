@@ -205,6 +205,82 @@ describe("contentSql", () => {
     );
     expect(edited()).toEqual({ edited: 1 });
   });
+
+  it("stores place details separately so an older version of the site still runs on the new database", () => {
+    const db = database();
+    const content = sample();
+    const basePlace = { ...content.places[0]! };
+    delete basePlace.offers;
+    delete basePlace.howToGetThere;
+    delete basePlace.tips;
+    const oldPlace = { ...basePlace, slug: "old-place" };
+    const detailedPlace = {
+      ...basePlace,
+      slug: "detailed-place",
+      category: "culture" as const,
+      offers: ["toilets", "wheelchair"] as const,
+      howToGetThere: { "pt-BR": "Caminhe do trapiche." },
+      tips: { "pt-BR": "Leve água." },
+    };
+    // Cast as checked input before implementation updates the type.
+    db.exec(
+      contentSql(
+        {
+          ...content,
+          places: [oldPlace, detailedPlace as unknown as typeof oldPlace],
+        },
+        "test",
+      ),
+    );
+    // (a) Older pre-0005 SELECT reads content with no extra keys leaked in.
+    const row = db
+      .prepare(
+        "SELECT id, destination_id, slug, category_id, lat, lng, content, status, source, source_url, checked_at, license, version FROM places WHERE slug = 'detailed-place'",
+      )
+      .get() as { content: string; category_id: string };
+    expect(row.category_id).toBe("culture");
+    const parsedContent = JSON.parse(row.content) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    for (const entry of Object.values(parsedContent)) {
+      expect(entry).not.toHaveProperty("offers");
+      expect(entry).not.toHaveProperty("howToGetThere");
+      expect(entry).not.toHaveProperty("tips");
+    }
+    const storedDetails = db
+      .prepare("SELECT details FROM places WHERE slug = 'detailed-place'")
+      .get() as { details: string | null };
+    expect(JSON.parse(storedDetails.details ?? "null")).toEqual({
+      offers: ["toilets", "wheelchair"],
+      howToGetThere: { "pt-BR": "Caminhe do trapiche." },
+      tips: { "pt-BR": "Leve água." },
+    });
+    const oldRow = db
+      .prepare("SELECT details FROM places WHERE slug = 'old-place'")
+      .get() as { details: string | null };
+    expect(oldRow.details).toBeNull();
+    // (b) Older INSERT omitting details succeeds.
+    db.exec(
+      "INSERT INTO places (id, destination_id, slug, category_id, lat, lng, content, status, source, source_url, checked_at, license) VALUES ('old-insert', 'cotijuba', 'old-insert', 'beach', -1.24, -48.55, '{}', 'draft', 'Synthetic', 'https://example.invalid', 1797768000000, 'CC0-1.0')",
+    );
+    expect(
+      db.prepare("SELECT details FROM places WHERE id = 'old-insert'").get(),
+    ).toEqual({ details: null });
+    // (c) Older UPDATE omitting details preserves details.
+    db.exec(
+      "UPDATE places SET slug = 'detailed-place-updated' WHERE slug = 'detailed-place'",
+    );
+    expect(
+      (
+        db
+          .prepare(
+            "SELECT details FROM places WHERE slug = 'detailed-place-updated'",
+          )
+          .get() as { details: string | null }
+      ).details,
+    ).toBe(storedDetails.details);
+  });
 });
 
 describe("prepareSite", () => {
@@ -610,5 +686,64 @@ describe("the site and the API in one Worker", () => {
     const page = await get("/en/places");
     expect(page.headers.get("cache-control")).toContain("must-revalidate");
     expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
+describe("checked boat fares", () => {
+  const now = new Date("2026-12-21T23:59:59Z");
+  const raw = sampleContent(now) as { boats: Array<Record<string, unknown>> };
+  const boat = raw.boats[0]!;
+  const fares = boat.fares as {
+    rates: { saturday: number };
+    checkedAt: string;
+  };
+  const parse = (fields: object) =>
+    parseCheckedContent({ ...raw, boats: [{ ...boat, ...fields }] }, "pt-BR");
+  it("accepts a legacy file without details", () => {
+    expect(
+      parse({
+        fares: undefined,
+        kind: undefined,
+        crossingMinutes: undefined,
+        payments: undefined,
+      }).ok,
+    ).toBe(true);
+  });
+  it.each([-1, 0, 1.2, "1", Number.MAX_SAFE_INTEGER + 1])(
+    "refuses invalid centavos %j",
+    (amount) => {
+      expect(
+        parse({ fares: { ...fares, rates: { saturday: amount } } }).ok,
+      ).toBe(false);
+    },
+  );
+  it("stores only known rates and leaves the previous version's projection readable", () => {
+    const db = database();
+    const parsed = parseCheckedContent(raw, "pt-BR");
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    db.exec(contentSql(parsed.value, "test"));
+    const old = "SELECT departures,exceptions FROM boat_schedules ORDER BY id";
+    const before = db.prepare(old).all();
+    const row = db
+      .prepare("SELECT details FROM boat_schedules ORDER BY id")
+      .get();
+    expect(JSON.parse(String(row?.details))).toMatchObject({ fares });
+    db.exec(
+      contentSql(
+        {
+          ...parsed.value,
+          boats: parsed.value.boats.map((b) => ({
+            ...b,
+            fares: undefined,
+            kind: undefined,
+            payments: undefined,
+            crossingMinutes: undefined,
+          })),
+        },
+        "test",
+      ),
+    );
+    expect(db.prepare(old).all()).toEqual(before);
+    db.close();
   });
 });

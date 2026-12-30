@@ -32,6 +32,7 @@
     "openMap": "Abrir o mapa de ruas",
     "pier": "Trapiche",
     "language": "Idioma: {{language}}",
+    "fareInfo": "Tarifa: {{source}} · verificada em {{checked}} · válida até {{until}}",
     "nextBoat": "Próximo barco para {{to}}",
     "otherBoat": "De {{from}} para {{to}}",
     "inMinutes": "em {{minutes}} min",
@@ -48,6 +49,7 @@
     "tideNote": "Horários da maré em {{station}}. Não use para navegar.",
     "seeTides": "Ver as marés",
     "start": "Para começar",
+    "exploreKinds": "Explorar por tipo",
     "allPlaces": "Ver todos os lugares"
   },
   "weather": {
@@ -144,6 +146,12 @@
     "directions": "Abrir no app de mapas",
     "nearby": "Por perto",
     "photoOf": "{{n}} de {{total}}",
+    "photoOpen": "Abrir foto maior: {{alt}}",
+    "photoDialog": "Visualizador de foto",
+    "photoClose": "Fechar foto",
+    "photoPrev": "Foto anterior",
+    "photoNext": "Próxima foto",
+    "photoOfflineNote": "Offline: as fotos salvas neste aparelho aparecem aqui; as outras carregam quando a conexão voltar.",
     "where": "Onde fica",
     "favorites": "Favoritos",
     "favoritesCount_one": "Favoritos ({{count}})",
@@ -154,7 +162,23 @@
     "favoriteSave": "Salvar favorito",
     "favoriteSaved": "Salvo",
     "saveFavoriteLabel": "Salvar favorito: {{name}}",
-    "removeFavoriteLabel": "Salvo: remover {{name}} dos favoritos"
+    "removeFavoriteLabel": "Salvo: remover {{name}} dos favoritos",
+    "about": "Sobre",
+    "howToGetThere": "Como chegar",
+    "offers": "O que tem lá",
+    "tips": "Dicas"
+  },
+  "offers": {
+    "food": "Comida",
+    "drinks": "Bebidas",
+    "toilets": "Banheiros",
+    "shower": "Chuveiro",
+    "shade": "Sombra",
+    "parking": "Estacionamento",
+    "stay": "Hospedagem",
+    "wheelchair": "Acesso para cadeirante",
+    "card": "Cartão",
+    "pix": "Pix"
   },
   "privacy": {
     "title": "Privacidade e correções",

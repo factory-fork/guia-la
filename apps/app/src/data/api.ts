@@ -38,9 +38,15 @@ function platform(): string {
  * The API client of this build, or null when the build has no API address
  * (spec mvp-cotijuba 3).
  */
-export function getApiClient(): ApiClient | null {
+export function getApiClient(fresh = false): ApiClient | null {
   const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
-  return baseUrl === null ? null : createClient({ baseUrl });
+  if (baseUrl === null) return null;
+  return createClient({
+    baseUrl,
+    fetch: fresh
+      ? (input, init) => fetch(input, { ...init, cache: "no-store" })
+      : undefined,
+  });
 }
 
 /** Can this build read the API? A host hands useApiRead a reader, or null. */
@@ -49,8 +55,8 @@ export function hasApi(): boolean {
 }
 
 /** The client of this build. A reader called in a build without one rejects. */
-function requireClient(): ApiClient {
-  const client = getApiClient();
+function requireClient(fresh = false): ApiClient {
+  const client = getApiClient(fresh);
   if (client === null) {
     throw new Error("this build has no API address (APP_API_URL is unset)");
   }
@@ -97,6 +103,18 @@ export async function readServerTime(): Promise<number> {
 }
 
 /**
+ * The release before this one knows no details key and refuses the whole
+ * request: 400 bad_request. After `launch:back` an open tab still asks with
+ * the key, so it asks once more without it: the boats are still there, only
+ * their details are not. No other refusal is asked again.
+ */
+function refusedDetails(result: ApiResult<unknown>): boolean {
+  return (
+    !result.ok && result.status === 400 && result.error.code === "bad_request"
+  );
+}
+
+/**
  * GET /boats/next, asked with provenance so each departure names its source
  * and checked date. The API answers the default shape or the provenance
  * shape, which is why both are returned.
@@ -104,16 +122,24 @@ export async function readServerTime(): Promise<number> {
 export async function readNextBoats(
   /** How many, from 1 to 20; the API's own number when left out. */
   limit?: number,
-): Promise<BoatData | BoatProvenanceData> {
-  const client = requireClient();
-  const result = await client.getNextBoats(
-    { slug: getAppConfig().destinationId },
-    {
+): Promise<(BoatData | BoatProvenanceData) & { fareDeadline?: number }> {
+  const client = requireClient(true);
+  const start = performance.now();
+  const params = { slug: getAppConfig().destinationId };
+  let result = await client.getNextBoats(params, {
+    provenance: "1",
+    details: "1",
+    ...(limit !== undefined && { limit: String(limit) }),
+  });
+  if (refusedDetails(result)) {
+    result = await client.getNextBoats(params, {
       provenance: "1",
       ...(limit !== undefined && { limit: String(limit) }),
-    },
-  );
-  return dataOf(result);
+    });
+  }
+  const { data, meta } = answered(result);
+  if (!data.departures.some((d) => d.fareCentavos !== undefined)) return data;
+  return timeFares(data, meta, start);
 }
 
 /** GET /boats/schedules: every route with its current and upcoming timetables. */
@@ -126,13 +152,39 @@ export async function readBoatSchedules(): Promise<BoatScheduleListData> {
 }
 
 /** GET /boats/routes/:routeId: one route, its timetables and its week. */
-export async function readBoatRoute(routeId: string): Promise<BoatRouteData> {
-  const client = requireClient();
-  const result = await client.getBoatRoute({
-    slug: getAppConfig().destinationId,
-    routeId,
-  });
-  return dataOf(result);
+export async function readBoatRoute(
+  routeId: string,
+): Promise<BoatRouteData & { fareDeadline?: number }> {
+  const client = requireClient(true);
+  const start = performance.now();
+  const params = { slug: getAppConfig().destinationId, routeId };
+  let result = await client.getBoatRoute(params, { details: "1" });
+  if (refusedDetails(result)) {
+    result = await client.getBoatRoute(params, {});
+  } else if (!result.ok && result.status === 0) {
+    // No answer at all. Until the new offline worker takes over, the previous
+    // one still holds the route under its address without the key. It has no
+    // prices, so it is due at once: the open page soon asks again.
+    const { data } = answered(await client.getBoatRoute(params, {}));
+    return { ...data, fareDeadline: 0 };
+  }
+  const { data, meta } = answered(result);
+  if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
+  return timeFares(data, meta, start);
+}
+
+// Start at request time to include latency. Only the server decides the
+// local day and the next departure. A phone only counts elapsed time.
+function timeFares<T>(
+  data: T,
+  meta: { generated_at: string; valid_until: string | null },
+  start: number,
+) {
+  const ttl = meta.valid_until
+    ? Date.parse(meta.valid_until) - Date.parse(meta.generated_at)
+    : 0;
+  const deadline = start + ttl;
+  return { ...data, fareDeadline: deadline > performance.now() ? deadline : 0 };
 }
 
 /**

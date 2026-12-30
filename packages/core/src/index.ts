@@ -54,8 +54,18 @@ export type {
   ReviewedFields,
   SiteContact,
 } from "./domain";
-export { resolveContent } from "./content";
-export type { ResolvedContent } from "./content";
+export { resolveContent, resolveNote } from "./content";
+export type { ResolvedContent, ResolvedNote } from "./content";
+export { KIND_ICON_PATHS } from "./kind-icons";
+export {
+  PLACE_OFFERS,
+  localizedNoteSchema,
+  parseStoredPlaceDetails,
+  placeDetailsSchema,
+  placeOfferSchema,
+  placeOffersSchema,
+} from "./place-details";
+export type { LocalizedNote, PlaceDetails, PlaceOffer } from "./place-details";
 export { BLANK_TEXT, isBlank } from "./text";
 export {
   WEEKDAYS,

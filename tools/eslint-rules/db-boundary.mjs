@@ -32,6 +32,7 @@
 // this gate, and that needs the owner.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { locateImporter } from "./workspace-root.mjs";
 
 const ENTRY = "apps/api/src/index.ts";
 const FACTORY = "createRepositoryContext";
@@ -72,12 +73,12 @@ const TEST_TARGET = /\.(test|spec|test-helper)(\.[cm]?[jt]sx?)?$/;
 const posix = (p) => p.split(path.sep).join("/");
 const dbExports = new Map();
 /** Subpaths packages/db lists in package.json exports, other than "." (all test-only). */
-function exportedSubpaths(cwd) {
-  if (!dbExports.has(cwd)) {
+function exportedSubpaths(root) {
+  if (!dbExports.has(root)) {
     let subs = new Set();
     try {
       const pkg = JSON.parse(
-        readFileSync(path.join(cwd, "packages/db/package.json"), "utf8"),
+        readFileSync(path.join(root, "packages/db/package.json"), "utf8"),
       );
       subs = new Set(
         Object.keys(pkg.exports ?? {})
@@ -87,9 +88,9 @@ function exportedSubpaths(cwd) {
     } catch {
       // no package.json: nothing is exported, so every subpath is rejected
     }
-    dbExports.set(cwd, subs);
+    dbExports.set(root, subs);
   }
-  return dbExports.get(cwd);
+  return dbExports.get(root);
 }
 
 const isStr = (n) => n?.type === "Literal" && typeof n.value === "string";
@@ -185,8 +186,10 @@ const rule = {
     },
   },
   create(context) {
-    const cwd = context.cwd ?? process.cwd();
-    const rel = posix(path.relative(cwd, path.resolve(cwd, context.filename)));
+    // ESLint may run from any directory: place the file from the workspace
+    // root above it, not from the invocation cwd.
+    const { file, root } = locateImporter(context);
+    const rel = posix(path.relative(root, file));
     if (rel.startsWith("packages/db/")) return {};
     const isTest = TEST_FILE.test(rel);
     const inApps = rel.startsWith("apps/");
@@ -255,7 +258,7 @@ const rule = {
         problem = "importing drizzle-orm";
       } else if (spec.startsWith("@guia-la/db/")) {
         const sub = spec.slice("@guia-la/db/".length);
-        if (exportedSubpaths(cwd).has(sub)) {
+        if (exportedSubpaths(root).has(sub)) {
           seed = testOnly = true;
           problem = "a test-only packages/db subpath in non-test source";
         } else {

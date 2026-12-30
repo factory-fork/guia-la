@@ -276,12 +276,12 @@ function answer(data: unknown, status = 200): Response {
 }
 
 /** The API's error envelope, as an answer that did not succeed. */
-function refusal(status: number): Response {
+function refusal(status: number, code = "not_found"): Response {
   return new Response(
     JSON.stringify({
       error: {
-        code: "not_found",
-        reason: "not_found",
+        code,
+        reason: code,
         message: "no destination",
         requestId: "req-1",
       },
@@ -344,7 +344,7 @@ describe("api client of the build", () => {
     await readNextBoats();
 
     expect(requestedUrl()).toBe(
-      "/v1/destinations/cotijuba/boats/next?provenance=1",
+      "/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
     );
   });
 
@@ -384,6 +384,25 @@ describe("server time", () => {
 });
 
 describe("boat readers", () => {
+  it("bounds the quote by the server interval including request latency", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+    try {
+      fetchMock.mockImplementationOnce(async () => {
+        clock.mockReturnValue(350);
+        return Response.json({
+          data: {
+            ...NEXT,
+            departures: [{ ...NEXT.departures[0], fareCentavos: 1234 }],
+          },
+          meta: { ...META, valid_until: "2026-12-23T12:00:01.000Z" },
+        });
+      });
+      expect(await readNextBoats()).toMatchObject({ fareDeadline: 1100 });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("reads the next boats for the build's destination and asks for their provenance", async () => {
     // The card shows a source and a checked date only when the answer carries
     // them (spec mvp-cotijuba 5).
@@ -392,7 +411,7 @@ describe("boat readers", () => {
     await expect(readNextBoats()).resolves.toEqual(NEXT);
 
     expect(requestedUrl()).toBe(
-      "https://api.example.test/v1/destinations/cotijuba/boats/next?provenance=1",
+      "https://api.example.test/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
     );
   });
 
@@ -412,7 +431,7 @@ describe("boat readers", () => {
     await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
 
     expect(requestedUrl()).toBe(
-      `https://api.example.test/v1/destinations/cotijuba/boats/routes/${ROUTE_ID}`,
+      `https://api.example.test/v1/destinations/cotijuba/boats/routes/${ROUTE_ID}?details=1`,
     );
   });
 
@@ -552,14 +571,108 @@ describe("weather reader", () => {
 
 describe("how many next boats a page asks for", () => {
   it.each([
-    [undefined, "?provenance=1"],
-    [20, "?provenance=1&limit=20"],
+    [undefined, "?provenance=1&details=1"],
+    [20, "?provenance=1&details=1&limit=20"],
   ])("%s", async (limit, query) => {
     fetchMock.mockResolvedValue(answer(null));
     await readNextBoats(limit).catch(() => {});
     expect(requestedUrl()).toBe(
       `https://api.example.test/v1/destinations/cotijuba/boats/next${query}`,
     );
+  });
+});
+
+describe("an API without the details key", () => {
+  // After `launch:back` the release before this one answers again. It knows
+  // no details key and refuses the whole request (400 bad_request). The boats
+  // are still there, so the reader asks once more without the key.
+  const BASE = "https://api.example.test/v1/destinations/cotijuba/boats";
+  const urls = () => fetchMock.mock.calls.map((call) => String(call[0]));
+
+  it.each([
+    [undefined, "?provenance=1&details=1", "?provenance=1"],
+    [3, "?provenance=1&details=1&limit=3", "?provenance=1&limit=3"],
+  ])(
+    "asks again for the next boats without it (%s)",
+    async (limit, first, again) => {
+      fetchMock
+        .mockResolvedValueOnce(refusal(400, "bad_request"))
+        .mockResolvedValueOnce(answer(NEXT));
+
+      await expect(readNextBoats(limit)).resolves.toEqual(NEXT);
+
+      expect(urls()).toEqual([BASE + "/next" + first, BASE + "/next" + again]);
+    },
+  );
+
+  it("asks again for the route without it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(refusal(400, "bad_request"))
+      .mockResolvedValueOnce(answer(ROUTE));
+
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
+
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/routes/${ROUTE_ID}`,
+    ]);
+  });
+
+  it("opens a route saved by the previous release when the network is gone", async () => {
+    // The previous worker is still in charge of the page: it saved the route
+    // under the address without the key, and it matches whole addresses.
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(answer(ROUTE));
+
+    // A deadline of 0 is an answer already due: the open page asks again,
+    // so a short loss of network does not leave the prices out.
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual({
+      ...ROUTE,
+      fareDeadline: 0,
+    });
+
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/routes/${ROUTE_ID}`,
+    ]);
+  });
+
+  it("fails as the network does when no route was saved either", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow("network error");
+    expect(urls()).toHaveLength(2);
+  });
+
+  it("asks once more only: a second refusal is the read's failure", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(refusal(400, "bad_request")),
+    );
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow(
+      "API 400 bad_request",
+    );
+    expect(urls()).toHaveLength(2);
+  });
+
+  it.each([
+    [403, "forbidden"],
+    [404, "not_found"],
+    [422, "unprocessable"],
+    [429, "rate_limited"],
+  ])("does not ask again after %s %s", async (status, code) => {
+    fetchMock.mockImplementation(() => Promise.resolve(refusal(status, code)));
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow(
+      `API ${status} ${code}`,
+    );
+    await expect(readNextBoats()).rejects.toThrow(`API ${status} ${code}`);
+    // One request per read: neither was repeated.
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/next?provenance=1&details=1`,
+    ]);
   });
 });
 

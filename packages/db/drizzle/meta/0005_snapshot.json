@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5d571dc0-5ae4-46e8-9603-1bfb2d3fd260",
+  "id": "9bc41753-feee-4021-afb7-f8d966c65a00",
   "prevId": "44f36a9a-7b9d-40e0-9239-ef7e96667a1f",
   "tables": {
     "content_audit": {
@@ -1239,6 +1239,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1335,6 +1342,10 @@
         "places_version": {
           "name": "places_version",
           "value": "\"places\".\"version\" >= 1"
+        },
+        "places_details_json": {
+          "name": "places_details_json",
+          "value": "json_valid(\"places\".\"details\") AND json_type(\"places\".\"details\") = 'object'"
         }
       }
     },
@@ -1774,116 +1785,6 @@
         "tide_observations_points": {
           "name": "tide_observations_points",
           "value": "json_valid(\"tide_observations\".\"points\") AND json_type(\"tide_observations\".\"points\") = 'array' AND json_array_length(\"tide_observations\".\"points\") > 0 AND json_type(\"tide_observations\".\"points\", '$[0]') IS 'object'"
-        }
-      }
-    },
-    "weather_forecasts": {
-      "name": "weather_forecasts",
-      "columns": {
-        "destination_id": {
-          "name": "destination_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "payload": {
-          "name": "payload",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_attempt_at": {
-          "name": "last_attempt_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "failure_reason": {
-          "name": "failure_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "weather_forecasts_destination_id_destinations_id_fk": {
-          "name": "weather_forecasts_destination_id_destinations_id_fk",
-          "tableFrom": "weather_forecasts",
-          "tableTo": "destinations",
-          "columnsFrom": [
-            "destination_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "weather_forecasts_source": {
-          "name": "weather_forecasts_source",
-          "value": "length(trim(\"weather_forecasts\".\"source\")) > 0"
-        },
-        "weather_forecasts_status": {
-          "name": "weather_forecasts_status",
-          "value": "\"weather_forecasts\".\"status\" IN ('ok', 'failed')"
-        },
-        "weather_forecasts_last_attempt_at": {
-          "name": "weather_forecasts_last_attempt_at",
-          "value": "typeof(\"weather_forecasts\".\"last_attempt_at\") = 'integer' AND \"weather_forecasts\".\"last_attempt_at\" > 0"
-        },
-        "weather_forecasts_fetched_at": {
-          "name": "weather_forecasts_fetched_at",
-          "value": "\"weather_forecasts\".\"fetched_at\" IS NULL OR (typeof(\"weather_forecasts\".\"fetched_at\") = 'integer' AND \"weather_forecasts\".\"fetched_at\" > 0)"
-        },
-        "weather_forecasts_payload": {
-          "name": "weather_forecasts_payload",
-          "value": "\"weather_forecasts\".\"payload\" IS NULL OR (json_valid(\"weather_forecasts\".\"payload\") AND json_type(\"weather_forecasts\".\"payload\") = 'object')"
-        },
-        "weather_forecasts_payload_with_fetch": {
-          "name": "weather_forecasts_payload_with_fetch",
-          "value": "(\"weather_forecasts\".\"payload\" IS NULL) = (\"weather_forecasts\".\"fetched_at\" IS NULL)"
-        },
-        "weather_forecasts_ok_has_forecast": {
-          "name": "weather_forecasts_ok_has_forecast",
-          "value": "\"weather_forecasts\".\"status\" <> 'ok' OR \"weather_forecasts\".\"fetched_at\" IS NOT NULL"
-        },
-        "weather_forecasts_failed_has_reason": {
-          "name": "weather_forecasts_failed_has_reason",
-          "value": "\"weather_forecasts\".\"status\" <> 'failed' OR coalesce(length(trim(\"weather_forecasts\".\"failure_reason\")), 0) > 0"
-        },
-        "weather_forecasts_fetch_not_after_attempt": {
-          "name": "weather_forecasts_fetch_not_after_attempt",
-          "value": "\"weather_forecasts\".\"fetched_at\" IS NULL OR \"weather_forecasts\".\"fetched_at\" <= \"weather_forecasts\".\"last_attempt_at\""
         }
       }
     }

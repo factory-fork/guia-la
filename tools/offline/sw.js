@@ -320,19 +320,68 @@ function mayStore(response) {
   return response.ok && !/\b(?:no-store|private)\b/i.test(control);
 }
 
+/** A JSON.parse reviver that leaves every price out. */
+function noPrice(key, value) {
+  return key === "fares" || key === "fareCentavos" || key === "fareInfo"
+    ? undefined
+    : value;
+}
+
+/**
+ * The answer as a response without its prices: same status and headers. The
+ * prices of a detailed answer end with their day, so the API lets no cache
+ * keep it. The previous release's worker is still in charge of some pages
+ * then, and it replays whatever this one left in the data cache as it is.
+ */
+async function withoutPrices(response) {
+  return Response.json(JSON.parse(await response.text(), noPrice), {
+    status: response.status,
+    headers: response.headers,
+  });
+}
+
 async function data(url) {
   const cache = await caches.open(DATA);
+  const boatRoute = url.pathname.includes("/boats/routes/");
+  const boatTimetable = boatRoute || url.pathname.endsWith("/boats/schedules");
+  const detailed = boatRoute && url.search === "?details=1";
   const network = fetch(url.href, {
+    ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
     headers: { Accept: "application/json" },
   }).then(async (response) => {
-    if (mayStore(response)) {
+    // A detailed timetable is kept whatever its Cache-Control, and without
+    // its prices: the saved timetable still opens offline, and no worker can
+    // replay a price from it.
+    const kept = detailed
+      ? response.ok && (await withoutPrices(response.clone()).catch(() => null))
+      : mayStore(response) && response.clone();
+    if (kept) {
       // A phone without room still gets the answer.
-      await cache.put(url.href, response.clone()).catch(() => {});
+      await cache.put(url.href, kept).catch(() => {});
     }
     return response;
   });
-  return freshOr(await cache.match(url.href), network);
+  let saved = await cache.match(url.href);
+  // An upgraded app can still open a timetable saved before details=1.
+  // Never serve an enriched entry to a strict, older client.
+  if (!saved && detailed) {
+    saved = await cache.match(url.origin + url.pathname);
+  }
+  const response = await freshOr(saved, network);
+  // A saved timetable is useful without a connection, but we cannot
+  // establish the age of its prices. This covers an entry kept by an
+  // earlier version of this worker or by the previous release.
+  if (
+    boatTimetable &&
+    saved &&
+    response === saved &&
+    (boatRoute ||
+      saved.headers.get("Content-Type")?.includes("application/json"))
+  ) {
+    return Response.json(JSON.parse(await saved.text(), noPrice));
+  }
+  return response;
 }
 
 async function map(request, url) {

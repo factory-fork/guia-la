@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { destinationSchema, placeSchema } from "./domain.js";
+import {
+  CATEGORY_IDS,
+  categorySchema,
+  destinationSchema,
+  placeSchema,
+  UI_LOCALES,
+} from "./domain.js";
+import { PLACE_OFFERS } from "./place-details.js";
 
 /** A minimal valid place; each test mutates one field. */
 const validPlace = {
@@ -72,6 +79,43 @@ describe("placeSchema.verifiedAt", () => {
   });
 });
 
+describe("categorySchema.label", () => {
+  const validLabels: Record<string, string> = Object.fromEntries(
+    UI_LOCALES.map((locale) => [locale, `${locale} beach`]),
+  );
+  const validCategory = { id: "beach", label: validLabels };
+
+  it("requires exactly one nonempty category label per UI locale", () => {
+    const parsed = categorySchema.safeParse(validCategory);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.label).toEqual(validLabels);
+    }
+
+    for (const locale of UI_LOCALES) {
+      const missing = { ...validLabels };
+      delete missing[locale];
+      expect(
+        categorySchema.safeParse({ ...validCategory, label: missing }).success,
+      ).toBe(false);
+
+      const empty = { ...validLabels, [locale]: "" };
+      expect(
+        categorySchema.safeParse({ ...validCategory, label: empty }).success,
+      ).toBe(false);
+    }
+
+    // Unknown keys are not a supported locale: they must be rejected, not
+    // silently stripped.
+    expect(
+      categorySchema.safeParse({
+        ...validCategory,
+        label: { ...validLabels, zz: "unsupported" },
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe("placeSchema, checked places", () => {
   const checked = {
     ...validPlace,
@@ -118,6 +162,27 @@ describe("placeSchema, checked places", () => {
       expect(ok({ ...checked, photos: [{ ...photo, ...change }] })).toBe(false);
     }
   });
+
+  it("accepts an optional localized caption and rejects empty or blank captions", () => {
+    expect(
+      ok({
+        ...checked,
+        photos: [
+          {
+            ...photo,
+            caption: {
+              "pt-BR": "Maré baixa pela manhã",
+              en: "Low tide in the morning",
+            },
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(ok({ ...checked, photos: [{ ...photo, caption: {} }] })).toBe(false);
+    expect(
+      ok({ ...checked, photos: [{ ...photo, caption: { "pt-BR": "   " } }] }),
+    ).toBe(false);
+  });
 });
 
 /** A minimal valid destination; each test mutates one field. */
@@ -131,6 +196,20 @@ const validDestination = {
 };
 
 describe("destinationSchema.locales", () => {
+  it("allows one supported destination content locale but not zero or unknown", () => {
+    expect(
+      destinationSchema.safeParse({ ...validDestination, locales: ["pt-BR"] })
+        .success,
+    ).toBe(true);
+    expect(
+      destinationSchema.safeParse({ ...validDestination, locales: [] }).success,
+    ).toBe(false);
+    expect(
+      destinationSchema.safeParse({ ...validDestination, locales: ["zz"] })
+        .success,
+    ).toBe(false);
+  });
+
   it("rejects defaultLocale missing from locales with an issue on defaultLocale", () => {
     const result = destinationSchema.safeParse({
       ...validDestination,
@@ -166,5 +245,35 @@ describe("destinationSchema.locales", () => {
       locales: ["pt-BR"],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("CATEGORY_IDS and PLACE_OFFERS", () => {
+  it("includes culture, attraction and service as place kinds", () => {
+    expect(CATEGORY_IDS).toEqual([
+      "beach",
+      "restaurant",
+      "stay",
+      "waterfall",
+      "trail",
+      "culture",
+      "attraction",
+      "service",
+    ]);
+  });
+
+  it("defines the fixed list of place offer ids", () => {
+    expect(PLACE_OFFERS).toEqual([
+      "food",
+      "drinks",
+      "toilets",
+      "shower",
+      "shade",
+      "parking",
+      "stay",
+      "wheelchair",
+      "card",
+      "pix",
+    ]);
   });
 });

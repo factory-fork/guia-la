@@ -29,7 +29,7 @@
 8. **Boats (#226).** The next boat, large, the island's own first, with the
    next one back. Then a switch of routes, named by where the boat leaves, and
    the open route's day: the boats that have left folded into one line, the next
-   one marked, the last one named. The week is behind its own tab. Operator,
+   one marked, the last one named. Today and the week have tabs. A third tab appears only for a current fare table. It names unconfirmed categories, source, check date and last valid date. Show known boat kind, crossing minutes and payments. Home and individual sailings use only prices the API confirmed for that date. Operator,
    days, validity, changes, source and checked date stay on the page.
    On the website a keyboard moves along both switches with the arrows and opens
    with Enter or space, and a screen reader hears which part of the page each tab
@@ -45,15 +45,27 @@
     When neither the next boat nor the timetables load, the boats page says so
     once, and one button tries both again.
 
-11. **Places (#220, #221).** The list and the map are two views with their own
-    addresses, under one top: the title, the switch, and the kinds that have a
-    place. The kind is in the address (`?kind=`), so both views and any link
-    share it. The search reads names, short texts and kinds, without accents, on the
-    page itself. The exported page holds every place as a link.
-12. **Place page (#223, #224).** The photos, or the drawing of its kind, then its
-    kind, name and text, "See on the map", the way to a maps app, its spot on
-    the drawn island, the two nearest places, and the check date with its
-    source. Two photos sit side by side and swipe.
+11. **Places (#220, #221).** Kinds include `beach`, `restaurant`, `stay`,
+    `waterfall`, `trail`, `culture`, `attraction` and `service` (a fixed place
+    such as a health post or the pier, separate from the moto-taxi drivers under
+    D-31). Every kind has one icon and one color (never color alone) shared
+    across the home tiles, list chips and cards, place page badge and maps,
+    and each of the three new kinds has its own drawing when a place has no
+    photo. Home shows one tile for each kind that has at least one place, and
+    the tile opens the list filtered by `?kind=`. The list and the map are two
+    views with their own addresses, under one top: the title, the switch, and
+    the kinds that have a place. The kind is in the address (`?kind=`), so both
+    views and any link share it. The search reads names, short texts and kinds,
+    without accents, on the page itself. The exported page holds every place as
+    a link.
+12. **Place page (#222, #223, #224).** The photos, or the drawing of its kind,
+    then its kind badge and name, followed by sections shown only when they have
+    content in this order: about, how to get there, what it offers (from a fixed
+    list of ids in six languages), and tips. Missing translations for how to get
+    there and tips fall back to the default locale with the "showing original"
+    label. Then "See on the map", the way to a maps app, its spot on the drawn
+    island, the two nearest places, and the check date with its source. Two
+    photos sit side by side and swipe.
 13. **Still map (D-30 e).** When none of the street map can be drawn, the drawn
     island takes its place, with a dot for each place on it, the list under it,
     and a button to try again. The same happens when the map's code can't come,
@@ -71,23 +83,21 @@
 
 ## i18n
 
-New `nav` and `home` strings in all six catalogs, and strings for the boats,
-tides and moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats".
+New `nav` and `home` strings in all six catalogs, `offers` labels and place
+section headings in all six catalogs, and strings for the boats, tides and
+moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats".
 
 ## Differences from the drawings
 
 - The tide is not a curve (requirement 4).
-- The boats page has no fares tab until fares are checked (#226 keeps the
-  question), and the tides page has no list of coming days, because the API gives
-  today's table.
+- The tides page shows today's table only.
 - Weather (#228) follows its own [weather spec](../weather/spec.md) and
   [weather plan](../weather/plan.md): the source is Open-Meteo under D-32,
   `proposed`, and the weather page is `/<locale>/weather`.
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
 
-- A place page has no "what it offers", route or tips: the content has no
-  checked fields for them yet (#222). No heart to save a place either (#232).
+- A place page has no heart to save a place yet (#232).
 - The list's first card is large and the others are strips. The drawing let any
   strip open in place; here every card is the link to its page.
 - The map has no "where I am" yet (#225), and a photo doesn't open large (#223).
@@ -96,6 +106,11 @@ tides and moto-taxi pages in those widgets' own catalogs. The Transport page is 
 
 ## Known limits
 
+- Public v1 place list and detail requests include the optional fields only
+  with `?details=1`. Older clients reject extra fields in the response.
+- Place details (`offers`, `howToGetThere`, `tips`) change in the content file,
+  with a new launch. The admin API doesn't read or write them yet, and an edit
+  there leaves them as they are.
 - A driver's details change in the content file, with a new launch. The admin
   API doesn't read or write them yet, and an edit there leaves them as they are.
 - The search stays in the list. Only the kind goes along to the map.

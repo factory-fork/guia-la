@@ -1,6 +1,10 @@
 import { OPERATIONS, placeDataSchema } from "@guia-la/contracts";
 import type { PlaceData } from "@guia-la/contracts";
-import type { Locale } from "@guia-la/core";
+import {
+  parseStoredPlaceDetails,
+  resolveNote,
+  type Locale,
+} from "@guia-la/core";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
@@ -26,6 +30,7 @@ function present(
   row: PlaceRow,
   locale: Locale,
   defaultLocale: Locale,
+  includeDetails: boolean,
 ): PlaceData | null {
   if (row.status !== "published") return null;
   if (!hasDefaultEntry(row.content, defaultLocale)) return null;
@@ -40,6 +45,63 @@ function present(
     });
     return null;
   }
+  let details: {
+    offers?: string[];
+    how_to_get_there?: {
+      value: string;
+      locale: Locale;
+      fallback: boolean;
+      machineTranslated: boolean;
+    };
+    tips?: {
+      value: string;
+      locale: Locale;
+      fallback: boolean;
+      machineTranslated: boolean;
+    };
+  } = {};
+  if (includeDetails && row.details !== null && row.details !== undefined) {
+    const { details: storedDetails, stripped } = parseStoredPlaceDetails(
+      row.details,
+    );
+    if (stripped) {
+      console.error("place details sanitized", {
+        category: "contract_violation",
+        kind: "place_details",
+      });
+    }
+    const howTo = resolveNote(
+      storedDetails.howToGetThere,
+      locale,
+      defaultLocale,
+    );
+    const tips = resolveNote(storedDetails.tips, locale, defaultLocale);
+    details = {
+      ...(storedDetails.offers && storedDetails.offers.length > 0
+        ? { offers: storedDetails.offers }
+        : {}),
+      ...(howTo
+        ? {
+            how_to_get_there: {
+              value: howTo.text,
+              locale: howTo.locale,
+              fallback: howTo.isFallback,
+              machineTranslated: false,
+            },
+          }
+        : {}),
+      ...(tips
+        ? {
+            tips: {
+              value: tips.text,
+              locale: tips.locale,
+              fallback: tips.isFallback,
+              machineTranslated: false,
+            },
+          }
+        : {}),
+    };
+  }
   const item = {
     id: row.id,
     slug: row.slug,
@@ -47,6 +109,7 @@ function present(
     location: { lat: row.lat, lng: row.lng },
     name,
     summary,
+    ...details,
     source: row.source,
     source_url: row.sourceUrl,
     checked_at: row.checkedAt.toISOString(),
@@ -87,7 +150,11 @@ function resolveLocale(
   };
 }
 
-const anyFallback = (p: PlaceData) => p.name.fallback || p.summary.fallback;
+const anyFallback = (p: PlaceData) =>
+  p.name.fallback ||
+  p.summary.fallback ||
+  Boolean(p.how_to_get_there?.fallback) ||
+  Boolean(p.tips?.fallback);
 
 /**
  * Eligibility is applied before the limit. Rows are read in pages of the
@@ -125,7 +192,7 @@ export function placeRoutes() {
         categoryId: query.data.category,
       });
       for (const row of rows) {
-        const item = present(row, locale, def);
+        const item = present(row, locale, def, query.data.details === "1");
         if (item !== null && places.length < limit) places.push(item);
       }
       if (rows.length < PAGE_SIZE) break;
@@ -152,7 +219,12 @@ export function placeRoutes() {
     const place =
       row === null
         ? null
-        : present(row, locale, scope.destination.defaultLocale);
+        : present(
+            row,
+            locale,
+            scope.destination.defaultLocale,
+            query.data.details === "1",
+          );
     if (place === null) return fail(c, 404, "not_found");
     return ok(c, place, {
       destination: scope.destination.slug,

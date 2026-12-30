@@ -1,4 +1,6 @@
 import type { ContentEntry, Locale, Place } from "./domain";
+import type { LocalizedNote } from "./place-details";
+import { isBlank } from "./text";
 
 /** A place's content resolved for one UI locale (D-14). */
 export interface ResolvedContent {
@@ -9,6 +11,13 @@ export interface ResolvedContent {
   /** True when the requested locale was missing and the default was used. */
   isFallback: boolean;
   machineTranslated: boolean;
+}
+
+/** An optional localized note resolved for one UI locale (D-14). */
+export interface ResolvedNote {
+  text: string;
+  locale: Locale;
+  isFallback: boolean;
 }
 
 /**
@@ -23,7 +32,7 @@ export function resolveContent(
   defaultLocale: Locale,
 ): ResolvedContent {
   const exact: ContentEntry | undefined = place.content[locale];
-  if (exact) {
+  if (exact && !isBlank(exact.name) && !isBlank(exact.summary)) {
     return {
       name: exact.name,
       summary: exact.summary,
@@ -48,4 +57,26 @@ export function resolveContent(
     isFallback: true,
     machineTranslated: fallback.machineTranslated,
   };
+}
+
+/**
+ * Resolve an optional localized place note (`howToGetThere`, `tips`) using
+ * the same fallback rule as `resolveContent`: exact locale, else the
+ * destination default marked `isFallback: true`, else null.
+ */
+export function resolveNote(
+  note: LocalizedNote | undefined,
+  locale: Locale,
+  defaultLocale: Locale,
+): ResolvedNote | null {
+  if (!note) return null;
+  const exact = note[locale];
+  if (exact !== undefined) {
+    return { text: exact, locale, isFallback: false };
+  }
+  const fallback = note[defaultLocale];
+  if (fallback !== undefined) {
+    return { text: fallback, locale: defaultLocale, isFallback: true };
+  }
+  return null;
 }

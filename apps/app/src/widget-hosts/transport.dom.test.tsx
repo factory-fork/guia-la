@@ -647,6 +647,34 @@ describe("transport host", () => {
     }
   });
 
+  it("keeps route times but removes both prices if the refresh fails", async () => {
+    api.next.mockResolvedValue(NEXT);
+    api.schedules.mockResolvedValue(SCHEDULES);
+    api.route
+      .mockResolvedValueOnce({
+        ...ROUTE,
+        fareDeadline: performance.now() + 1000,
+        schedules: [{ ...SCHEDULE, fares: { rates: { weekday: 1234 } } }],
+        days: [{ departures: [{ local_time: "14:00", fareCentavos: 1234 }] }],
+      })
+      .mockRejectedValue(new Error("offline"));
+    const handle = render();
+    const detail = () =>
+      handle.container.querySelector('[data-widget="route"]')?.textContent;
+    try {
+      await settle();
+      expect(detail()).toContain("fareCentavos");
+      await advance(1000);
+      await settle();
+      expect(api.route).toHaveBeenCalledTimes(2);
+      expect(detail()).toContain("14:00");
+      expect(detail()).not.toContain("fareCentavos");
+      expect(detail()).not.toContain("fares");
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("hands the widget the API's time, never the phone's", async () => {
     api.next.mockResolvedValue(NEXT);
     api.schedules.mockResolvedValue(SCHEDULES);

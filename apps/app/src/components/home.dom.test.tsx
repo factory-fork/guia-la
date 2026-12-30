@@ -9,6 +9,7 @@ import { cotijubaPreset, selectTokens } from "@guia-la/ui";
 import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
 
+import { sampleContent } from "../../../../tools/launch/sample-content";
 import { createT } from "@/i18n";
 
 /**
@@ -292,6 +293,102 @@ afterEach(() => {
 });
 
 describe("home", () => {
+  const sample = sampleContent(new Date(NOW)) as {
+    boats: { fares: { rates: { saturday: number } } }[];
+  };
+  const fareCentavos = sample.boats[0]!.fares.rates.saturday;
+  const quote = {
+    ...boatData,
+    departures: [{ ...boatData.departures[0]!, fareCentavos }],
+  };
+  it("shows the fare source and dates independently of the timetable", async () => {
+    harness.boats.mockResolvedValue({
+      ...quote,
+      departures: [
+        {
+          ...quote.departures[0],
+          fareInfo: {
+            source: "Fare office",
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-31",
+          },
+        },
+      ],
+    });
+    const page = await render(<Home />);
+    expect(byId(page, "next-boats")?.textContent).toMatch(
+      /Fare office.*Dec 1, 2026.*Dec 31, 2026/,
+    );
+  });
+  it("fare review shows a standalone quote before clock sync", async () => {
+    harness.time.mockRejectedValue(new Error("down"));
+    harness.boats.mockResolvedValue(quote);
+    const page = await render(<Home />);
+    expect(byId(page, "next-boats")?.textContent).toContain("15:00R$");
+  });
+  it("hides a quote already expired on first render before the timer runs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      await vi.advanceTimersByTimeAsync(1200);
+      harness.time.mockRejectedValue(new Error("offline"));
+      harness.boats.mockResolvedValue({ ...quote, fareDeadline: 1100 });
+      const page = await render(<Home />);
+      expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
+      expect(page.textContent).not.toContain("R$");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("expires a quote and rechecks boats even if the clock stays down", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      harness.time.mockRejectedValue(new Error("down"));
+      harness.boats
+        .mockResolvedValueOnce({
+          ...quote,
+          fareDeadline: performance.now() + 1000,
+        })
+        .mockRejectedValue(new Error("offline"));
+      const page = await render(<Home />);
+      expect(page.textContent).toContain("R$");
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(page.textContent).not.toContain("R$");
+      expect(harness.boats).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fare review removes a quote when the API withdraws it at local midnight", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
+    try {
+      const tomorrow = {
+        ...departure("07:00", "Cotijuba", "Icoaraci"),
+        departs_at: "2026-12-28T10:00:00Z",
+        local_date: "2026-12-28",
+      };
+      harness.boats
+        .mockResolvedValueOnce({
+          ...boatData,
+          departures: [{ ...tomorrow, day: "tomorrow", fareCentavos }],
+        })
+        .mockResolvedValue({
+          ...boatData,
+          local_date: tomorrow.local_date,
+          departures: [tomorrow],
+        });
+      const page = await render(<Home />);
+      expect(byId(page, "next-boats")?.textContent).toContain("R$");
+      vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-28T03:00:01Z"));
+      await act(async () => vi.advanceTimersByTime(15000));
+      for (let i = 0; i < 5; i++) await act(async () => {});
+      expect(byId(page, "next-boat-time")?.textContent).toBe("07:00");
+      expect(byId(page, "next-boats")?.textContent).not.toContain("R$");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("opens on the next boat off the island, and the next one back", async () => {
     const page = await render(<Home />);
     expect(byId(page, "next-boat-time")?.textContent).toBe("15:00");
@@ -596,6 +693,28 @@ describe("home", () => {
     const page = await render(<Home />);
     expect(page.textContent).toContain(createT(locale)("home.start"));
     expect(page.innerHTML).not.toMatch(/(?:home|nav)\.[a-z]|\{\{/i);
+  });
+
+  it("shows one tile for each kind with a place, opening the filtered list", async () => {
+    const page = await render(<Home />);
+    const categories = loadFixture("cotijuba", "categories") as {
+      id: string;
+    }[];
+    const places = loadFixture("cotijuba", "places") as {
+      category: string;
+    }[];
+    const used = categories
+      .filter(({ id }) => places.some(({ category }) => category === id))
+      .map(({ id }) => id);
+    const tiles = [...page.querySelectorAll('[data-testid^="kind-tile-"]')];
+    expect(tiles.map((el) => el.getAttribute("data-testid"))).toEqual(
+      used.map((id) => `kind-tile-${id}`),
+    );
+    expect(tiles.map((el) => el.getAttribute("href"))).toEqual(
+      used.map((id) => `/en/places?kind=${id}`),
+    );
+    // Kinds with no place on Cotijuba (e.g. waterfall) do not appear.
+    expect(byId(page, "kind-tile-waterfall")).toBeNull();
   });
 });
 

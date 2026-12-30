@@ -94,6 +94,33 @@ describe("the Navy's table for Ilha do Mosqueiro, 2027", () => {
     });
   });
 
+  it("keeps each month's table valid until local midnight", () => {
+    const answered = (instant: string, month: string, localDate: string) => {
+      const day = on(instant);
+      if (!day.available) throw new Error(`${instant}: ${day.reason}`);
+      expect(day).toMatchObject({
+        available: true,
+        localDate,
+        series: { id: `cotijuba-ilha-do-mosqueiro-2027-${month}` },
+      });
+    };
+    answered("2027-02-01T02:59:59.500Z", "01", "2027-01-31");
+    answered("2027-02-01T02:59:59.001Z", "01", "2027-01-31");
+    answered("2027-02-01T02:59:59.999Z", "01", "2027-01-31");
+    answered("2027-02-01T03:00:00.000Z", "02", "2027-02-01");
+
+    for (let month = 1; month <= 12; month++) {
+      const key = String(month).padStart(2, "0");
+      const next =
+        month === 12 ? "2028-01" : `2027-${String(month + 1).padStart(2, "0")}`;
+      const nextMidnight = Date.parse(`${next}-01T00:00:00-03:00`);
+      const lastDate = localParts(new Date(nextMidnight - 1), ZONE).date;
+      for (const offset of [1, 500, 999]) {
+        answered(new Date(nextMidnight - offset).toISOString(), key, lastDate);
+      }
+    }
+  });
+
   // A mistyped figure shows up as a tide too soon, too late or on the wrong
   // side of the last one. The Navy prints no low between these two highs.
   it("alternates high and low, 4 to 9 hours apart, but for the one low the Navy leaves out", () => {

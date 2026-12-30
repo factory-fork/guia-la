@@ -32,6 +32,7 @@
     "openMap": "Stratenkaart openen",
     "pier": "Steiger",
     "language": "Taal: {{language}}",
+    "fareInfo": "Tarief: {{source}} · gecontroleerd op {{checked}} · geldig t/m {{until}}",
     "nextBoat": "Volgende boot naar {{to}}",
     "otherBoat": "Van {{from}} naar {{to}}",
     "inMinutes": "over {{minutes}} min",
@@ -48,6 +49,7 @@
     "tideNote": "Getijden van {{station}}. Niet voor navigatie.",
     "seeTides": "Getijden bekijken",
     "start": "Om te beginnen",
+    "exploreKinds": "Verken per type",
     "allPlaces": "Alle plekken bekijken"
   },
   "weather": {
@@ -144,6 +146,12 @@
     "directions": "Openen in kaarten-app",
     "nearby": "In de buurt",
     "photoOf": "{{n}} van {{total}}",
+    "photoOpen": "Grotere foto openen: {{alt}}",
+    "photoDialog": "Fotoweergave",
+    "photoClose": "Foto sluiten",
+    "photoPrev": "Vorige foto",
+    "photoNext": "Volgende foto",
+    "photoOfflineNote": "Offline: foto's die op dit apparaat zijn opgeslagen verschijnen hier; andere laden zodra je weer online bent.",
     "where": "Waar het is",
     "favorites": "Favorieten",
     "favoritesCount_one": "Favorieten ({{count}})",
@@ -154,7 +162,23 @@
     "favoriteSave": "Opslaan",
     "favoriteSaved": "Opgeslagen",
     "saveFavoriteLabel": "Opslaan: {{name}} bij favorieten",
-    "removeFavoriteLabel": "Opgeslagen: {{name}} uit favorieten verwijderen"
+    "removeFavoriteLabel": "Opgeslagen: {{name}} uit favorieten verwijderen",
+    "about": "Over",
+    "howToGetThere": "Hoe kom je er",
+    "offers": "Wat er te vinden is",
+    "tips": "Tips"
+  },
+  "offers": {
+    "food": "Eten",
+    "drinks": "Drinken",
+    "toilets": "Toiletten",
+    "shower": "Douche",
+    "shade": "Schaduw",
+    "parking": "Parkeren",
+    "stay": "Verblijf",
+    "wheelchair": "Rolstoeltoegankelijk",
+    "card": "Kaartbetaling",
+    "pix": "Pix"
   },
   "privacy": {
     "title": "Privacy en correcties",

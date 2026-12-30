@@ -2,10 +2,16 @@ import { Link, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
-import type { DestinationData, Locale } from "@guia-la/core";
-import { Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import type { CategoryId, DestinationData, Locale } from "@guia-la/core";
+import {
+  Heading,
+  MIN_HIT_TARGET,
+  Text,
+  TextInput,
+  useTheme,
+} from "@guia-la/ui";
 
-import { Icon, type IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
 import { LanguageLink } from "@/components/language-link";
 
 /**
@@ -18,6 +24,7 @@ export function PlacesTop({
   view,
   kind,
   saved = false,
+  searchQuery,
 }: {
   title: string;
   view: "list" | "map";
@@ -25,6 +32,8 @@ export function PlacesTop({
   kind: string | null;
   /** Whether the favorites filter goes along to the other view. */
   saved?: boolean;
+  /** The active search query goes along to the other view. */
+  searchQuery?: string;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
@@ -33,6 +42,8 @@ export function PlacesTop({
   const params = new URLSearchParams();
   if (kind !== null) params.set("kind", kind);
   if (saved) params.set("saved", "1");
+  const trimmedQuery = searchQuery?.trim();
+  if (trimmedQuery) params.set("q", trimmedQuery);
   const search = params.toString();
   const query = search ? `?${search}` : "";
   const views = [
@@ -94,6 +105,48 @@ export function PlacesTop({
   );
 }
 
+/** The search input shared by the places list and its map. */
+export function PlaceSearchInput({
+  value,
+  onChangeText,
+}: {
+  value: string;
+  onChangeText: (next: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { tokens } = useTheme();
+  const { colors, radius, spacing } = tokens;
+  return (
+    <View
+      style={{
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.sm,
+      }}
+    >
+      <TextInput
+        testID="places-search"
+        accessibilityLabel={t("places.search")}
+        placeholder={t("places.searchHint")}
+        value={value}
+        onChangeText={onChangeText}
+        inputMode="search"
+        autoCorrect={false}
+        style={{ paddingLeft: 48, borderRadius: radius.full }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          left: spacing.lg + 14,
+          top: (MIN_HIT_TARGET - 22) / 2,
+          pointerEvents: "none",
+        }}
+      >
+        <Icon name="search" color={colors.text} size={22} />
+      </View>
+    </View>
+  );
+}
+
 /** On native, expose toggle state since RN does not map `aria-pressed`. */
 export function toggleAccessibilityState(
   platform: string,
@@ -125,7 +178,7 @@ export function KindChips({
   const used = kindsOf({ categories, places });
   const showKinds = used.length >= 2;
   if (!showKinds && !onToggleSaved) return null;
-  const chips: { id: string | null; label: string; icon?: IconName }[] = [
+  const chips: { id: string | null; label: string; icon?: CategoryId }[] = [
     { id: null, label: t("places.allKinds") },
     ...used.map(({ id, label }) => ({ id, label: label[locale], icon: id })),
   ];
@@ -137,6 +190,7 @@ export function KindChips({
   return (
     <ScrollView
       horizontal
+      keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{
@@ -176,7 +230,13 @@ export function KindChips({
         >
           {chips.map(({ id, label, icon }) => {
             const on = id === kind;
-            const color = on ? colors.onHighlight : colors.text;
+            const kindColor = icon ? tokens.kinds[icon] : null;
+            const chipBackground = on
+              ? (kindColor?.background ?? colors.highlight)
+              : colors.soft;
+            const textColor = on
+              ? (kindColor?.foreground ?? colors.onHighlight)
+              : colors.text;
             return (
               <Pressable
                 key={id ?? "all"}
@@ -191,11 +251,32 @@ export function KindChips({
                   gap: spacing.xs,
                   paddingHorizontal: spacing.lg,
                   borderRadius: radius.full,
-                  backgroundColor: on ? colors.highlight : colors.soft,
+                  backgroundColor: chipBackground,
                 }}
               >
-                {icon ? <Icon name={icon} color={color} size={20} /> : null}
-                <Text variant="label" style={{ color }}>
+                {icon && kindColor ? (
+                  on ? (
+                    <Icon name={icon} color={kindColor.foreground} size={18} />
+                  ) : (
+                    <View
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: radius.full,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: kindColor.background,
+                      }}
+                    >
+                      <Icon
+                        name={icon}
+                        color={kindColor.foreground}
+                        size={14}
+                      />
+                    </View>
+                  )
+                ) : null}
+                <Text variant="label" style={{ color: textColor }}>
                   {label}
                 </Text>
               </Pressable>

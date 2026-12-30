@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadDestination } from "@guia-la/fixtures/profile";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { flagshipRegistry } from "@guia-la/testing/widgets";
 
 import { MAP_AREAS } from "@/data/map-area";
 import { createT } from "@/i18n";
@@ -62,6 +63,7 @@ const widget: PlacesWidget = {
     props = given;
     return null;
   },
+  filterPlaces: flagshipRegistry.places.filterPlaces,
 };
 
 const dataset = loadDestination("cotijuba");
@@ -162,5 +164,15 @@ describe("places host", () => {
     expect(dots).toHaveLength(places.length - 1);
     expect(still.container.textContent).toContain("OpenStreetMap");
     still.unmount();
+  });
+
+  it("passes categoryId to the map for consistent kind icon and color", () => {
+    open("en");
+    const ids = new Set(
+      props?.places.map((p) => (p as { categoryId?: string }).categoryId),
+    );
+    expect(ids.has("culture")).toBe(true);
+    expect(ids.has("attraction")).toBe(true);
+    expect(ids.has("service")).toBe(true);
   });
 });

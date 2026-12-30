@@ -1,3 +1,4 @@
+export { boatDetailsSchema } from "./boat-details";
 export {
   CACHE_CLASSES,
   ERROR_CODES,

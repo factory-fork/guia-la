@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { destinationIdSchema } from "./identity";
+import { localizedNoteSchema, placeOffersSchema } from "./place-details";
 import { isSlug } from "./slug";
+import { UI_LOCALES } from "./ui-locales";
 
 /**
  * Domain types and zod schemas for the Places journey (D-14/D-15).
@@ -11,8 +13,11 @@ import { isSlug } from "./slug";
  * every JSON file with them; nothing else reads fixtures directly.
  */
 
-/** The six UI locales every catalog and route must cover (D-14). */
-export const UI_LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"] as const;
+/**
+ * The six UI locales every catalog and route must cover (D-14). Declared in
+ * `ui-locales.ts`, which `place-details.ts` can import without a cycle.
+ */
+export { UI_LOCALES } from "./ui-locales";
 
 export type Locale = (typeof UI_LOCALES)[number];
 
@@ -45,6 +50,10 @@ export const destinationSchema = z
         return false;
       }
     }, "IANA time zone"),
+    // D-14 requires every UI locale for catalogs and routes; destination content
+    // locales are a separate, deliberate policy, so .min(1) stays (a destination
+    // may declare just one supported content locale) until a recorded decision
+    // tightens it.
     locales: z
       .array(localeSchema)
       .min(1)
@@ -67,21 +76,20 @@ export const CATEGORY_IDS = [
   "stay",
   "waterfall",
   "trail",
+  "culture",
+  "attraction",
+  "service",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
-/** Category labels exist in all six locales (fixture contract). */
+/** Category labels exist for every UI locale (fixture contract). */
 export const categorySchema = z.object({
   id: z.enum(CATEGORY_IDS),
-  label: z.object({
-    en: z.string().min(1),
-    "pt-BR": z.string().min(1),
-    es: z.string().min(1),
-    fr: z.string().min(1),
-    nl: z.string().min(1),
-    de: z.string().min(1),
-  }),
+  // Keyed by the locale enum, so the record is exhaustive: every UI locale
+  // is required, and a key that is not a UI locale is rejected, not stripped
+  // (domain.test.ts pins both).
+  label: z.record(localeSchema, z.string().min(1)),
 });
 
 export type Category = z.infer<typeof categorySchema>;
@@ -131,6 +139,10 @@ const calendarDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
   .refine(isCalendarDate, "real calendar date");
 
+const photoLocaleTextSchema = z
+  .partialRecord(localeSchema, z.string().trim().min(1))
+  .refine((text) => Object.keys(text).length > 0, "at least one locale");
+
 /** A photo of a place, served by the site at /photos/<file> (D-30 d). */
 export const placePhotoSchema = z.strictObject({
   file: z
@@ -139,9 +151,9 @@ export const placePhotoSchema = z.strictObject({
   width: z.int().positive(),
   height: z.int().positive(),
   /** What the photo shows, for someone who can't see it. */
-  alt: z
-    .partialRecord(localeSchema, z.string().trim().min(1))
-    .refine((alt) => Object.keys(alt).length > 0, "at least one locale"),
+  alt: photoLocaleTextSchema,
+  /** Optional visible caption, distinct from `alt`. */
+  caption: photoLocaleTextSchema.optional(),
   /** The author, as they want to be named. */
   credit: z.string().trim().min(1),
   license: z.string().trim().min(1),
@@ -182,6 +194,9 @@ const placeFields = z.object({
       (content) => Object.keys(content).length > 0,
       "at least one locale entry",
     ),
+  offers: placeOffersSchema.optional(),
+  howToGetThere: localizedNoteSchema.optional(),
+  tips: localizedNoteSchema.optional(),
 });
 
 /**
