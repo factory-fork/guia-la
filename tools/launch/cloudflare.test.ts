@@ -664,6 +664,28 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("names both failures when it can't tell whether an editor saved work", async () => {
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    cloudflare.lastDeployedFrom = "api";
+    let refused = false;
+    const failing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (refused && args[1] === "query") throw new Error("D1 is away");
+        if (args[0] === "deploy") refused = true;
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(launch("b", fewer, failing)).rejects.toThrow("conflicts");
+    expect(said.at(-1)).toMatch(/D1 is away[\s\S]*bookmark/);
+    expect(said.at(-1)).not.toContain("as it was");
+    // Unknown is not a no: nothing was put back over a possible edit.
+    expect(places("guia-la-test")).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("says where the data is when it undoes a restore, or can't", async () => {
     const all = sample();
     await launch("a", all);
