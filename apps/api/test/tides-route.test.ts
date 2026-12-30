@@ -713,7 +713,7 @@ describe("tides: a published table", () => {
         ],
       },
     ]);
-    const res = await w.get(BASE);
+    const res = await w.get(BASE + "?details=1");
     const { data } = tideResponseSchema.parse(await res.json());
     if (!data.data_available) throw new Error("expected available");
     expect(
@@ -724,6 +724,47 @@ describe("tides: a published table", () => {
       height_m: 2.2,
       turn: "high",
     });
+  });
+
+  it("keeps the previous release's answer unless details=1 is asked", async () => {
+    const w = await world({
+      now: () => new Date("2027-10-01T15:00:00Z"),
+      tides: false,
+    });
+    await seedRows(w.stand, w.a, "tideObservations", [
+      {
+        id: "t-details",
+        stationId: "ilha-do-mosqueiro",
+        source: "marinha-chm-2027",
+        fetchedAt: new Date("2026-12-26T12:00:00Z"),
+        validFrom: new Date("2027-10-01T03:00:00Z"),
+        validUntil: new Date("2027-11-01T02:59:59Z"),
+        points: [
+          { at: Date.parse("2027-10-01T05:46:00-03:00"), height_m: 0.15 },
+          { at: Date.parse("2027-10-01T11:19:00-03:00"), height_m: 3.85 },
+          { at: Date.parse("2027-10-01T18:00:00-03:00"), height_m: 0.4 },
+          { at: Date.parse("2027-10-02T01:20:00-03:00"), height_m: 2.2 },
+        ],
+      },
+    ]);
+    const plain = tideResponseSchema.parse(await (await w.get(BASE)).json());
+    const detailed = tideResponseSchema.parse(
+      await (await w.get(BASE + "?details=1")).json(),
+    );
+    if (!plain.data.data_available || !detailed.data.data_available)
+      throw new Error("expected available");
+    expect(plain.data).not.toHaveProperty("next_day_tide");
+    const { next_day_tide, ...rest } = detailed.data;
+    expect(next_day_tide).toBeDefined();
+    // Without the key, the answer is exactly the one the old client parses.
+    expect(plain.data).toEqual(rest);
+  });
+
+  it("refuses a details value it does not know, as the boat route does", async () => {
+    const w = await world();
+    const res = await w.get(BASE + "?details=2");
+    expect(res.status).toBe(400);
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("omits the next day's tide on the table's last covered day", async () => {
@@ -746,7 +787,7 @@ describe("tides: a published table", () => {
         ],
       },
     ]);
-    const res = await w.get(BASE);
+    const res = await w.get(BASE + "?details=1");
     const { data } = tideResponseSchema.parse(await res.json());
     if (!data.data_available) throw new Error("expected available");
     expect(data).not.toHaveProperty("next_day_tide");

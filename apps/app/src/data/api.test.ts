@@ -408,7 +408,7 @@ describe("boat readers", () => {
 });
 
 describe("tide reader", () => {
-  it("reads the tides whole, for the build's destination, and sends no query key", async () => {
+  it("reads the tides whole, for the build's destination, and asks for details", async () => {
     // The whole result, envelope included: the tide screen compares
     // meta.valid_until with now and drops a curve that expired, so the reader
     // must not cut the answer down to its data.
@@ -420,9 +420,9 @@ describe("tide reader", () => {
       meta: META,
     });
 
-    // The local day comes from the server clock: a query key is a 400.
+    // details=1 opts in to fields the previous release does not know.
     expect(requestedUrl()).toBe(
-      "https://api.example.test/v1/destinations/cotijuba/tides",
+      "https://api.example.test/v1/destinations/cotijuba/tides?details=1",
     );
   });
 
@@ -433,7 +433,7 @@ describe("tide reader", () => {
     await readTides();
 
     expect(requestedUrl()).toBe(
-      "https://api.example.test/v1/destinations/serra/tides",
+      "https://api.example.test/v1/destinations/serra/tides?details=1",
     );
   });
 

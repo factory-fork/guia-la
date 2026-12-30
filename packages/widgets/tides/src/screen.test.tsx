@@ -416,6 +416,32 @@ describe("tides screen with data", () => {
     }
   });
 
+  it("drops tomorrow's tide band at midnight, when the host's time passes the table's day", async () => {
+    // 23:59 in Belém: the day's tides are gone and only tomorrow's remains.
+    vi.setSystemTime(new Date("2027-01-15T02:59:00Z"));
+    const load = async (): Promise<ApiResult<TideData>> => tableDayWithNextDay;
+    const view = render(load, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toContain("widgets.tides.next.tomorrow");
+      // Midnight, as the host reports it: the answer's day is over.
+      const midnight = Date.parse("2027-01-15T03:00:00Z");
+      vi.setSystemTime(new Date(midnight));
+      view.rerender(
+        <TidesScreen t={t} load={load} locale="en-US" now={midnight} />,
+      );
+      const text = textOf(view.container);
+      expect(
+        view.container.querySelector('[data-testid="next-tide"]'),
+      ).toBeNull();
+      expect(text).not.toContain("widgets.tides.next.tomorrow");
+      expect(text).toContain("widgets.tides.unavailable.expired");
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("replaces the curve with unavailable-after once the answer expires while open (legacy #62)", async () => {
     vi.setSystemTime(new Date("2027-01-15T02:59:00Z"));
     const view = render(async () => availableDay);

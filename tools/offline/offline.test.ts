@@ -928,3 +928,39 @@ describe("a detailed timetable, whose prices end with their day", () => {
     expect(await (await old.request(url))!.json()).toEqual(saved);
   });
 });
+
+describe("a tides answer, asked for with details", () => {
+  const tides = "/v1/destinations/cotijuba/tides";
+  const detailed = tides + "?details=1";
+
+  it("keeps each address as its own entry, so an old page never reads the new body", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    net.answers.set(new URL(detailed, ORIGIN).href, () =>
+      Response.json({ data: { day: 1, next_day_tide: { at: "x" } } }),
+    );
+    await worker.request(tides);
+    await worker.request(detailed);
+    net.online = false;
+    expect(await (await worker.request(tides))!.json()).toEqual({
+      data: { day: 1 },
+    });
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { day: 1, next_day_tide: { at: "x" } },
+    });
+  });
+
+  it("opens the answer the previous release saved when the detailed one is not saved", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { day: 1 },
+    });
+  });
+});
