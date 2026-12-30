@@ -14,6 +14,7 @@ const env = vi.hoisted(() => ({
   platform: "web" as "web" | "ios",
   escape: undefined as undefined | (() => void),
   insets: { top: 0, bottom: 0, left: 0, right: 0 },
+  window: { width: 768, height: 1024 },
 }));
 
 vi.mock("react-native", async () => {
@@ -28,8 +29,7 @@ vi.mock("react-native", async () => {
       },
     },
     useWindowDimensions: () => ({
-      width: 768,
-      height: 1024,
+      ...env.window,
       scale: 1,
       fontScale: 1,
     }),
@@ -92,14 +92,20 @@ const open = async () => {
   await act(async () => byId("language-link")!.click());
   expect(byId("language-menu")).not.toBeNull();
 };
-/** A button whose bottom edge is at 200 in a 1024-tall window. */
-const stubButtonBounds = (element: HTMLElement) => {
+/** A button whose bottom edge is at `bottom` in the window. */
+const stubButtonBounds = (element: HTMLElement, bottom = 200) =>
+  stubBounds(element, { top: bottom - 50, height: 50 });
+/** A node's place in the window, as the browser would report it. */
+const stubBounds = (
+  element: HTMLElement,
+  { top, height }: { top: number; height: number },
+) => {
   element.getBoundingClientRect = () =>
     ({
-      top: 150,
-      y: 150,
-      bottom: 200,
-      height: 50,
+      top,
+      y: top,
+      bottom: top + height,
+      height,
       left: 0,
       x: 0,
       right: 0,
@@ -118,6 +124,7 @@ beforeEach(() => {
   env.platform = "web";
   env.escape = undefined;
   env.insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  env.window = { width: 768, height: 1024 };
 });
 afterEach(() => handle.unmount());
 
@@ -173,6 +180,56 @@ describe("header access", () => {
     const menu = byId("language-menu")!;
     expect(menu.style.top).toBe("204px");
     expect(menu.style.maxHeight).toBe("816px");
+  });
+
+  it("places the native menu in the Modal's window, not the app's", async () => {
+    env.platform = "ios";
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!);
+    await act(async () => byId("language-link")!.click());
+    // On Android the Modal's window can start below the status bar.
+    stubBounds(byId("language-menu")!.parentElement!, {
+      top: 24,
+      height: 1000,
+    });
+    await flushMeasurement();
+    const menu = byId("language-menu")!;
+    // 200 (button bottom) - 24 (Modal top) + 4 (gap).
+    expect(menu.style.top).toBe("180px");
+    // 1000 (Modal height) - 180 (menu top) - 4 (smallest bottom inset).
+    expect(menu.style.maxHeight).toBe("816px");
+  });
+
+  it("measures the button again when the window changes size while the menu is open", async () => {
+    env.platform = "ios";
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!);
+    await act(async () => byId("language-link")!.click());
+    await flushMeasurement();
+    // The window got shorter and the header wrapped onto more rows.
+    env.window = { width: 768, height: 800 };
+    stubButtonBounds(byId("language-link")!, 260);
+    handle.rerender(<SiteHeader />);
+    await flushMeasurement();
+    const menu = byId("language-menu")!;
+    expect(menu.style.top).toBe("264px");
+    expect(menu.style.maxHeight).toBe("532px");
+  });
+
+  it("keeps one option on screen when the button sits near the window's bottom", async () => {
+    env.platform = "ios";
+    env.window = { width: 768, height: 200 };
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!, 180);
+    await act(async () => byId("language-link")!.click());
+    await flushMeasurement();
+    const menu = byId("language-menu")!;
+    // 200 (window) - 4 (smallest bottom inset) - 44 (one option).
+    expect(menu.style.top).toBe("152px");
+    expect(menu.style.maxHeight).toBe("44px");
   });
 
   it("keeps the header clear of the side safe areas", async () => {

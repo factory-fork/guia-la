@@ -29,18 +29,35 @@ for (const viewport of [
 test("the menu stays in the window when large text wraps the header", async ({
   page,
 }) => {
-  // Desktop width, short window: the navigation wraps onto a second row and
-  // pushes the language button below the header's first row.
-  await page.setViewportSize({ width: 768, height: 400 });
+  // Desktop width, short window: the navigation wraps onto more rows and the
+  // language button moves down with it. At this height even the one-row
+  // estimate leaves less room than the six options need.
+  const viewport = { width: 768, height: 320 };
+  await page.setViewportSize(viewport);
   await page.goto("/en/places?kind=stay");
   await page.addStyleTag({
     content:
       '[data-testid="top-nav"] * { font-size: 28px !important; line-height: 36px !important; }',
   });
-  await page.getByTestId("language-link").click();
+  const trigger = page.getByTestId("language-link");
+  const nav = page.getByTestId("top-nav");
+  // The header really wrapped: the button, centred on the taller navigation,
+  // sits below the navigation's first row.
+  await expect
+    .poll(async () => {
+      const button = await trigger.boundingBox();
+      const navigation = await nav.boundingBox();
+      return button && navigation ? button.y - navigation.y : 0;
+    })
+    .toBeGreaterThan(8);
+  await trigger.click();
   const menu = page.getByTestId("language-menu");
   await expect(menu).toBeVisible();
-  const box = await menu.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.y + box!.height).toBeLessThanOrEqual(400);
+  // The cap lands after a measurement in a timer: poll, don't read once.
+  await expect
+    .poll(async () => {
+      const box = await menu.boundingBox();
+      return box ? box.y + box.height : null;
+    })
+    .toBeLessThanOrEqual(viewport.height);
 });
