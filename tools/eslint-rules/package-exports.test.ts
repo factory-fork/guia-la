@@ -22,6 +22,10 @@ const MANIFESTS: Record<
     manifest: "packages/contracts/package.json",
     exports: { ".": "./src/index.ts" },
   },
+  map: {
+    manifest: "packages/map/package.json",
+    exports: { ".": "./src/index.ts", "./view": "./src/view.ts" },
+  },
   ui: {
     manifest: "packages/ui/package.json",
     exports: {

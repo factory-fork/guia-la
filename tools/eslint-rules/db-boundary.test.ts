@@ -195,3 +195,56 @@ describe("wiring", () => {
     expect(ok?.messages).toEqual([]);
   });
 });
+
+// ESLint may be started inside a workspace package, with the root config
+// passed explicitly (`eslint -c ../../eslint.config.js src`). The rule must
+// then still place each file from the workspace root.
+describe("wiring from a package directory", () => {
+  const ROOT = new URL("../..", import.meta.url).pathname;
+  const from = (dir: string) =>
+    new ESLint({
+      cwd: ROOT + dir,
+      overrideConfigFile: ROOT + "eslint.config.js",
+    });
+  /** The messages for the one linted file, once it is proven to be that file. */
+  const messages = (results: ESLint.LintResult[], file: string) => {
+    const [result] = results;
+    expect(result?.filePath).toBe(ROOT + file);
+    return result?.messages ?? [];
+  };
+  const rawDb = (results: ESLint.LintResult[], file: string) =>
+    messages(results, file).filter(
+      (message) => message.ruleId === "db-boundary/no-raw-db",
+    );
+  const PLANTED = "apps/api/src/planted.ts";
+
+  it("leaves packages/db/src/repository.ts clean with cwd packages/db", async () => {
+    const results = await from("packages/db").lintFiles(["src/repository.ts"]);
+    expect(messages(results, "packages/db/src/repository.ts")).toEqual([]);
+  }, 120_000);
+
+  it("leaves apps/api/src/index.ts clean with cwd apps/api", async () => {
+    const results = await from("apps/api").lintFiles(["src/index.ts"]);
+    expect(messages(results, "apps/api/src/index.ts")).toEqual([]);
+  }, 120_000);
+
+  it("reports a relative import into packages/db with cwd apps/api", async () => {
+    const results = await from("apps/api").lintText(
+      'import { x } from "../../../packages/db/src/repository";\nexport { x };\n',
+      { filePath: ROOT + PLANTED },
+    );
+    expect(rawDb(results, PLANTED).map((m) => m.message)).toEqual([
+      expect.stringContaining("a path into packages/db"),
+    ]);
+  }, 120_000);
+
+  it("reports an env read in apps/api with cwd apps/api", async () => {
+    const results = await from("apps/api").lintText(
+      "export const x = env.FOO;\n",
+      { filePath: ROOT + PLANTED },
+    );
+    expect(rawDb(results, PLANTED).map((m) => m.message)).toEqual([
+      expect.stringContaining("the Worker env"),
+    ]);
+  }, 120_000);
+});

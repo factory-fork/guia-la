@@ -398,6 +398,25 @@ describe("checks dependencies against the importer", () => {
     );
   });
 
+  // The resolved path drops a trailing slash: an app prefix is judged on the
+  // boundary its own text stopped at, like every other prefix.
+  it("rejects an app prefix with a confirmed segment boundary", () => {
+    expectOne(
+      'const mod = import("../../../apps/api/" + name);',
+      CORE,
+      "../../../apps/api/",
+    );
+    expectOne(
+      "const mod = import(`../../../apps/api/${name}`);",
+      CORE,
+      "../../../apps/api/",
+    );
+  });
+
+  it("leaves an incomplete app prefix with an open segment unchecked", () => {
+    expectClean('const mod = import("../../../apps/api" + name);', CORE);
+  });
+
   it("allows the app regression relative import from testing", () => {
     expectClean(
       'import { startJourneyAttempt } from "../../../apps/app/src/hooks/use-destination";',
