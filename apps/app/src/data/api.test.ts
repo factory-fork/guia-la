@@ -476,6 +476,87 @@ describe("tide reader", () => {
       },
     });
   });
+
+  // An open tab or an installed app can be newer than the API after a
+  // rollback, and the previous offline worker still holds the tides under
+  // the address without the key. Both ask once more without details=1.
+  describe("when details=1 cannot be answered", () => {
+    const TIDES = "https://api.example.test/v1/destinations/cotijuba/tides";
+    const urls = () => fetchMock.mock.calls.map((call) => String(call[0]));
+
+    it("asks once more without it when the API refuses the key", async () => {
+      fetchMock
+        .mockResolvedValueOnce(refusal(400, "bad_request"))
+        .mockResolvedValueOnce(answer(TIDE_DAY));
+
+      await expect(readTides()).resolves.toEqual({
+        ok: true,
+        data: TIDE_DAY,
+        meta: META,
+      });
+
+      expect(urls()).toEqual([TIDES + "?details=1", TIDES]);
+    });
+
+    it("asks once more without it when there is no answer at all", async () => {
+      fetchMock
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(answer(TIDE_DAY));
+
+      await expect(readTides()).resolves.toEqual({
+        ok: true,
+        data: TIDE_DAY,
+        meta: META,
+      });
+
+      expect(urls()).toEqual([TIDES + "?details=1", TIDES]);
+    });
+
+    it.each([
+      [
+        "the API refuses the key",
+        () => Promise.resolve(refusal(400, "bad_request")),
+      ],
+      [
+        "there is no answer at all",
+        () => Promise.reject(new TypeError("Failed to fetch")),
+      ],
+    ])(
+      "returns the second failure as the result when %s and the plain request fails too",
+      async (_name, first) => {
+        fetchMock
+          .mockImplementationOnce(first)
+          .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+        // The read answered a failure before, so it must not throw now.
+        await expect(readTides()).resolves.toEqual({
+          ok: false,
+          status: 0,
+          error: {
+            code: "internal_error",
+            reason: "internal_error",
+            message: "network error",
+            requestId: "unknown",
+          },
+        });
+
+        expect(urls()).toHaveLength(2);
+      },
+    );
+
+    it("does not ask again after a 500", async () => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(refusal(500, "internal_error")),
+      );
+
+      await expect(readTides()).resolves.toMatchObject({
+        ok: false,
+        status: 500,
+      });
+
+      expect(urls()).toEqual([TIDES + "?details=1"]);
+    });
+  });
 });
 
 describe("how many next boats a page asks for", () => {
