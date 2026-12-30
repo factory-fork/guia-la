@@ -246,10 +246,36 @@ describe("tides screen with data", () => {
       await settle();
       const band = view.container.querySelector('[data-testid="next-tide"]');
       expect(band?.textContent).toBe(
-        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.high, widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
       );
       expect(textOf(view.container)).not.toContain(
         "widgets.tides.next.lastTide",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leaves tomorrow's countdown line unchanged when its turn is null", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const noTurn = {
+      ...tableDayWithNextDay,
+      data: {
+        ...(tableDayWithNextDay as Extract<ApiResult<TideData>, { ok: true }>)
+          .data,
+        next_day_tide: {
+          at: "2027-01-15T05:10:00.000Z",
+          local_time: "02:10",
+          height_m: 3.4,
+        },
+      },
+    } as unknown as ApiResult<TideData>;
+    const view = render(async () => noTurn, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
       );
     } finally {
       view.unmount();
