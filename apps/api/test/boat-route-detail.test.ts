@@ -330,6 +330,31 @@ describe("the exception marker at 21:00 local and at the validity edges", () => 
     }
   });
 
+  it("marks a day whose times changed but not their number", async () => {
+    const { data } = await detail(
+      [
+        sched("a", {
+          daysOfWeek: 127,
+          departures: ["08:00", "21:30"],
+          validFrom: VALID_FROM,
+          validUntil: VALID_UNTIL,
+          exceptions: [
+            { date: VALID_UNTIL, kind: "cancelled", departures: ["08:00"] },
+            { date: VALID_UNTIL, kind: "added", departures: ["09:00"] },
+          ],
+        }),
+      ],
+      new Date(`${VALID_UNTIL}T21:00:00-03:00`),
+    );
+    if (!data.data_available) throw new Error("missing route");
+    const [today] = data.days;
+    expect(today!.departures.map((d) => d.local_time)).toEqual([
+      "09:00",
+      "21:30",
+    ]);
+    expect(today!.exception).toBe(true);
+  });
+
   it("marks the day when a later schedule on it is the one that changed", async () => {
     const one = { daysOfWeek: 127, departures: ["08:00"] };
     const date = "2026-12-08";
