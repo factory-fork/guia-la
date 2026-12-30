@@ -254,7 +254,7 @@ export interface ApiClient {
   getBoatRoute(
     params: GetBoatRouteParams,
     query?: GetBoatRouteQuery,
-  ): Promise<ApiResult<GetBoatRouteData>>;
+  ): Promise<ApiResult<GetBoatRouteData, { saved?: true }>>;
   getTides(
     params: GetTidesParams,
     query?: GetTidesQuery,
@@ -470,7 +470,16 @@ export function createClient(options: ClientOptions): ApiClient {
       data: Data;
       meta: Meta;
     } & Extra;
-    return { ok: true, data, meta, ...rest };
+    return {
+      ok: true,
+      data,
+      meta,
+      ...rest,
+      ...(id === "getBoatRoute" &&
+        response.headers.get("X-Guia-Saved-Route") === "1" && {
+          saved: true as const,
+        }),
+    };
   }
 
   return {
@@ -486,7 +495,7 @@ export function createClient(options: ClientOptions): ApiClient {
     listBoatSchedules: (params, query = {}) =>
       call<ListBoatSchedulesData>("listBoatSchedules", params, query),
     getBoatRoute: (params, query = {}) =>
-      call<GetBoatRouteData>("getBoatRoute", params, query),
+      call<GetBoatRouteData, { saved?: true }>("getBoatRoute", params, query),
     getTides: (params, query = {}) =>
       call<GetTidesData>("getTides", params, query),
     listLocalServices: (params, query = {}) =>
