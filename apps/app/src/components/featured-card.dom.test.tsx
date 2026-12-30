@@ -517,8 +517,9 @@ function focusWithKeyboard(element: HTMLElement) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+  // Not setSystemTime: a start later than the set time makes a frame take
+  // longer than 16 ms, so the tests would fail once that date has passed.
+  vi.useFakeTimers({ now: new Date("2026-12-30T12:00:00Z") });
   harness.state.queue = [];
   harness.state.fallback = filledResult;
   harness.state.calls = 0;
