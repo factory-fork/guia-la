@@ -338,6 +338,16 @@ async function withoutPrices(response) {
   });
 }
 
+/** When the API made a saved answer; 0 when it does not say. */
+async function madeAt(response) {
+  try {
+    const { meta } = await response.clone().json();
+    return Date.parse(meta.generated_at) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function data(url) {
   const cache = await caches.open(DATA);
   const boatRoute = url.pathname.includes("/boats/routes/");
@@ -361,15 +371,7 @@ async function data(url) {
       : mayStore(response) && response.clone();
     if (kept) {
       // A phone without room still gets the answer.
-      const stored = await cache.put(url.href, kept).then(
-        () => true,
-        () => false,
-      );
-      // An old tab read the tides last: an older detailed answer must not
-      // hide this one from the new app offline.
-      if (stored && url.pathname.endsWith("/tides") && !url.search) {
-        await cache.delete(url.href + "?details=1").catch(() => {});
-      }
+      await cache.put(url.href, kept).catch(() => {});
     }
     return response;
   });
@@ -377,8 +379,13 @@ async function data(url) {
   // An upgraded app can still open a timetable saved before details=1, or a
   // tide answer saved by the previous release under the address without it.
   // Never serve an enriched entry to a strict, older client.
-  if (!saved && (detailedRoute || detailedTide)) {
-    saved = await cache.match(url.origin + url.pathname);
+  // An old tab, or the previous worker after a rollback, may have saved the
+  // tides last: the newest answer opens.
+  if (detailedTide || (!saved && detailedRoute)) {
+    const plain = await cache.match(url.origin + url.pathname);
+    if (!saved || (plain && (await madeAt(plain)) > (await madeAt(saved)))) {
+      saved = plain;
+    }
   }
   const response = await freshOr(saved, network);
   // A saved timetable is useful without a connection, but we cannot
