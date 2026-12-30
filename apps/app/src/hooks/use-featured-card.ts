@@ -15,8 +15,14 @@ import { compactTops, pickFeatured } from "@/lib/featured-card";
 /** Px the visitor scrolls on before a card opened by keyboard is let go. */
 const RELEASE = 96;
 
+/** Part of the scroll range that can hold a card, however short the page. */
+const RELEASE_SHARE = 1 / 4;
+
 /** The scroll container as last reported; `content` is the drawn height. */
 type Metrics = { y: number; viewport: number; width: number; content: number };
+
+/** A card kept open by keyboard focus or, on a page that fits, the mouse. */
+type Hold = { y: number | undefined; source: "keyboard" | "mouse" };
 
 /** Off, so the browser does not move the page a second time at a switch. */
 const NO_ANCHOR =
@@ -52,7 +58,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
    */
   const smallest = useRef({ viewport: 0, width: 0, range: Infinity });
   /** Opened by keyboard or mouse. `y` is unset until its focus has scrolled. */
-  const held = useRef<{ y: number | undefined } | null>(null);
+  const held = useRef<Hold | null>(null);
 
   function feature(index: number) {
     if (index === latest.current) return;
@@ -66,7 +72,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     if (viewport === 0 || heights.size === 0) return;
     if (held.current) {
       const from = held.current.y;
-      if (from === undefined || Math.abs(y - from) <= RELEASE) return;
+      if (from === undefined) return;
+      const span = Math.max(0, range);
+      const atEdge = y !== from && (y <= 0 || y >= span);
+      const release = Math.min(RELEASE, span * RELEASE_SHARE);
+      if (!atEdge && Math.abs(y - from) <= release) return;
       held.current = null;
     }
     const tops = compactTops({
@@ -123,7 +133,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const target = event.target as unknown as HTMLElement;
     if (!target.matches(":focus-visible")) return;
     const card = event.currentTarget as unknown as HTMLElement;
-    const hold: { y: number | undefined } = { y: undefined };
+    const hold: Hold = { y: undefined, source: "keyboard" };
     held.current = hold;
     feature(index);
     // By the next frame the card is open and the browser has scrolled to it.
@@ -138,8 +148,9 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   function onCardPointerEnter(index: number, event: PointerEvent) {
     const { y, viewport, content } = metrics.current;
     if (event.nativeEvent.pointerType !== "mouse") return;
-    if (content === 0 || content > viewport) return;
-    held.current = { y };
+    const fromMouse = held.current?.source === "mouse";
+    if (content === 0 || (content > viewport && !fromMouse)) return;
+    held.current = { y, source: "mouse" };
     feature(index);
   }
 

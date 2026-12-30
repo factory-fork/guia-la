@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import type { LayoutChangeEvent } from "react-native";
-import { describe, expect, it } from "vitest";
+import type { FocusEvent, LayoutChangeEvent, PointerEvent } from "react-native";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithTheme } from "@guia-la/testing/render";
 
@@ -41,12 +41,16 @@ function setup(ids: string[]) {
     hook.scrollProps.onLayout(box(0, WIDTH, VIEWPORT));
   });
   layCards(ids.length);
+  const scroller = { scrollTop: 0 } as unknown as HTMLElement;
+  (hook.scrollProps.ref as unknown as { current: HTMLElement | null }).current =
+    scroller;
   return {
     featured: () => hook.featured,
     grow: (content: number) =>
       act(() => hook.scrollProps.onContentSizeChange(WIDTH, content)),
-    scroll: (y: number, content: number) =>
-      act(() =>
+    scroll: (y: number, content: number) => {
+      scroller.scrollTop = y;
+      return act(() =>
         hook.scrollProps.onScroll({
           nativeEvent: {
             contentOffset: { x: 0, y },
@@ -54,11 +58,44 @@ function setup(ids: string[]) {
             layoutMeasurement: { width: WIDTH, height: VIEWPORT },
           },
         } as Parameters<typeof hook.scrollProps.onScroll>[0]),
+      );
+    },
+    point: (index: number) =>
+      act(() =>
+        hook.cardProps(index).onPointerEnter({
+          nativeEvent: { pointerType: "mouse" },
+        } as unknown as PointerEvent),
       ),
+    focus: async (index: number) => {
+      const card = {
+        scrollIntoView: vi.fn(),
+      } as unknown as HTMLElement;
+      const target = {
+        matches: (selector: string) => selector === ":focus-visible",
+      } as unknown as Element;
+      act(() => {
+        hook.cardProps(index).onFocus({
+          target,
+          currentTarget: card,
+        } as unknown as FocusEvent);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16);
+      });
+      return card;
+    },
     show: (next: string[]) => handle.rerender(<Probe shown={next} />),
     unmount: () => handle.unmount(),
   };
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("useFeaturedCard", () => {
   it("features every card of a page that fitted before it grew", () => {
@@ -92,6 +129,53 @@ describe("useFeaturedCard", () => {
     expect(page.featured()).toBe(2);
     page.show(["b", "c"]);
     expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("releases a keyboard hold when the visitor scrolls back to the top", async () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(50, VIEWPORT + 400);
+    await page.focus(1);
+    expect(page.featured()).toBe(1);
+    page.scroll(0, VIEWPORT + 400);
+    expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
+  it("releases a keyboard hold when the visitor scrolls to the end", async () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(340, VIEWPORT + 400);
+    await page.focus(1);
+    expect(page.featured()).toBe(1);
+    page.scroll(400, VIEWPORT + 400);
+    expect(page.featured()).toBe(2);
+    page.unmount();
+  });
+
+  it("releases a hold within a share of a page that scrolls only 40 px", async () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(20, VIEWPORT + 40);
+    await page.focus(0);
+    expect(page.featured()).toBe(0);
+    page.scroll(31, VIEWPORT + 40);
+    expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("keeps pointing while a mouse hold overflows the page and releases it on a short scroll", async () => {
+    const page = setup(["a", "b", "c"]);
+    page.grow(VIEWPORT);
+    page.point(1);
+    expect(page.featured()).toBe(1);
+    page.grow(VIEWPORT + 40);
+    page.point(2);
+    expect(page.featured()).toBe(2);
+    page.point(1);
+    expect(page.featured()).toBe(1);
+    page.scroll(40, VIEWPORT + 40);
+    expect(page.featured()).toBe(2);
+    page.scroll(0, VIEWPORT + 40);
+    expect(page.featured()).toBe(0);
     page.unmount();
   });
 });

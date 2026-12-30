@@ -229,6 +229,7 @@ type Page = {
   byId: (id: string) => HTMLElement;
   link: (slug: string) => HTMLElement;
   syncLayout: () => Promise<void>;
+  advanceFrame: () => Promise<void>;
   scrollTo: (y: number) => Promise<void>;
   scrollToEnd: () => Promise<void>;
   maxScroll: () => number;
@@ -434,6 +435,13 @@ async function mount(
 
   await syncLayout();
 
+  async function advanceFrame(): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16);
+    });
+    await syncLayout();
+  }
+
   const maxScroll = () =>
     Math.max(0, scrollState.contentHeight - viewportHeight);
 
@@ -479,6 +487,7 @@ async function mount(
     byId,
     link: (slug) => byId(`place-${slug}`),
     syncLayout,
+    advanceFrame,
     scrollTo,
     scrollToEnd,
     maxScroll,
@@ -691,7 +700,7 @@ describe("places list featured card nodes and focus", () => {
       act(() => {
         focusWithKeyboard(link);
       });
-      await page.syncLayout();
+      await page.advanceFrame();
       expect(page.largeSlugs()).toEqual([linkSlug]);
       expect(document.activeElement).toBe(link);
 
@@ -700,9 +709,37 @@ describe("places list featured card nodes and focus", () => {
       act(() => {
         focusWithKeyboard(favorite);
       });
-      await page.syncLayout();
+      await page.advanceFrame();
       expect(page.largeSlugs()).toEqual([favoriteSlug]);
       expect(document.activeElement).toBe(favorite);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("brings a focused card into view, holds it for a small scroll and releases it on a larger one", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      const slug = order[2]!;
+      const card = page.cards().find(({ slug: own }) => own === slug)!;
+      const scrollIntoView = vi.spyOn(card.outer, "scrollIntoView");
+      try {
+        act(() => {
+          focusWithKeyboard(page.link(slug));
+        });
+        await page.advanceFrame();
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+        expect(page.largeSlugs()).toEqual([slug]);
+
+        await page.scrollTo(40);
+        expect(page.largeSlugs()).toEqual([slug]);
+
+        await page.scrollTo(300);
+        expect(page.featured()).toBe(order[1]);
+      } finally {
+        scrollIntoView.mockRestore();
+      }
     } finally {
       page.unmount();
     }
