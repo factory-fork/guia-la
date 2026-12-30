@@ -83,7 +83,9 @@ At a switch two neighbouring cards trade their room in place:
 - On a touchscreen the page is at least `viewport + leastRange(count)` tall, so
   a list that would fit still scrolls. The room is plain and comes after the
   last thing on the page. Without touch nothing is added: a mouse can point at
-  a card on a page that fits.
+  a card on a page that fits, or that scrolls less than one px for each card.
+  On a page that scrolls further only the scroll and the keyboard choose, so
+  cards that pass under a resting mouse do not open out of order.
 - Another list (search, kind, saved) drops the choice. Going back to the first
   list does not revive it.
 - A card held open by keyboard or mouse is let go at the top, at the end, and

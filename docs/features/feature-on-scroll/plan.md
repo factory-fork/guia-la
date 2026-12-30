@@ -81,9 +81,12 @@
   less, or reaches the top or the end. One frame after the focus the card is brought
   fully into view with `scrollIntoView({ block: "nearest" })`. This is the only
   place where the page moves itself. Focus from a press is ignored.
-- **Mouse:** pointing at a card features it only while the page cannot scroll.
-  A card opened that way may make the page scroll a little; pointing then still
-  works until a scroll releases it.
+- **Mouse:** pointing at a card features it only while the page scrolls less
+  than one px for each card, too little to give each its turn. On a longer
+  range it does nothing: the wheel moves cards under a resting mouse, and the
+  browser reports that as pointing too. A card opened by pointing may make the
+  page scroll a little more; pointing then still works until a scroll releases
+  it.
 - Phones skip the keyboard part: it needs browser calls.
 
 ## Tests that prove it
@@ -113,15 +116,17 @@ server HTML, same link and image nodes, keyboard focus, and the short list.
 
 `apps/app/src/hooks/use-featured-card.dom.test.tsx`: a page that grows after it
 fitted, a switch that makes the page longer, another list while scrolled, a list
-left and restored, a hold let go at both ends and on a short page, and extra
-room on touchscreens only.
+left and restored, a hold let go at both ends and on a short page, extra room on
+touchscreens only, and no pointing on a page that scrolls 90 px.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 the first card before any scroll; wheel, finger, Tab, reduced motion and filtered
 lists, checked after every turn and frame by frame: one switch per card, no lost
 wheel travel, no scroll offset written by the code, and at most 20 px of movement
 outside the two cards. Home, a smooth scroll and a strong flick from the end
-reach 0. Two restaurants at 390 x 1300 by finger and by mouse. It prints the
+reach 0. Two restaurants at 390 x 1300 by finger and by mouse. Pointing on a page
+that scrolls one px. The wheel with the mouse resting over the cards, on pages
+that scroll 90 and 250 px, keeps the list order down and up. It prints the
 movement at each switch.
 
 Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
@@ -156,6 +161,8 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 - Deciding the featured card from its currently drawn top/bottom position: a
   switch changes drawn positions and could trigger another switch.
 - Leaving browser scroll anchoring on: it would move the page a second time.
+- Letting the mouse point on every page shorter than `leastRange`: cards that
+  the wheel moved under a resting mouse opened out of order.
 - Animating card size: unnecessary and would need a reduced-motion branch.
 - Scrolling the last card up to the reading position: fights the visitor's
   scroll; borders capped to the page end make it reachable instead.

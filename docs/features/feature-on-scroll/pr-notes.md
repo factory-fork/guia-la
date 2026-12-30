@@ -16,7 +16,7 @@ Proof is in `apps/app/e2e/places-scroll.spec.ts` (Chromium on the real export, 3
 | --- | --- | --- |
 | One place at a time uses the existing featured layout, with the same photo and details | met | Exactly one large card after every wheel turn and in every frame. It is the same `PlaceCard` with `large`; pictures 1 to 3 show it on three places. |
 | Every result can become featured, also the last and in a filtered list, with no tap | met | All 10 places, `?kind=beach` (3) and `?kind=restaurant` (2) reach their last card. The two restaurants also at 390 x 1300 by finger: a list that fits a touchscreen gets plain room after the page. |
-| The list keeps its order; no shifted position, flicker or stopped scroll | met, as the design decision of 30 December reads it | 9 switches each way for 10 places, in list order, none extra. No wheel travel lost and no scroll offset written by the code. Nothing outside the two cards moves more than 16 px. The name and photo inside them do move. |
+| The list keeps its order; no shifted position, flicker or stopped scroll | met, as the design decision of 30 December reads it | 9 switches each way for 10 places, in list order, none extra. The order also holds with the mouse resting over the cards on pages that scroll only 90 px (beach) and 250 px (all). No wheel travel lost and no scroll offset written by the code. Nothing outside the two cards moves more than 16 px. The name and photo inside them do move. |
 | Works in both directions on touchscreens and desktop; a tap still opens the page | met in Chromium | Wheel and emulated finger, down and up. One Home press, one smooth scroll and one strong flick from the end each reach 0 with the first card large. A tap on a compact card opens its page. Not tried on a real phone. |
 | Keyboard reaches the same details; reduced motion respected; focus stable | met | Tab features each card, on its link and its favorite button, and the focus stays on that control. Same order with `reducedMotion: "reduce"`; sizes are not animated. |
 
@@ -43,35 +43,41 @@ One slow scroll, 8 px a turn, beyond the wheel's own step:
 
 **Empty room under short lists on touchscreens.** At 390 x 1300 the two restaurants get 146 px of it, so that the page scrolls 72 px. At 844 and 1100 px tall they get none.
 
+**Big steps on a short page.** With a mouse, a page that scrolls only a little gives each card only a few px, so one large jump can pass over a card: the three beaches at 390 x 1300 scroll 18 px, where pointing does not open a card. Turns of 1 or 2 px open all three, down and up; turns of 100 px go from the first to the last and back. On the whole list with a 250 px range, 16 px a turn passed over one card on the way up; 8 px did not.
+
 Refs #259
 
 ## Commands run
 
 - `pnpm exec vitest run --project app apps/app/src/lib/featured-card.test.ts` at b1f74261 (red) — "Tests  9 failed | 4 passed (13)"
 - `pnpm exec vitest run --project app apps/app/src/components/featured-card.dom.test.tsx apps/app/src/hooks/use-featured-card.dom.test.tsx` at e30bb13e (red) — "Tests  7 failed | 4 passed (11)"
-- the same two files and `featured-card.test.ts`, this version (green) — "Tests  35 passed (35)"
-- `pnpm e2e places-scroll journeys no-js`, this version, after a fresh export — "26 passed (1.3m)"
-- `./scripts/check.sh`, this version — "check: OK"
+- `pnpm e2e places-scroll -g "resting mouse|one-pixel"`, the new tests with the hook of da9cf59d (red) — "2 failed", "1 passed (12.2s)"
+
+The next three ran on the final code: da9cf59d plus the edits of this commit, the one that takes back the wide pointer range of 73d1aa80.
+
+- `pnpm exec vitest run --project app` with `featured-card.test.ts`, `featured-card.dom.test.tsx` and `use-featured-card.dom.test.tsx` (green) — "Tests  36 passed (36)"
+- `pnpm e2e places-scroll journeys no-js`, after a fresh export — "29 passed (1.5m)", with the one-pixel and the two resting-mouse tests
+- `./scripts/check.sh` — "check: OK"
 - `pnpm visual` — not run: Docker is not available on the machine used
 
 ## Artifacts
 
 - kind: report — `docs/evidence/2026-12/feature-on-scroll/runs.txt`
-- kind: screenshot — `1-top.png`, `2-middle.png`, `3-end.png`, `4-filtered.png` (pt-BR, 390 x 844). The fixtures have no photos, so the cards show the drawing of their kind.
+- kind: screenshot — [`1-top.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/1-top.png), [`2-middle.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/2-middle.png), [`3-end.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/3-end.png), [`4-filtered.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/4-filtered.png) (pt-BR, 390 x 844). The fixtures have no photos, so the cards show the drawing of their kind.
 
 Test report: <link to the `test-report-<sha>` artifact of this PR's CI run>
 
 ## Risks
 
 - The visual compare must still run in CI. No baseline was changed and none should: with the gate's own `growViewportToContent`, `/en/places` keeps its first card large. No pixels were compared for `pages/en-places-list.png`.
-- Not every test has a red run. In `use-featured-card.dom.test.tsx` only the last two added (choice dropped, touchscreen room) were seen to fail, against the hook of 87e2cf7c; the rest were committed together with the hook (b09229d1) or the review fixes (d4fb283a). `places-scroll.spec.ts` was added after the feature and has none.
+- Not every test has a red run. In `use-featured-card.dom.test.tsx` only three were seen to fail: choice dropped and touchscreen room against the hook of 87e2cf7c, and the card passing under the mouse against that of da9cf59d; the rest were committed together with the hook (b09229d1) or the review fixes (d4fb283a). `places-scroll.spec.ts` was added after the feature; only its two resting-mouse tests were seen to fail.
 - Only Chromium was used: no Safari, no real phone.
 - #264, #262 and #263 touch the same page.
 
 ## Docs updated
 
 - `docs/features/feature-on-scroll/{intent.md,spec.md,plan.md,pr-notes.md}`
-- `docs/evidence/2026-12/feature-on-scroll/runs.txt`
+- `docs/evidence/2026-12/feature-on-scroll/runs.txt` and the four pictures beside it
 
 ## Next unblocked
 

@@ -191,6 +191,14 @@ describe("useFeaturedCard", () => {
     page.unmount();
   });
 
+  it("ignores a card passing under the mouse on a page that scrolls", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(8, VIEWPORT + 90);
+    page.point(2);
+    expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
   it("keeps pointing while a mouse hold overflows the page and releases it on a short scroll", async () => {
     const page = setup(["a", "b", "c"]);
     page.grow(VIEWPORT);

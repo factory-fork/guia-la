@@ -151,24 +151,28 @@ type Switch = {
   outside: number;
 };
 
-/** Turns the wheel to one end, checking the page after every turn. */
+/**
+ * Turns the wheel to one end, checking the page after every turn. The mouse
+ * rests on the list, at this share of its height.
+ */
 async function wheel(
   page: Page,
   direction: 1 | -1,
   step: number,
+  mouse: number,
 ): Promise<Switch[]> {
   const switches: Switch[] = [];
   let before = await read(page);
   const box = (await listOf(page).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * mouse);
   while (direction === 1 ? before.y < before.end - ROUNDING : before.y > 0) {
     const to = before.y + direction * step;
     await page.mouse.wheel(0, direction * step);
     const after = await read(page);
-    // Only the wheel moves the page, by its own step or up to the end.
-    expect(
-      Math.abs(after.y - Math.min(Math.max(to, 0), before.end)),
-    ).toBeLessThanOrEqual(ROUNDING);
+    // Only the wheel moves the page, by its own step or up to the end, which a
+    // switch can bring a little closer.
+    const reach = Math.min(Math.max(to, 0), before.end, after.end);
+    expect(Math.abs(after.y - reach)).toBeLessThanOrEqual(ROUNDING);
     const [was, now] = [before, after].map((shot) => {
       expect(largeOf(shot)).toHaveLength(1);
       return shot.cards.findIndex(({ large }) => large);
@@ -205,12 +209,17 @@ async function wheel(
 }
 
 /** Down and up again: each card in order, one at a time, and no flicker. */
-async function downAndUp(page: Page, order: string[], step = STEP) {
+async function downAndUp(
+  page: Page,
+  order: string[],
+  step = STEP,
+  mouse = 1 / 2,
+) {
   await watchFrames(page);
   await watchWrites(page);
-  const down = await wheel(page, 1, step);
+  const down = await wheel(page, 1, step, mouse);
   expect(await framesOf(page)).toEqual(order);
-  const up = await wheel(page, -1, step);
+  const up = await wheel(page, -1, step, mouse);
   expect(await framesOf(page)).toEqual([
     ...order,
     ...order.slice(0, -1).reverse(),
@@ -324,6 +333,27 @@ for (const kind of ["beach", "restaurant"]) {
     expect(order.length).toBeGreaterThan(1);
     expect(order.length).toBeLessThan(slugs.length);
     await downAndUp(page, order);
+  });
+}
+
+for (const { name, path, range } of [
+  { name: "three beaches", path: `${LIST}?kind=beach`, range: 90 },
+  { name: "the whole list", path: LIST, range: 250 },
+]) {
+  test(`cards passing under a resting mouse keep their order: ${name}, ${range} px range`, async ({
+    page,
+  }) => {
+    const order = await open(page, path);
+    const { width, height } = page.viewportSize()!;
+    const { end } = await read(page);
+    await page.setViewportSize({
+      width,
+      height: Math.round(height + end - range),
+    });
+    await expect
+      .poll(async () => Math.abs((await read(page)).end - range))
+      .toBeLessThanOrEqual(ROUNDING);
+    await downAndUp(page, order, SLOW_STEP, 0.7);
   });
 }
 

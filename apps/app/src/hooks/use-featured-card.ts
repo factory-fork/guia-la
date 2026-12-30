@@ -21,7 +21,7 @@ const RELEASE_SHARE = 1 / 4;
 /** The scroll container as last reported; `content` is the drawn height. */
 type Metrics = { y: number; viewport: number; width: number; content: number };
 
-/** A card kept open by keyboard focus or, on a page that fits, the mouse. */
+/** Kept open by keyboard focus or, on a page that hardly scrolls, the mouse. */
 type Hold = { y: number | undefined; source: "keyboard" | "mouse" };
 
 /** Off, so the browser does not move the page a second time at a switch. */
@@ -160,14 +160,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   function onCardPointerEnter(index: number, event: PointerEvent) {
     const { y, viewport, content } = metrics.current;
     if (event.nativeEvent.pointerType !== "mouse") return;
+    if (content === 0) return;
     const fromMouse = held.current?.source === "mouse";
-    if (
-      content === 0 ||
-      (content > viewport &&
-        content - viewport >= leastRange(ids.length) &&
-        !fromMouse)
-    )
-      return;
+    // Where the cards can take turns, they also pass under a resting mouse.
+    const scrolls = content - viewport >= ids.length;
+    if (scrolls && !fromMouse) return;
     held.current = { y, source: "mouse" };
     feature(index);
   }
