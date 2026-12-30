@@ -22,7 +22,9 @@
     "today": "Heute",
     "places": "Orte",
     "boats": "Boote",
-    "mototaxi": "Mototaxi"
+    "mototaxi": "Mototaxi",
+    "offline": "Offline",
+    "chooseLanguage": "Sprache wählen"
   },
   "home": {
     "title": "{{destination}} heute",
@@ -98,7 +100,10 @@
     "about": "Über diesen Ort",
     "howToGetThere": "Anreise",
     "offers": "Was es dort gibt",
-    "tips": "Tipps"
+    "tips": "Tipps",
+    "backToPlace": "Zurück zu {{name}}",
+    "offlineNote": "Ohne Empfang funktionieren die gespeicherten Ortsinfos und Offline-Fotos weiterhin. Wegbeschreibungen in einer externen Karten-App brauchen Empfang oder Offline-Karten.",
+    "offlineNoteWithMap": "Ohne Empfang funktionieren die gespeicherten Ortsinfos, Offline-Fotos und die gezeichnete Karte weiterhin. Wegbeschreibungen in einer externen Karten-App brauchen Empfang oder Offline-Karten."
   },
   "offers": {
     "food": "Essen",

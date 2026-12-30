@@ -114,6 +114,16 @@ it("asks again on a later screen when the signal failed the first time", async (
   expect(read.readBoatSchedules).toHaveBeenCalledTimes(2);
 });
 
+it("asks again on a later screen when the tide answer was not ok", async () => {
+  worker.controller = {};
+  read.readTides.mockResolvedValueOnce({ ok: false, status: 0 });
+  await keep("en");
+  await keep("en");
+  expect(read.readTides).toHaveBeenCalledTimes(2);
+  await keep("en");
+  expect(read.readTides).toHaveBeenCalledTimes(2);
+});
+
 it("notifies listeners when a waiting worker already exists under an active controller", async () => {
   const waitingWorker = { postMessage: vi.fn() };
   worker.controller = {};

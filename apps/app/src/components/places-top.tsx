@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import type { CategoryId, DestinationData, Locale } from "@guia-la/core";
-import { Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  Heading,
+  MIN_HIT_TARGET,
+  Text,
+  TextInput,
+  useTheme,
+} from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { LanguageLink } from "@/components/language-link";
@@ -18,6 +24,7 @@ export function PlacesTop({
   view,
   kind,
   saved = false,
+  searchQuery,
 }: {
   title: string;
   view: "list" | "map";
@@ -25,6 +32,8 @@ export function PlacesTop({
   kind: string | null;
   /** Whether the favorites filter goes along to the other view. */
   saved?: boolean;
+  /** The active search query goes along to the other view. */
+  searchQuery?: string;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
@@ -33,6 +42,8 @@ export function PlacesTop({
   const params = new URLSearchParams();
   if (kind !== null) params.set("kind", kind);
   if (saved) params.set("saved", "1");
+  const trimmedQuery = searchQuery?.trim();
+  if (trimmedQuery) params.set("q", trimmedQuery);
   const search = params.toString();
   const query = search ? `?${search}` : "";
   const views = [
@@ -47,7 +58,7 @@ export function PlacesTop({
         <Heading level={1} style={{ flex: 1 }}>
           {title}
         </Heading>
-        <LanguageLink locale={locale} />
+        <LanguageLink locale={locale} variant="link" />
       </View>
       <View
         role="navigation"
@@ -89,6 +100,48 @@ export function PlacesTop({
             </Link>
           );
         })}
+      </View>
+    </View>
+  );
+}
+
+/** The search input shared by the places list and its map. */
+export function PlaceSearchInput({
+  value,
+  onChangeText,
+}: {
+  value: string;
+  onChangeText: (next: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { tokens } = useTheme();
+  const { colors, radius, spacing } = tokens;
+  return (
+    <View
+      style={{
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.sm,
+      }}
+    >
+      <TextInput
+        testID="places-search"
+        accessibilityLabel={t("places.search")}
+        placeholder={t("places.searchHint")}
+        value={value}
+        onChangeText={onChangeText}
+        inputMode="search"
+        autoCorrect={false}
+        style={{ paddingLeft: 48, borderRadius: radius.full }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          left: spacing.lg + 14,
+          top: (MIN_HIT_TARGET - 22) / 2,
+          pointerEvents: "none",
+        }}
+      >
+        <Icon name="search" color={colors.text} size={22} />
       </View>
     </View>
   );
@@ -137,6 +190,7 @@ export function KindChips({
   return (
     <ScrollView
       horizontal
+      keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{

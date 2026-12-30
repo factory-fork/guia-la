@@ -211,5 +211,12 @@ async function keepAnswers(locale: Locale): Promise<void> {
     api.listLocalServices(locale),
   ]);
   // Without a signal just now: the next screen tries again.
-  if (answers.some(({ status }) => status === "rejected")) asked.delete(locale);
+  const failed = (result: PromiseSettledResult<unknown>) =>
+    result.status === "rejected" ||
+    (result.status === "fulfilled" &&
+      typeof result.value === "object" &&
+      result.value !== null &&
+      "ok" in result.value &&
+      result.value.ok === false);
+  if (answers.some(failed)) asked.delete(locale);
 }

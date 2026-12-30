@@ -155,7 +155,7 @@ function Guide({
           <Heading level={1} style={map && { color: tokens.colors.bar }}>
             {destination.name}
           </Heading>
-          <LanguageLink locale={locale} />
+          <LanguageLink locale={locale} variant="link" />
         </View>
         {"transport" in widgets ? (
           <River
