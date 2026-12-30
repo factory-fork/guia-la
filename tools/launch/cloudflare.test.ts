@@ -595,6 +595,42 @@ describe("putting a version online and going back", () => {
     ).toEqual([[{ version_id: back, percentage: 100 }]]);
   });
 
+  it("keeps what an editor saves just before a restore that it undoes", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    cloudflare.secretsChanged = true;
+    let saved = false;
+    const editing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args.includes("restore") && !saved) {
+          saved = true;
+          cloudflare.databases
+            .get(test)!
+            .db.exec(
+              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
+            );
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(goBack(editing, "test")).rejects.toThrow(
+      "--with-todays-secrets",
+    );
+    expect(saved).toBe(true);
+    expect(
+      cloudflare.databases
+        .get(test)!
+        .db.prepare("SELECT id FROM editor_roles")
+        .all(),
+    ).toHaveLength(1);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("goes back after a traffic split that was resolved", async () => {
     const test = "guia-la-test";
     const all = sample();
