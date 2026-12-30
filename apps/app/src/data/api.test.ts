@@ -532,14 +532,29 @@ describe("an API without the details key", () => {
     // under the address without the key, and it matches whole addresses.
     fetchMock
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValueOnce(answer(ROUTE));
+      .mockResolvedValueOnce(answer(ROUTE))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
     await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
 
     expect(urls()).toEqual([
       `${BASE}/routes/${ROUTE_ID}?details=1`,
       `${BASE}/routes/${ROUTE_ID}`,
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
     ]);
+  });
+
+  it("does not leave the details out after a short loss of network", async () => {
+    // The network is back by the second request, so an answer without prices
+    // is not the best one there is: nothing would ask for them again.
+    const detailed = { ...ROUTE, route: { ...ROUTE.route, route_to: "Back" } };
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(answer(ROUTE))
+      .mockResolvedValueOnce(answer(detailed));
+
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(detailed);
+    expect(urls()).toHaveLength(3);
   });
 
   it("fails as the network does when no route was saved either", async () => {
