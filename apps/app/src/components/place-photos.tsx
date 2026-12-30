@@ -326,14 +326,19 @@ export function PlacePhotos({
               : {})}
             style={{
               flex: 1,
+              minHeight: 0,
               backgroundColor: colors.bar,
               padding: spacing.lg,
               justifyContent: "space-between",
               gap: spacing.md,
+              ...(Platform.OS === "web"
+                ? ({ maxHeight: "100vh", overflow: "hidden" } as object)
+                : {}),
             }}
           >
             <View
               style={{
+                flexShrink: 0,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -365,11 +370,17 @@ export function PlacePhotos({
             </View>
 
             <View
+              testID="place-photo-lightbox-content"
               style={{
                 flex: 1,
+                minHeight: 0,
+                width: "100%",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: spacing.md,
+                ...(Platform.OS === "web"
+                  ? ({ overflowY: "auto" } as object)
+                  : {}),
               }}
             >
               <img
@@ -381,8 +392,10 @@ export function PlacePhotos({
                 loading="eager"
                 style={{
                   display: "block",
+                  flexShrink: 1,
+                  minHeight: "0px",
                   maxWidth: "100%",
-                  maxHeight: "70vh",
+                  maxHeight: "100%",
                   width: "auto",
                   height: "auto",
                   objectFit: "contain",
@@ -393,7 +406,11 @@ export function PlacePhotos({
                 <Text
                   testID="place-photo-lightbox-caption"
                   variant="body"
-                  style={{ color: colors.onBar, textAlign: "center" }}
+                  style={{
+                    color: colors.onBar,
+                    textAlign: "center",
+                    flexShrink: 0,
+                  }}
                 >
                   {activeCaption}
                 </Text>
@@ -402,7 +419,11 @@ export function PlacePhotos({
                 <Text
                   testID="place-photo-offline-note"
                   variant="caption"
-                  style={{ color: colors.onBar, textAlign: "center" }}
+                  style={{
+                    color: colors.onBar,
+                    textAlign: "center",
+                    flexShrink: 0,
+                  }}
                 >
                   {t("places.photoOfflineNote")}
                 </Text>
@@ -411,6 +432,7 @@ export function PlacePhotos({
 
             <View
               style={{
+                flexShrink: 0,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",

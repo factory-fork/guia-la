@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { createRequire } from "node:module";
+import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot } from "react-dom/client";
+
+const { createRoot } = createRequire(import.meta.url)("react-dom/client") as {
+  createRoot: (container: HTMLElement) => {
+    render: (node: ReactNode) => void;
+    unmount: () => void;
+  };
+};
 
 const harness = vi.hoisted(() => ({
   os: "ios" as "ios" | "android" | "web",

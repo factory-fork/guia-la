@@ -128,3 +128,52 @@ Note: Full ./scripts/check.sh was not run per task constraints (resource limit);
 targeted Vitest suites (VITEST_MAX_WORKERS=1), i18n:check, brand-colors:check,
 typecheck, eslint, prettier --check, and CHECK_DOCS_ONLY=1 ./scripts/check.sh
 were run instead.
+
+## 4. Review-fix round (PR #263 — Codex P2, Qodo Med, Qodo Low #2 & #3)
+
+Red commit: f352507
+
+Command (RED):
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-reduced-motion.dom.test.tsx apps/app/src/components/place-photos-lightbox-layout.dom.test.tsx
+
+Verbatim output excerpt (exit 1):
+ FAIL  |app| apps/app/src/components/place-photos-lightbox-layout.dom.test.tsx > PlacePhotos lightbox short-viewport layout > constrains the image to the remaining dialog area inside a scrollable content container
+AssertionError: expected null not to be null
+
+ FAIL  |app| apps/app/src/hooks/use-reduced-motion.dom.test.tsx > useReducedMotion (native) > ignores a stale initial query that resolves after a newer reduceMotionChanged event
+AssertionError: expected false to be true // Object.is equality
+
+ FAIL  |app| apps/app/src/hooks/use-reduced-motion.dom.test.tsx > useReducedMotion (native) > ignores a pending query from a previous subscription after unmount and remount
+AssertionError: expected true to be false // Object.is equality
+
+ FAIL  |app| apps/app/src/hooks/use-reduced-motion.dom.test.tsx > useReducedMotion (web legacy listener fallback) > subscribes via addListener/removeListener when addEventListener is unavailable
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 2 passed (6)
+
+Command (GREEN):
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-reduced-motion.dom.test.tsx apps/app/src/components/place-photos-lightbox-layout.dom.test.tsx apps/app/src/components/place-photos.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx packages/core/src/domain.test.ts packages/contracts/src/checked-content.test.ts
+
+Verbatim output excerpt (exit 0):
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (15 tests) 1422ms
+ ✓ |app| apps/app/src/components/place-photos.dom.test.tsx (10 tests) 511ms
+ ✓ |app| apps/app/src/components/place-photos-lightbox-layout.dom.test.tsx (1 test) 128ms
+ ✓ |app| apps/app/src/hooks/use-reduced-motion.dom.test.tsx (5 tests) 65ms
+ ✓ |packages| packages/contracts/src/checked-content.test.ts (25 tests) 99ms
+ ✓ |packages| packages/core/src/domain.test.ts (16 tests) 57ms
+
+ Test Files  6 passed (6)
+      Tests  72 passed (72)
+
+Additional checks (exit 0):
+- pnpm i18n:check: "i18n:check OK — 6 locales x 143 keys (reference: en)"
+- pnpm brand-colors:check: "brand-colors: OK — no color literals outside token files (122 files scanned)"
+- pnpm typecheck: "apps/app typecheck: Done" (all packages clean)
+- pnpm exec eslint (4 review-fix files): 0 errors, 0 warnings
+- pnpm exec prettier --check (4 review-fix files): "All matched files use Prettier code style!"
+- CHECK_DOCS_ONLY=1 ./scripts/check.sh: "check: OK (docs only; workspace checks skipped)"
+
+Note: use-reduced-motion.dom.test.tsx switched its react-dom/client import to
+createRequire (matching use-api-read.dom.test.tsx) so apps/app typecheck passes
+without adding @types/react-dom; zero test logic or assertions were altered.
