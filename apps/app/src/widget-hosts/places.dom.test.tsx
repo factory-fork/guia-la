@@ -216,7 +216,7 @@ describe("places host", () => {
       '[data-testid="map-back-to-place"]',
     );
     expect(back?.getAttribute("href")).toBe("/en/places/sabor-da-mata");
-    expect(back?.textContent).toBe("Back to Sabor da Mata");
+    expect(back?.textContent).toBe("Back to Sabor da Mata Restaurant");
     header.unmount();
   });
 

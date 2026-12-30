@@ -11,6 +11,7 @@ import {
   LoadingView,
   OfflineHint,
 } from "@/components/journey-ui";
+import { MapBackLink } from "@/components/map-back-link";
 import { KindChips, kindsOf, PlacesTop } from "@/components/places-top";
 import { Screen } from "@/components/screen";
 import { StillMap } from "@/components/still-map";
@@ -105,6 +106,11 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
       (!savedOnly || activeFavoriteIds.has(id)),
   );
   const drawn = DRAWN_MAPS[destinationId];
+  // Match against all loaded places so filters hiding the pin still leave a way back.
+  const focusedPlace = places.find(({ slug }) => slug === place);
+  const focusedPlaceName = focusedPlace
+    ? resolveContent(focusedPlace, locale, destination.defaultLocale).name
+    : null;
   const emptyText =
     savedOnly && savedCount === 0
       ? t("places.noFavorites")
@@ -123,6 +129,13 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               kind={kind}
               saved={savedOnly}
             />
+            {focusedPlace && focusedPlaceName !== null ? (
+              <MapBackLink
+                locale={locale}
+                slug={focusedPlace.slug}
+                label={t("places.backToPlace", { name: focusedPlaceName })}
+              />
+            ) : null}
             <KindChips
               categories={categories}
               places={places}

@@ -337,6 +337,24 @@ function DetailContent({ slug }: { slug: string }) {
                 onToggle={() => toggleFavorite(place.id)}
               />
             </View>
+            {state.offline ? (
+              <View
+                testID="place-offline-note"
+                role="note"
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.soft,
+                }}
+              >
+                <Text variant="bodySmall" style={{ color: colors.text }}>
+                  {t("places.offlineNote")}
+                </Text>
+              </View>
+            ) : null}
             {map && spotOn(map, place.location) ? (
               <View style={{ gap: spacing.md }}>
                 <Heading level={2}>{t("places.where")}</Heading>
