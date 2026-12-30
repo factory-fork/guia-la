@@ -67,56 +67,40 @@ describe("compactTops", () => {
     ).toEqual([20, 80, 170]);
   });
 
-  it("counts an unknown compact height as the largest known one", () => {
-    const unknown = compactTops({
-      firstTop: 20,
-      heights: [undefined, 50, 120, 80],
-      gap: 10,
-    });
-    expect(unknown).toEqual([20, 150, 210, 340]);
-
-    const learned = compactTops({
-      firstTop: 20,
-      heights: [40, 50, 120, 80],
-      gap: 10,
-    });
-    expect(learned).toEqual([20, 70, 130, 260]);
-
-    // Learning the first card's real height only lowers later tops.
-    expect(learned[0]).toBe(unknown[0]);
-    for (let i = 1; i < learned.length; i++) {
-      expect(learned[i]).toBeLessThanOrEqual(unknown[i]!);
-    }
-  });
-
-  it("never flips the choice back to an earlier card when an unknown height is learned", () => {
-    const unknown = compactTops({
-      firstTop: 100,
-      heights: [undefined, 96, 120, 84],
+  it("keeps the estimated tops and choice stable when an unknown height is learned", () => {
+    const snapshot = compactTops({
+      firstTop: 400,
+      heights: [undefined, 96, 96],
       gap: 12,
     });
+    expect(snapshot).toEqual([400, 508, 616]);
+    // The first row later reports 200, exceeding its measured siblings. The
+    // hook retains the captured tops instead of rebuilding active borders.
     const learned = compactTops({
-      firstTop: 100,
-      heights: [70, 96, 120, 84],
+      firstTop: 400,
+      heights: [200, 96, 96],
       gap: 12,
     });
-
-    for (let scrollY = 0; scrollY <= 2000; scrollY += 7) {
-      const before = pickFeatured({
-        tops: unknown,
-        scrollY,
-        viewport: 800,
-        range: 2000,
-        current: 0,
-      });
-      const after = pickFeatured({
-        tops: learned,
-        scrollY,
-        viewport: 800,
-        range: 2000,
-        current: 0,
-      });
-      expect(after).toBeGreaterThanOrEqual(before);
+    expect(learned).toEqual([400, 612, 720]);
+    for (const scrollY of [310, 311]) {
+      expect(
+        pickFeatured({
+          tops: snapshot,
+          scrollY,
+          viewport: 800,
+          range: 2000,
+          current: 0,
+        }),
+      ).toBe(1);
+      expect(
+        pickFeatured({
+          tops: snapshot,
+          scrollY,
+          viewport: 800,
+          range: 2000,
+          current: 1,
+        }),
+      ).toBe(1);
     }
   });
 });

@@ -58,7 +58,13 @@ function setup(ids: string[]) {
     },
     resize: (width: number) =>
       act(() => hook.scrollProps.onLayout(box(0, width, VIEWPORT))),
-    scroll: (y: number, content: number, shown = content) => {
+    layoutCards: (count: number) => layCards(count),
+    scroll: (
+      y: number,
+      content: number,
+      shown = content,
+      viewport = VIEWPORT,
+    ) => {
       column = shown;
       scroller.scrollTop = y;
       return act(() =>
@@ -66,7 +72,7 @@ function setup(ids: string[]) {
           nativeEvent: {
             contentOffset: { x: 0, y },
             contentSize: { width: WIDTH, height: content },
-            layoutMeasurement: { width: WIDTH, height: VIEWPORT },
+            layoutMeasurement: { width: WIDTH, height: viewport },
           },
         } as Parameters<typeof hook.scrollProps.onScroll>[0]),
       );
@@ -146,6 +152,7 @@ describe("useFeaturedCard", () => {
     expect(page.minHeight()).toBe(VIEWPORT + 400);
     page.resize(WIDTH + 100);
     expect(page.minHeight()).toBeUndefined();
+    page.layoutCards(3);
     page.scroll(0, VIEWPORT + 376);
     expect(page.minHeight()).toBe(VIEWPORT + 376);
     page.show(["b", "c"]);
@@ -159,7 +166,21 @@ describe("useFeaturedCard", () => {
     page.scroll(400, VIEWPORT + 400);
     expect(page.featured()).toBe(2);
     page.show(["b", "c"]);
+    expect(page.featured()).toBe(0);
+    page.layoutCards(2);
     expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("retries a disjoint list after its compact rows measure without another scroll", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(40, 1372, 1372, 1300);
+    expect(page.featured()).toBe(1);
+    page.show(["x", "y"]);
+    // The old, nonempty height map must not select against the new IDs.
+    expect(page.featured()).toBe(0);
+    page.layoutCards(2);
+    expect(page.featured()).toBe(0);
     page.unmount();
   });
 

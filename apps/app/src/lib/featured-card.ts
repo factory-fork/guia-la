@@ -43,8 +43,9 @@ export type PickFeaturedInput = {
 
 /**
  * Tops of the cards as if all were compact. An unknown height counts as the
- * largest known one, so learning it only lowers the tops after it and never
- * hands the choice back to an earlier card.
+ * largest known one as an estimate. This estimate is not an upper bound;
+ * callers that need stable borders must retain a snapshot while measurements
+ * arrive.
  */
 export function compactTops({
   firstTop,

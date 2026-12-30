@@ -70,8 +70,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const drawnId = useRef(ids[0]);
   const metrics = useRef<Metrics>({ y: 0, viewport: 0, width: 0, content: 0 });
   const listTop = useRef(0);
+  const listOriginReady = useRef(false);
   const firstCardTop = useRef(0);
-  const compact = useRef({ width: 0, heights: new Map<string, number>() });
+  const compact = useRef({
+    key,
+    width: 0,
+    heights: new Map<string, number>(),
+    tops: undefined as number[] | undefined,
+  });
   /**
    * The smallest range seen at this viewport size since the page was at its
    * top. The drawn one grows a little when a card opens that is taller than
@@ -96,8 +102,17 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
 
   function choose(range: number) {
     const { y, viewport } = metrics.current;
-    const { heights } = compact.current;
-    if (viewport === 0 || heights.size === 0) return;
+    const state = compact.current;
+    if (viewport === 0 || state.key !== key || !listOriginReady.current) return;
+    if (!state.tops) {
+      const currentIds = ids.filter((_, index) => index !== latest.current);
+      if (!currentIds.every((id) => state.heights.has(id))) return;
+      state.tops = compactTops({
+        firstTop: listTop.current + firstCardTop.current,
+        heights: ids.map((id) => state.heights.get(id)),
+        gap,
+      });
+    }
     if (held.current) {
       const from = held.current.y;
       if (from === undefined) return;
@@ -107,13 +122,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       if (!atEdge && Math.abs(y - from) <= release) return;
       held.current = null;
     }
-    const tops = compactTops({
-      firstTop: listTop.current + firstCardTop.current,
-      heights: ids.map((id) => heights.get(id)),
-      gap,
-    });
     const current = latest.current;
-    feature(pickFeatured({ tops, scrollY: y, viewport, range, current }));
+    feature(
+      pickFeatured({ tops: state.tops, scrollY: y, viewport, range, current }),
+    );
   }
 
   function measured(next: Partial<Metrics>) {
@@ -134,6 +146,12 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   useLayoutEffect(() => {
     latest.current = 0;
     held.current = null;
+    compact.current = {
+      key,
+      width: metrics.current.width,
+      heights: new Map(),
+      tops: undefined,
+    };
     smallest.current = { viewport: 0, width: 0, range: Infinity };
     // The page may still be scrolled, and no event tells so when the new list
     // is as tall as the old one. If it is not, its size is reported next; so
@@ -147,12 +165,21 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const { y, width, height } = nativeEvent.layout;
     // A screen behind another one can be measured as nothing.
     if (width === 0) return;
+    if (compact.current.key !== key) return;
     if (id === ids[0]) firstCardTop.current = y;
     if (id === drawnId.current) return;
-    if (compact.current.width !== width) {
-      compact.current = { width, heights: new Map() };
-    }
+    if (compact.current.width === 0)
+      compact.current.width = metrics.current.width || width;
     compact.current.heights.set(id, height);
+    const { content, viewport } = metrics.current;
+    if (content > 0 && viewport > 0) {
+      const seen = smallest.current;
+      const same =
+        metrics.current.y > 0 &&
+        seen.viewport === viewport &&
+        seen.width === metrics.current.width;
+      choose(Math.min(same ? seen.range : Infinity, content - viewport));
+    }
   }
 
   function onCardFocus(index: number, event: FocusEvent) {
@@ -213,6 +240,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
         setTouchViewport(hasTouch() ? height : undefined);
         // Another width gives the texts, and so the page, another height.
         if (width !== metrics.current.width) {
+          compact.current = { key, width, heights: new Map(), tops: undefined };
           setChoice((was) => ({ ...was, height: 0 }));
         }
         measured({ viewport: height, width });
@@ -226,6 +254,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
         if (nativeEvent.layout.width > 0) {
           listTop.current = nativeEvent.layout.y;
+          listOriginReady.current = true;
+          const { content, viewport, y, width } = metrics.current;
+          if (content > 0 && viewport > 0) {
+            const seen = smallest.current;
+            const same =
+              y > 0 && seen.viewport === viewport && seen.width === width;
+            choose(Math.min(same ? seen.range : Infinity, content - viewport));
+          }
         }
       },
     },
