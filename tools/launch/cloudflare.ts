@@ -272,9 +272,6 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const siteDir = join(root, "site");
   prepareSite(tools.buildSite(env), siteDir, env);
   const sql = join(root, "content.sql");
-  // D1 recognizes a file it has loaded before and may skip it, so the same
-  // content loaded again, as after going back, needs a file of its own.
-  writeFileSync(sql, `-- Loaded ${tools.now().toISOString()}\n` + rows);
 
   // Both databases from the start, so the live one is ready to be loaded.
   const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
@@ -309,24 +306,36 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     ["d1", "time-travel", "get-bookmark", dbId],
     configDir,
   );
-  const [result] = await json<{ results: { edited: number }[] }[]>(
-    tools,
-    ["d1", "query", dbId, "--sql", editedSql(content.destination)],
-    configDir,
-  );
-  if (result?.results[0]?.edited !== 0) {
-    throw new Stopped(
-      `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
+  const stopForEditors = async () => {
+    const [result] = await json<{ results: { edited: number }[] }[]>(
+      tools,
+      ["d1", "query", dbId, "--sql", editedSql(content.destination)],
+      configDir,
     );
-  }
+    if (result?.results[0]?.edited !== 0) {
+      throw new Stopped(
+        `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
+      );
+    }
+  };
+  await stopForEditors();
   const report = join(root, "deploy.ndjson");
-  try {
+  // Whether the database holds this launch's content, and has to go back.
+  let loaded = false;
+  const load = async () => {
+    loaded = true;
+    // D1 recognizes a file it has loaded before and may skip it, so the same
+    // content loaded again, as after going back, needs a file of its own.
+    writeFileSync(sql, `-- Loaded ${tools.now().toISOString()}\n` + rows);
     await tools.cf(
       ["d1", "query", dbId, "--sql:file", sql],
       undefined,
       configDir,
     );
     tools.say("Loaded the content.");
+  };
+  try {
+    await load();
     const deploy = (...flags: string[]) =>
       tools.cf(
         [
@@ -347,10 +356,15 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       // cf also refuses when the Worker was last changed outside cf, which
       // may include going back. Only the owner can say that it may go on.
       if (!/because of conflicts/.test(String(error))) throw error;
+      // The version online keeps its own data while the owner decides.
+      await restore(tools, dbId, bookmark, configDir);
+      loaded = false;
       tools.say(
         `The ${env} site's Worker was last changed outside this command: by going back, in the Cloudflare dashboard or through the API. Going on replaces any settings changed there.`,
       );
       if (!(await tools.confirm("Go on?"))) throw error;
+      await stopForEditors();
+      await load();
       // --force also lets cf replace a split, and the owner didn't agree to
       // that: look again after the answer, as late as possible.
       const [now] = await currentDeployments(tools, name);
@@ -364,8 +378,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       await deploy("--force");
     }
   } catch (error) {
-    // The version online before still answers: give it back its data.
-    await restore(tools, dbId, bookmark, configDir);
+    // The version online before still answers: give it back its data. Data
+    // that already went back may hold an editor's work since then.
+    if (loaded) await restore(tools, dbId, bookmark, configDir);
     tools.say(
       `The new version didn't go online. The ${env} site is as it was.`,
     );
@@ -473,7 +488,8 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
-  // Puts back the data of the version online, if the owner changes their mind.
+  // The same restore again, and the way back to the data of the version online.
+  let redo: (() => Promise<unknown>) | undefined;
   let undo: (() => Promise<unknown>) | undefined;
   if (bookmark !== undefined) {
     try {
@@ -485,7 +501,8 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
         "get-bookmark",
         id,
       ]);
-      await restore(tools, id, bookmark);
+      redo = () => restore(tools, id, bookmark);
+      await redo();
       undo = () => restore(tools, id, today.bookmark);
       dataIsBack = true;
     } catch (error) {
@@ -518,15 +535,27 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
     } catch (error) {
       // 10220: a secret changed since that version was online.
       if (!/10220|secrets have changed/i.test(String(error))) throw error;
+      // The version online keeps its own data while the owner decides.
+      if (dataIsBack) {
+        await undo?.();
+        dataIsBack = false;
+      }
       tools.say(
         `A Worker secret changed since that version was online:\n${error instanceof Error ? error.message : String(error)}`,
       );
       if (!(await tools.confirm("Bring that version back anyway?"))) {
-        await undo?.();
-        dataIsBack = false;
         throw new Stopped(
           `Stopped. The version and the data of the ${env} site are as they were.`,
         );
+      }
+      const [now] = await currentDeployments(tools, name);
+      if (now?.versions.length !== 1 || now.versions[0]?.version_id !== current)
+        throw new Stopped(
+          `Stopped. What is online on the ${env} site changed while this command waited. Look at it in Cloudflare, then run the same command again.`,
+        );
+      if (undo !== undefined) {
+        await redo?.();
+        dataIsBack = true;
       }
       await rollBack("--bypass-deployment-checks");
     }
