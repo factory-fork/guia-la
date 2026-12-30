@@ -32,6 +32,7 @@ import { MAP_AREAS } from "@/data/map-area";
 import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
 import { useFavorites } from "@/hooks/use-favorites";
+import { useFeaturedCard } from "@/hooks/use-featured-card";
 import {
   useClearPlaceFilters,
   useKind,
@@ -168,6 +169,10 @@ function Places({
     })),
     { query, category: kind ?? undefined },
   );
+  const { scrollProps, columnRef, listProps, cardProps } = useFeaturedCard(
+    shown.map(({ place }) => place.id),
+    spacing.md,
+  );
   const emptyText =
     savedOnly && savedCount === 0
       ? t("places.noFavorites")
@@ -177,8 +182,15 @@ function Places({
     // renders only its initial window in the static export, dropping
     // detail links from the raw HTML beyond ~10 places (PR #14 review).
     // The a11y:app gate depends on this test ID to find the list.
-    <ScrollView testID="places-list" keyboardShouldPersistTaps="handled">
-      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+    <ScrollView
+      testID="places-list"
+      keyboardShouldPersistTaps="handled"
+      {...scrollProps}
+    >
+      <View
+        ref={columnRef}
+        style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}
+      >
         <PlacesTop
           title={t("places.listTitle", { destination: destination.name })}
           view="list"
@@ -196,7 +208,10 @@ function Places({
           savedCount={savedCount}
           onToggleSaved={() => setSavedOnly(!savedOnly)}
         />
-        <View style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}>
+        <View
+          style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
+          {...listProps}
+        >
           <Text
             variant="bodySmall"
             accessibilityLiveRegion="polite"
@@ -226,7 +241,7 @@ function Places({
                   locale
                 ]
               }
-              large={index === 0}
+              {...cardProps(index)}
               saved={isFavorite(place.id)}
               onToggleFavorite={() => toggleFavorite(place.id)}
             />
