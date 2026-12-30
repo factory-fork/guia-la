@@ -184,14 +184,20 @@ async function databases(
   return found;
 }
 
-/** Put a database back to where it stood at a Time Travel bookmark. */
-const restore = (
+/**
+ * Put a database back to where it stood at a Time Travel bookmark. Returns the
+ * bookmark of what this replaced, and says it, because that may hold work that
+ * someone just saved, whatever fails or stops after this.
+ */
+async function restore(
   tools: Tools,
   databaseId: string,
   bookmark: string,
   cwd?: string,
-) =>
-  json<{ previous_bookmark: string }>(
+): Promise<string> {
+  const { previous_bookmark: replaced } = await json<{
+    previous_bookmark: string;
+  }>(
     tools,
     [
       "d1",
@@ -204,6 +210,11 @@ const restore = (
     ],
     cwd,
   );
+  tools.say(
+    `Put the earlier data back. The data it replaced is at the Time Travel bookmark ${replaced} for 7 days on the free plan.`,
+  );
+  return replaced;
+}
 
 async function currentDeployments(
   tools: Tools,
@@ -489,13 +500,14 @@ export async function goBack(
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
-  let undo: (() => ReturnType<typeof restore>) | undefined;
+  let undo: (() => Promise<string>) | undefined;
+  let today = "";
   if (bookmark !== undefined) {
     try {
       const ids = await databaseIds(tools, [name]);
       const id = ids.get(name) ?? "";
       // This restore's own way back, so it includes whatever was saved up to it.
-      const { previous_bookmark: today } = await restore(tools, id, bookmark);
+      today = await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today);
       dataIsBack = true;
     } catch (error) {
@@ -530,11 +542,11 @@ export async function goBack(
       let saved = "";
       try {
         const undone = await undo?.();
-        if (undone) {
-          saved = `\n\nIf someone saved work while this command ran, it is at the Time Travel bookmark ${undone.previous_bookmark} for 7 days on the free plan.`;
+        if (undone !== undefined) {
+          saved = `\n\nIf someone saved work while this command ran, it is at the Time Travel bookmark ${undone} for 7 days on the free plan.`;
         }
       } catch (failure) {
-        failed = ` But the newer version still has the older data, because putting its own data back failed: ${failure instanceof Error ? failure.message : String(failure)}`;
+        failed = ` But the newer version still has the older data, because putting its own data back failed. That data is at the Time Travel bookmark ${today} for 7 days on the free plan.\n${failure instanceof Error ? failure.message : String(failure)}`;
       }
       throw new Stopped(
         `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one.${failed}\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets.${saved}`,
