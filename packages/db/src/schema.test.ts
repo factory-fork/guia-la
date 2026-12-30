@@ -208,7 +208,7 @@ describe("migration application", () => {
   it("snapshot: the generated SQL, journal and snapshot are the reviewed ones", () => {
     // Intentional schema change: regenerate, review the SQL, update this hash.
     expect(hashMigrationDir(MIGRATIONS_DIR)).toBe(
-      "3812c88fba271756f9e015f03457724805a6b41489f9a61294d77593d721482b",
+      "65bf5fb467b1b21744b12eb54fe2574bd7df0474754a9c4af100f60b8e0ddc38",
     );
   });
 });
@@ -290,5 +290,33 @@ describe("07-6a: place version and audit actor role", () => {
     expect(sql).toMatch(
       /CREATE UNIQUE INDEX `content_audit_write_token_idx` ON `content_audit` \(`write_token`\);/,
     );
+  });
+});
+
+describe("place details migration (0005)", () => {
+  it("adds a nullable details JSON object column in place without rebuilding places", async () => {
+    const sql = readFileSync(
+      join(MIGRATIONS_DIR, "0005_place_details.sql"),
+      "utf8",
+    );
+    expect(sql).not.toMatch(/__new_|PRAGMA|CREATE TABLE/i);
+    expect(sql.match(/ALTER TABLE/g)).toHaveLength(1);
+
+    await place("d-null", "d1", "d-null");
+    expect(
+      (await db.prepare("SELECT details FROM places WHERE id = 'd-null'").all())
+        .results,
+    ).toEqual([{ details: null }]);
+
+    await run(
+      "UPDATE places SET details = ? WHERE id = 'd-null'",
+      JSON.stringify({ offers: ["shade", "pix"] }),
+    );
+    await expect(
+      run("UPDATE places SET details = 'not-json' WHERE id = 'd-null'"),
+    ).rejects.toThrow(/CHECK/);
+    await expect(
+      run("UPDATE places SET details = '[]' WHERE id = 'd-null'"),
+    ).rejects.toThrow(/CHECK/);
   });
 });

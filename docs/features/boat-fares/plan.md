@@ -6,14 +6,14 @@
 4. Render in packages/widgets/transport and apps/app/src/components/next-boats.tsx. Check six catalogs, phone layout and keyboard interaction. Update launch and design documentation.
 5. Run the workspace, migration, parity and browser checks. Exercise old reads on the new schema locally without contacting production.
 
-6. Review migration 0005 and refresh the migration directory digest in packages/db/src/schema.test.ts. Probe the migration log once in the test-only migrate.ts so fixtures stay inside D1’s 50-request budget. Recheck place writes, isolation, migration retries and workerd.
+6. Review the boat migration, numbered 0006 now that main's place details took 0005, and refresh the migration directory digest in packages/db/src/schema.test.ts. Probe the migration log once in the test-only migrate.ts so fixtures stay inside D1’s 50-request budget. Recheck place writes, isolation, migration retries and workerd.
 
 7. Reproduce the review findings in the route, Home and timetable suites. Confirm the holiday coverage range, preserve independent facts, share the currency formatter, translate payment notes, and repeat the old-reader check.
 
 ## Changed files
 
 - Content and wire contracts in packages/contracts/src/{boat-details,boat-schedules,boats,checked-content,index}.ts and packages/contracts/openapi.json.
-- Storage in packages/db/drizzle/0005_boat_details.sql, its snapshot and journal, packages/db/src/{schema/transport,migrate,schema.test}.ts and tools/launch/{content-sql,sample-content,launch.test}.ts. The previous-release check is tools/launch/check-boat-rollback.mjs.
+- Storage in packages/db/drizzle/0006_boat_details.sql, its snapshot and journal, packages/db/src/{schema/transport,migrate,schema.test}.ts and tools/launch/{content-sql,sample-content,launch.test}.ts. The previous-release check is tools/launch/check-boat-rollback.mjs.
 - API in apps/api/src/{boats,boat-schedules,routes/v1/boats}.ts and apps/api/test/boat-route-detail.test.ts.
 - Home in apps/app/src/components/{next-boats,home.dom.test}.tsx, shared formatting in packages/ui/src/{format-brl,index}.ts and the transport widget's format, next-departure, schedules, samples, tests and six catalogs.
 - Feature notes, Cotiju design spec, launch runbook and phone evidence under docs.

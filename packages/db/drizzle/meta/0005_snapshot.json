@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "df1189a4-4362-4b6b-9868-9a49691bc623",
+  "id": "9bc41753-feee-4021-afb7-f8d966c65a00",
   "prevId": "44f36a9a-7b9d-40e0-9239-ef7e96667a1f",
   "tables": {
     "content_audit": {
@@ -1239,6 +1239,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1335,6 +1342,10 @@
         "places_version": {
           "name": "places_version",
           "value": "\"places\".\"version\" >= 1"
+        },
+        "places_details_json": {
+          "name": "places_details_json",
+          "value": "json_valid(\"places\".\"details\") AND json_type(\"places\".\"details\") = 'object'"
         }
       }
     },
@@ -1367,13 +1378,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "operator": {
@@ -1503,10 +1507,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "boat_schedules_details_json": {
-          "name": "boat_schedules_details_json",
-          "value": "\"boat_schedules\".\"details\" IS NULL OR (json_valid(\"boat_schedules\".\"details\") AND json_type(\"boat_schedules\".\"details\") = 'object')"
-        },
         "boat_schedules_days_of_week": {
           "name": "boat_schedules_days_of_week",
           "value": "typeof(\"boat_schedules\".\"days_of_week\") = 'integer' AND \"boat_schedules\".\"days_of_week\" BETWEEN 1 AND 127"

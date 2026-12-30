@@ -1,5 +1,7 @@
 // Local integration check. Run from the repo root with an installed
-// pre-0005 checkout as the argument. No account or live database is used.
+// checkout of the previous release, migrations through
+// 0005_place_details.sql, as the argument. No account or live database is
+// used.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -42,7 +44,7 @@ const dir = resolve(previous, "packages/db/drizzle");
 const files = readdirSync(dir)
   .filter((name) => name.endsWith(".sql"))
   .sort();
-assert.equal(files.at(-1), "0004_driver_details.sql");
+assert.equal(files.at(-1), "0005_place_details.sql");
 for (const file of files) db.exec(readFileSync(resolve(dir, file), "utf8"));
 const now = new Date("2026-12-21T17:00:00Z");
 const raw = oldSample.sampleContent(now);
@@ -63,7 +65,7 @@ const read = () =>
 reload();
 const before = read().map(old.parseSchedule);
 assert(before.length > 0 && before.every(Boolean));
-db.exec(readFileSync("packages/db/drizzle/0005_boat_details.sql", "utf8"));
+db.exec(readFileSync("packages/db/drizzle/0006_boat_details.sql", "utf8"));
 assert.deepEqual(read().map(parseSchedule), before);
 db.exec(contentSql(checkedContentSchema.parse(sampleContent(now)), "test"));
 assert(
@@ -78,5 +80,5 @@ reload();
 assert.deepEqual(read().map(old.parseSchedule), before);
 db.close();
 console.log(
-  "boat rollback: OK — previous parser and loader before and after migration 0005",
+  "boat rollback: OK — previous parser and loader before and after migration 0006",
 );
