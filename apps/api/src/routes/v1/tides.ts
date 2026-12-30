@@ -157,6 +157,19 @@ export function tideRoutes() {
             valid_until: answer.series.validUntil.toISOString(),
           },
           ...(answer.table === null ? {} : { table: answer.table }),
+          ...(answer.nextDayTide === undefined
+            ? {}
+            : {
+                next_day_tide: {
+                  at: new Date(answer.nextDayTide.at).toISOString(),
+                  local_time: localParts(new Date(answer.nextDayTide.at), zone)
+                    .time,
+                  height_m: answer.nextDayTide.heightM,
+                  ...(answer.nextDayTide.turn === undefined
+                    ? {}
+                    : { turn: answer.nextDayTide.turn }),
+                },
+              }),
           points: answer.points.map((p) => ({
             at: new Date(p.at).toISOString(),
             local_time: localParts(new Date(p.at), zone).time,

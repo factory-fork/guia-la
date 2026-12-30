@@ -28,6 +28,7 @@ export const manifest = defineWidget({
     "widgets.tides.next.minutes",
     "widgets.tides.next.now",
     "widgets.tides.next.lastTide",
+    "widgets.tides.next.tomorrow",
     "widgets.tides.tableStation",
     "widgets.tides.tableDiffers",
     "widgets.tides.notForNavigation",

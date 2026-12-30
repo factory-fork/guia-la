@@ -42,7 +42,8 @@
         "hours": "en {{hours}} h {{minutes}} min",
         "minutes": "en {{minutes}} min",
         "now": "ahora",
-        "lastTide": "La última marea del día fue a las {{time}}."
+        "lastTide": "La última marea del día fue a las {{time}}.",
+        "tomorrow": "Primera marea de mañana"
       }
     }
   }

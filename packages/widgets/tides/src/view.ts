@@ -44,6 +44,8 @@ export type TidesView =
       checkedAt: string;
       validUntil: string;
       tides: TableTide[];
+      /** First tide of the next local day from the same table, when present. */
+      nextDayTide: TableTide | null;
     }
   | {
       kind: "unavailable";
@@ -109,6 +111,15 @@ export function toTidesView(result: ApiResult<TideData>, now: Date): TidesView {
         heightM: p.height_m,
         turn: p.turn ?? null,
       })),
+      nextDayTide:
+        data.next_day_tide === undefined
+          ? null
+          : {
+              at: data.next_day_tide.at,
+              localTime: data.next_day_tide.local_time,
+              heightM: data.next_day_tide.height_m,
+              turn: data.next_day_tide.turn ?? null,
+            },
     };
   }
   const points = data.points.map((p) => ({

@@ -7,6 +7,7 @@ import { tideTableOf, type TideTable } from "@guia-la/contracts";
 import { z } from "zod";
 
 import {
+  addDays,
   endOfLocalDay,
   localParts,
   nextLocalDateChange,
@@ -47,6 +48,8 @@ export type TideDay =
       table: TideTable | null;
       /** Only the points inside the local day, ascending. */
       points: TurnPoint[];
+      /** First tide of the next local day from the same table, when it covers it. */
+      nextDayTide?: TurnPoint;
       /** The answer stops being true at this instant. */
       validUntil: Date;
     }
@@ -252,6 +255,29 @@ export function resolveTideDay(input: {
       .filter((p) => localParts(new Date(p.at), zone).date === localDate)
       .sort((a, b) => a.at - b.at);
     if (points.length === 0) return unavailable("stale", lastGood);
+    let nextDayTide: TurnPoint | undefined;
+    if (table !== null) {
+      const nextDate = addDays(localDate, 1);
+      const nextDay = new Date(dayEnd);
+      const nextDayStart = startOfLocalDay(nextDay, zone).getTime();
+      const nextDayEnd = endOfLocalDay(nextDay, zone).getTime();
+      const coversNextDay =
+        newest.validFrom.getTime() <= nextDayStart &&
+        newest.validUntil.getTime() >= nextDayEnd - 1000;
+      if (coversNextDay) {
+        const first = newest.points
+          .filter(
+            (p) =>
+              p.at >= nextDayStart - DAY_MARGIN_MS &&
+              p.at < nextDayEnd + DAY_MARGIN_MS,
+          )
+          .filter((p) => localParts(new Date(p.at), zone).date === nextDate)
+          .sort((a, b) => a.at - b.at)[0];
+        if (first !== undefined) {
+          nextDayTide = { ...first, turn: turnOf(newest.points, first) };
+        }
+      }
+    }
     return {
       available: true,
       localDate,
@@ -261,6 +287,7 @@ export function resolveTideDay(input: {
         table === null
           ? points
           : points.map((p) => ({ ...p, turn: turnOf(newest.points, p) })),
+      ...(nextDayTide === undefined ? {} : { nextDayTide }),
       validUntil: new Date(
         Math.min(
           nextLocalDateChange(at, zone).getTime(),

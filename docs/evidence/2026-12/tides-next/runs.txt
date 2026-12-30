@@ -1,0 +1,204 @@
+# Evidence runs: tides-next (issue #227)
+# Red commit: 4b681de6 (feature docs and failing tests, before the change)
+
+## 1. RED run (before implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/tides.test.ts apps/api/test/tides.test.ts apps/api/test/tides-route.test.ts packages/widgets/tides/src/view.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 1
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |api| apps/api/test/tides.test.ts (40 tests | 1 failed) 183ms
+   ❯ resolveTideDay: a published table (8)
+     × gives the first tide of the next local day from the same table 16ms
+ ❯ |packages| packages/widgets/tides/src/screen.test.tsx (31 tests | 2 failed) 3191ms
+   ❯ tides screen with data (23)
+     × leads with the next tide, and says only what the table tells 161ms
+     × after the day's last tide counts down to tomorrow's first tide 118ms
+ ❯ |packages| packages/widgets/tides/src/view.test.ts (31 tests | 2 failed) 364ms
+   ❯ toTidesView (17)
+     × carries the next day's first tide from the table answer 37ms
+     × has no next day's tide when the table answer does not carry one 2ms
+ ❯ |packages| packages/contracts/src/tides.test.ts (2 tests | 1 failed) 31ms
+   ❯ tideDataSchema (2)
+     × parses a table answer carrying the next day's first tide 15ms
+ ❯ |api| apps/api/test/tides-route.test.ts (39 tests | 1 failed) 10076ms
+   ❯ tides: a published table (4)
+     × carries the next day's first tide when the table covers that day 123ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/contracts/src/tides.test.ts > tideDataSchema > parses a table answer carrying the next day's first tide
+AssertionError: [{"code":"unrecognized_keys","keys":["next_day_tide"],"path":[],"message":"Unrecognized key: \"next_day_tide\""}]: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/contracts/src/tides.test.ts:48:66
+     46|       },
+     47|     });
+     48|     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(…
+       |                                                                  ^
+     49|     if (!parsed.success || !parsed.data.data_available) return;
+     50|     expect(parsed.data.next_day_tide).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/screen.test.tsx > tides screen with data > leads with the next tide, and says only what the table tells
+AssertionError: expected 'widgets.tides.next.rising14:35widgets…' to be 'widgets.tides.next.rising14:35widgets…' // Object.is equality
+
+Expected: "widgets.tides.next.rising14:35widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)"
+Received: "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)"
+
+ ❯ packages/widgets/tides/src/screen.test.tsx:216:33
+    214|       await settle();
+    215|       const band = view.container.querySelector('[data-testid="next-ti…
+    216|       expect(band?.textContent).toBe(
+       |                                 ^
+    217|         "widgets.tides.next.rising14:35widgets.tides.tableStation(stat…
+    218|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/screen.test.tsx > tides screen with data > after the day's last tide counts down to tomorrow's first tide
+AssertionError: expected 'widgets.tides.next.lastTide(time=20:5…' to be 'widgets.tides.next.tomorrow02:10widge…' // Object.is equality
+
+Expected: "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)"
+Received: "widgets.tides.next.lastTide(time=20:50)"
+
+ ❯ packages/widgets/tides/src/screen.test.tsx:248:33
+    246|       await settle();
+    247|       const band = view.container.querySelector('[data-testid="next-ti…
+    248|       expect(band?.textContent).toBe(
+       |                                 ^
+    249|         "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(st…
+    250|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/view.test.ts > toTidesView > carries the next day's first tide from the table answer
+AssertionError: expected { kind: 'table', …(6) } to match object { Object (kind, nextDayTide) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "kind": "table",
+-   "nextDayTide": {
+-     "at": "2027-01-15T05:10:00.000Z",
+-     "heightM": 3.4,
+-     "localTime": "02:10",
+-     "turn": "high",
+-   },
+  }
+
+ ❯ packages/widgets/tides/src/view.test.ts:84:18
+     82|   it("carries the next day's first tide from the table answer", () => {
+     83|     const view = toTidesView(tableDayWithNextDay, at("2027-01-15T01:00…
+     84|     expect(view).toMatchObject({
+       |                  ^
+     85|       kind: "table",
+     86|       nextDayTide: {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/view.test.ts > toTidesView > has no next day's tide when the table answer does not carry one
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/widgets/tides/src/view.test.ts:99:7
+     97|     expect(
+     98|       (view as unknown as { nextDayTide?: unknown }).nextDayTide,
+     99|     ).toBeNull();
+       |       ^
+    100|   });
+    101|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > carries the next day's first tide when the table covers that day
+AssertionError: expected undefined to deeply equal { Object (at, local_time, ...) }
+
+- Expected:
+{
+  "at": "2027-10-02T04:20:00.000Z",
+  "height_m": 2.2,
+  "local_time": "01:20",
+  "turn": "high",
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/test/tides-route.test.ts:719:32
+    717|     const { data } = tideResponseSchema.parse(await res.json());
+    718|     if (!data.data_available) throw new Error("expected available");
+    719|     expect(data.next_day_tide).toEqual({
+       |                                ^
+    720|       at: "2027-10-02T04:20:00.000Z",
+    721|       local_time: "01:20",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |api| apps/api/test/tides.test.ts > resolveTideDay: a published table > gives the first tide of the next local day from the same table
+AssertionError: expected undefined to deeply equal { at: 1806640680000, …(2) }
+
+- Expected:
+{
+  "at": 1806640680000,
+  "heightM": 1.18,
+  "turn": "low",
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/test/tides.test.ts:485:58
+    483|     const r = resolve(noon, [table()], []);
+    484|     if (!r.available) throw new Error("expected available");
+    485|     expect((r as { nextDayTide?: unknown }).nextDayTide).toEqual({
+       |                                                          ^
+    486|       at: ms("2027-04-02T01:38:00-03:00"),
+    487|       heightM: 1.18,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  5 failed (5)
+      Tests  7 failed | 136 passed (143)
+   Start at  14:20:55
+   Duration  13.26s (tests 61%, transform 17%, import 17%, environment 4%)
+
+
+## 2. GREEN run (after implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/tides.test.ts apps/api/test/tides.test.ts apps/api/test/tides-route.test.ts packages/widgets/tides/src/view.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 0
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  5 passed (5)
+      Tests  143 passed (143)
+   Start at  14:23:25
+   Duration  6.30s (tests 67%, import 24%, environment 5%, transform 4%)
+
+
+## 3. Supporting checks
+Command: pnpm api:generate
+Exit status: 0; openapi.json updated with next_day_tide.
+
+Command: pnpm i18n:check
+Exit status: 0; i18n:check OK — 6 locales x 144 keys (reference: en).
+
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/openapi.test.ts packages/contracts/src/tides.test.ts --maxWorkers=2
+Exit status: 0; 2 files passed, 18 tests passed.

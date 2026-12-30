@@ -48,6 +48,11 @@ export const tideDataSchema = z.discriminatedUnion("data_available", [
      * are then the only heights known: nothing may be drawn between them.
      */
     table: tideTableSchema.optional(),
+    /**
+     * The first tide of the following local day, when the same published
+     * table covers that day. Absent on old answers and on a table's last day.
+     */
+    next_day_tide: tidePointSchema.optional(),
     /** Only points inside the local day, ascending. */
     points: z.array(tidePointSchema).min(1),
   }),
