@@ -106,8 +106,28 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
    */
   const [pad, setPad] = useState(0);
   const drawnPad = useRef(0);
+  /**
+   * Web only: px kept in reserve above the content. Holding a name while
+   * scrolling up moves the shift negative by up to `lift` at every switch,
+   * so without a reserve the browser's own offset reaches 0 while the
+   * reader is still far from the top: the scroll ends there, the shift is
+   * folded in, and Home, a smooth scroll or a flick up stop short. With at
+   * least one `lift` per card in reserve, the native offset is still
+   * positive at the visual top, so one continuous ascent reaches it. The
+   * reserve is invisible at rest: the page starts (and is clamped) at
+   * offset `reserve`, where the first card sits as it does with no reserve.
+   * Zero on native apps, where names are not held, and until measured.
+   */
+  const [reserve, setReserve] = useState(0);
+  const drawnReserve = useRef(0);
+  /** The largest name lift seen for this list; the reserve is sized by it. */
+  const maxLift = useRef(0);
 
   const nodeOf = () => scroller.current as unknown as HTMLElement | null;
+
+  /** Scroll offset in page terms: native, less the held shift and reserve. */
+  const logicalOf = (nativeY: number) =>
+    nativeY - shift.current - drawnReserve.current;
 
   /** The links of the cards in order; none on a phone app. */
   function linksOf(): Element[] {
@@ -129,10 +149,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     clearTimeout(stillTimer.current);
     const node = nodeOf();
     if (!node || shift.current === 0) return;
-    const y = node.scrollTop - shift.current;
+    const y = Math.max(0, logicalOf(node.scrollTop));
     draw(0);
-    node.scrollTop = y;
-    metrics.current.y = node.scrollTop;
+    node.scrollTop = y + drawnReserve.current;
+    metrics.current.y = y;
   }
 
   function settleWhenStill() {
@@ -209,9 +229,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const same = y > 0 && seen.viewport === viewport && seen.width === width;
     // Never less of it while the visitor is on the way: the end would move.
     const bare = content - drawnPad.current - viewport;
+    const lift = liftOf(linksOf());
+    if (Platform.OS === "web" && lift > maxLift.current) {
+      maxLift.current = lift;
+      setReserve(lift * ids.length);
+    }
     const wanted =
       bare > 1 || hasTouch()
-        ? Math.max(0, neededRange(ids.length, liftOf(linksOf())) - bare)
+        ? Math.max(0, neededRange(ids.length, lift) - bare)
         : 0;
     // A card opened by pointing may make the page scroll a little; that is
     // no reason to make it scroll more under the mouse.
@@ -226,6 +251,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   useLayoutEffect(() => {
     const before = anchor.current;
     anchor.current = null;
+    if (drawnReserve.current !== reserve) {
+      const node = nodeOf();
+      if (node) node.scrollTop += reserve - drawnReserve.current;
+      drawnReserve.current = reserve;
+    }
     drawnId.current = ids[featured];
     if (drawnPad.current !== pad) {
       drawnPad.current = pad;
@@ -331,7 +361,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     scrollProps: {
       ref: scroller,
       style: NO_ANCHOR,
-      contentContainerStyle: { paddingBottom: pad },
+      contentContainerStyle: { paddingTop: reserve, paddingBottom: pad },
       // Without it react-native-web reports only the start and the end.
       scrollEventThrottle: 16,
       onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
