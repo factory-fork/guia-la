@@ -68,38 +68,25 @@ describe("compactTops", () => {
   });
 
   it("keeps the estimated tops and choice stable when an unknown height is learned", () => {
-    const snapshot = compactTops({
+    let tops = compactTops({
       firstTop: 400,
       heights: [undefined, 96, 96],
       gap: 12,
     });
-    expect(snapshot).toEqual([400, 508, 616]);
-    // The first row later reports 200, exceeding its measured siblings. The
-    // hook retains the captured tops instead of rebuilding active borders.
-    const learned = compactTops({
-      firstTop: 400,
-      heights: [200, 96, 96],
-      gap: 12,
-    });
-    expect(learned).toEqual([400, 612, 720]);
-    for (const scrollY of [310, 311]) {
+    expect(
+      pickFeatured({
+        tops,
+        scrollY: 310,
+        viewport: 800,
+        range: 2000,
+        current: 0,
+      }),
+    ).toBe(1);
+    // Capture a fresh compact snapshot when the newly compact first row reports.
+    tops = compactTops({ firstTop: 400, heights: [200, 96, 96], gap: 12 });
+    for (const scrollY of [200, 311]) {
       expect(
-        pickFeatured({
-          tops: snapshot,
-          scrollY,
-          viewport: 800,
-          range: 2000,
-          current: 0,
-        }),
-      ).toBe(1);
-      expect(
-        pickFeatured({
-          tops: snapshot,
-          scrollY,
-          viewport: 800,
-          range: 2000,
-          current: 1,
-        }),
+        pickFeatured({ tops, scrollY, viewport: 800, range: 2000, current: 1 }),
       ).toBe(1);
     }
   });

@@ -49,6 +49,8 @@ Refs #259
 
 ## Commands run
 
+**Earlier runs, before final review corrections; not evidence for the corrected code.**
+
 - `pnpm exec vitest run --project app apps/app/src/lib/featured-card.test.ts` at b1f74261 (red) — "Tests  9 failed | 4 passed (13)"
 - `pnpm exec vitest run --project app apps/app/src/components/featured-card.dom.test.tsx apps/app/src/hooks/use-featured-card.dom.test.tsx` at e30bb13e (red) — "Tests  7 failed | 4 passed (11)"
 - `pnpm e2e places-scroll -g "resting mouse|one-pixel"`, the new tests with the hook of da9cf59d (red) — "2 failed", "1 passed (12.2s)"

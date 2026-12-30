@@ -88,6 +88,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const smallest = useRef({ viewport: 0, width: 0, range: Infinity });
   /** Opened by keyboard or mouse. `y` is unset until its focus has scrolled. */
   const held = useRef<Hold | null>(null);
+  const lastInput = useRef<"keyboard" | "pointer">("keyboard");
 
   const columnHeight = () =>
     column.current?.getBoundingClientRect().height ?? 0;
@@ -146,13 +147,18 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   useLayoutEffect(() => {
     latest.current = 0;
     held.current = null;
+    const prior = compact.current;
     compact.current = {
       key,
       width: metrics.current.width,
-      heights: new Map(),
+      heights:
+        prior.width === metrics.current.width
+          ? new Map([...prior.heights].filter(([id]) => ids.includes(id)))
+          : new Map(),
       tops: undefined,
     };
     smallest.current = { viewport: 0, width: 0, range: Infinity };
+    listOriginReady.current = false;
     // The page may still be scrolled, and no event tells so when the new list
     // is as tall as the old one. If it is not, its size is reported next; so
     // the old range is used here but not remembered.
@@ -166,7 +172,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     // A screen behind another one can be measured as nothing.
     if (width === 0) return;
     if (compact.current.key !== key) return;
-    if (id === ids[0]) firstCardTop.current = y;
+    if (id === ids[0]) {
+      firstCardTop.current = y;
+      if (!listOriginReady.current) listOriginReady.current = true;
+      compact.current.tops = undefined;
+    }
     if (id === drawnId.current) return;
     if (compact.current.width === 0)
       compact.current.width = metrics.current.width || width;
@@ -186,7 +196,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     if (Platform.OS !== "web") return;
     // Focus from a press must not move the card before the release.
     const target = event.target as unknown as HTMLElement;
-    if (!target.matches(":focus-visible")) return;
+    let keyboardFocus = false;
+    try {
+      keyboardFocus = target.matches(":focus-visible");
+    } catch {
+      // Older browsers do not know :focus-visible; infer from input modality.
+      keyboardFocus = lastInput.current === "keyboard";
+    }
+    if (!keyboardFocus) return;
     const card = event.currentTarget as unknown as HTMLElement;
     const hold: Hold = { y: undefined };
     held.current = hold;
@@ -201,6 +218,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   }
 
   function onCardPointerEnter(index: number, event: PointerEvent) {
+    lastInput.current = "pointer";
     const { y, viewport, content } = metrics.current;
     if (event.nativeEvent.pointerType !== "mouse") return;
     // With touch the page always scrolls far enough.
@@ -228,19 +246,30 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       },
       // Without it react-native-web reports only the start and the end.
       scrollEventThrottle: 16,
-      onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
+      onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        lastInput.current = "keyboard";
         measured({
           y: nativeEvent.contentOffset.y,
           viewport: nativeEvent.layoutMeasurement.height,
           content: nativeEvent.contentSize.height,
-        }),
+        });
+      },
       onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
         const { width, height } = nativeEvent.layout;
         if (width === 0) return;
         setTouchViewport(hasTouch() ? height : undefined);
         // Another width gives the texts, and so the page, another height.
         if (width !== metrics.current.width) {
-          compact.current = { key, width, heights: new Map(), tops: undefined };
+          const prior = compact.current;
+          compact.current = {
+            key,
+            width,
+            heights:
+              Math.abs(width - prior.width) < 481
+                ? new Map(prior.heights)
+                : new Map(),
+            tops: undefined,
+          };
           setChoice((was) => ({ ...was, height: 0 }));
         }
         measured({ viewport: height, width });
