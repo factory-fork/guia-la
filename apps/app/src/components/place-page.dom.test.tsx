@@ -191,6 +191,19 @@ describe("place page", () => {
     expect(note?.textContent).toContain("maps app");
   });
 
+  it("omits the drawn map claim when no drawn map is shown for the place", async () => {
+    harness.online = false;
+    const page = await show({ locale: "en", slug: "trilha-do-farol-velho" });
+    expect(byId(page, "place-on-map")).toBeNull();
+    const note = byId(page, "place-offline-note");
+    expect(note).not.toBeNull();
+    expect(note?.getAttribute("role")).toBe("note");
+    expect(note?.textContent).toContain("saved place details");
+    expect(note?.textContent).toContain("offline photos");
+    expect(note?.textContent).not.toContain("drawn map");
+    expect(note?.textContent).toContain("maps app");
+  });
+
   it.each(UI_LOCALES)(
     "%s: offline capabilities note is localized",
     async (locale) => {

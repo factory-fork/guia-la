@@ -241,4 +241,22 @@ describe("places host", () => {
     ).toBeNull();
     unknown.unmount();
   });
+
+  it("marks fallback-language place names beside the back-to-place link", () => {
+    address.params = { place: "praia-do-vento-leste" };
+    open("en");
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const back = header.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(back?.getAttribute("href")).toBe(
+      "/en/places/praia-do-vento-leste",
+    );
+    expect(back?.textContent).toBe("Back to Praia do Vento Leste");
+    expect(header.container.textContent).toContain("Showing original");
+    expect(header.container.textContent).toContain("Português");
+    header.unmount();
+  });
 });
