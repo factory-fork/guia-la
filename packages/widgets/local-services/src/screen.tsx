@@ -313,19 +313,46 @@ function ServiceCard({
           {t(key("noContact"))}
         </Text>
       )}
-      {failure ? (
-        <Text role="alert" selectable style={on}>
-          {t(key(failure))} {phone}
+      {/* The failure's live region stays mounted while empty, as TextInput and
+          OfflineBanner keep theirs: Android reads a change only inside a
+          region that already existed, and one that mounts together with its
+          message may stay silent. The group closes its gap while the region
+          is empty, so the card looks the same as before a failure. */}
+      <View style={{ gap: failure ? spacing.md : 0 }}>
+        <Text
+          // Assertive is the level role="alert" implies. This prop is what
+          // Android reads; on web react-native-web renders it as aria-live,
+          // which overrides the role's level, so polite would have queued the
+          // web alert instead of interrupting.
+          accessibilityLiveRegion="assertive"
+          role={failure ? "alert" : undefined}
+          selectable
+          style={on}
+        >
+          {failure ? `${t(key(failure))} ${phone}` : ""}
         </Text>
-      ) : null}
-      <Text variant="caption" style={on}>
-        {provenance}
-      </Text>
+        <Text variant="caption" style={on}>
+          {provenance}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const openLink = (href: string) => Linking.openURL(href);
+
+/**
+ * Opens a link the visitor pressed and lets no failure out: an opener may
+ * throw before it returns a promise as well as reject one. The call itself
+ * stays inside the press, where the user gesture is.
+ */
+function openQuietly(open: (href: string) => unknown, href: string) {
+  try {
+    void Promise.resolve(open(href)).catch(() => undefined);
+  } catch {
+    // Thrown before there was a promise to reject.
+  }
+}
 
 /**
  * The moto-taxi drivers (08-5, D-31): editorial entries only, no login and no
@@ -368,9 +395,7 @@ export function LocalServicesScreen({
     <Pressable
       role="link"
       testID="local-services-join"
-      onPress={() =>
-        void Promise.resolve(onCall(joinHref)).catch(() => undefined)
-      }
+      onPress={() => openQuietly(onCall, joinHref)}
       style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
     >
       <Text
