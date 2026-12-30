@@ -36,6 +36,7 @@ import { getJourneyDataset } from "@/data/destination";
 import { DRAWN_MAPS, KIND_DRAWINGS } from "@/data/destination-art";
 import { useApiRead } from "@/hooks/use-api-read";
 import { useDestination } from "@/hooks/use-destination";
+import { useBoatRead } from "@/hooks/use-boat-read";
 import { useMoreBoats } from "@/hooks/use-more-boats";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { createT, isLocale, LOCALES } from "@/i18n";
@@ -205,7 +206,7 @@ function River({
     state: boats,
     retry,
     refresh,
-  } = useApiRead(
+  } = useBoatRead(
     `boats ${reads}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );

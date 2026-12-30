@@ -47,11 +47,14 @@ export async function applyMigrations(
   const files = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort();
+  // Migration 0000 creates the log atomically. A fresh fixture has no
+  // previous files to check, and probing per file spends D1's request limit.
+  const existing = await hasLog();
   for (const file of files) {
     const text = readFileSync(join(dir, file), "utf8");
     const name = file.replace(/\.sql$/, "");
     const hash = createHash("sha256").update(text).digest("hex");
-    if (await hasLog()) {
+    if (existing) {
       const [row] = (
         await logged("SELECT hash FROM migrations_log WHERE name = ?", name)
       ).results;

@@ -13,6 +13,7 @@ import {
   instant,
   isInstant,
   isJsonArray,
+  isJsonObject,
   isLocalDate,
   provenance,
   provenanceChecks,
@@ -33,6 +34,7 @@ export const boatSchedules = sqliteTable(
     destinationId: destinationId(),
     routeFrom: text("route_from").notNull(),
     routeTo: text("route_to").notNull(),
+    details: text("details", { mode: "json" }).$type<Record<string, unknown>>(),
     operator: text("operator").notNull(),
     daysOfWeek: integer("days_of_week").notNull(),
     departures: text("departures", { mode: "json" })
@@ -47,6 +49,10 @@ export const boatSchedules = sqliteTable(
     ...provenance(),
   },
   (t) => [
+    check(
+      "boat_schedules_details_json",
+      sql`${t.details} IS NULL OR (${isJsonObject(t.details)})`,
+    ),
     unique("boat_schedules_destination_id_id").on(t.destinationId, t.id),
     index("boat_schedules_destination_status_idx").on(
       t.destinationId,

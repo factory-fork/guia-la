@@ -7,12 +7,17 @@ import { RouteDetail, RoutePicker } from "@guia-la/widgets-transport";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import fr from "../locales/fr.json";
 import en from "../locales/en.json";
 import de from "../locales/de.json";
+import es from "../locales/es.json";
+import nl from "../locales/nl.json";
+import ptBR from "../locales/pt-BR.json";
 import { catalogT } from "./catalog-t";
 import {
   routeDetail,
   routeDetailExpired,
+  sampleFares,
   scheduleList,
   scheduleListEmpty,
   scheduleListExpired,
@@ -124,6 +129,167 @@ describe("RouteDetail", () => {
       (row) => row.textContent,
     );
 
+  it("fare review omits empty payment notes", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    expect(
+      show({
+        ...routeDetail,
+        schedules: routeDetail.schedules.map((s) => ({ ...s, payments: [] })),
+      }),
+    ).not.toContain("Payment");
+  });
+  it("fare review lets the French catalog punctuate the payment sentence", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    expect(
+      show(
+        {
+          ...routeDetail,
+          schedules: routeDetail.schedules.map((s) => ({
+            ...s,
+            payments: ["cash"],
+          })),
+        },
+        { catalog: fr, locale: "fr" },
+      ),
+    ).toMatch(/Paiement\s: Espèces/);
+  });
+  it("omits the tab without fares", () => {
+    show(routeDetail);
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  });
+  it("names unconfirmed days beside the single known rate", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const schedules = routeDetail.schedules.map((s) => ({
+      ...s,
+      fares: sampleFares,
+    }));
+    show({ ...routeDetail, schedules } as typeof routeDetail);
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs[2]?.textContent).toBe("Fares");
+    act(() => tabs[2]!.click());
+    expect(view!.container.textContent).toContain("Weekdays · Unconfirmed");
+    expect(view!.container.textContent).toContain("Saturday · R$");
+  });
+  // The weekday rate covers Monday to Friday, a listed holiday aside. It is
+  // no working-days rate, so every catalog names the days themselves.
+  it.each([
+    ["pt-BR", ptBR, "Segunda a sexta"],
+    ["nl", nl, "Maandag tot en met vrijdag"],
+    ["fr", fr, "Du lundi au vendredi"],
+    ["es", es, "De lunes a viernes"],
+    ["de", de, "Montag bis Freitag"],
+    ["en", en, "Weekdays"],
+  ] as const)(
+    "names the weekday rate by its days in %s",
+    (locale, catalog, label) => {
+      if (!routeDetail.data_available) throw new Error("fixture");
+      const schedules = routeDetail.schedules.map((s) => ({
+        ...s,
+        fares: { ...sampleFares, rates: { weekday: 1234 } },
+      }));
+      show({ ...routeDetail, schedules } as typeof routeDetail, {
+        catalog,
+        locale,
+      });
+      const tabs =
+        view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+      act(() => tabs[2]!.click());
+      expect(view!.container.textContent).toContain(label + " · ");
+    },
+  );
+  it("omits the Fares tab when fares have expired by the server local date while keeping timetable times", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const expired = {
+      ...sampleFares,
+      checkedAt: "2026-12-01",
+      validUntil: "2026-12-06",
+    };
+    const s = show({
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: routeDetail.schedules.map((item) => ({
+        ...item,
+        fares: expired,
+      })),
+    } as typeof routeDetail);
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(s).toContain("17:30");
+    expect(s).not.toContain("R$");
+  });
+  it("hides expired fares when the server clock crosses validUntil midnight", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const expiring = {
+      ...sampleFares,
+      checkedAt: "2026-12-01",
+      validUntil: "2026-12-07",
+    };
+    const data = {
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: routeDetail.schedules.map((item) => ({
+        ...item,
+        fares: expiring,
+      })),
+    } as typeof routeDetail;
+    show(data, { now: Date.parse("2026-12-08T02:59:59Z") }); // 23:59:59 in Belem
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(3);
+    act(() => tabs[2]!.click());
+    expect(view!.container.textContent).toContain("R$");
+    view!.rerender(
+      <RouteDetail
+        data={data}
+        t={catalogT(en)}
+        locale="en"
+        now={Date.parse("2026-12-08T03:00:00Z")} // 00:00:00 Dec 8 in Belem
+      />,
+    );
+    expect(view!.container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(view!.container.textContent).toContain("Tomorrow, 07:30");
+    expect(view!.container.textContent).not.toContain("R$");
+  });
+  it("passes only unexpired fares to FareTable when schedules mix expired and current quotes", () => {
+    if (!routeDetail.data_available) throw new Error("fixture");
+    const base = routeDetail.schedules[0]!;
+    const data = {
+      ...routeDetail,
+      local_date: "2026-12-07",
+      schedules: [
+        {
+          ...base,
+          schedule_id: "fx-expired",
+          operator: "Synthetic Expired Line",
+          fares: {
+            ...sampleFares,
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-06",
+            rates: { saturday: 9999 },
+          },
+        },
+        {
+          ...base,
+          schedule_id: "fx-current",
+          operator: "Synthetic Current Line",
+          fares: {
+            ...sampleFares,
+            checkedAt: "2026-12-01",
+            validUntil: "2026-12-31",
+            rates: { saturday: 1234 },
+          },
+        },
+      ],
+    } as typeof routeDetail;
+    show(data);
+    const tabs = view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(3);
+    act(() => tabs[2]!.click());
+    const panel =
+      view!.container.querySelector('[role="tabpanel"]')!.textContent;
+    expect(panel).toContain("Synthetic Current Line");
+    expect(panel).toContain("12.34");
+    expect(panel).not.toContain("Synthetic Expired Line");
+    expect(panel).not.toContain("99.99");
+  });
   it("opens on today: the boats to come, the first one with the time left", () => {
     const s = show(routeDetail);
     expect(s).toContain("Synthetic Pier A → Synthetic Pier B");

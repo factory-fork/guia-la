@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import type { DeparturePayload } from "@guia-la/contracts";
-import { BandTime, Heading, Text, useTheme } from "@guia-la/ui";
+import { formatBRL, BandTime, Heading, Text, useTheme } from "@guia-la/ui";
 
 import { nextByRoute, timeLeft } from "@/lib/river-day";
 
@@ -33,6 +33,12 @@ export function NextBoats({
       </Heading>
     );
   }
+  const fareDate = new Intl.DateTimeFormat(i18n.language, {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
   const when = (boat: DeparturePayload) => {
     if (boat.day === "tomorrow") return t("home.tomorrow");
     if (boat.day === "later") {
@@ -61,9 +67,25 @@ export function NextBoats({
       >
         <BandTime testID="next-boat-time">{first.local_time}</BandTime>
         <Text variant="heading" style={{ color: next }}>
-          {when(first)}
+          {[
+            when(first),
+            first.fareCentavos === undefined
+              ? ""
+              : formatBRL(first.fareCentavos, i18n.language),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
       </View>
+      {first.fareCentavos !== undefined && first.fareInfo ? (
+        <Text variant="caption" style={{ color: onBar }}>
+          {t("home.fareInfo", {
+            source: first.fareInfo.source,
+            checked: fareDate.format(new Date(first.fareInfo.checkedAt)),
+            until: fareDate.format(new Date(first.fareInfo.validUntil)),
+          })}
+        </Text>
+      ) : null}
       {others.map((boat) => (
         <Text
           key={`${boat.route_from}-${boat.route_to}`}
