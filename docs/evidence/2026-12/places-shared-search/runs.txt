@@ -122,3 +122,91 @@ OK: 12 file(s) validated (11 phase page(s)), no problems.
 test-hooks: OK
 note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
 check: OK (docs only; workspace checks skipped)
+
+=== FINAL places-shared-search.dom.test.tsx RED RUN AGAINST main@952477f (Thread #4 evidence) ===
+Command:
+git checkout 952477f -- apps/app/src/hooks/use-kind.ts apps/app/src/components/places-top.tsx apps/app/src/app/[locale]/places/index.tsx apps/app/src/widget-hosts/places.tsx
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+(Same 9 expected failures: missing usePlaceQuery, missing q clear, missing PlacesTop ?q= param, missing list/map URL sync, missing widget.filterPlaces delegation, missing map search input, missing map empty state.)
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  00:33:22
+   Duration  3.03s (tests 32%, import 30%, transform 21%, environment 16%, setup 1%)
+
+=== CI RUN FOR 97f7911 ===
+CI run: 52645282314 (all required/core jobs passed)
+Test-report artifact: 18197627498
+
+=== ROUND 2 RED RUN (commit aa8724e) ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ❯ |app| apps/app/src/hooks/use-synced-place-query.dom.test.tsx (5 tests | 3 failed) 1141ms
+   ❯ useSyncedPlaceQuery edge cases (5)
+     × retires duplicate pending entries when router coalesces a -> ab -> a to final a 47ms
+     ✓ ignores delayed ab when user returns to committed URL value a while ab is in flight 7ms
+     ✓ ignores lagging in-order echo p before ponta and adopts external p after catch-up 6ms
+     × keeps PlacesList cleared when a pre-clear echo arrives after pressing Clear 938ms
+     × keeps PlacesHost cleared when a pre-clear echo arrives after pressing Clear 141ms
+
+Failures:
+1. retires duplicate pending entries when router coalesces a -> ab -> a to final a
+   AssertionError: expected 'a' to be 'ab' // Object.is equality
+2. keeps PlacesList cleared when a pre-clear echo arrives after pressing Clear
+   AssertionError: expected 'museum' to be '' // Object.is equality
+3. keeps PlacesHost cleared when a pre-clear echo arrives after pressing Clear
+   AssertionError: expected [] to have a length of 10 but got +0
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  00:33:07
+   Duration  4.33s (import 30%, tests 29%, transform 23%, environment 17%, setup 1%)
+
+=== ROUND 2 GREEN RUN + VERIFICATION ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx packages/widgets/places/
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/hooks/use-synced-place-query.dom.test.tsx (5 tests) 1005ms
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 4485ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 5850ms
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests) 2298ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (8 tests) 292ms
+ ✓ |packages| packages/widgets/places/src/save-offline.test.ts (13 tests) 1664ms
+ ✓ |packages| packages/widgets/places/src/map.test.tsx (10 tests) 400ms
+ ✓ |packages| packages/widgets/places/src/map-load.test.tsx (3 tests) 295ms
+ ✓ |packages| packages/widgets/places/src/save-offline-button.test.tsx (4 tests) 362ms
+ ✓ |packages| packages/widgets/places/src/screen.test.tsx (7 tests) 206ms
+ ✓ |packages| packages/widgets/places/src/search.test.ts (10 tests) 32ms
+
+ Test Files  11 passed (11)
+      Tests  99 passed (99)
+   Start at  00:33:37
+   Duration  42.34s (tests 43%, import 32%, environment 20%, transform 3%, worker 1%, setup 1%)
+
+=== pnpm i18n:check ===
+i18n:check OK — 6 locales x 137 keys (reference: en)
+
+=== pnpm typecheck ===
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+=== eslint ===
+(exited 0, no output)
+
+=== prettier --check ===
+Checking formatting...
+All matched files use Prettier code style!
+
+=== CHECK_DOCS_ONLY=1 ./scripts/check.sh ===
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+check: OK (docs only; workspace checks skipped)

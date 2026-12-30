@@ -55,11 +55,23 @@ export function usePlaceQuery(): [string, (q: string) => void] {
   ];
 }
 
+const normalizeQuery = (q: string) => (q.trim() ? q : "");
+
 /**
  * Local search input state kept in sync with `?q=`. Typing updates local
- * state immediately and writes the URL param; pending sent values are tracked
- * so delayed router echoes of earlier keystrokes cannot overwrite newer text,
- * while external URL changes (hydration, Back/Forward, links) still apply.
+ * state immediately and writes the URL param. Expo Router dispatches
+ * `setParams` FIFO (and may coalesce intermediate values) without attaching
+ * an update ID to `useLocalSearchParams`, so we track pending normalized
+ * values in order and retire through `lastIndexOf`:
+ * - Lagging in-order echoes are ignored while newer text is still pending.
+ * - Coalesced delivery of the latest value (including duplicates like
+ *   `a` -> `ab` -> `a`) retires every superseded entry so later external
+ *   navigation to `?q=ab` applies cleanly.
+ * - `reset()` queues `""` when clearing a committed or in-flight query so
+ *   delayed pre-clear echoes cannot undo pressing Clear.
+ * Note: without a router update ID, an out-of-order echo identical to a
+ * previous keystroke arriving after catch-up cannot be distinguished from
+ * external Back navigation without polluting shareable URLs.
  */
 export function useSyncedPlaceQuery(): [
   string,
@@ -71,8 +83,8 @@ export function useSyncedPlaceQuery(): [
   const pendingRef = useRef<string[]>([]);
 
   useEffect(() => {
-    const normalized = urlQuery.trim() ? urlQuery : "";
-    const idx = pendingRef.current.indexOf(normalized);
+    const normalized = normalizeQuery(urlQuery);
+    const idx = pendingRef.current.lastIndexOf(normalized);
     if (idx !== -1) {
       pendingRef.current.splice(0, idx + 1);
       return;
@@ -82,9 +94,9 @@ export function useSyncedPlaceQuery(): [
   }, [urlQuery]);
 
   const onChange = (next: string) => {
-    const normalized = next.trim() ? next : "";
-    const currentUrl = urlQuery.trim() ? urlQuery : "";
-    if (normalized !== currentUrl) {
+    const normalized = normalizeQuery(next);
+    const currentUrl = normalizeQuery(urlQuery);
+    if (normalized !== currentUrl || pendingRef.current.length > 0) {
       pendingRef.current.push(normalized);
     }
     setQuery(next);
@@ -92,7 +104,10 @@ export function useSyncedPlaceQuery(): [
   };
 
   const reset = () => {
-    pendingRef.current.length = 0;
+    const currentUrl = normalizeQuery(urlQuery);
+    if (currentUrl !== "" || pendingRef.current.length > 0) {
+      pendingRef.current.push("");
+    }
     setQuery("");
   };
 

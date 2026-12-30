@@ -9,12 +9,17 @@ New files:
   and DOM tests covering `usePlaceQuery`, `useClearPlaceFilters`, `PlacesTop`
   cross-tab `?q=` preservation, `PlacesList` URL sync, and `PlacesHost` search
   filtering/empty state/clear.
+- `apps/app/src/hooks/use-synced-place-query.dom.test.tsx` — red-first
+  regression tests covering duplicate coalesced `a`→`ab`→`a`, returning to a
+  committed URL while edits are in flight, lagging in-order echoes, and delayed
+  pre-clear echoes after Clear on both `PlacesList` and `PlacesHost`.
 
 Modified files:
 - `apps/app/src/hooks/use-kind.ts` — add SSR-safe `usePlaceQuery()`, add
-  `useSyncedPlaceQuery()` (FIFO array tracking pending sent values so delayed
-  router echoes cannot clobber newer typing while external Back/Forward still
-  applies; bails out when `prev === urlQuery`), and update
+  `useSyncedPlaceQuery()` (FIFO array retiring through `lastIndexOf` so
+  coalesced duplicate edits settle cleanly, queueing return edits while edits
+  are in flight, queueing `""` in `reset()` so delayed pre-clear echoes cannot
+  undo Clear, and bailing out when `prev === urlQuery`), and update
   `useClearPlaceFilters()` to clear `{ kind: undefined, saved: undefined, q: undefined }`.
 - `apps/app/src/components/places-top.tsx` — accept optional `searchQuery?: string`
   on `PlacesTop` and export shared `PlaceSearchInput`.
