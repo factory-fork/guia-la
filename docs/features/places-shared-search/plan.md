@@ -68,6 +68,7 @@ Modified files:
 ## Tests that prove it
 
 - `apps/app/src/components/places-shared-search.dom.test.tsx` (new)
+- `apps/app/src/hooks/use-synced-place-query.dom.test.tsx` (new)
 - `apps/app/src/components/places-journey.dom.test.tsx`
 - `apps/app/src/components/favorites.dom.test.tsx`
 - `apps/app/src/widget-hosts/places.dom.test.tsx`

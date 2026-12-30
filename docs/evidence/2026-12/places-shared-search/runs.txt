@@ -210,3 +210,19 @@ OK: 12 file(s) validated (11 phase page(s)), no problems.
 test-hooks: OK
 note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
 check: OK (docs only; workspace checks skipped)
+
+=== GitHub Actions CI run 52647224832 (head d70af54) ===
+Workspace checks: pass (9m19s) — includes format, lint, typecheck, unit tests, S1 export, credential check, all 3 widget profile exclusion/browser smokes, and dependency audit
+Build the web export: pass (1m9s)
+Deploy the PR preview: pass (26s)
+Docs checks: pass (6s)
+Storybook + app a11y (not required): pass (5m21s)
+Dependency review: pass (8s)
+CodeQL analyze (actions): pass (26s)
+CodeQL analyze (javascript-typescript): pass (1m17s)
+Secret scan (gitleaks): pass (6s)
+Secret scan (trufflehog): pass (21s)
+GitGuardian Security Checks: pass
+Test report artifact: https://github.com/luandro/guia-la/actions/runs/52647224832/artifacts/18196774100
+Visual baselines (not required): fail (3m46s, pre-existing on main)
+E2E (Playwright) and test report: fail (7m16s) — only unrelated late-evening Belem strict-mode bug in apps/app/e2e/transport-local-api.spec.ts:233 (both next-departure and today render noneToday after last boat of the day)
