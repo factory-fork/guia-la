@@ -69,7 +69,7 @@ The next three ran on the final code: d35bfeea plus the edits of the commit that
 
 ## Artifacts
 
-- kind: report — `docs/evidence/2026-12/feature-on-scroll/runs.txt`
+- kind: report — [`runs.txt`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/runs.txt)
 - kind: screenshot — [`1-top.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/1-top.png), [`2-middle.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/2-middle.png), [`3-end.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/3-end.png), [`4-filtered.png`](https://github.com/luandro/guia-la/blob/feature-on-scroll/docs/evidence/2026-12/feature-on-scroll/4-filtered.png) (pt-BR, 390 x 844). The fixtures have no photos, so the cards show the drawing of their kind.
 
 Test report: <link to the `test-report-<sha>` artifact of this PR's CI run>
