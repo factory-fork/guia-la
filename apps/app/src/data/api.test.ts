@@ -547,6 +547,24 @@ describe("an API without the details key", () => {
     ]);
   });
 
+  it("distinguishes a marked saved route from identical live JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: ROUTE, meta: META }), {
+        headers: {
+          "content-type": "application/json",
+          "X-Guia-Saved-Route": "1",
+        },
+      }),
+    );
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual({
+      ...ROUTE,
+      fareDeadline: 0,
+    });
+
+    fetchMock.mockResolvedValueOnce(answer(ROUTE));
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
+  });
+
   it("fails as the network does when no route was saved either", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
