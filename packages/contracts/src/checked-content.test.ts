@@ -149,6 +149,12 @@ describe("parseCheckedContent", () => {
     expect(withPhoto({ alt: { en: "The beach" } })).toContain(
       "places.0.photos.0.alt: needs text in pt-BR",
     );
+    expect(
+      withPhoto({ caption: { "pt-BR": "Maré baixa", en: "Low tide" } }),
+    ).toBe("");
+    expect(withPhoto({ caption: { en: "Low tide" } })).toContain(
+      "places.0.photos.0.caption: needs text in pt-BR",
+    );
   });
 
   it.each(["name", "summary"])("refuses a blank %s", (field) => {
