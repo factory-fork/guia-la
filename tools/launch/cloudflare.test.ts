@@ -477,11 +477,13 @@ describe("putting a version online and going back", () => {
 
     // Yes to going back, no to the older version with today's secrets.
     answers = [true, false];
-    await expect(goBack(tools, "test")).rejects.toThrow("EXAMPLE_SECRET");
-    // Both questions were asked.
+    await expect(goBack(tools, "test")).rejects.toThrow("as they were");
+    // Both questions were asked, and which secret changed.
     expect(answers).toEqual([]);
+    expect(said.join("\n")).toContain("EXAMPLE_SECRET");
+    // The newer version keeps its own data.
     expect(online()).toBe(second);
-    expect(said.at(-1)).toContain("Run the same command again");
+    expect(places(test)).toBe(fewer.places.length);
 
     await goBack(tools, "test");
     expect(online()).toBe(first);
@@ -511,6 +513,45 @@ describe("putting a version online and going back", () => {
     await launch("b", fewer);
     expect(online()).not.toBe(first);
     expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("leaves alone a traffic split that starts while it asks about an outside change", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const script = cloudflare.scripts.get(test)!;
+    cloudflare.lastDeployedFrom = "api";
+    const split = {
+      id: "split",
+      created_on: "2026-12-27T10:00:00Z",
+      author_email: "owner@example.org",
+      source: "dash",
+      strategy: "percentage" as const,
+      annotations: {},
+      versions: [
+        { version_id: script.versions[0]!.id, percentage: 50 },
+        { version_id: script.versions[1]!.id, percentage: 50 },
+      ],
+    };
+    let asked = 0;
+    const racing: Tools = {
+      ...tools,
+      confirm: async () => {
+        asked += 1;
+        // The second question is the one about the outside change.
+        if (asked === 2) script.deployments.push(split);
+        return true;
+      },
+    };
+    await expect(launch("c", all, racing)).rejects.toThrow("traffic split");
+    expect(asked).toBe(2);
+    expect(cloudflare.scripts.get(test)?.deployments.at(-1)).toBe(split);
+    expect(cloudflare.scripts.get(test)?.versions).toHaveLength(2);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(said.at(-1)).toContain("as it was");
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
