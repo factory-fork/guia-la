@@ -10,6 +10,7 @@ import {
   ErrorView,
   LoadingView,
   OfflineHint,
+  ShowingOriginalBadge,
 } from "@/components/journey-ui";
 import { MapBackLink } from "@/components/map-back-link";
 import { KindChips, kindsOf, PlacesTop } from "@/components/places-top";
@@ -108,8 +109,8 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   const drawn = DRAWN_MAPS[destinationId];
   // Match against all loaded places so filters hiding the pin still leave a way back.
   const focusedPlace = places.find(({ slug }) => slug === place);
-  const focusedPlaceName = focusedPlace
-    ? resolveContent(focusedPlace, locale, destination.defaultLocale).name
+  const focusedContent = focusedPlace
+    ? resolveContent(focusedPlace, locale, destination.defaultLocale)
     : null;
   const emptyText =
     savedOnly && savedCount === 0
@@ -129,11 +130,16 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               kind={kind}
               saved={savedOnly}
             />
-            {focusedPlace && focusedPlaceName !== null ? (
+            {focusedPlace && focusedContent ? (
               <MapBackLink
                 locale={locale}
                 slug={focusedPlace.slug}
-                label={t("places.backToPlace", { name: focusedPlaceName })}
+                label={t("places.backToPlace", { name: focusedContent.name })}
+                badge={
+                  focusedContent.isFallback ? (
+                    <ShowingOriginalBadge locale={focusedContent.locale} />
+                  ) : null
+                }
               />
             ) : null}
             <KindChips

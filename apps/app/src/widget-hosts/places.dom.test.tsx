@@ -251,9 +251,7 @@ describe("places host", () => {
     const back = header.container.querySelector(
       '[data-testid="map-back-to-place"]',
     );
-    expect(back?.getAttribute("href")).toBe(
-      "/en/places/praia-do-vento-leste",
-    );
+    expect(back?.getAttribute("href")).toBe("/en/places/praia-do-vento-leste");
     expect(back?.textContent).toBe("Back to Praia do Vento Leste");
     expect(header.container.textContent).toContain("Showing original");
     expect(header.container.textContent).toContain("Português");

@@ -93,7 +93,8 @@
     "offers": "O que tem lá",
     "tips": "Dicas",
     "backToPlace": "Voltar para {{name}}",
-    "offlineNote": "Sem sinal, os detalhes salvos do lugar, as fotos offline e o mapa desenhado continuam funcionando. Abrir rotas em um app de mapas externo precisa de sinal ou de mapas offline."
+    "offlineNote": "Sem sinal, os detalhes salvos do lugar e as fotos offline continuam funcionando. Abrir rotas em um app de mapas externo precisa de sinal ou de mapas offline.",
+    "offlineNoteWithMap": "Sem sinal, os detalhes salvos do lugar, as fotos offline e o mapa desenhado continuam funcionando. Abrir rotas em um app de mapas externo precisa de sinal ou de mapas offline."
   },
   "offers": {
     "food": "Comida",

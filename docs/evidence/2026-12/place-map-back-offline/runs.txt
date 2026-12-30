@@ -123,3 +123,76 @@ Commands & verbatim final lines:
   check: OK (docs only; workspace checks skipped)
 
 Note: Full `./scripts/check.sh` was intentionally NOT run in this worker per task instructions; GitHub CI will run the full suite.
+
+## 5. CI run for 437a60d (before review fixes)
+
+Run: https://github.com/luandro/guia-la/actions/runs/52644605152
+Test report artifact: https://github.com/luandro/guia-la/actions/runs/52644605152/artifacts/18196996715
+Jobs:
+- Workspace checks: success
+- Docs checks: success
+- Fast gate: success
+- E2E (Playwright) and test report: success
+- Storybook + app a11y (not required): success
+- Secret scan (trufflehog): success
+- Secret scan (gitleaks): success
+- Dependency review: success
+- CodeQL analyze (actions): success
+- CodeQL analyze (javascript-typescript): success
+- Visual baselines (not required): failure
+
+## 6. Review-fix round 1 — RED run (8cbb108)
+
+Command:
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx
+
+Exit code: 1
+
+Verbatim excerpt:
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > omits the drawn map claim when no drawn map is shown for the place
+AssertionError: expected 'Without a signal, saved place details…' not to contain 'drawn map'
+
+ FAIL  |app| apps/app/src/widget-hosts/places.dom.test.tsx > places host > marks fallback-language place names beside the back-to-place link
+AssertionError: expected 'Map of placesENListMapBack to Praia d…' to contain 'Showing original'
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 34 passed (36)
+   Start at  00:28:31
+   Duration  6.07s (tests 47%, import 24%, environment 18%, transform 10%, setup 1%)
+
+## 7. Review-fix round 1 — GREEN run & checks
+
+Command:
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx
+
+Exit code: 0
+
+Verbatim excerpt:
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (24 tests) 2066ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (12 tests) 558ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 2955ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  00:29:03
+   Duration  10.61s (tests 56%, import 21%, environment 14%, transform 8%)
+
+- `pnpm i18n:check` (exit 0):
+  i18n:check OK — 6 locales x 140 keys (reference: en)
+- `pnpm typecheck` (exit 0):
+  apps/api typecheck: Done
+  apps/app typecheck: Done
+- `pnpm brand-colors:check` (exit 0):
+  brand-colors: OK — no color literals outside token files (122 files scanned)
+- `pnpm exec eslint <changed files>` (exit 0):
+  (no output)
+- `pnpm exec prettier --write apps/app/src/widget-hosts/places.dom.test.tsx && pnpm exec prettier --check apps/app/src/widget-hosts/places.dom.test.tsx` (exit 0; whitespace wrap on line 254 only):
+  Checking formatting...
+  All matched files use Prettier code style!
+- `CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0):
+  check-docs: OK
+  check-legacy: OK
+  OK: 12 file(s) validated (11 phase page(s)), no problems.
+  test-hooks: OK
+  note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+  check: OK (docs only; workspace checks skipped)

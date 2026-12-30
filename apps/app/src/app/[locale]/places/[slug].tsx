@@ -173,6 +173,7 @@ function DetailContent({ slug }: { slug: string }) {
   }).format(new Date(year, month - 1, day));
 
   const map = DRAWN_MAPS[destination.id];
+  const hasDrawnMap = Boolean(map && spotOn(map, place.location));
   const { colors, radius, spacing } = tokens;
   const howTo = resolveNote(
     place.howToGetThere,
@@ -351,11 +352,15 @@ function DetailContent({ slug }: { slug: string }) {
                 }}
               >
                 <Text variant="bodySmall" style={{ color: colors.text }}>
-                  {t("places.offlineNote")}
+                  {t(
+                    hasDrawnMap
+                      ? "places.offlineNoteWithMap"
+                      : "places.offlineNote",
+                  )}
                 </Text>
               </View>
             ) : null}
-            {map && spotOn(map, place.location) ? (
+            {hasDrawnMap && map ? (
               <View style={{ gap: spacing.md }}>
                 <Heading level={2}>{t("places.where")}</Heading>
                 <PlaceOnMap map={map} name={destination.name} place={place} />

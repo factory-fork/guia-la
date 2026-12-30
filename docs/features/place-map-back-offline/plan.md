@@ -34,6 +34,14 @@
    - `CHECK_DOCS_ONLY=1 ./scripts/check.sh`
    - Record verbatim RED/GREEN and verification outputs in
      `docs/evidence/2026-12/place-map-back-offline/runs.txt`.
+4. **Review fixes (PR #261 round 1):**
+   - Red tests (`8cbb108`): assert `trilha-do-farol-velho` offline note omits
+     `"drawn map"` when no drawn map is shown, and assert `praia-do-vento-leste`
+     in `en` shows `ShowingOriginalBadge` beside `MapBackLink`.
+   - Green: split `places.offlineNote` (no drawn map) / `places.offlineNoteWithMap`
+     (with drawn map) across all 6 locales conditioned on `hasDrawnMap`, and
+     pass `<ShowingOriginalBadge locale={focusedContent.locale} />` via
+     `MapBackLink`'s optional `badge` prop when `focusedContent.isFallback`.
 
 ## Files that change
 

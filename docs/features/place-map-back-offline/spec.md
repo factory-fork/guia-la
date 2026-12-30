@@ -12,12 +12,17 @@
 - **Unknown or missing slug:** when `place` is omitted or matches no loaded
   place, render nothing.
 - **Component:** `apps/app/src/components/map-back-link.tsx` (`MapBackLink`):
-  - Props: `{ locale: Locale; slug: string; label: string }`.
+  - Props: `{ locale: Locale; slug: string; label: string; badge?: ReactNode }`.
   - Wraps `<Link href={`/${locale}/places/${slug}` as Href} asChild>` around a
     `<Pressable testID="map-back-to-place">` using flattened
     `linkTargetStyle(tokens)` (preserving `MIN_HIT_TARGET` and avoiding array
     styles under `Link asChild`), containing a back arrow `<Icon name="back" />`
-    and `<Text variant="label">` with `label`.
+    and `<Text variant="label">` with `label`, rendered beside an optional
+    `badge` in a wrapping horizontal row.
+  - When `resolveContent` falls back to the destination's default locale
+    (`isFallback: true`), `places.tsx` passes
+    `<ShowingOriginalBadge locale={focusedContent.locale} />` as `badge` while
+    keeping the route `locale` unchanged in the link `href`.
   - Sets `accessibilityLabel={label}`.
   - Uses only theme tokens (`colors.primary`, `spacing.*`).
 - **Placement:** rendered inside `PlacesMap`'s `header` immediately below
@@ -33,7 +38,11 @@
 - **Trigger:** `state.offline === true` on `apps/app/src/app/[locale]/places/[slug].tsx`.
 - **Visibility:** rendered only when `state.offline` is true; absent when online.
 - **Element:** `<View testID="place-offline-note" role="note">` containing
-  `<Text variant="bodySmall">` with `t("places.offlineNote")`.
+  `<Text variant="bodySmall">` with `t("places.offlineNoteWithMap")` when a
+  drawn map is shown for this place (`Boolean(map && spotOn(map, place.location))`),
+  or `t("places.offlineNote")` otherwise (so destinations without a drawn map,
+  such as Serra, and places outside the drawn map bounds do not promise a drawn
+  map that is not shown).
   - Uses `role="note"` so it does not duplicate the existing `role="status"`
     live region provided by `<OfflineHint visible={state.offline} />`.
   - Styled strictly with theme tokens (`colors.soft`, `colors.border`,
@@ -41,10 +50,11 @@
 - **Placement:** inside the place detail column right below the action buttons
   row (`see-on-map`, `directions`, `place-favorite`).
 - **Content:** states clearly that without a signal, saved place details,
-  offline photos, and the drawn map still work, and that opening directions in
-  an external maps app needs a signal or offline maps.
-- **Locale key:** `places.offlineNote` in all 6 locales (`en`, `pt-BR`, `es`,
-  `fr`, `nl`, `de`).
+  offline photos (and the drawn map, only when shown for this place) still
+  work, and that opening directions in an external maps app needs a signal or
+  offline maps.
+- **Locale keys:** `places.offlineNote` and `places.offlineNoteWithMap` in all
+  6 locales (`en`, `pt-BR`, `es`, `fr`, `nl`, `de`).
 
 ## 3. Locale catalogs
 
@@ -52,3 +62,4 @@ Every one of `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json` adds:
 
 - `places.backToPlace`
 - `places.offlineNote`
+- `places.offlineNoteWithMap`

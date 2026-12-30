@@ -1,4 +1,5 @@
 import { Link, type Href } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
@@ -16,10 +17,12 @@ export function MapBackLink({
   locale,
   slug,
   label,
+  badge,
 }: {
   locale: Locale;
   slug: string;
   label: string;
+  badge?: ReactNode;
 }) {
   const { tokens } = useTheme();
   const { colors, spacing } = tokens;
@@ -28,7 +31,10 @@ export function MapBackLink({
       style={{
         paddingHorizontal: spacing.lg,
         paddingBottom: spacing.sm,
-        alignItems: "flex-start",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: spacing.sm,
       }}
     >
       <Link href={`/${locale}/places/${slug}` as Href} asChild>
@@ -49,6 +55,7 @@ export function MapBackLink({
           </Text>
         </Pressable>
       </Link>
+      {badge}
     </View>
   );
 }

@@ -93,7 +93,8 @@
     "offers": "What it offers",
     "tips": "Tips",
     "backToPlace": "Back to {{name}}",
-    "offlineNote": "Without a signal, saved place details, offline photos, and the drawn map still work. Opening directions in an external maps app needs a signal or offline maps."
+    "offlineNote": "Without a signal, saved place details and offline photos still work. Opening directions in an external maps app needs a signal or offline maps.",
+    "offlineNoteWithMap": "Without a signal, saved place details, offline photos, and the drawn map still work. Opening directions in an external maps app needs a signal or offline maps."
   },
   "offers": {
     "food": "Food",
