@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ComponentType, ReactNode } from "react";
 import { View } from "react-native";
 
@@ -27,6 +27,7 @@ import { MAP_AREAS, type MapArea } from "@/data/map-area";
 import { useDestination } from "@/hooks/use-destination";
 import { useFavorites } from "@/hooks/use-favorites";
 import {
+  useAskedPlace,
   useClearPlaceFilters,
   useKind,
   useSavedFilter,
@@ -96,7 +97,7 @@ export default function PlacesHost(props: PlacesHostProps) {
 function HostBody({ locale, t, widget }: PlacesHostProps) {
   const router = useRouter();
   const { tokens } = useTheme();
-  const { place } = useLocalSearchParams<{ place?: string }>();
+  const place = useAskedPlace();
   const [asked, pick] = useKind();
   const [savedOnly, setSavedOnly] = useSavedFilter();
   const [query, setQuery, resetQuery] = useSyncedPlaceQuery();

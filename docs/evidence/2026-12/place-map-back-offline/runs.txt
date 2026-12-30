@@ -196,3 +196,32 @@ Verbatim excerpt:
   test-hooks: OK
   note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
   check: OK (docs only; workspace checks skipped)
+
+## Round 2: a shared map link and its exported page
+
+### RED, browser (test commit e9ab809e, against the PR preview of 652159d0)
+Command: playwright test map.spec -g "shared map link" (Chrome, baseURL https://pr-261-guia-la-preview.mangadl.workers.dev)
+Exit code: 1
+  ✘  1 apps/app/e2e/map.spec.ts:114:1 › a shared map link opens cleanly and leads back to its place (8.8s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Array []
+    +   "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message [...]"
+  1 failed
+
+### RED, DOM (test commit e9ab809e)
+Command: pnpm exec vitest run apps/app/src/widget-hosts/places.dom.test.tsx
+Exit code: 1
+  × leaves the back-to-place link out of the exported page
+  AssertionError: expected <a …(6)>…(2)</a> to be null
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+
+### GREEN, DOM (after merging #264 and the fix)
+Command: pnpm exec vitest run apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx --testTimeout=30000
+Exit code: 0
+ Test Files  4 passed (4)
+      Tests  61 passed (61)
+   Duration  143.31s (tests 48%, import 27%, environment 20%, transform 4%)
+A first run without the longer timeout had one 5000 ms timeout in places-shared-search.dom.test.tsx, on a machine at load average 50.
+
+The browser test's green run is the E2E job of CI on the head that holds this file.

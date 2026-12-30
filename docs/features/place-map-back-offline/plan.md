@@ -43,8 +43,18 @@
      pass `<ShowingOriginalBadge locale={focusedContent.locale} />` via
      `MapBackLink`'s optional `badge` prop when `focusedContent.isFallback`.
 
+5. **Review fixes (PR #261 round 2):**
+   - Red tests (`e9ab809e`): a shared map link (`?place=`) opens without a page
+     error in a real browser and leads back to its place
+     (`apps/app/e2e/map.spec.ts`), and the exported page holds no back link.
+   - Green: read `?place=` through `useAskedPlace()`, which waits for the page
+     to be open.
+   - Merged #264 first: both change the map's header.
+
 ## Files that change
 
+- `apps/app/src/hooks/use-kind.ts`
+- `apps/app/e2e/map.spec.ts`
 - `docs/features/place-map-back-offline/{intent.md,spec.md,plan.md}`
 - `docs/evidence/2026-12/place-map-back-offline/runs.txt`
 - `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json`

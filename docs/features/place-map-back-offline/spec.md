@@ -8,7 +8,9 @@
   so even when a kind or favorites filter hides the pin, the visitor still has
   an explicit way back to the place they came from.
 - **Reloads and direct links:** because resolution reads the URL query param
-  `place`, it survives page reloads and direct links.
+  `place`, it survives page reloads and direct links. The exported page has no
+  query, so the link appears once the page is open (`useAskedPlace` in
+  `use-kind.ts`, like `kind` and `saved`): React must find the page it was sent.
 - **Unknown or missing slug:** when `place` is omitted or matches no loaded
   place, render nothing.
 - **Component:** `apps/app/src/components/map-back-link.tsx` (`MapBackLink`):
@@ -37,6 +39,7 @@
 
 - **Trigger:** `state.offline === true` on `apps/app/src/app/[locale]/places/[slug].tsx`.
 - **Visibility:** rendered only when `state.offline` is true; absent when online.
+  Web only for now: `isOnline()` always answers true on iOS and Android.
 - **Element:** `<View testID="place-offline-note" role="note">` containing
   `<Text variant="bodySmall">` with `t("places.offlineNoteWithMap")` when a
   drawn map is shown for this place (`Boolean(map && spotOn(map, place.location))`),
