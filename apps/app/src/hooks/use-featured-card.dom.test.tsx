@@ -15,8 +15,14 @@ import { useFeaturedCard } from "./use-featured-card";
 
 const VIEWPORT = 800;
 const WIDTH = 390;
+/** Of a compact card; the large one is 16 px wider. */
+const CARD_WIDTH = 342;
 
-function setup(ids: string[]) {
+/** `measured: false` leaves out the first sizes of the cards. */
+function setup(
+  ids: string[],
+  { width = WIDTH, cardWidth = CARD_WIDTH, measured = true } = {},
+) {
   let hook!: ReturnType<typeof useFeaturedCard>;
   function Probe({ shown }: { shown: string[] }) {
     hook = useFeaturedCard(shown, 12);
@@ -27,20 +33,23 @@ function setup(ids: string[]) {
     ({
       nativeEvent: { layout: { x: 0, y, width, height } },
     }) as LayoutChangeEvent;
-  const layCards = (count: number) =>
+  type Size = { height?: number; width?: number; at?: number };
+  /** One card, now at place `at`, reports to the handler of `from`. */
+  const layCard = (index: number, size: Size = {}, from = hook) => {
+    const { large, onLayout } = from.cardProps(index);
+    const { height = 100, width: own = cardWidth, at = index } = size;
+    onLayout(box(36 + at * 112, large ? own + 16 : own, height));
+  };
+  const layCards = (count: number, size?: Size) =>
     act(() => {
-      for (let index = 0; index < count; index += 1) {
-        const large = index === hook.featured;
-        hook
-          .cardProps(index)
-          .onLayout(box(36 + index * 112, large ? 358 : 342, 100));
-      }
+      for (let index = 0; index < count; index += 1) layCard(index, size);
     });
+  // As the browser gives them: the cards, their list, then the page around it.
+  if (measured) layCards(ids.length);
   act(() => {
-    hook.listProps.onLayout(box(300, WIDTH, 1000));
-    hook.scrollProps.onLayout(box(0, WIDTH, VIEWPORT));
+    hook.listProps.onLayout(box(300, width, 1000));
+    hook.scrollProps.onLayout(box(0, width, VIEWPORT));
   });
-  layCards(ids.length);
   const scroller = { scrollTop: 0 } as unknown as HTMLElement;
   (hook.scrollProps.ref as unknown as { current: HTMLElement | null }).current =
     scroller;
@@ -58,7 +67,16 @@ function setup(ids: string[]) {
     },
     resize: (width: number) =>
       act(() => hook.scrollProps.onLayout(box(0, width, VIEWPORT))),
-    layoutCards: (count: number) => layCards(count),
+    layoutCards: layCards,
+    layoutCard: (index: number, size?: Size) => act(() => layCard(index, size)),
+    layoutList: (y: number) =>
+      act(() => hook.listProps.onLayout(box(y, width, 1000))),
+    /** Sizes that will reach the handlers of the render of this moment. */
+    lateLayout: () => {
+      const from = hook;
+      return (index: number, at: number) =>
+        act(() => layCard(index, { at }, from));
+    },
     scroll: (
       y: number,
       content: number,
@@ -83,12 +101,16 @@ function setup(ids: string[]) {
           nativeEvent: { pointerType: "mouse" },
         } as unknown as PointerEvent),
       ),
-    focus: async (index: number) => {
+    /** `knows` is false in a browser without :focus-visible. */
+    focus: async (index: number, knows = true) => {
       const card = {
         scrollIntoView: vi.fn(),
       } as unknown as HTMLElement;
       const target = {
-        matches: (selector: string) => selector === ":focus-visible",
+        matches: (selector: string) => {
+          if (!knows) throw new SyntaxError(`unknown selector ${selector}`);
+          return selector === ":focus-visible";
+        },
       } as unknown as Element;
       act(() => {
         hook.cardProps(index).onFocus({
@@ -165,21 +187,140 @@ describe("useFeaturedCard", () => {
     page.scroll(0, VIEWPORT + 400);
     page.scroll(400, VIEWPORT + 400);
     expect(page.featured()).toBe(2);
+    // Both cards stay, so no size is reported.
     page.show(["b", "c"]);
-    expect(page.featured()).toBe(0);
-    page.layoutCards(2);
     expect(page.featured()).toBe(1);
     page.unmount();
   });
 
-  it("retries a disjoint list after its compact rows measure without another scroll", () => {
+  it("keeps the card open when the first one turns out taller than the others", () => {
     const page = setup(["a", "b", "c"]);
-    page.scroll(40, 1372, 1372, 1300);
+    page.layoutList(364);
+    page.layoutCard(1, { height: 96 });
+    page.layoutCard(2, { height: 96 });
+    page.scroll(310, VIEWPORT + 2000);
     expect(page.featured()).toBe(1);
-    page.show(["x", "y"]);
-    // The old, nonempty height map must not select against the new IDs.
+    // It closes, and only now its compact height is known.
+    page.layoutCard(0, { height: 200 });
+    page.layoutCard(1, { height: 300 });
+    page.layoutList(364);
+    expect(page.featured()).toBe(1);
+    page.scroll(311, VIEWPORT + 2000);
+    expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("chooses for a list with other cards once the last of them is measured", () => {
+    for (const order of [
+      [0, 1, 2],
+      [2, 1, 0],
+    ]) {
+      const page = setup(["a", "b", "c"]);
+      page.scroll(300, VIEWPORT + 2000);
+      expect(page.featured()).toBe(1);
+      page.show(["x", "y", "z"]);
+      expect(page.featured()).toBe(0);
+      for (const index of order) page.layoutCard(index);
+      expect(page.featured()).toBe(1);
+      // The list itself can report a new place after its cards.
+      page.layoutList(180);
+      expect(page.featured()).toBe(2);
+      page.unmount();
+    }
+  });
+
+  it("chooses for a list that shares cards when only the new one is measured", () => {
+    const page = setup(["a", "b", "c"]);
+    page.layoutCard(2, { height: 200 });
+    page.scroll(300, VIEWPORT + 2000);
+    // The first card is still large and counts as tall as the third.
     expect(page.featured()).toBe(0);
-    page.layoutCards(2);
+    page.show(["a", "b", "d"]);
+    expect(page.featured()).toBe(0);
+    page.layoutCard(2);
+    expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("goes on after a shared list in which nothing else changed its size", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(8, VIEWPORT + 2000);
+    page.show(["a", "b", "d"]);
+    page.layoutCard(2);
+    for (const [y, index] of [
+      [300, 1],
+      [400, 2],
+      [0, 0],
+    ] as const) {
+      page.scroll(y, VIEWPORT + 2000);
+      expect(page.featured()).toBe(index);
+    }
+    page.unmount();
+  });
+
+  it("uses sizes that reach the handlers of the list before", () => {
+    const page = setup(["a", "b", "c", "d"], { measured: false });
+    const late = page.lateLayout();
+    // The exported page holds every place; the address filters it on waking.
+    page.show(["b", "c", "d"]);
+    for (const index of [1, 2, 3]) late(index, index - 1);
+    page.scroll(300, VIEWPORT + 2000);
+    expect(page.featured()).toBe(1);
+    page.unmount();
+  });
+
+  it("follows cards that get another width, once the compact ones are measured", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(400, VIEWPORT + 2000);
+    expect(page.featured()).toBe(2);
+    page.resize(320);
+    // Narrower rows wrap: the third card now starts 100 px lower.
+    page.layoutCard(0, { width: 272, height: 150 });
+    expect(page.featured()).toBe(2);
+    // The large card has no compact height to wait for.
+    page.layoutCard(1, { width: 272, height: 150 });
+    expect(page.featured()).toBe(1);
+    page.layoutCard(2, { width: 272, height: 400 });
+    expect(page.featured()).toBe(1);
+    page.scroll(500, VIEWPORT + 2000);
+    expect(page.featured()).toBe(2);
+    page.scroll(0, VIEWPORT + 2000);
+    expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
+  it("goes on after a resize that leaves the cards as wide as they were", () => {
+    const page = setup(["a", "b", "c"], { width: 800, cardWidth: 432 });
+    for (const width of [800, 1400, 1280]) {
+      page.resize(width);
+      const seen: number[] = [];
+      for (const y of [0, 300, 2000, 300, 0]) {
+        page.scroll(y, VIEWPORT + 2000);
+        seen.push(page.featured());
+      }
+      expect(seen).toEqual([0, 1, 2, 1, 0]);
+    }
+    page.unmount();
+  });
+
+  it("opens a card on Tab after the mouse moved, without :focus-visible", async () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(8, VIEWPORT + 2000);
+    document.dispatchEvent(new Event("pointerdown"));
+    page.point(1);
+    document.dispatchEvent(new Event("keydown"));
+    page.point(1);
+    await page.focus(2, false);
+    expect(page.featured()).toBe(2);
+    page.unmount();
+  });
+
+  it("leaves a pressed card closed after a scroll, without :focus-visible", async () => {
+    const page = setup(["a", "b", "c"]);
+    document.dispatchEvent(new Event("keydown"));
+    page.scroll(8, VIEWPORT + 2000);
+    document.dispatchEvent(new Event("pointerdown"));
+    await page.focus(2, false);
     expect(page.featured()).toBe(0);
     page.unmount();
   });

@@ -64,6 +64,24 @@
 
 ## How the hook measures and chooses
 
+- **Compact heights** are kept by place id, for one width of the compact cards,
+  and outlive the list. The browser reports a card only when its own size
+  changes, so a card that stays in another list, or keeps its width when the
+  window changes, is never reported again. A compact card with another width
+  drops them all; every compact card then reports its new size. A size counts
+  whichever list its handler belongs to: the exported page holds the whole
+  list, and the address filters it just after the page wakes up.
+- **When it chooses:** on every scroll, size and new list, but only once each
+  card except the large one has a height. The last missing height therefore
+  makes the choice, without another scroll.
+- **The large card** may never have been measured compact. The first time it is
+  needed, it gets the largest known height as an estimate, and keeps it until
+  the list or the width of the cards changes. If the real height is taller, the
+  borders do not move and the choice does not flip back. If it is lower, as for
+  the first card of the fixtures (96 px, counted as 112 px), the later cards
+  open that much later.
+- **Tops of the list and its first card:** the last ones reported. A new list
+  does not wait for them, since they are often not reported again.
 - **Page height:** the hook has a ref on the column that holds the whole page.
   When the choice changes it reads the column's height, and the content gets the
   largest height read so far as its minimum height, in the same render that
@@ -88,7 +106,9 @@
   where the focus left the page, or a quarter of the scroll range if that is
   less, or reaches the top or the end. One frame after the focus the card is brought
   fully into view with `scrollIntoView({ block: "nearest" })`. This is the only
-  place where the page moves itself. Focus from a press is ignored.
+  place where the page moves itself. Focus from a press is ignored. A browser
+  that does not know `:focus-visible` is told by the last real `keydown` or
+  `pointerdown`; scrolling and pointing do not count.
 - **Mouse:** pointing at a card features it only if the page with its first card
   large fits, or scrolls less than one px for each card, too little to give each
   its turn. On a longer range it does nothing: the wheel moves cards under a
@@ -101,9 +121,10 @@
 
 `apps/app/src/lib/featured-card.test.ts`:
 
-- `compactTops`: stacking, unknown compact height counting as the largest
-  known one, and learning the real height only lowering later tops/borders and
-  never flipping the choice back.
+- `compactTops`: stacking, and an unknown compact height counting as the largest
+  known one. Learning a height that is not the largest only lowers later tops
+  and never flips the choice back. A taller one would raise them; the hook's
+  tests below show that its estimate prevents this.
 - `pickFeatured`: first card at top and overscroll, last card at page end, one
   card, a list that cannot scroll (gives 0), a page that scrolls only 40 px
   reaching every index, a filtered list (including one remaining card),
@@ -127,18 +148,24 @@ fitted, a switch that makes the page longer, another list while scrolled, a list
 left and restored, a hold let go at both ends and on a short page, extra room on
 touchscreens only, the page height kept at a switch and dropped for another list
 or width, no pointing on a page that scrolls 90 px, and pointing that goes on
-after a taller card made a fitting page scroll.
+after a taller card made a fitting page scroll. The first card reporting 200 px
+between offsets 310 and 311. A list with other cards, measured in both orders; a
+list that shares cards, with a size only for the new one; sizes that reach the
+handlers of the list before; cards that get another width; a wider window
+without any new size; Tab and a press with `matches` throwing.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 the first card before any scroll; wheel, finger, Tab, reduced motion and filtered
 lists, checked after every turn and frame by frame: one switch per card, no lost
 wheel travel, no scroll offset written by the code, and at most 20 px of movement
-outside the two cards. Home, a smooth scroll and a strong flick from the end
+outside the two cards (25 px in the widest column). Home, a smooth scroll and a strong flick from the end
 reach 0. Pages that scroll only 5, 10 and 20 px (beach, 1280 px wide) and 10 px
 (the whole list, 390 px wide), by wheel turns of 1 and 100 px: each card in order
 down and up, the last one stays open at the end, the offset never jumps back and
 the page never gets shorter. Two restaurants at 390 x 1300 by finger and by mouse. Pointing on a page
-that scrolls one px. The wheel with the mouse resting over the cards, on pages
+that scrolls one px. The whole list at 1280 x 800, after a resize from 800 to 1400 px
+and after a phone is turned from 430 x 932 to 932 x 430. A kind picked and
+dropped on a scrolled page, without a further scroll. The wheel with the mouse resting over the cards, on pages
 that scroll 90 and 250 px, keeps the list order down and up. It prints the
 movement at each switch.
 
@@ -158,7 +185,8 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
   could undo a switch while nobody scrolls. The wiring must pass a range that is
   the same whichever card is large, and test a short page for it.
 - Measuring the first card's compact height before it has ever closed is
-  unknown; using the largest known height keeps later borders monotonic.
+  unknown; the largest known height stands in for it and stays, also when the
+  real one turns out taller or lower.
 - The last card must still be featured when the page barely scrolls; the
   border step cap handles that.
 - Overlap with open PRs #264, #262 and #263 on the same page; keep the
@@ -174,6 +202,9 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
   writing the offset later: it needed a reserve above the page and rules of its
   own for each switch, cut scrolls short, and at last opened the list with the
   wrong card large. Tried in three rounds after 87e2cf7c and taken out.
+- A snapshot of the borders for each list and window width, with flags for what
+  was already reported: sizes that are never reported again left the choice
+  waiting for ever. Heights by place id need neither.
 - Deciding the featured card from its currently drawn top/bottom position: a
   switch changes drawn positions and could trigger another switch.
 - Leaving browser scroll anchoring on: it would move the page a second time.

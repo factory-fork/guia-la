@@ -25,10 +25,10 @@ positions and scroll metrics, never the drawn position of the featured card.
   - `tops[0] = firstTop`.
   - `tops[k] = tops[k - 1] + height[k - 1] + gap`.
   - An unknown compact height (`undefined`, the first card before it has ever
-    closed) is estimated as the largest known compact height. This estimate
-    is not an upper bound. The hook snapshots compact tops after the current
-    compact rows have reported layout and keeps that snapshot for the list and
-    width, so later learned heights cannot move active borders.
+    closed) counts as the largest known compact height. This estimate is not an
+    upper bound. The hook keeps using it after the real height is known, until
+    the list or the width of the cards changes, so the borders cannot move
+    while the visitor scrolls.
 
 - `pickFeatured({ tops, scrollY, viewport, range, current }) -> index`
   - `n <= 1`, `range <= 0` or `scrollY <= 0` -> `0`.

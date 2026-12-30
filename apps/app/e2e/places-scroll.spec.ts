@@ -18,6 +18,8 @@ const STEP = 24;
 const ROUNDING = 1;
 /** Most px that what is outside the two cards of a switch may move. */
 const OUTSIDE = 20;
+/** In the widest column the texts of two large cards can differ by a line. */
+const OUTSIDE_WIDE = 24 + ROUNDING;
 
 const slugs = placesFor("pt-BR").map(({ slug }) => slug);
 
@@ -215,6 +217,7 @@ async function downAndUp(
   order: string[],
   step = STEP,
   mouse = 1 / 2,
+  most = OUTSIDE,
 ) {
   await watchFrames(page);
   await watchWrites(page);
@@ -229,7 +232,7 @@ async function downAndUp(
   expect(down).toHaveLength(order.length - 1);
   expect(up).toHaveLength(order.length - 1);
   for (const { outside } of [...down, ...up]) {
-    expect(outside).toBeLessThanOrEqual(OUTSIDE);
+    expect(outside).toBeLessThanOrEqual(most);
   }
   expect(await writesOf(page)).toEqual([]);
   return { down, up };
@@ -411,6 +414,70 @@ for (const { name, path, width, range } of [
     expect(await writesOf(page)).toEqual([]);
   });
 }
+
+test.describe("wide and turned windows", () => {
+  test.slow();
+
+  for (const { name, from, to } of [
+    { name: "a desktop window", from: undefined, to: [1280, 800] },
+    { name: "a window made wider", from: [800, 800], to: [1400, 800] },
+    { name: "a phone turned on its side", from: [430, 932], to: [932, 430] },
+  ]) {
+    test(`the whole list takes turns, down and up: ${name}`, async ({
+      page,
+    }) => {
+      const size = ([width, height]: number[]) =>
+        page.setViewportSize({ width: width!, height: height! });
+      await size(from ?? to);
+      const order = await open(page);
+      expect(order).toEqual(slugs);
+      if (from) {
+        await size(to);
+        await expect
+          .poll(() => listOf(page).evaluate((list) => list.clientWidth))
+          .toBe(to[0]);
+        await stillness(page);
+        expect(largeOf(await read(page))).toEqual([order[0]]);
+      }
+      await downAndUp(page, order, STEP, 1 / 2, OUTSIDE_WIDE);
+    });
+  }
+});
+
+test("a kind picked on a scrolled page needs no further scroll", async ({
+  page,
+}) => {
+  const scrolled = async (path: string) => {
+    const order = await open(page, path);
+    await listOf(page).evaluate((list) => {
+      list.scrollTop = 360;
+    });
+    await stillness(page);
+    const shot = await read(page);
+    expect(shot.y).toBe(360);
+    expect(largeOf(shot)).not.toEqual([order[0]]);
+    return largeOf(shot);
+  };
+  const all = await scrolled(LIST);
+  const beaches = await scrolled(`${LIST}?kind=beach`);
+  // The beaches are in both lists, and most of them keep their size. Clicked
+  // by script, so that neither the page nor the mouse moves.
+  for (const [chip, large] of [
+    ["kind-all", all],
+    ["kind-beach", beaches],
+    ["kind-all", all],
+  ] as const) {
+    await page
+      .getByTestId(chip)
+      .last()
+      .evaluate((link) => (link as HTMLElement).click());
+    await expect.poll(async () => largeOf(await read(page))).toEqual(large);
+    await stillness(page);
+    const shot = await read(page);
+    expect(shot.y).toBe(360);
+    expect(largeOf(shot)).toEqual(large);
+  }
+});
 
 test("Tab features each card and keeps the focus", async ({ page }) => {
   const order = await open(page);

@@ -67,27 +67,57 @@ describe("compactTops", () => {
     ).toEqual([20, 80, 170]);
   });
 
-  it("keeps the estimated tops and choice stable when an unknown height is learned", () => {
-    let tops = compactTops({
-      firstTop: 400,
-      heights: [undefined, 96, 96],
+  it("counts an unknown compact height as the largest known one", () => {
+    const unknown = compactTops({
+      firstTop: 20,
+      heights: [undefined, 50, 120, 80],
+      gap: 10,
+    });
+    expect(unknown).toEqual([20, 150, 210, 340]);
+
+    const learned = compactTops({
+      firstTop: 20,
+      heights: [40, 50, 120, 80],
+      gap: 10,
+    });
+    expect(learned).toEqual([20, 70, 130, 260]);
+
+    // A height below the largest only lowers later tops.
+    expect(learned[0]).toBe(unknown[0]);
+    for (let i = 1; i < learned.length; i++) {
+      expect(learned[i]).toBeLessThanOrEqual(unknown[i]!);
+    }
+  });
+
+  // A taller one would flip it: the hook keeps its estimate, see its tests.
+  it("never flips the choice back when an unknown height is learned that is not the largest", () => {
+    const unknown = compactTops({
+      firstTop: 100,
+      heights: [undefined, 96, 120, 84],
       gap: 12,
     });
-    expect(
-      pickFeatured({
-        tops,
-        scrollY: 310,
+    const learned = compactTops({
+      firstTop: 100,
+      heights: [70, 96, 120, 84],
+      gap: 12,
+    });
+
+    for (let scrollY = 0; scrollY <= 2000; scrollY += 7) {
+      const before = pickFeatured({
+        tops: unknown,
+        scrollY,
         viewport: 800,
         range: 2000,
         current: 0,
-      }),
-    ).toBe(1);
-    // A closed card can report its newly measured height. Keep using the
-    // snapshot chosen before that event, rather than moving the border.
-    for (const scrollY of [310, 311]) {
-      expect(
-        pickFeatured({ tops, scrollY, viewport: 800, range: 2000, current: 1 }),
-      ).toBe(1);
+      });
+      const after = pickFeatured({
+        tops: learned,
+        scrollY,
+        viewport: 800,
+        range: 2000,
+        current: 0,
+      });
+      expect(after).toBeGreaterThanOrEqual(before);
     }
   });
 });

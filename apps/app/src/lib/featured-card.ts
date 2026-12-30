@@ -41,18 +41,22 @@ export type PickFeaturedInput = {
   current: number;
 };
 
+/** What an unknown compact height counts as; the real one may be taller. */
+export function largestKnown(heights: CompactTopsInput["heights"]): number {
+  return Math.max(0, ...heights.map((height) => height ?? 0));
+}
+
 /**
  * Tops of the cards as if all were compact. An unknown height counts as the
- * largest known one as an estimate. This estimate is not an upper bound;
- * callers that need stable borders must retain a snapshot while measurements
- * arrive.
+ * largest known one. A caller that needs borders that stay keeps using that
+ * estimate after the real height is known.
  */
 export function compactTops({
   firstTop,
   heights,
   gap,
 }: CompactTopsInput): number[] {
-  const largest = Math.max(0, ...heights.map((height) => height ?? 0));
+  const largest = largestKnown(heights);
   let top = firstTop;
   return heights.map((height) => {
     const own = top;
