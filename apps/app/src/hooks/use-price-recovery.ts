@@ -43,6 +43,7 @@ export function usePriceRecovery(
   const focused = useIsFocused();
   // A read that is due, held here while the page is hidden or offline.
   const owed = useRef(false);
+  const immediate = useRef(false);
   // When the last read began: the next delay counts from it.
   const last = useRef(0);
 
@@ -62,7 +63,10 @@ export function usePriceRecovery(
 
   // Before the effect below, which makes the read when the page may.
   useEffect(() => {
-    if (expired) owed.current = true;
+    if (expired) {
+      owed.current = true;
+      immediate.current = true;
+    }
   }, [expired]);
 
   useEffect(() => {
@@ -82,8 +86,13 @@ export function usePriceRecovery(
       if (owed.current) {
         const minimumWait =
           last.current + RETRY_DELAYS_MS[0]! - performance.now();
-        if (minimumWait <= 0 && used < RETRY_DELAYS_MS.length) {
-          used += 1;
+        if (
+          (immediate.current || minimumWait <= 0) &&
+          used < RETRY_DELAYS_MS.length
+        ) {
+          const nowImmediate = immediate.current;
+          immediate.current = false;
+          if (!nowImmediate) used += 1;
           ask();
         }
       }
@@ -110,7 +119,10 @@ export function usePriceRecovery(
       online = value;
       // The offline worker may have answered with the saved timetable, which
       // has no prices. Read again on the return.
-      if (value) owed.current = true;
+      if (value) {
+        owed.current = true;
+        immediate.current = true;
+      }
       resume();
     });
     const stopVisible = subscribeVisible(resume);

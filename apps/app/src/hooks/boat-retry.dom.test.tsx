@@ -14,6 +14,12 @@ import { useBoatRead } from "./use-boat-read";
  * visible and online.
  */
 
+vi.mock("expo-router", () => ({ useIsFocused: () => true }));
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  Platform: { OS: "web" },
+}));
+
 vi.mock("expo-constants", () => ({
   default: {
     expoConfig: {

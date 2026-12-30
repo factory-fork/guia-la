@@ -73,6 +73,7 @@ vi.mock("expo-image", async () => {
 vi.mock("expo-router", async () => {
   const react = await import("react");
   return {
+    useIsFocused: () => true,
     useLocalSearchParams: () => ({ locale: harness.locale }),
     usePathname: () => harness.pathname,
     Link: ({ href, children }: { href: string; children: ReactNode }) =>
