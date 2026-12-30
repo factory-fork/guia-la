@@ -9,10 +9,16 @@ New files:
   and DOM tests covering `usePlaceQuery`, `useClearPlaceFilters`, `PlacesTop`
   cross-tab `?q=` preservation, `PlacesList` URL sync, and `PlacesHost` search
   filtering/empty state/clear.
-- `apps/app/src/hooks/use-synced-place-query.dom.test.tsx` — red-first
-  regression tests covering duplicate coalesced `a`→`ab`→`a`, returning to a
-  committed URL while edits are in flight, lagging in-order echoes, and delayed
-  pre-clear echoes after Clear on both `PlacesList` and `PlacesHost`.
+- `apps/app/src/hooks/use-synced-place-query.dom.test.tsx` — regression
+  tests. Red before the fix: duplicate coalesced `a`→`ab`→`a`, typing on after
+  an edit back to the committed value (added in round 3, red against 97f7911),
+  and delayed pre-clear echoes after Clear on both `PlacesList` and
+  `PlacesHost`. Green before and after, kept as guards: returning to a committed
+  URL while edits are in flight, and lagging in-order echoes.
+- `packages/widgets/places/src/map-keyboard.test.tsx` and
+  `apps/app/src/components/kind-chips-keyboard.dom.test.tsx` — red-first: with
+  the phone keyboard open, the first tap reaches the map's buttons and the
+  kind chips.
 
 Modified files:
 - `apps/app/src/hooks/use-kind.ts` — add SSR-safe `usePlaceQuery()`, add
@@ -21,7 +27,9 @@ Modified files:
   are in flight, queueing `""` in `reset()` so delayed pre-clear echoes cannot
   undo Clear, and bailing out when `prev === urlQuery`), and update
   `useClearPlaceFilters()` to clear `{ kind: undefined, saved: undefined, q: undefined }`.
-- `apps/app/src/components/places-top.tsx` — accept optional `searchQuery?: string`
+- `packages/widgets/places/src/map.tsx` — both scroll views let a tap through
+  while the search keyboard is open.
+- `apps/app/src/components/places-top.tsx` — same for the kind chips; accept optional `searchQuery?: string`
   on `PlacesTop` and export shared `PlaceSearchInput`.
 - `apps/app/src/app/[locale]/places/index.tsx` — sync search input with
   `usePlaceQuery()`, pass `searchQuery={query}` to `PlacesTop`, reuse

@@ -71,7 +71,10 @@ const normalizeQuery = (q: string) => (q.trim() ? q : "");
  *   delayed pre-clear echoes cannot undo pressing Clear.
  * Note: without a router update ID, an out-of-order echo identical to a
  * previous keystroke arriving after catch-up cannot be distinguished from
- * external Back navigation without polluting shareable URLs.
+ * external Back navigation without polluting shareable URLs. For the same
+ * reason, edits that the router merges into the value the address already had
+ * (`a` -> `ab` -> `a` in one update) stay queued until the next change: no
+ * link in the app moves from one query to another on the same screen.
  */
 export function useSyncedPlaceQuery(): [
   string,
