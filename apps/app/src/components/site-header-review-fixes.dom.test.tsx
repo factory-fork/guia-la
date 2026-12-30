@@ -197,6 +197,25 @@ describe("PR #262 review fixes", () => {
     },
   );
 
+  it.each(["web", "android"] as const)(
+    "keeps the open menu inside a short window (%s)",
+    async (os) => {
+      env.platform = os;
+      env.height = 280;
+      handle = renderWithTheme(<LanguageLink locale="en" variant="menu" />);
+      await act(async () => {});
+      await act(async () => {
+        byId(handle!.container, "language-link")!.click();
+      });
+      const menu = byId(handle.container, "language-menu")!;
+      const maxHeight = parseFloat(getComputedStyle(menu).maxHeight);
+      expect(maxHeight).toBeGreaterThan(0);
+      // Room for the status bar (47), the header's button (44) and the
+      // gesture bar (34).
+      expect(maxHeight).toBeLessThanOrEqual(280 - 47 - 44 - 34);
+    },
+  );
+
   it("omits dynamic route slug when building native locale switch links", async () => {
     env.platform = "android";
     env.pathname = "/en/places/praia-da-ponta-norte";
