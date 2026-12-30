@@ -4,17 +4,22 @@ Local test engines: the runs behind docs/runbooks/local-test-engines.md
 Owner's laptop: Linux x86-64, 8 cores, 23 GB of RAM. 2026-12-30.
 Web: guia.la 80a7ce93 (worktree .worktrees/test-engines), export by
 `pnpm export:web`, served by tools/story-server. Engines: blood-browser v0.1.12
-(release asset, SHA-256 checked against SHA256SUMS; the npm package in
-section 8) and Chromium headless shell 159.0.8154.6 from Playwright 1.65.1.
+(release asset, SHA-256 checked against SHA256SUMS; the npm package and
+upstream's installer in section 13) and Chromium headless shell 159.0.8154.6
+from Playwright 1.65.1.
 Android: Tinydroid v0.11.4 and the release APK built on 2026-12-29 in the main
 checkout at 35739233 (its HEAD since 2026-12-28 08:42). That commit lacks
 4b117352 (favorites) and 952477f8 (three new kinds): its app lists 7 places,
 where the web export at 80a7ce93 lists 10.
 Scratch paths are under /tmp/opencode.
 
-Every block is a capture as a file or terminal wrote it; the lines between
-blocks are this file's own. Where lines were left out of a capture, the
-header of that block says which.
+Every block is a capture as a file or a terminal wrote it; the lines between
+blocks are this file's own. Where lines were left out of a capture, the header
+of that block says which. Two things a reader of the early Tinydroid captures
+should know: a line "tinydroid left: 0" or "no tinydroid process left: yes"
+came from pgrep, which cannot see Tinydroid once it has opened an app
+(section 12); and the first Tinydroid capture (a run taken before any output
+was being saved) is not in this file at all.
 
 Contents
  1. Web export
@@ -22,16 +27,17 @@ Contents
  3. The same suite on blood-browser over CDP
  4. A mis-wired first attempt, kept because it instructs
  5. One-shot commands in both engines, and a pixel comparison
- 6. The runbook's journey script, and the run API's limits
- 7. Known bad, web
- 8. A standalone Playwright script over CDP; the install routes
- 9. Tinydroid: the runbook's own blocks, verbatim
-10. Tinydroid: earlier runs the runbook cites
-11. Tinydroid: a second start, headless --script, no --serve
-12. scripts/install-test-engines.sh: red, green, and a real install
-13. The runbook's blocks from a disconnected adb
-14. The repository check
-15. Screenshots
+ 6. The runbook's journey script, the run API's limits, known bad (web)
+ 7. A standalone Playwright script over CDP; the npx route
+ 8. Tinydroid: earlier forms of the runbook's Android part, run verbatim
+ 9. Tinydroid: the runs those forms cite
+10. Tinydroid: a second start, headless --script, no --serve
+11. Tinydroid: the check script as the runbook prints it
+12. Tinydroid: what adb does after it stops, and how to find it running
+13. The installer: its tests, red and green; real runs; the by-hand scripts
+14. Sources: the upstream lines and the remaining claims
+15. The repository check
+16. Screenshots
 
 1. Web export
 -------------
@@ -243,8 +249,8 @@ chromium: exit 0
    pt-BR: blood-browser (390, 844)  chromium (390, 844)
      pixels differing by >24/255: 8352 of 329160 = 2.54%
 
-6. The runbook's journey script, and the run API's limits
--------------------------------------------------------
+6. The runbook's journey script, the run API's limits, known bad (web)
+------------------------------------------------------------------
 
 The script is the runbook's code block, extracted from the file with awk and
 run unchanged (web-raw.sh, blocks 2 and 3):
@@ -280,14 +286,8 @@ not; in the third run the path is not yet the new one either:
    {"pathRightAfter":"/","clickRightAfter":"clicked","barPlacesInDom":1,"drawnMapInDom":0}
 CLEANUP: port 6107 listeners: 0
 
-7. Known bad, web
------------------
-
-web-raw.sh found no literal "bar-places" in the bundles (the bar composes its
-testID at runtime), so its block 4 is empty. knownbad.sh renames the
-"places-list" testID in the client chunk instead, runs the runbook's script
-and a one-shot look, and restores the chunk:
-
+Known bad, web. knownbad.sh renames the "places-list" testID in the client
+chunk, runs the runbook's script and a one-shot look, and restores the chunk:
 changed index-2be9bb7f40b3221ba084dc0e3a55369c.js: 0 of "places-list" left, 1 of "places-list-broken"
 == the runbook's journey on the broken build ==
 exit 2 in 12,542s
@@ -302,8 +302,8 @@ chunk restored: identical to the backup
 /tmp/opencode/te-bb/knownbad.sh: linha 12: : Arquivo ou diretório inexistente
 CLEANUP: port 6107 listeners: 0
 
-8. A standalone Playwright script over CDP; the install routes
------------------------------------------------------------
+7. A standalone Playwright script over CDP; the npx route
+-------------------------------------------------------
 
 == 5. a standalone Playwright script over CDP ==
 exit 0
@@ -325,12 +325,16 @@ doctor: exit 0
    Clang (build only): /home/linuxbrew/.linuxbrew/bin/clang
 CLEANUP: story-server 6107 left: 0
 
-9. Tinydroid: the runbook's own blocks, verbatim
------------------------------------------------
+8. Tinydroid: earlier forms of the runbook's Android part, run verbatim
+---------------------------------------------------------------------
 
-doctest.sh takes the helper block, the sequence block and the stop block out
-of the runbook with awk, checks that they parse, and sources them between a
-start (the runbook's command) and a cleanup:
+The Android part of the runbook went through three forms before it became
+one script (section 11). Their doc tests took the blocks out of the file and
+sourced them; they are kept for what they found: a fixed sleep is not a
+wait, a link sent during the splash is dropped, a first frame is not the
+drawn screen, and the blocks never connected adb.
+
+doctest.sh, the first form, the wrapper connecting adb itself:
 
 block helpers: parses, 24 lines
 block sequence: parses, 14 lines
@@ -352,9 +356,8 @@ stop block exit: 0
 RSS tinydroid (MB): 35
 CLEANUP: no tinydroid process left: yes
 
-final.sh is the same definitions with a raw-capture probe and two extra
-cases: a wrong route, and a link that changes nothing, which must fail:
-
+final.sh: the same definitions with a raw-capture probe and two extra cases,
+a wrong route and a link that changes nothing:
 == start ==
 sys.boot_completed=1 about .363 s after start (polled from the start)
 == first screen ==
@@ -382,8 +385,35 @@ FATAL/AndroidRuntime lines: 0
 RSS tinydroid (MB): 33
 CLEANUP: no tinydroid process left: yes
 
-10. Tinydroid: earlier runs the runbook cites
----------------------------------------------
+doctest.sh again after the wrapper stopped connecting adb, so the runbook's
+connect block had to:
+block helpers: parses, 23 lines
+block connect: parses, 9 lines
+block sequence: parses, 12 lines
+block stop: parses, 2 lines
+adb devices mentioning 5555 before: 0
+== the runbook's start command (the wrapper does not connect adb) ==
+== the runbook's helper block, verbatim ==
+== the runbook's connect block, verbatim ==
+1
+connect block exit: 0 after .529 s
+adb devices now: localhost:5555 device;
+== the runbook's sequence block, verbatim ==
+Success
+Starting: Intent { flg=0x10000000 cmp=la.guia.app.preview/.MainActivity }
+Starting: Intent { act=android.intent.action.VIEW dat=guiala://pt-BR/places flg=0x10000000 pkg=la.guia.app.preview }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+sequence exit: 0 after 13.4 s; launch 59628 bytes, places 107811 bytes
+== the runbook's stop block, verbatim ==
+12-30 13:11:39.149  4321     7 I ReactNativeJS: Running "main"
+disconnected localhost:5555
+stop block exit: 0
+adb devices mentioning 5555 after: 0
+RSS tinydroid (MB): 34
+CLEANUP: no tinydroid process left: yes
+
+9. Tinydroid: the runs those forms cite
+------------------------------------------
 
 run.sh, a fixed `sleep 8` after am start while a full check.sh loaded the
 machine; the first capture is the splash, and the link sent then was dropped
@@ -494,7 +524,7 @@ FATAL/AndroidRuntime lines: 0
 RSS tinydroid (MB): 30
 CLEANUP: no tinydroid process left: yes
 
-11. Tinydroid: a second start, headless --script, no --serve
+10. Tinydroid: a second start, headless --script, no --serve
 ---------------------------------------------------------
 
 == a second Tinydroid while one runs ==
@@ -512,11 +542,107 @@ exit 0
    its capture was /tmp/shot.png (87239 bytes), moved into scratch
 CLEANUP: no tinydroid process left: yes
 
-12. scripts/install-test-engines.sh: red, green, and a real install
---------------------------------------------------------------
+11. Tinydroid: the check script as the runbook prints it
+-------------------------------------------------------
 
-The test first, with the script absent (test-red.out; the first red of this
-test pointed one directory too high and was discarded):
+android-check.sh is the runbook's code block. android-check-test.sh runs it
+unmodified under the conditions that matter. In B the harness stops Tinydroid
+while the check runs; an earlier form of the check, which compared two empty
+captures as "the same screen", passed that case with an empty PNG. The line
+"T0: variavel nao associada" is the harness's own, printed after a subshell
+ended; it is not the check's.
+
+android-check.sh: parses
+== A. Tinydroid running: the check as it is ==
+FATAL or AndroidRuntime lines: 0
+12-30 16:02:09.866  4321     7 I ReactNativeJS: Running "main"
+screens: /tmp/opencode/guia-launch.png, /tmp/opencode/guia-screen.png
+   exit 0 after 30.2 s
+   launch: 60213 bytes, screen: 108506 bytes; before.raw removed: yes
+Terminado
+== B. Tinydroid stopped while the check runs: the check must stop, not pass ==
+   Tinydroid pids before the stop: 3851526 ; the check is running: yes
+Terminado
+   Tinydroid stopped about 5 s into the check
+   android-check: no capture from Tinydroid: it has stopped, or its adb stopped answering
+   exit 1
+   guia-screen.png after the failed check: absent
+   guia-launch.png after the failed check: present, 60018 bytes
+== C. No Tinydroid at all (Tinydroid processes: 0) ==
+android-check: no Tinydroid answers on localhost:5555: start it with --adb first
+   exit 1 after 20.8 s
+== D. tdsettled on a screen that does not change, and the capture checks ==
+   the check once first, so that a still app screen is showing: exit 0 (screens: /tmp/opencode/guia-launch.png, /tmp/opencode/guia-screen.png)
+   before.raw: 3686416 bytes
+android-check: no new screen settled after 15 captures
+/tmp/opencode/te-td/android-check-test.sh: linha 58: T0: variável não associada
+   tdsettled on an unchanged screen: exit 1 after  s; d-screen.png exists: no
+   raw_ok on a complete capture: accepted (0)
+   raw_ok on a truncated capture: rejected (1)
+   raw_ok on an empty file: rejected (1)
+   raw_ok on a PNG: rejected (1)
+   tdsame(empty, empty): different
+   tdsame(complete, truncated): different
+   tdsame(two captures of one still screen): same
+Terminado
+   (after: Tinydroid processes 0, listeners 0)
+
+12. Tinydroid: what adb does after it stops, and how to find it running
+-------------------------------------------------------------------
+
+props.sh: the device names itself in getprop; and with Tinydroid stopped, an
+adb call that still selects it:
+== getprop lines naming Tinydroid ==
+[ro.board.platform]: [tinydroid]
+[ro.build.display.id]: [Tinydroid]
+[ro.build.fingerprint]: [tinydroid/tinydroid/tinydroid:11/TINYDROID/1:user/release-keys]
+[ro.build.host]: [tinydroid]
+[ro.build.id]: [TINYDROID]
+[ro.build.user]: [tinydroid]
+[ro.hardware]: [tinydroid]
+[ro.product.board]: [tinydroid]
+== identity properties ==
+  ro.product.model = Tinydroid
+  ro.product.brand = Tinydroid
+  ro.product.manufacturer = Tinydroid
+  ro.product.device = tinydroid
+  ro.build.product = 
+  ro.build.version.sdk = 30
+  ro.build.version.release = 11
+== Tinydroid stopped: an adb call with the device still selected ==
+tinydroid running: 0
+adb -s localhost:5555 shell getprop -> exit 1 after .005 s; output: adb: device offline 
+adb -s localhost:5555 exec-out screencap -p -> exit 255 after .005 s; file: 0 bytes
+disconnected localhost:5555
+CLEANUP: tinydroid left: 0
+
+Finding a running Tinydroid. A scratch harness once lost track of one and it
+served three later checks. pgrep cannot see it: once an app is open, the
+process is called "exe" with the command line "/proc/self/exe --open ...".
+Its executable link, and a second start, do name it. Captured while that one
+was running (pid 2951216):
+
+== a running Tinydroid that has opened an app (pid 2951216, started 14:00:09 by a scratch harness) ==
+pgrep -fa tinydroid (lines not counting this shell's own): 0
+comm and argv of that pid: comm=exe; argv0=/proc/self/exe --open /data/app/app-rele…
+a second start says:
+Tinydroid is already running on this computer. A computer can only run one. It is process 2951216.
+(exit 3)
+
+Is the pid that was started the one that keeps running? Yes, across the app
+opening (pid-probe.out), so a harness that keeps its pid stops what it
+started; tdlib.sh finds Tinydroid by executable link and signals only numeric
+pids above 1:
+
+after td_stop_all: running 0; listeners 0
+
+13. The installer: its tests, red and green; real runs; the by-hand scripts
+---------------------------------------------------------------------------
+
+scripts/install-test-engines.sh, first version with a test committed red
+first. That first red pointed one directory too high and was discarded; this
+one is with the path fixed:
+
      × --help prints the usage and exits 0 23ms
      × an unknown option or engine is a usage error 9ms
      × --dry-run names the pinned blood-browser and writes nothing 11ms
@@ -526,12 +652,43 @@ test pointed one directory too high and was discarded):
  Test Files  1 failed (1)
       Tests  6 failed (6)
 
-Green, with the script and the runbook's pointer in place (test-green.out):
+Green:
  Test Files  1 passed (1)
       Tests  6 passed (6)
 
-A real install into a scratch prefix, a second run, the usage errors, and a
-fake uname standing for an Apple-silicon Mac (install-real.out):
+The flaky-quarantine gate then rejected the two platform skips that version
+of the test had (check-final2.log):
+scripts/install-test-engines.test.ts:66: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
+scripts/install-test-engines.test.ts:87: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
+quarantine-check: 2 problem(s)
+
+With the skips gone (commit c7284a1f):
+quarantine-check: OK
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+Second version, after the two senior reviews: the test drives the installer
+with stand-ins for uname, sw_vers, ldd, systemd-detect-virt and curl, and
+PROC_CPUINFO at a fixture, so every refusal runs on every machine. Red, 7 of
+13 against the previous installer (test-red3.out):
+
+     × an unknown option or engine, or an empty value, is a usage error 4058ms
+     × Linux arm64 with the dot-product instructions plans the arm64 blood-browser and refuses Tinydroid 30ms
+     × a processor without AVX2 is refused on x86-64, and one without dot-product on arm64 25ms
+     × a machine that cannot say whether its processor has the instructions is refused 21ms
+     × macOS 14, and an Intel Mac, are refused 14ms
+     × a VM or a container gets blood-browser and is refused Tinydroid 31ms
+     × the script's pins are the runbook's and AGENTS.md's 2ms
+ Test Files  1 failed (1)
+      Tests  7 failed | 6 passed (13)
+
+Green, 13 of 13, against the new installer (test-green3.out):
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+Real runs of the first version into a scratch prefix, a second run, the usage
+errors, and a fake uname standing for an Apple-silicon Mac (install-real.out):
+
 == 1. real install, both engines, into a scratch prefix ==
 blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
    installed: /tmp/opencode/te-install/prefix/bin/blood-browser
@@ -572,62 +729,213 @@ Tinydroid: not installed, no release for Darwin arm64: Windows has tinydroid.exe
 exit: 3
 == 6. temp dirs left behind by the installs: 0 ==
 
-The flaky-quarantine gate then rejected the two platform skips that version
-of the test had (check-final2.log):
-scripts/install-test-engines.test.ts:66: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
-scripts/install-test-engines.test.ts:87: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
-quarantine-check: 2 problem(s)
+Real runs of the reviewed version (install-real2.out). A first attempt of this
+capture caught a bug the stand-in tests cannot: the archive's directory had
+been moved onto the versioned directory itself, so the contents sat one level
+too high and the link pointed at nothing. The layout was corrected to the
+runbook's before this capture:
 
-With the skips gone (commit c7284a1f), the gate and the test again:
-quarantine-check: OK
- Test Files  1 passed (1)
-      Tests  6 passed (6)
+== 1. real install, both engines, into a fresh scratch prefix ==
+blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
+   checking: SHA-256 8671c280575f8b568869f02c2dc51c84338bcbe4a8cd6ff359641ea9d3a6fd2c
+   installed: /tmp/opencode/te-install/prefix5/bin/blood-browser
+   /tmp/opencode/te-install/prefix5/bin is not on PATH: add it, or call /tmp/opencode/te-install/prefix5/bin/blood-browser by its full name
+Tinydroid 0.11.4: from https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz
+   checking: SHA-256 728fbaa6ff1b8fdf5a82bddf26ec57c9b6358e8214aa1d19075c7893212dd1b7
+   installed: /tmp/opencode/te-install/prefix5/tinydroid/tinydroid, unpacked at /tmp/opencode/te-install/prefix5/tinydroid-v0.11.4
+exit: 0
+== 2. what was installed ==
+blood-browser 0.1.12
+receipt: 0.1.12
+/tmp/opencode/te-install/prefix5/tinydroid-v0.11.4/tinydroid-linux-x86_64
+tinydroid [options] [app.apk]
+image LICENSE NOTICE README.md storage tinydroid 
+== 3. a second run ==
+blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
+   already installed: /tmp/opencode/te-install/prefix5/bin/blood-browser
+Tinydroid 0.11.4: from https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz
+   already unpacked: /tmp/opencode/te-install/prefix5/tinydroid/tinydroid is the program
+exit: 0
+== 4. an incomplete unpack left behind must not pass as installed ==
+exit: 1
+Tinydroid 0.11.4: from https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz
+install-test-engines: /tmp/opencode/te-install/prefix6/tinydroid-v0.11.4 is there but is not a complete unpack (no program or no image); move it away, then run again
+== 5. a real directory where the link goes must not be replaced ==
+exit: 1
+install-test-engines: refusing to replace /tmp/opencode/te-install/prefix7/tinydroid: it is there already and is not a symbolic link
+still there: keep 
+== 6. empty values are usage errors ==
+exit: 2 — install-test-engines: --only needs blood-browser or tinydroid
+exit: 2 — install-test-engines: --prefix needs a directory
+== 7. this machine, dry run ==
+blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
+   would check: SHA-256 8671c280575f8b568869f02c2dc51c84338bcbe4a8cd6ff359641ea9d3a6fd2c
+   would install: /tmp/opencode/te-install/plan/bin/blood-browser (replacing what is there once the new file passed its check)
+Tinydroid 0.11.4: from https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz
+   would check: SHA-256 728fbaa6ff1b8fdf5a82bddf26ec57c9b6358e8214aa1d19075c7893212dd1b7
+   would unpack into: /tmp/opencode/te-install/plan/tinydroid-v0.11.4
+   would link: /tmp/opencode/te-install/plan/tinydroid -> /tmp/opencode/te-install/plan/tinydroid-v0.11.4/tinydroid-linux-x86_64
+exit: 0
+ls: não foi possível acessar '/tmp/opencode/te-install/plan': Arquivo ou diretório inexistente
+The runbook's by-hand scripts, run with a scratch HOME; then the Tinydroid one
+with a zeroed hash, which must stop before it unpacks. The blood-browser block
+still ended with the bare name `blood-browser` when this was taken, and that
+name answered with an older install earlier on PATH (0.1.1). The runbook now
+ends the block with the file's full path; the capture after this one is the
+block as printed:
+== by hand, blood-browser: upstream's installer after its pinned-hash check (scratch HOME) ==
+install.sh: SUCESSO
+Installed blood-browser 0.1.12: /tmp/opencode/te-install/home/.local/bin/blood-browser
+Added /tmp/opencode/te-install/home/.local/bin to PATH in /tmp/opencode/te-install/home/.zshrc. For this terminal, run:
+  export PATH="/tmp/opencode/te-install/home/.local/bin:$PATH"
+blood-browser 0.1.1
+exit: 0
+installed: blood-browser 0.1.12; receipt: 
+zshrc in the scratch HOME: export PATH="/tmp/opencode/te-install/home/.local/bin:$PATH"
 
-The refusal the test asserts elsewhere, from a fake uname standing for an Intel
-Mac (install-refusal.out):
-== an Intel Mac (fake uname): both refused, exit 3 ==
-blood-browser: not installed, no release for Darwin x86_64
-   docs/runbooks/local-test-engines.md, section 1, says what to do instead
-exit: 3
-Tinydroid: not installed, no release for Darwin x86_64: Windows has tinydroid.exe, a Mac has nothing
-   docs/runbooks/local-test-engines.md, section 1, says what to do instead
-exit: 3
-ls: não foi possível acessar '/tmp/opencode/te-install/plan-x': Arquivo ou diretório inexistente
+== by hand, Tinydroid (scratch HOME) ==
+tinydroid-v0.11.4-linux-x86_64.tar.xz: SUCESSO
+tinydroid [options] [app.apk]
+  --serve PORT     show the screen at http://localhost:PORT
+  --app FILE       install an APK for this run (repeatable); APKs in storage/data/app stay.
+                   An archive (.xapk .apks .apkm .zip) is installed for good, a folder with base.apk and its parts is used where it is
+  --net            let apps use the network of this computer
+exit: 0
+installed: /tmp/opencode/te-install/home/Dev/Tools_Apps/tinydroid-v0.11.4/tinydroid-linux-x86_64; image LICENSE NOTICE README.md storage tinydroid 
 
-13. The runbook's blocks from a disconnected adb
----------------------------------------------
+== a tampered download stops the by-hand Tinydroid script before it unpacks ==
+exit: 1
+tinydroid-v0.11.4-linux-x86_64.tar.xz: FALHOU
+sha256sum: AVISO: 1 soma de verificação calculada NÃO coincide
+anything unpacked: no
+== by hand, blood-browser: upstream's installer after its pinned-hash check (scratch HOME; the block as printed) ==
+install.sh: SUCESSO
+Installed blood-browser 0.1.12: /tmp/opencode/te-install/home2/.local/bin/blood-browser
+Added /tmp/opencode/te-install/home2/.local/bin to PATH in /tmp/opencode/te-install/home2/.zshrc. For this terminal, run:
+  export PATH="/tmp/opencode/te-install/home2/.local/bin:$PATH"
+blood-browser 0.1.12
+exit: 0
+zshrc in the scratch HOME: export PATH="/tmp/opencode/te-install/home2/.local/bin:$PATH"
 
-The Codex connector's review of #275 found that the runbook never ran
-`adb connect`: -s localhost:5555 only selects a connected device, and the
-wrapper of the earlier doc tests had done the connecting. doctest.sh now
-starts Tinydroid and connects nothing; the runbook's connect block has to:
+14. Sources: the upstream lines and the remaining claims
+--------------------------------------------------------
 
-block helpers: parses, 23 lines
-block connect: parses, 9 lines
-block sequence: parses, 12 lines
-block stop: parses, 2 lines
-adb devices mentioning 5555 before: 0
-== the runbook's start command (the wrapper does not connect adb) ==
-== the runbook's helper block, verbatim ==
-== the runbook's connect block, verbatim ==
-1
-connect block exit: 0 after .529 s
-adb devices now: localhost:5555 device;
-== the runbook's sequence block, verbatim ==
-Success
-Starting: Intent { flg=0x10000000 cmp=la.guia.app.preview/.MainActivity }
-Starting: Intent { act=android.intent.action.VIEW dat=guiala://pt-BR/places flg=0x10000000 pkg=la.guia.app.preview }
-Warning: Activity not started, intent has been delivered to currently running top-most instance.
-sequence exit: 0 after 13.4 s; launch 59628 bytes, places 107811 bytes
-== the runbook's stop block, verbatim ==
-12-30 13:11:39.149  4321     7 I ReactNativeJS: Running "main"
-disconnected localhost:5555
-stop block exit: 0
-adb devices mentioning 5555 after: 0
-RSS tinydroid (MB): 34
-CLEANUP: no tinydroid process left: yes
+sources.sh, run on 2026-12-30:
 
-14. The repository check
+== the user agent the engine reports ==
+"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 blood-browser/0.1"== blood-browser text, the whole output ==
+exit 0, 44 lines
+   Lugares em Cotijuba
+   PT
+   Lista
+   Mapa
+   Favoritos
+   Todos
+   Praia
+   Restaurante
+   Hospedagem
+   Trilha
+   Cultura
+   Atração
+   Serviço útil
+   10 lugares
+   Praia da Ponta Norte
+   Praia
+   Praia calma na ponta norte da ilha; na maré baixa formam-se bancos de areia.
+   Praia do Vento Leste
+   Praia
+   Praia das Garças
+   Praia
+   Restaurante Sabor da Mata
+   Restaurante
+   Barraca Três Coqueiros
+   Restaurante
+   Pousada Casa do Cais
+   Hospedagem
+   Trilha do Farol Velho
+   Trilha
+   Casa de Cultura do Porto
+   Cultura
+   Mirante da Enseada
+   Atração
+   Posto de Apoio do Cais
+   Serviço útil
+   Salvar para usar sem internet
+   Guarda o mapa e as fotos neste celular, para quando não houver sinal. Melhor no Wi-Fi.
+   Mototáxi
+   Marés
+   Barcos
+   Privacidade e correções
+   Hoje
+   Lugares
+   Barcos
+   Mototáxi== the page object, and the screens that stay mounted hidden ==
+exit 0
+h1Total: 1
+h1OnScreen: ['Places in Cotijuba']
+h1FirstInDocumentOrder: Places in Cotijuba
+pageObjectKeys: `check` `click` `cookies` `elements` `evaluate` `extract` `fill` `find` `forms` `goto` `hover` `html` `links` `markdown` `press` `screenshot` `scroll` `search` `select` `structured_data` `tabs` `tree` `upload` `wait`
+
+== npm: the package's provenance attestation and install scripts ==
+exit 0
+   {
+     "version": "0.1.12",
+     "license": "MIT",
+     "dist.attestations": {
+       "url": "https://registry.npmjs.org/-/npm/v1/attestations/@context-dot-dev%2fblood-browser@0.1.12",
+       "provenance": {
+         "predicateType": "https://slsa.dev/provenance/v1"
+       }
+     }
+   }
+== systemd-detect-virt on this machine ==
+none
+(exit 1)
+== upstream lines relied on, fetched now ==
+blood-readme: exit 0, 277 lines
+blood-support: exit 0, 34 lines
+blood-install: exit 0, 232 lines
+blood-sums: exit 0, 7 lines
+tiny-readme: exit 0, 113 lines
+tiny-usage: exit 0, 274 lines
+tiny-privacy: exit 0, 80 lines
+tiny-license: exit 0, 76 lines
+--- the lines, with their source file:
+   blood-install.txt:6:#   install     the finished program for Linux (x86-64, Arm64) or an Apple silicon Mac (default). No checkout, compiler or administrator
+   blood-install.txt:63:            grep -qw avx2 /proc/cpuinfo || no 'the processor has no AVX2' ;;
+   blood-install.txt:65:            grep -qw asimddp /proc/cpuinfo || no 'the processor has no dot-product instructions (Armv8.2)' ;;
+   blood-install.txt:67:            test "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 || no "it needs macOS 15 or later, this is $(sw_vers -productVersion)" ;;
+   blood-install.txt:68:        'Darwin x86_64') no 'the Mac program needs Apple silicon' ;;
+   blood-install.txt:69:        *) no "there are programs for Linux on x86-64 and Arm64 and for macOS on Apple silicon, this is $(uname -s) on $(uname -m)" ;;
+   blood-install.txt:132:        test "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 || need 'macOS 15+' 'sudo softwareupdate --install --all'
+   blood-sums.txt:6:44997e28bcc0ea0d454de4284e1269fbe03601a0f2a66f0854ff5443e793b635  install.sh
+   blood-readme.txt:235:- **It hasn't had a security audit.** Don't open pages you don't trust on a machine with secrets.
+   blood-support.txt:23:- **Looking exactly like Chrome.** Many pages still differ from Chrome in layout or detail.
+   tiny-readme.txt:6:  <a href="LICENSE"><img src="https://img.shields.io/badge/license-free%20for%20personal%20use-2747FF" alt="License: free for personal use"></a>
+   tiny-readme.txt:18:So it is not an emulator. It is a compatibility layer, like [Wine](https://www.winehq.org), but for Android apps.
+   tiny-readme.txt:30:**Tinydroid must not be used for botting, mass account creation, cheating or any other kind of abuse.** That is why it runs [one device per computer](#one-device-per-c
+   tiny-readme.txt:34:Tinydroid is free for personal use and for developers who work alone, also for apps that they sell. Companies need a [paid license](#license).
+   tiny-readme.txt:36:**Windows** (64-bit, Windows 10 1803 or newer): download the ZIP from [Releases](https://github.com/zhinea/tinydroid/releases), unpack it, run `tinydroid-v<version>.ex
+   tiny-usage.txt:41:You need x86-64 and glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36), on a real computer: no virtual machine, no WSL and no container. A program that you have 
+   tiny-usage.txt:43:Versions after 0.11.5 have a window: run `./tinydroid`, and it opens with the home screen. Drop an APK on it to install and open it. The buttons below the picture are 
+   tiny-usage.txt:86:| Files | `push`, `pull`, `run-as` for debuggable apps |
+   tiny-usage.txt:89:| Input and views | `input`, `monkey`, `uiautomator dump`, `UiAutomation`, for debuggable apps |
+   tiny-usage.txt:90:| Ports | `forward` and `reverse`. As in the official emulator, an app reaches the computer as `10.0.2.2`, and a name server that runs on the computer itself as `10.0.
+   tiny-usage.txt:99:The port is open to this computer only, and it does not ask for a key. The shell is that of a phone from the shop: it has no root and sees no data of apps that are not
+   tiny-usage.txt:215:**No automation of released apps.** A person at the window can do anything. A program can tap, type, and read the views of an app only while the app is debuggable, wh
+   tiny-usage.txt:217:**No root.** The shell has the rights that the shell of a phone has. `run-as` opens the data of debuggable apps.
+   tiny-license.txt:2:Required Notice: Tinydroid is free for noncommercial use. Business use needs a paid license: fadla@biome.id
+   tiny-license.txt:4:# PolyForm Noncommercial License 1.0.0
+   tiny-license.txt:6:<https://polyformproject.org/licenses/noncommercial/1.0.0>
+   tiny-license.txt:36:Any noncommercial purpose is a permitted purpose.
+CLEANUP: port 6107 listeners: 0
+
+The screens that stay mounted hidden, reached by clicks (hidden.js):
+
+== screens reached by clicks: which h1s are in the DOM, which is on screen ==
+{"path":"/en/places","h1s":[{"text":"Choose your language","onScreen":false},{"text":"Cotijuba","onScreen":false},{"text":"Places in Cotijuba","onScreen":true}]}
+
+15. The repository check
 ------------------------
 
 ./scripts/check.sh on the task worktree while Tinydroid runs loaded the
@@ -637,6 +945,7 @@ with one line per distinct error (check.log):
 check-docs: OK
 check-legacy: OK
 test-hooks: OK
+All matched files use Prettier code style!
 packages/core typecheck: Done
 packages/fixtures typecheck: Done
 packages/map typecheck: Done
@@ -659,51 +968,18 @@ apps/app typecheck: Done
 brand-colors: OK — no color literals outside token files (124 files scanned)
 migration-guard: OK (7 file(s))
 quarantine-check: OK
- ❯ |api| apps/api/test/body.test.ts (15 tests | 1 failed) 8702ms
-   ❯ readJsonBody (3)
      × refuses text that is not JSON, and an empty body 5187ms
- ❯ |app| apps/app/src/components/places-widget-nav-native.dom.test.tsx (1 test | 1 failed) 5362ms
-   ❯ places list widget navigation on native (1)
      × links only the destination's own widgets from the flagship registry 5332ms
- ❯ |packages| packages/testing/src/consumer.test.ts (2 tests | 1 failed) 5845ms
-   ❯ @guia-la/testing entry points (2)
      × imports each helper by its package subpath 5047ms
- ❯ |tools| scripts/backup-restore.test.ts (45 tests | 1 failed) 119573ms
-   ❯ restore drill CLI (4)
      × target other than scratch exits 2 with no scratch file; a missing dump exits 2 21361ms
- ❯ |tools| tools/launch/launch.test.ts (36 tests | 1 failed) 162449ms
-   ❯ the site and the API in one Worker (13)
      × doesn't take another program on its port for the site 60070ms
- ❯ |tools| tools/launch/cloudflare.test.ts (7 tests | 4 failed) 178169ms
-   ❯ putting a version online and going back (7)
      × puts checked content on the live site and its domain, and leaves the test site alone 60092ms
      × launches, replaces, goes back, launches again, and stops for editors 45896ms
      × finishes going back on a second try, whichever half failed 26766ms
      × brings back the version alone when its data is too old 25329ms
-TestTimeoutError: Test timed out in 5000ms.
- ❯ packages/testing/src/consumer.test.ts:51:3
- ❯ apps/api/test/body.test.ts:64:3
- ❯ apps/app/src/components/places-widget-nav-native.dom.test.tsx:133:3
-TestTimeoutError: Test timed out in 20000ms.
- ❯ scripts/backup-restore.test.ts:1015:3
-TestTimeoutError: Test timed out in 60000ms.
- ❯ tools/launch/cloudflare.test.ts:106:3
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/1dcb2895-3f4f-4ea6-938f-3cc31e62ff9a/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:136:12
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/01f4114f-3afb-4d05-b370-9683b91c499c/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:200:5
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/84f97dd9-48bd-4c2c-b720-49e43c8c1373/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:255:5
- ❯ tools/launch/launch.test.ts:383:3
  Test Files  6 failed | 291 passed (297)
       Tests  9 failed | 5162 passed (5171)
    Duration  539.65s (tests 73%, import 20%, environment 5%, transform 1%)
@@ -711,125 +987,44 @@ check.sh exit: 1
 
 The six files with failures, rerun on an idle machine (vitest-rerun.log), same
 filter:
- ❯ |packages| packages/testing/src/consumer.test.ts (2 tests | 1 failed) 6028ms
-   ❯ @guia-la/testing entry points (2)
      × imports each helper by its package subpath 5093ms
- ❯ |tools| tools/launch/cloudflare.test.ts (7 tests | 4 failed) 153546ms
-   ❯ putting a version online and going back (7)
      × puts checked content on the live site and its domain, and leaves the test site alone 39713ms
      × launches, replaces, goes back, launches again, and stops for editors 38543ms
      × finishes going back on a second try, whichever half failed 29452ms
      × brings back the version alone when its data is too old 26269ms
-TestTimeoutError: Test timed out in 5000ms.
- ❯ packages/testing/src/consumer.test.ts:51:3
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/7c43e839-3355-4ae2-8902-d5d39cf245a0/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:109:20
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/8fc828a0-d57d-4237-93e7-eebd31b1bcde/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:136:12
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/07bdbd2f-df81-492e-b69e-b6f1a8326965/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:200:5
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/5ffcbfde-b17a-48c8-a403-cc49241cef7d/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:255:5
  Test Files  2 failed | 4 passed (6)
       Tests  5 failed | 101 passed (106)
    Duration  157.58s (tests 92%, import 5%, environment 2%, transform 1%)
 
 Pristine origin/main at 085510dc in a throwaway worktree, the two files that
 failed twice (vitest-main.log), same filter:
- ❯ |tools| tools/launch/cloudflare.test.ts (7 tests | 4 failed) 114652ms
-   ❯ putting a version online and going back (7)
      × puts checked content on the live site and its domain, and leaves the test site alone 27878ms
      × launches, replaces, goes back, launches again, and stops for editors 25175ms
      × finishes going back on a second try, whichever half failed 28321ms
      × brings back the version alone when its data is too old 26352ms
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/c61741af-1334-4b18-adc2-e7a207090c7e/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:109:20
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/3ef55e6c-cd5c-4aa1-aa63-e876bb04d5f3/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:136:12
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/adff4475-28db-429e-9478-72acba85e454/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:200:5
   GET /accounts/0123456789abcdef0123456789abcdef/d1/database/10935c13-db32-4f4d-9267-4865975bc2cb/time_travel/bookmark? -> 500 Internal Server Error
- ❯ runWrangler tools/launch/wrangler.ts:36:11
- ❯ json tools/launch/cloudflare.ts:48:21
- ❯ putOnline tools/launch/cloudflare.ts:171:24
- ❯ tools/launch/cloudflare.test.ts:255:5
  Test Files  1 failed | 1 passed (2)
       Tests  4 failed | 5 passed (9)
    Duration  117.41s (tests 97%, transform 1%, environment 1%, import 1%)
 
-./scripts/check.sh on the final tree, on an idle machine (check-final3.log), with
-the six new tests of scripts/install-test-engines.test.ts in the count. Same
-filter; the four failures are the four that fail on pristine main above:
-check-docs: OK
-check-legacy: OK
-test-hooks: OK
-All matched files use Prettier code style!
-packages/core typecheck: Done
-packages/fixtures typecheck: Done
-packages/map typecheck: Done
-packages/contracts typecheck: Done
-tools/d1-parity typecheck: Done
-packages/ui typecheck: Done
-packages/api-client typecheck: Done
-apps/storybook typecheck: Done
-packages/testing typecheck: Done
-packages/widget-sdk typecheck: Done
-packages/widgets/guides typecheck: Done
-packages/db typecheck: Done
-packages/widgets/places typecheck: Done
-packages/widgets/local-services typecheck: Done
-packages/widgets/trails typecheck: Done
-packages/widgets/tides typecheck: Done
-packages/widgets/transport typecheck: Done
-apps/api typecheck: Done
-apps/app typecheck: Done
-brand-colors: OK — no color literals outside token files (124 files scanned)
-migration-guard: OK (7 file(s))
-quarantine-check: OK
-     × puts checked content on the live site and its domain, and leaves the test site alone 30475ms
-     × launches, replaces, goes back, launches again, and stops for editors 39735ms
-     × finishes going back on a second try, whichever half failed 30967ms
-     × brings back the version alone when its data is too old 17543ms
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/e3dd26ea-d651-427f-ba3a-67b4d5ea3628/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/53e33768-3974-4d0a-a8a4-596653e5d08d/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/26102125-7114-4e22-9a26-1529eb0aa39a/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/7af29b67-1ad8-4624-9de5-9baf43e8d9af/time_travel/bookmark? -> 500 Internal Server Error
- Test Files  1 failed | 297 passed (298)
-      Tests  4 failed | 5173 passed (5177)
-   Duration  256.77s (tests 73%, import 20%, environment 5%, transform 1%)
-check.sh exit: 1
-wall seconds: 389
+__FINAL_CHECK__
 
-15. Screenshots
+16. Screenshots
 --------------
 
   blood-browser-places.png      /pt-BR/places, blood-browser v0.1.12 (web-raw.sh)
   chromium-places.png           /pt-BR/places, Chromium headless shell 159 (pw-shot.cjs)
   blood-browser-home.png        /pt-BR, blood-browser
   chromium-home.png             /pt-BR, Chromium
-  tinydroid-language-picker.png first screen after pm clear (doctest.sh, the runbook's blocks)
-  tinydroid-places.png          settled places list after guiala://pt-BR/places (doctest.sh)
+  tinydroid-language-picker.png the first screen, by the check script (android-check-test.sh, A)
+  tinydroid-places.png          the screen after guiala://pt-BR/places, by the check script (A)
   tinydroid-not-found.png       the app's 404 after guiala://pt-BR/places/no-such-place (final.sh)
   tinydroid-splash.png          the splash 8 s after am start on a loaded machine (run.sh)
   tinydroid-link-too-early.png  6 s after a link sent during that splash: still the picker (run.sh)

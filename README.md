@@ -13,7 +13,8 @@ spec, non-goals and vocabulary in [SPEC.md](SPEC.md).
 - **trufflehog** and **jq** (used by the pre-commit hooks)
 - **The local test engines** that [AGENTS.md](AGENTS.md) makes mandatory where
   a machine can run them: `scripts/install-test-engines.sh` installs
-  `blood-browser` and Tinydroid at the pinned versions
+  `blood-browser` and Tinydroid at the pinned versions, and refuses an engine
+  the machine cannot run with the reason
   ([runbook](docs/runbooks/local-test-engines.md))
 
 If pnpm cannot be fetched through Corepack (for example `EAI_AGAIN` reaching

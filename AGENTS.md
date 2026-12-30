@@ -87,7 +87,8 @@ per clone.
 
 Two engines show a change the way a visitor sees it, before a pull request.
 They are mandatory on every machine that can run them. Install them once per
-machine with `scripts/install-test-engines.sh`;
+machine with `scripts/install-test-engines.sh`, which refuses an engine the
+machine cannot run and says why;
 [docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md)
 says how to run them and what to do where an engine cannot run.
 
@@ -107,8 +108,9 @@ its own engine, not Chrome, and Tinydroid taps only debuggable builds; a run
 proves that the change renders and behaves on that machine, nothing more.
 
 When an engine cannot run (Tinydroid does not start in a VM, WSL or a
-container and has no macOS build; blood-browser needs AVX2, or Apple silicon
-on macOS), or the APK cannot be built, write `not run — <why>` in the PR and
+container and has no macOS build; blood-browser needs AVX2 on x86-64, the
+Armv8.2 dot-product instructions on arm64, or macOS 15 or later on Apple
+silicon), or the APK cannot be built, write `not run — <why>` in the PR and
 use the Playwright suite in Chromium, or the Android Studio emulator if the
 machine has one. Build the APK from your worktree's head and quote the
 commit; never pass off an older APK. One Tinydroid runs per computer: wait

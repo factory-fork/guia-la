@@ -16,9 +16,10 @@ Facts checked on 2026-12-01; sources are linked inline.
 | C. Local only | A developer's emulator or simulator, run by hand | $0 | People's time; no CI evidence |
 
 Added 2026-12-30: for Android on a developer's own computer, Tinydroid boots
-the APK in under a second without an emulator. It is a pre-check, not
-evidence, and it cannot replace this option's emulator or option B
-([local-test-engines.md](../runbooks/local-test-engines.md)).
+Android 11 in under a second and shows the app's first screen about 7 s later,
+without an emulator. It is a pre-check whose output is quoted in pull
+requests, under AGENTS.md; it cannot replace this option's emulator or option
+B ([local-test-engines.md](../runbooks/local-test-engines.md)).
 
 ### Paid prices, for reference
 
