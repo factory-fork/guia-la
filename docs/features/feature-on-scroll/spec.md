@@ -47,6 +47,12 @@ positions and scroll metrics, never the drawn position of the featured card.
     before it, or to 0)`, then return `raw`. This hysteresis stops a few
     pixels of jitter at a border from changing the featured card more than
     once.
+  - `range` must not change with the featured card. The drawn page gets longer
+    or shorter by the difference between the two cards at every switch, and
+    the borders near the end follow `range`: fed the drawn range, the choice
+    can flip back and forth without any scrolling. The caller therefore passes
+    a range that stays the same whichever card is large, and that is no longer
+    than the shortest drawn one, so the last card stays reachable.
   - Overscroll (negative `scrollY`, or beyond `range`) is safe and stays
     within the list.
 
@@ -59,15 +65,21 @@ When the featured card switches from `k - 1` to `k`:
    except for the difference between the two cards' `(large - compact)`
    heights. The page never writes `scrollTop` to compensate, because that stops
    a finger's momentum on iOS.
+   Scrolling back up is the mirror image: card `k` closes and card `k - 1`
+   opens. Card `k - 1` keeps its **top** and grows downward, so its own bottom
+   edge does move, by its whole extra height. What stays put, except for the
+   same difference, is the bottom edge of the closing card `k` and all below
+   it.
 2. This is not zero movement: the card's **name still moves up by about the
    height of the summary** that appears above it. We do not claim zero; the
    simulation test bounds the bottom-edge movement and the PR reports the
    measured name movement.
 3. The browser's own scroll anchoring is turned off (`overflow-anchor: none` on
    the scrolling list) so it cannot move the page a second time.
-4. The choice depends only on the scroll offset and the compact positions,
-   never on where the cards are drawn at that moment. A switch therefore
-   cannot cause another switch by changing a drawn position.
+4. The choice depends only on the scroll offset, the compact positions and
+   page measures that do not change with the featured card (see `range`), never
+   on where the cards are drawn at that moment. A switch therefore cannot cause
+   another switch by changing a drawn position.
 5. There is no size animation, so reduced motion needs no special case.
 
 ## i18n
