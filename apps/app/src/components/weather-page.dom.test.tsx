@@ -743,6 +743,27 @@ describe("the weather page without a usable forecast", () => {
     expect(byId(page, "weather-sky")?.textContent).toContain("22°");
   });
 
+  it("shows no numbers when the forecast expired without signal, the server's time is unknown and the new read fails", async () => {
+    harness.time.mockRejectedValue(new Error("down"));
+    const page = await open();
+    expect(byId(page, "weather-sky")?.textContent).toContain("31°");
+
+    await signal(false);
+    harness.weather.mockReset().mockResolvedValue(OFFLINE);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(166 * MINUTE);
+    });
+    const reads = harness.weather.mock.calls.length;
+    await signal(true);
+    // Before the new read has answered, and after it failed.
+    expect(page.textContent).not.toMatch(/\d+\s*[°%]/);
+    await settle();
+    expect(harness.weather.mock.calls.length).toBeGreaterThan(reads);
+    expect(page.textContent).toContain(createT("en")("weather.unavailable"));
+    expect(page.textContent).not.toMatch(/\d+\s*[°%]/);
+    expect(byId(page, "weather-tiles")).toBeNull();
+  });
+
   it("shows loading skeleton and no forecast while the read is pending", async () => {
     harness.weather.mockReturnValue(new Promise(() => {}));
     const page = await open();

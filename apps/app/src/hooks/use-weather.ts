@@ -89,14 +89,17 @@ export function useWeather({
       }),
     [refresh],
   );
-  const read = online && state.status === "loaded" ? state.data : null;
+  const loaded = state.status === "loaded" ? state.data : null;
+  const read = online ? loaded : null;
   // A new day starts a new read; the last answer stands in until it comes.
   const [last, setLast] = useState<Answer | null>(null);
   if (read !== null && read !== last) setLast(read);
   // Without the server's time nobody knows how old the last answer is.
   const answer = online ? (read ?? (now === null ? null : last)) : null;
 
-  const answerTime = useAnswerTime(now === null ? read : null);
+  // It counts on while the phone is offline: the same answer may be shown
+  // again once the signal is back.
+  const answerTime = useAnswerTime(now === null ? loaded : null);
   const time = now ?? answerTime;
   const data = answer?.data.data_available ? answer.data : null;
   const expired =

@@ -1019,6 +1019,43 @@ describe("weather on the home page", () => {
     expect(byId(page, "weather-card")?.textContent).toContain("22°");
   });
 
+  it("shows no numbers when the forecast expired without signal, the server's time is unknown and the new read fails", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "Date",
+        "performance",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+      ],
+    });
+    try {
+      harness.time.mockRejectedValue(new Error("down"));
+      harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+      const page = await render(<Home />);
+      await settle();
+      expect(byId(page, "weather-pill")?.textContent).toContain("31°");
+
+      await signal(false);
+      harness.weather.mockReset().mockRejectedValue(new Error("down"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(166 * MINUTE);
+      });
+      const reads = harness.weather.mock.calls.length;
+      await signal(true);
+      // Before the new read has answered, and after it failed.
+      expect(page.textContent).not.toContain("°");
+      await settle();
+      expect(harness.weather.mock.calls.length).toBeGreaterThan(reads);
+      expect(byId(page, "weather-pill")).toBeNull();
+      expect(byId(page, "weather-card")).toBeNull();
+      expect(page.textContent).not.toContain("°");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("names no day that has begun among the next days, with yesterday's answer after midnight", async () => {
     // 00:20 on the 28th, and the answer was made on the 27th: the read after
     // midnight is still on its way, or it failed.
