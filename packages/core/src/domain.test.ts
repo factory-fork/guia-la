@@ -119,6 +119,27 @@ describe("placeSchema, checked places", () => {
       expect(ok({ ...checked, photos: [{ ...photo, ...change }] })).toBe(false);
     }
   });
+
+  it("accepts an optional localized caption and rejects empty or blank captions", () => {
+    expect(
+      ok({
+        ...checked,
+        photos: [
+          {
+            ...photo,
+            caption: {
+              "pt-BR": "Maré baixa pela manhã",
+              en: "Low tide in the morning",
+            },
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(ok({ ...checked, photos: [{ ...photo, caption: {} }] })).toBe(false);
+    expect(
+      ok({ ...checked, photos: [{ ...photo, caption: { "pt-BR": "   " } }] }),
+    ).toBe(false);
+  });
 });
 
 /** A minimal valid destination; each test mutates one field. */

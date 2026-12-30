@@ -289,10 +289,17 @@ export function parseCheckedContent(
           ...(row.tips !== undefined
             ? ([[`places.${index}.tips`, row.tips] as const] as const)
             : []),
-          ...(row.photos ?? []).map(
-            (photo, n) =>
-              [`places.${index}.photos.${n}.alt`, photo.alt] as const,
-          ),
+          ...(row.photos ?? []).flatMap((photo, n) => [
+            [`places.${index}.photos.${n}.alt`, photo.alt] as const,
+            ...(photo.caption !== undefined
+              ? ([
+                  [
+                    `places.${index}.photos.${n}.caption`,
+                    photo.caption,
+                  ] as const,
+                ] as const)
+              : []),
+          ]),
         ]),
       ].flatMap(([path, text]) =>
         text[defaultLocale] === undefined

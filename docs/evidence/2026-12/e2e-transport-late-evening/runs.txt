@@ -1,0 +1,28 @@
+RED (live on CI against main@952477f, 2026-12-30T00:33–00:39Z / 21:33–21:39 America/Belem):
+Observed identically across PRs #261 (run 52646416949), #262 (run 52646660967), #263 (run 52647159947), and #264 (run 52647224832):
+
+  3) [local-api] › apps/app/e2e/transport-local-api.spec.ts:367:3 › while the API is stopped › a stopped API leaves one error with a retry; a returned API answers it
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('No more boats today', { exact: true })
+    Expected: visible
+    Error: strict mode violation: getByText('No more boats today', { exact: true }) resolved to 2 elements:
+        1) <div dir="auto" class="css-146c3p1">No more boats today</div> aka getByTestId('next-departure').getByText('No more boats today')
+        2) <div dir="auto" class="css-146c3p1">No more boats today</div> aka getByTestId('today').getByText('No more boats today')
+
+    Call log:
+      - Expect "toBeVisible" getByText('No more boats today', { exact: true }) with timeout 15000ms
+      - waiting for getByText('No more boats today', { exact: true })
+
+      232 |       await expect(
+      233 |         page.getByText(text.next.noneToday, { exact: true }),
+    > 234 |       ).toBeVisible();
+          |         ^
+        at expectBoats (/home/runner/work/guia-la/guia-la/apps/app/e2e/transport-local-api.spec.ts:234:9)
+        at /home/runner/work/guia-la/guia-la/apps/app/e2e/transport-local-api.spec.ts:416:5
+
+Same strict-mode violation on pt-BR test:
+    Locator: getByText('Não há mais barcos hoje', { exact: true })
+    Error: strict mode violation: getByText('Não há mais barcos hoje', { exact: true }) resolved to 2 elements:
+        at expectBoats (/home/runner/work/guia-la/guia-la/apps/app/e2e/transport-local-api.spec.ts:234:9)
