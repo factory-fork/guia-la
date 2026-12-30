@@ -54,6 +54,7 @@ if (whoami.error) {
 let who: {
   authenticated?: boolean;
   tokenValid?: boolean | null;
+  accounts?: unknown[];
   profile?: { name?: string; overridden?: boolean };
 };
 try {
@@ -82,6 +83,13 @@ if (!who.authenticated || who.tokenValid === false || whoami.status !== 0) {
   );
   process.exit(1);
 }
+// Cloudflare out of reach: cf still exits 0, with nothing it could check.
+if (who.tokenValid === null && (who.accounts ?? []).length === 0) {
+  console.error(
+    `cf could not verify the profile "${profile}" with Cloudflare. Check your connection and run pnpm launch:login again.`,
+  );
+  process.exit(1);
+}
 const activate = spawnSync(binary, ["auth", "activate", profile, repoRoot], {
   env,
   stdio: "inherit",
@@ -93,3 +101,9 @@ if (activate.error || activate.status !== 0) {
   process.exit(1);
 }
 console.log(`This clone now uses the cf profile "${profile}".`);
+if (process.env.LAUNCH_PROFILE?.trim()) {
+  // The launch commands name their profile; they don't read this binding.
+  console.log(
+    `Name it on every launch command too, for example: LAUNCH_PROFILE=${profile} pnpm launch:test`,
+  );
+}

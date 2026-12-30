@@ -85,6 +85,11 @@ async function account(tools: Tools): Promise<Account> {
     );
   }
   const accounts = who.accounts ?? [];
+  if (who.tokenValid === null && accounts.length === 0) {
+    throw new Stopped(
+      "cf could not verify your Cloudflare sign-in. Check your connection and run the command again. If it keeps failing, run: pnpm launch:login",
+    );
+  }
   const chosen = process.env.CLOUDFLARE_ACCOUNT_ID;
   const [first] = accounts;
   if (chosen !== undefined) {
