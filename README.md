@@ -66,7 +66,15 @@ the CI-only checks (native builds, credential-dependent deploys).
 
 ## Local Android build
 
-With an emulator running (e.g. `Medium_Phone_API_35` via avdmanager) —
+Tinydroid is the quick way to see the Android build on your own machine: it
+boots Android 11 in about a second, with no VM and none of the emulator's
+gigabytes. [docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md)
+has the install, the arm64 build and the adb steps, and the same for
+`blood-browser`, the web engine. A release build there is driven by deep links
+only, and it has no Google Play services, camera or location.
+
+The Android Studio emulator remains for what Tinydroid cannot do. With an
+emulator running (e.g. `Medium_Phone_API_35` via avdmanager) —
 see [docs/features/phase-02-skeleton/native-boot.md](docs/features/phase-02-skeleton/native-boot.md)
 for the recorded evidence:
 

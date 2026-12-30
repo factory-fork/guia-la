@@ -83,6 +83,35 @@ command does not mirror.
 Pre-commit runs the docs checks plus trufflehog: `pre-commit install` once
 per clone.
 
+## Test engines: browser and Android
+
+Two engines show a change the way a visitor sees it, before a pull request.
+They are mandatory on every machine that can run them; install them once per
+machine with [docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md).
+
+- **Web: `blood-browser`** (v0.1.12) renders the web export: a screenshot, the
+  visible text, the raw HTML, or a `run` script that walks a journey on the
+  `testID`s the Playwright specs use.
+- **Android: Tinydroid** (v0.11.4) boots Android 11 in under a second and
+  checks a screen by deep link, screenshot and logcat.
+
+Run them for any change a visitor can see, and quote what they returned in
+the PR. They are pre-checks, not gates. Playwright in Chromium stays the web
+gate; run that suite too for an offline, service-worker or pixel-level
+change, which blood-browser does not reproduce faithfully. The native
+evidence of record stays the Maestro run on the GitHub Actions emulator,
+which is weekly or by hand and is never dispatched for a PR. blood-browser is
+its own engine, not Chrome, and Tinydroid taps only debuggable builds; a run
+proves that the change renders and behaves on that machine, nothing more.
+
+When an engine cannot run (Tinydroid does not start in a VM, WSL or a
+container and has no macOS build; blood-browser needs AVX2, or Apple silicon
+on macOS), or the APK cannot be built, write `not run — <why>` in the PR and
+use the Playwright suite in Chromium, or the Android Studio emulator if the
+machine has one. Build the APK from your worktree's head and quote the
+commit; never pass off an older APK. One Tinydroid runs per computer: wait
+your turn rather than stopping another agent's.
+
 ## Worktrees
 
 Every task runs in its own worktree under `.worktrees/`:
