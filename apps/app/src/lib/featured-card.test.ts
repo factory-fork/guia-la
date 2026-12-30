@@ -82,9 +82,9 @@ describe("compactTops", () => {
         current: 0,
       }),
     ).toBe(1);
-    // Capture a fresh compact snapshot when the newly compact first row reports.
-    tops = compactTops({ firstTop: 400, heights: [200, 96, 96], gap: 12 });
-    for (const scrollY of [200, 311]) {
+    // A closed card can report its newly measured height. Keep using the
+    // snapshot chosen before that event, rather than moving the border.
+    for (const scrollY of [310, 311]) {
       expect(
         pickFeatured({ tops, scrollY, viewport: 800, range: 2000, current: 1 }),
       ).toBe(1);

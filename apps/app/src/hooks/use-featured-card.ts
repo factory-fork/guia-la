@@ -175,7 +175,6 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     if (id === ids[0]) {
       firstCardTop.current = y;
       if (!listOriginReady.current) listOriginReady.current = true;
-      compact.current.tops = undefined;
     }
     if (id === drawnId.current) return;
     if (compact.current.width === 0)
