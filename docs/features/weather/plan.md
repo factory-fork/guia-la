@@ -180,8 +180,7 @@
   `env.SCHEDULED_JOBS`, and the lint rule `db-boundary/no-raw-db` let the
   entry read only `CF_PLAN` and `RATE_LIMITER` directly. One more name
   loosens a check (approval list item 7). The
-  owner agreed in the working session on 2026-12-29. That is not a record on
-  GitHub, so the pull request asks for one.
+  The `SCHEDULED_JOBS` exception awaits owner approval.
   `SCHEDULED_JOBS` is now in `ENTRY_BINDINGS` in
   `tools/eslint-rules/db-boundary.mjs`, and that line is the whole change to
   the rule. Tests in `db-boundary.scheduled-jobs.test.ts` prove that a fixed read

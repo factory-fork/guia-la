@@ -6,6 +6,7 @@ import type { WeatherData } from "@guia-la/contracts";
 import { hasApi, readWeather } from "@/data/api";
 import { useApiRead } from "@/hooks/use-api-read";
 import { presentHour, type Weather, type WeatherHour } from "@/lib/weather";
+import { isOnline, subscribeOnline } from "@/lib/net";
 
 export type WeatherState =
   | { status: "loading" }
@@ -79,12 +80,21 @@ export function useWeather({
     `weather ${reads}`,
     hasApi() ? readAnswer : null,
   );
-  const read = state.status === "loaded" ? state.data : null;
+  const [online, setOnline] = useState(isOnline);
+  useEffect(
+    () =>
+      subscribeOnline((next) => {
+        setOnline(next);
+        if (next) refresh();
+      }),
+    [refresh],
+  );
+  const read = online && state.status === "loaded" ? state.data : null;
   // A new day starts a new read; the last answer stands in until it comes.
   const [last, setLast] = useState<Answer | null>(null);
   if (read !== null && read !== last) setLast(read);
   // Without the server's time nobody knows how old the last answer is.
-  const answer = read ?? (now === null ? null : last);
+  const answer = online ? (read ?? (now === null ? null : last)) : null;
 
   const answerTime = useAnswerTime(now === null ? read : null);
   const time = now ?? answerTime;
