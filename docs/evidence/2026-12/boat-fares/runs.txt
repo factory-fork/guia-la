@@ -244,3 +244,60 @@ Green with the cache fallback and elapsed-time check
 React deadline subscription and offline cache regression run
 pnpm exec vitest run apps/app/src/components/home.dom.test.tsx apps/app/src/widget-hosts/transport.dom.test.tsx tools/offline/offline.test.ts
       Tests  103 passed (103)
+
+PR #242 fix round on boat-226, 2026-12-29 and 2026-12-30. Other sessions kept this machine at a load average of 45 to 70 on 8 cores for most of the round. The runs below that show timeouts are repeated once it fell.
+
+Branch brought up to date: merge 58aaed3c of origin/boat-193 at cb33f17b (main through ee3f6cfc plus PR #241). The boat details migration is 0006_boat_details.sql; main's 0005_place_details.sql, its snapshot and its journal entry are byte for byte as on main.
+pnpm check:migrations
+migration-guard: OK (7 file(s))
+pnpm api:generate
+      Tests  18 passed (18)
+  No difference from the automatic merge.
+pnpm exec vitest run packages/db/src apps/api/test/boat-route-detail.test.ts
+      Tests  2 failed | 511 passed (513)
+  Both are 5000 ms timeouts: place-writes "an identical patch is a no-op" and repository "tideObservations.window returns zero cross rows".
+pnpm exec vitest run packages/db/src/place-writes.test.ts packages/db/src/repository.test.ts
+      Tests  222 passed (222)
+pnpm exec vitest run tools/launch/launch.test.ts tools/launch/cloudflare.test.ts
+      Tests  3 failed | 40 passed (43)
+  All three are timeouts of tests that start wrangler (60000 and 180000 ms).
+pnpm exec vitest run tools/launch/cloudflare.test.ts tools/launch/launch.test.ts -t 'puts checked content on the live site|launches, replaces, goes back|take another program'
+      Tests  3 passed | 40 skipped (43)
+Rollback rehearsal against a checkout of origin/main: NOT RUN. No worktree on this machine is at origin/main, and making one needs an approval this run did not have. From a checkout of this branch, with dependencies installed in both:
+node --import ./tools/d1-parity/ts-resolve.mjs tools/launch/check-boat-rollback.mjs /path/to/origin-main-checkout
+
+Boats lost when the API refuses the details key
+pnpm exec vitest run apps/app/src/data, at 2d5bc370
+      Tests  4 failed | 38 passed (42)
+  promise rejected "Error: API 400 bad_request: no destination (request req-1)" instead of resolving
+Same command with the reader fix (5ef00d10)
+      Tests  42 passed (42)
+
+A detailed timetable replayed with its expired prices
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts, at 1e1a5212
+      Tests  1 failed | 16 passed (17)
+AssertionError: expected 'public, max-age=60' to be 'no-store'
+pnpm exec vitest run tools/offline/offline.test.ts, at 1e1a5212
+      Tests  3 failed | 50 passed (53)
+  The previous release's worker (fixtures/previous-sw.js) replays the API's own answer offline, fareCentavos 101 included. This worker refuses a no-store answer (TypeError: offline).
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts tools/offline/offline.test.ts, with the fix (5a26176a)
+      Tests  70 passed (70)
+
+Working-days wording of the weekday rate
+pnpm exec vitest run packages/widgets/transport/src/schedules.test.tsx -t 'names the weekday rate by its days', at b481aa79
+      Tests  3 failed | 3 passed | 25 skipped (31)
+pnpm exec vitest run packages/widgets/transport, with the fix (2f8d0571)
+      Tests  56 passed (56)
+
+Gates on the final tree (2f8d0571)
+pnpm exec vitest run apps/api/test apps/app/src/data apps/app/src/widget-hosts packages/widgets/transport packages/db/src packages/contracts/src tools/offline
+      Tests  1785 passed (1785)
+pnpm typecheck
+  19 packages report "typecheck: Done"; no error.
+pnpm lint
+  eslint . exits 0 and prints nothing.
+pnpm i18n:check
+i18n:check OK — 6 locales x 138 keys (reference: en)
+pnpm exec prettier --check on the 42 changed .ts, .tsx and .js files
+All matched files use Prettier code style!
+No visual baseline was updated.
