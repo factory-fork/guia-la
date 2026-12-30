@@ -6,7 +6,6 @@ import type { AccessEnv } from "./auth/access-config";
 import { readAccessConfig } from "./auth/access-config";
 import { createJwksKeySource } from "./auth/jwks";
 import { systemClock } from "./clock";
-import { TIDE_INGEST_CRON } from "./ingest/cron";
 import type { IngestDeps, TargetOutcome } from "./ingest/job";
 import type { WeatherOutcome } from "./ingest/weather-job";
 import { internalErrorResponse } from "./middleware/error";
@@ -15,8 +14,8 @@ import {
   handleScheduled,
   jsonLog,
   realTimers,
+  scheduledJobAllowed,
   scheduledRoute,
-  tideJobAllowed,
 } from "./scheduled";
 import type { ScheduledEventLike } from "./scheduled";
 
@@ -29,7 +28,10 @@ interface PlanEnv {
   RATE_LIMITER?: unknown;
 }
 
-/** Which scheduled jobs a deployment lets run (scheduled.ts, issue #228). */
+/**
+ * The var that names the one scheduled job a deployment may start
+ * (scheduled.ts, issue #228). Read here only, like every other binding.
+ */
 interface JobsEnv {
   SCHEDULED_JOBS?: unknown;
 }
@@ -38,9 +40,10 @@ interface JobsEnv {
 // Access configuration, then passes both to createApp (one app per request),
 // never the binding. A missing binding fails closed with a generic 500 envelope;
 // missing Access bindings fail closed with 401 on every /v1/admin route. The
-// scheduled handler refuses a job its site locks out before it touches the
-// database; every other run lets a binding error reject: the cron run is
-// marked failed, never half done.
+// scheduled handler refuses a job its site does not name before it touches the
+// database; every other run lets a binding error reject, and a weather run
+// with a target in error rejects the same way: the cron run is marked failed,
+// never half done.
 export default {
   async fetch(
     request: Request,
@@ -89,14 +92,17 @@ export default {
     event: ScheduledEventLike,
     env: Parameters<typeof createRepositoryContext>[0] & PlanEnv & JobsEnv,
   ) {
-    // The second lock on the made-up tide job. The first is its cron, which a
-    // launch never sets; were it to arrive anyway, this stops it before a
-    // repository exists, so it writes nothing.
-    if (
-      event.cron === TIDE_INGEST_CRON &&
-      !tideJobAllowed(env.SCHEDULED_JOBS)
-    ) {
-      jsonLog({ event: "scheduled_job_refused", cron: TIDE_INGEST_CRON });
+    // The second lock on each job; the first is the cron a launch sends. The
+    // var names the one job this deployment may start. So a tide cron that
+    // arrives anyway starts nothing on any launched site, and so does a
+    // weather cron that outlived the weather being on: the cron isn't part of
+    // a version, so going back to one whose settings name no job keeps it.
+    // Both stop here, before a repository exists: nothing is asked of a
+    // provider and nothing is written.
+    if (!scheduledJobAllowed(event.cron, env.SCHEDULED_JOBS)) {
+      // A refused cron is one of the two known ones (scheduledJobAllowed), so
+      // what is logged is a fixed expression, never a stranger's text.
+      jsonLog({ event: "scheduled_job_refused", cron: event.cron });
       return [];
     }
     return dispatchScheduled(event, createRepositoryContext(env), {

@@ -25,7 +25,7 @@ import { availableParallelism, cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
 
-import { WEATHER_CRON } from "../../apps/api/src/ingest/cron.ts";
+import { WEATHER_CRON, WEATHER_JOB } from "../../apps/api/src/ingest/cron.ts";
 import recorded from "../../apps/api/test/fixtures/open-meteo-forecast.json" with { type: "json" };
 import { parseCheckedContent } from "../../packages/contracts/src/checked-content.ts";
 import { contentSql } from "./content-sql.ts";
@@ -94,6 +94,11 @@ const script = readFileSync(join(bundleDir, "index.js"), "utf8");
 const { vars } = JSON.parse(readFileSync(config, "utf8")) as {
   vars: Record<string, string>;
 };
+// This runtime may start the weather job, or the weather run could not be
+// measured; the local site's own settings (worker-config.ts) may not. This
+// activates nothing: the outbound service below answers every request with
+// the recorded forecast, so nothing leaves this computer.
+const bindings = { ...vars, SCHEDULED_JOBS: WEATHER_JOB };
 
 /** The recorded answer, moved by whole days so that it starts today in Belem. */
 function answerForToday(): string {
@@ -154,7 +159,7 @@ async function start() {
     cf: false,
     d1Databases: { DB: "measure" },
     d1Persist: join(scratch, "d1"),
-    bindings: vars,
+    bindings,
     // The job logs a line per run, which would bury the table.
     handleRuntimeStdio: (stdout: Readable, stderr: Readable) => {
       stdout.resume();

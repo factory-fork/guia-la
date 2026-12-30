@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import worker, { dispatchScheduled } from "../../src/index";
 import { createApp } from "../../src/app";
-import { TIDE_INGEST_CRON } from "../../src/ingest/cron";
+import { TIDE_INGEST_CRON, TIDE_JOB } from "../../src/ingest/cron";
 import { CACHE_CONTROL } from "../../src/middleware/cache";
 import { ROUTE_TABLE } from "../../src/route-table";
 import { placeBody, seedAdminPlaces, UUID } from "../admin/places.test-helper";
@@ -191,7 +191,8 @@ describe("GET /v1/admin/destinations/:slug/cost", () => {
     const before = await rowsOf("cotijuba");
     await worker.scheduled(
       { cron: TIDE_INGEST_CRON, scheduledTime },
-      { DB: w.stand },
+      // The tide job's own value: the entry refuses the cron without it.
+      { DB: w.stand, SCHEDULED_JOBS: TIDE_JOB },
     );
     const after = await rowsOf("cotijuba");
     const added = after.filter(

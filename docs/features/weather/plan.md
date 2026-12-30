@@ -21,7 +21,8 @@
     `apps/api/src/route-table.ts`; the launch check and measurement ask it too
     (`tools/launch/{check-site,measure}.ts`), and the local browser tests get a
     labelled made-up forecast (`tools/local-api/synthetic-seed.ts`).
-  - **Launch worker:** `tools/launch/worker-config.ts` (weather-only cron),
+  - **Launch worker:** `tools/launch/activation.ts` (whether the weather is
+    on; new), `tools/launch/worker-config.ts` (weather-only cron),
     `tools/launch/launch.test.ts` (replace the no-cron test), and any launch
     build/config test it affects.
   - **Pages and widget:** `apps/app/src/app/[locale]/weather.tsx` (new),
@@ -54,6 +55,31 @@
      each scheduled run's CPU against the 10 ms free-plan limit and report the
      number. Then add the weather-only trigger in `worker-config.ts` and wire
      the scheduled entry.
+     As built, after a review (2026-12-30), so that requirement 1 holds too
+     (no provider is activated before D-32 is approved): the cron and the
+     setting the Worker entry checks come from one approval-controlled line,
+     `weatherActivation` in `tools/launch/activation.ts`, which is `off`
+     while D-32 is `proposed` (a test ties the two together).
+     - With the weather off, a test or live launch sets no cron (an empty
+       list, which takes away a cron an earlier launch left), names no job in
+       `SCHEDULED_JOBS`, and says `Weather: off` in its list before the owner
+       decides.
+     - With the weather on, the test and live sites get the weather cron and
+       `SCHEDULED_JOBS: "open-meteo"`, and the launch's list names Open-Meteo.
+       The local site never gets either.
+     - At the entry each job runs only where the var holds its own value.
+       Anything else, the other job's value included, is refused before the
+       database is touched, so a weather cron that outlived the weather being
+       on asks for nothing and writes nothing. The tide job's value
+       (`tide-fixture`) is set by no launch: only a developer's own setup and
+       the tests hold it.
+     - A weather run with a target in error (the database failed, or a
+       failure could not be recorded) rejects after every target had its
+       turn, so Cloudflare counts the run as failed. A provider failure that
+       was recorded, and a forecast set aside as superseded, resolve.
+     - `tools/launch/measure.ts` gives its own runtime the weather value so
+       that the run can be measured; that runtime answers every request
+       itself, so nothing leaves the computer.
   4. **Public weather endpoint (red):** route contract tests (strict
      envelope, available and unavailable shapes, no numbers when unavailable,
      >3 h unavailable and exactly 3 h valid, server-clock only), route-table,
@@ -180,7 +206,7 @@
   `env.SCHEDULED_JOBS`, and the lint rule `db-boundary/no-raw-db` let the
   entry read only `CF_PLAN` and `RATE_LIMITER` directly. One more name
   loosens a check (approval list item 7). The
-  The `SCHEDULED_JOBS` exception awaits owner approval.
+  `SCHEDULED_JOBS` exception awaits owner approval.
   `SCHEDULED_JOBS` is now in `ENTRY_BINDINGS` in
   `tools/eslint-rules/db-boundary.mjs`, and that line is the whole change to
   the rule. Tests in `db-boundary.scheduled-jobs.test.ts` prove that a fixed read

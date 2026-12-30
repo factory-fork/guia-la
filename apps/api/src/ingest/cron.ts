@@ -74,6 +74,23 @@ export const TIDE_INGEST_CRON = "0 3 * * *";
 /** Once an hour, off the full hour, when everybody else's jobs start. */
 export const WEATHER_CRON = "17 * * * *";
 
+/**
+ * What the `SCHEDULED_JOBS` var must hold for a cron to start its job; the
+ * Worker entry asks before it touches the database (scheduled.ts). A
+ * deployment names the one job it may start:
+ *
+ * - `WEATHER_JOB`: the hourly forecast from Open-Meteo. A launch sets it only
+ *   where the owner has activated that provider (tools/launch/activation.ts).
+ * - `TIDE_JOB`: the tide job, whose provider makes tides up. Only a
+ *   developer's own setup and the tests set it; no launch does.
+ * - `JOBS_OFF`: no job. This is what a launch sets everywhere else.
+ *
+ * Any other value, and no value at all, refuses both jobs alike.
+ */
+export const JOBS_OFF = "off";
+export const TIDE_JOB = "tide-fixture";
+export const WEATHER_JOB = "open-meteo";
+
 /** The UTC fire instants of a "M H * * *" expression over N days (test aid). */
 export function dailyFireTimes(
   cron: string,

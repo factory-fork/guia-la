@@ -5,7 +5,12 @@
 // answers a scheduled event.
 import type { RepositoryContext } from "@guia-la/db";
 
-import { TIDE_INGEST_CRON, WEATHER_CRON } from "./ingest/cron";
+import {
+  TIDE_INGEST_CRON,
+  TIDE_JOB,
+  WEATHER_CRON,
+  WEATHER_JOB,
+} from "./ingest/cron";
 import { FixtureTideProvider } from "./ingest/fixture-provider";
 import { runIngest } from "./ingest/job";
 import type { IngestDeps, IngestTarget, TargetOutcome } from "./ingest/job";
@@ -42,20 +47,35 @@ export interface ScheduledOptions {
 }
 
 /**
- * Whether SCHEDULED_JOBS lets the tide job run. Its provider is a fixture, so
- * a launched site sets the var to "weather" to keep made-up tides out even if
- * the tide cron arrives. Only an absent (or empty) var allows the job: a value
- * nobody foresaw refuses it. The weather job needs no permission.
+ * Whether SCHEDULED_JOBS lets `cron` start its job. A deployment names the
+ * one job it may start (cron.ts): the weather job where the owner has
+ * activated its provider, the made-up tide job only on a developer's own
+ * machine. Another job's value, a value nobody knows, an empty var or none at
+ * all refuses. The Worker entry asks before it builds a repository, so a
+ * refused event, such as a weather cron that outlived its activation, touches
+ * no database. A cron that starts no job is not refused here: there is no job
+ * whose permission could fail, and handleScheduled only logs it.
  */
-export const tideJobAllowed = (scheduledJobs: unknown): boolean =>
-  scheduledJobs === undefined || scheduledJobs === "";
+export const scheduledJobAllowed = (
+  cron: string,
+  scheduledJobs: unknown,
+): boolean =>
+  cron === TIDE_INGEST_CRON
+    ? scheduledJobs === TIDE_JOB
+    : cron === WEATHER_CRON
+      ? scheduledJobs === WEATHER_JOB
+      : true;
 
 /** The meter's route for a cron: a known expression, never the event's text. */
 export const scheduledRoute = (cron: string): string =>
   "SCHEDULED " +
   (cron === TIDE_INGEST_CRON || cron === WEATHER_CRON ? cron : "unknown");
 
-/** Runs the job of a known cron; any other cron does no work. */
+/**
+ * Runs the job of a known cron; any other cron does no work. A weather run
+ * in which a target ended in an error rejects, after every target had its
+ * turn.
+ */
 export async function handleScheduled(
   event: ScheduledEventLike,
   ctx: RepositoryContext,
@@ -63,12 +83,25 @@ export async function handleScheduled(
 ): Promise<TargetOutcome[] | WeatherOutcome[]> {
   if (event.cron === WEATHER_CRON) {
     // A forecast is about now, so the event's time plays no part.
-    return runWeatherIngest(
+    const outcomes = await runWeatherIngest(
       ctx,
       WEATHER_TARGETS,
-      { "open-meteo": new OpenMeteoProvider() },
+      { [WEATHER_JOB]: new OpenMeteoProvider() },
       opts.deps,
     );
+    // A target that ended in an error could not do its work: the database
+    // failed, or a failure could not be recorded. The Worker runtime counts
+    // only a rejected run as failed, and its trigger events are the one place
+    // a failed run shows, because the launch Worker keeps no logs. A provider
+    // failure that was recorded, and a forecast set aside because a newer one
+    // is stored, are the job doing its work (docs/runbooks/launch.md).
+    const errors = outcomes.filter((o) => o.kind === "error").length;
+    if (errors > 0) {
+      throw new Error(
+        `weather run failed: ${errors} of ${outcomes.length} targets ended in error`,
+      );
+    }
+    return outcomes;
   }
   if (event.cron !== TIDE_INGEST_CRON) {
     opts.deps.log?.({ event: "unknown_cron", cron: event.cron });

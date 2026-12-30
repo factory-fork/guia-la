@@ -76,7 +76,8 @@ export async function checkSite(
     [`${api}/boats/next`, null],
     [`${api}/boats/schedules`, null],
     [`${api}/tides`, null],
-    // Before the first hourly fetch the honest answer is "unavailable", a 200.
+    // With the weather off, and before the first hourly fetch when it is on,
+    // the honest answer is "unavailable", a 200.
     [`${api}/weather`, null],
   ];
   for (const [path, slugs] of routes) {

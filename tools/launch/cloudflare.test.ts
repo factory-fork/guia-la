@@ -4,17 +4,44 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import {
   parseCheckedContent,
   type CheckedContent,
 } from "../../packages/contracts/src/checked-content";
-import { WEATHER_CRON } from "../../apps/api/src/ingest/cron";
+import {
+  JOBS_OFF,
+  WEATHER_CRON,
+  WEATHER_JOB,
+} from "../../apps/api/src/ingest/cron";
+import type { WeatherActivation } from "./activation";
 import { goBack, putOnline, type Tools } from "./cloudflare";
 import { startFakeCloudflare, type FakeCloudflare } from "./fake-cloudflare";
 import { sampleContent } from "./sample-content";
 import { runWrangler, writeConfig } from "./wrangler";
+
+// The weather is off in the repository (tools/launch/activation.ts) until the
+// owner approves D-32. The tests that need it on switch it here; every other
+// test launches with the committed setting, off.
+const activation = vi.hoisted(() => ({
+  weather: "off" as WeatherActivation,
+}));
+vi.mock("./activation.ts", async (load) => ({
+  ...(await load<typeof import("./activation.ts")>()),
+  // Read each time a module asks, so a test can switch it.
+  get weatherActivation() {
+    return activation.weather;
+  },
+}));
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-commands-"));
 let cloudflare: FakeCloudflare;
@@ -42,6 +69,7 @@ beforeEach(() => {
   cloudflare.refuseVersions = false;
   cloudflare.refuseRestores = false;
   cloudflare.refuseRollbacks = false;
+  activation.weather = JOBS_OFF;
   said = [];
   answers = [];
   checked = [];
@@ -104,22 +132,100 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.databases.size).toBe(0);
   }, 60_000);
 
-  it("sends the weather cron, and no other, with a deploy", async () => {
-    const config = writeConfig(
-      {
-        env: "test",
-        siteDir: join(scratch, "export"),
-        databaseId: "0",
-        build: { commit: "a", builtAt: "2026-12-28T00:00:00.000Z" },
-      },
-      join(scratch, "cron"),
-    );
-    await tools.wrangler(["deploy", "-c", config, "--autoconfig", "false"]);
+  const cronSettings = {
+    env: "test" as const,
+    siteDir: join(scratch, "export"),
+    databaseId: "0",
+    build: { commit: "a", builtAt: "2026-12-28T00:00:00.000Z" },
+  };
+  const deploy = (dir: string) => {
+    const config = writeConfig(cronSettings, dir);
+    return tools.wrangler(["deploy", "-c", config, "--autoconfig", "false"]);
+  };
+
+  it.each([
+    ["off", JOBS_OFF, []],
+    ["on", WEATHER_JOB, [WEATHER_CRON]],
+  ] as const)(
+    "sends the weather cron, and no other, with a deploy while the weather is %s",
+    async (_, state, crons) => {
+      activation.weather = state;
+      await deploy(join(scratch, `cron-${state}`));
+      expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual(crons);
+      expect(cloudflare.unknown).toEqual([]);
+    },
+    60_000,
+  );
+
+  // The cron isn't part of a version, so only the next launch takes it away:
+  // an empty list, which Wrangler sends as "remove all".
+  it("a deploy with the weather off takes away the cron an earlier launch left", async () => {
+    activation.weather = WEATHER_JOB;
+    await deploy(join(scratch, "cron-on-then-off"));
     expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual([
       WEATHER_CRON,
     ]);
+    activation.weather = JOBS_OFF;
+    await deploy(join(scratch, "cron-on-then-off"));
+    expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual([]);
     expect(cloudflare.unknown).toEqual([]);
   }, 60_000);
+
+  // The whole launch, from the command's settings to what Cloudflare holds.
+  it("a launch with the weather on sends its cron, and the next launch with the weather off takes it away", async () => {
+    activation.weather = WEATHER_JOB;
+    await launch("a");
+    expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual([
+      WEATHER_CRON,
+    ]);
+    activation.weather = JOBS_OFF;
+    await launch("b");
+    expect(cloudflare.scripts.get("guia-la-test")?.crons).toEqual([]);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 60_000);
+
+  // The owner may launch for a reason that has nothing to do with the weather,
+  // so the list says whether this launch starts asking a provider.
+  it.each([
+    ["off", JOBS_OFF, "  Weather:  off. Nothing asks for a forecast."],
+    [
+      "on",
+      WEATHER_JOB,
+      "  Weather:  on. The site asks Open-Meteo for the forecast every hour.",
+    ],
+  ] as const)(
+    "says the weather is %s before asking to go on, and changes nothing on a no",
+    async (_, state, line) => {
+      activation.weather = state;
+      answers = [false];
+      // What the command says and asks, in order.
+      const order: string[] = [];
+      const watching: Tools = {
+        ...tools,
+        say: (text) => {
+          order.push("list");
+          tools.say(text);
+        },
+        confirm: async (question) => {
+          order.push(question);
+          return tools.confirm(question);
+        },
+      };
+      await expect(
+        putOnline(watching, { env: "test", content: sample(), commit: "a" }),
+      ).rejects.toThrow("Nothing changed");
+      // One list, the account and the weather in it, and then the question.
+      expect(order).toEqual(["list", "Go on?"]);
+      const list = said[0] ?? "";
+      expect(list).toContain('"Rehearsal"');
+      expect(list.split("\n")).toContain(line);
+      // The provider is named when it is activated, and only then.
+      expect(list.includes("Open-Meteo")).toBe(state === WEATHER_JOB);
+      expect(cloudflare.scripts.size).toBe(0);
+      expect(cloudflare.databases.size).toBe(0);
+    },
+    60_000,
+  );
 
   it("puts checked content on the live site and its domain, and leaves the test site alone", async () => {
     const live = "guia-la-live";
