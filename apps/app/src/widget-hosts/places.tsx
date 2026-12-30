@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ComponentType, ReactNode } from "react";
 import { View } from "react-native";
 
@@ -10,8 +10,15 @@ import {
   ErrorView,
   LoadingView,
   OfflineHint,
+  ShowingOriginalBadge,
 } from "@/components/journey-ui";
-import { KindChips, kindsOf, PlacesTop } from "@/components/places-top";
+import { MapBackLink } from "@/components/map-back-link";
+import {
+  KindChips,
+  kindsOf,
+  PlaceSearchInput,
+  PlacesTop,
+} from "@/components/places-top";
 import { Screen } from "@/components/screen";
 import { StillMap } from "@/components/still-map";
 import { getAppConfig } from "@/config/runtime";
@@ -20,9 +27,11 @@ import { MAP_AREAS, type MapArea } from "@/data/map-area";
 import { useDestination } from "@/hooks/use-destination";
 import { useFavorites } from "@/hooks/use-favorites";
 import {
+  useAskedPlace,
   useClearPlaceFilters,
   useKind,
   useSavedFilter,
+  useSyncedPlaceQuery,
 } from "@/hooks/use-kind";
 import { LocaleProvider } from "@/i18n/provider";
 import { filterActiveFavoriteIds } from "@/lib/favorites";
@@ -51,6 +60,17 @@ export interface PlacesWidget {
       drawing?: ReactNode;
     }
   >;
+  filterPlaces: <
+    T extends {
+      name: string;
+      summary: string;
+      category: string;
+      kind?: string;
+    },
+  >(
+    places: readonly T[],
+    options: { query: string; category?: string },
+  ) => T[];
 }
 
 export interface PlacesHostProps {
@@ -77,9 +97,10 @@ export default function PlacesHost(props: PlacesHostProps) {
 function HostBody({ locale, t, widget }: PlacesHostProps) {
   const router = useRouter();
   const { tokens } = useTheme();
-  const { place } = useLocalSearchParams<{ place?: string }>();
+  const place = useAskedPlace();
   const [asked, pick] = useKind();
   const [savedOnly, setSavedOnly] = useSavedFilter();
+  const [query, setQuery, resetQuery] = useSyncedPlaceQuery();
   const clearFilters = useClearPlaceFilters();
   const { state, retry } = useDestination();
   const { destinationId } = getAppConfig();
@@ -99,16 +120,31 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   const savedCount = activeFavoriteIds.size;
   const kind =
     kindsOf({ categories, places }).find(({ id }) => id === asked)?.id ?? null;
-  const shown = places.filter(
-    ({ id, category }) =>
-      (kind === null || category === kind) &&
-      (!savedOnly || activeFavoriteIds.has(id)),
+  const candidates = savedOnly
+    ? places.filter(({ id }) => activeFavoriteIds.has(id))
+    : places;
+  const filtered = widget.filterPlaces(
+    candidates.map((place) => ({
+      ...resolveContent(place, locale, destination.defaultLocale),
+      category: place.category,
+      kind: categories.find(({ id }) => id === place.category)?.label[locale],
+      place,
+    })),
+    { query, category: kind ?? undefined },
   );
+  const shown = filtered.map(({ place }) => place);
   const drawn = DRAWN_MAPS[destinationId];
+  // Match against all loaded places so filters hiding the pin still leave a way back.
+  const focusedPlace = places.find(({ slug }) => slug === place);
+  const focusedContent = focusedPlace
+    ? resolveContent(focusedPlace, locale, destination.defaultLocale)
+    : null;
   const emptyText =
     savedOnly && savedCount === 0
       ? t("places.noFavorites")
       : t("places.noMatch");
+  const showEmpty =
+    (savedOnly || query.trim() !== "" || kind !== null) && shown.length === 0;
   return (
     <>
       <OfflineHint visible={state.offline} />
@@ -122,7 +158,21 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               view="map"
               kind={kind}
               saved={savedOnly}
+              searchQuery={query}
             />
+            {focusedPlace && focusedContent ? (
+              <MapBackLink
+                locale={locale}
+                slug={focusedPlace.slug}
+                label={t("places.backToPlace", { name: focusedContent.name })}
+                badge={
+                  focusedContent.isFallback ? (
+                    <ShowingOriginalBadge locale={focusedContent.locale} />
+                  ) : null
+                }
+              />
+            ) : null}
+            <PlaceSearchInput value={query} onChangeText={setQuery} />
             <KindChips
               categories={categories}
               places={places}
@@ -132,7 +182,7 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               savedCount={savedCount}
               onToggleSaved={() => setSavedOnly(!savedOnly)}
             />
-            {savedOnly && shown.length === 0 ? (
+            {showEmpty ? (
               <View
                 style={{
                   gap: tokens.spacing.sm,
@@ -150,7 +200,10 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
                 <Button
                   variant="secondary"
                   label={t("places.clear")}
-                  onPress={clearFilters}
+                  onPress={() => {
+                    resetQuery();
+                    clearFilters();
+                  }}
                 />
               </View>
             ) : null}
@@ -168,23 +221,14 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
             />
           ) : undefined
         }
-        places={shown.map((place) => {
-          const { name, summary } = resolveContent(
-            place,
-            locale,
-            destination.defaultLocale,
-          );
-          return {
-            slug: place.slug,
-            name,
-            summary,
-            category: categories.find(({ id }) => id === place.category)?.label[
-              locale
-            ],
-            categoryId: place.category,
-            location: place.location,
-          };
-        })}
+        places={filtered.map(({ place, name, summary, kind: category }) => ({
+          slug: place.slug,
+          name,
+          summary,
+          category,
+          categoryId: place.category,
+          location: place.location,
+        }))}
         onOpenPlace={(slug) => router.push(`/${locale}/places/${slug}`)}
       />
     </>

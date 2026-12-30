@@ -1,13 +1,73 @@
-import { Link } from "expo-router";
-import { Pressable } from "react-native";
+import {
+  Link,
+  useGlobalSearchParams,
+  usePathname,
+  type Href,
+} from "expo-router";
+import {
+  type ComponentRef,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Locale } from "@guia-la/core";
 import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
 
-import { createT } from "@/i18n";
+import { createT, LOCALES } from "@/i18n";
+import { serializeQueryParams, switchLocalePath } from "@/lib/locale-path";
 
-/** The page's language, and the way to the page that changes it. */
-export function LanguageLink({ locale }: { locale: Locale }) {
+const NOOP_SUBSCRIBE = () => () => {};
+
+/**
+ * Set to `true` around `<Stack>` in `_layout.tsx` when `SiteHeader` is
+ * mounted, so screen-level `<LanguageLink>` controls return `null` instead of
+ * duplicating `testID="language-link"`. Standalone DOM tests render screens
+ * outside `_layout.tsx` and see the default `false`.
+ */
+export const SharedHeaderContext = createContext(false);
+
+/**
+ * The page's language switcher.
+ * - `variant="menu"` (default, used in `SiteHeader`): renders a real `<Link href="/">`
+ *   anchor before hydration / without JS as progressive enhancement, then upgrades
+ *   to an interactive switcher listing all 6 locales with same-page links
+ *   (`switchLocalePath`). Web renders a disclosure popover; native renders a
+ *   transparent `Modal` overlay so taps outside the header bounds work on
+ *   Android and iOS.
+ * - `variant="link"`: original `<Link href="/">` fallback kept for standalone
+ *   renders outside `_layout.tsx` (avoids calling `usePathname()`).
+ */
+export function LanguageLink({
+  locale,
+  variant = "menu",
+}: {
+  locale: Locale;
+  variant?: "menu" | "link";
+}) {
+  const inSharedHeader = useContext(SharedHeaderContext);
+  if (inSharedHeader) return null;
+  if (variant === "link") {
+    return <LanguagePickerLink locale={locale} />;
+  }
+  return <LanguageMenu locale={locale} />;
+}
+
+function LanguagePickerLink({ locale }: { locale: Locale }) {
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
@@ -34,5 +94,292 @@ export function LanguageLink({ locale }: { locale: Locale }) {
         </Text>
       </Pressable>
     </Link>
+  );
+}
+
+function LanguageMenu({ locale }: { locale: Locale }) {
+  // Progressive enhancement: emit a real `<a href="/">` anchor in static HTML
+  // and during initial hydration so no-JS / pre-hydration visitors can always
+  // reach the language picker.
+  const hydrated = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    () => true,
+    () => false,
+  );
+  if (!hydrated) {
+    return <LanguagePickerLink locale={locale} />;
+  }
+  if (Platform.OS === "web") {
+    return <WebLanguageMenu locale={locale} />;
+  }
+  return <NativeLanguageMenu locale={locale} />;
+}
+
+/**
+ * Where the menu starts, below the header's button, and the most room it has
+ * from there. The page around it never scrolls, so the menu must.
+ */
+function useMenuFrame() {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const { spacing } = useTheme().tokens;
+  const top =
+    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2;
+  return {
+    top,
+    maxHeight: Math.max(
+      height - top - Math.max(insets.bottom, spacing.xs),
+      MIN_HIT_TARGET,
+    ),
+  };
+}
+
+function LanguageOptions({
+  locale,
+  pathname,
+  search,
+  menuId,
+  onSelect,
+  style,
+}: {
+  locale: Locale;
+  pathname: string;
+  search: string;
+  menuId: string;
+  onSelect: () => void;
+  style: object;
+}) {
+  const { tokens } = useTheme();
+  const t = createT(locale);
+  return (
+    <View
+      nativeID={menuId}
+      testID="language-menu"
+      role="group"
+      aria-label={t("nav.chooseLanguage")}
+      style={[
+        {
+          minWidth: 168,
+          borderRadius: tokens.radius.md,
+          borderWidth: 1,
+          borderColor: tokens.colors.border,
+          backgroundColor: tokens.colors.surface,
+        },
+        style,
+      ]}
+    >
+      <ScrollView
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{ padding: tokens.spacing.xs, gap: 2 }}
+      >
+        {LOCALES.map((target) => {
+          const isCurrent = target === locale;
+          const color = isCurrent
+            ? tokens.colors.onHighlight
+            : tokens.colors.text;
+          return (
+            <Link
+              key={target}
+              href={switchLocalePath(pathname, search, target) as Href}
+              asChild
+            >
+              <Pressable
+                role="link"
+                testID={`language-option-${target}`}
+                aria-current={isCurrent ? "true" : undefined}
+                accessibilityState={{ selected: isCurrent }}
+                onPress={onSelect}
+                style={{
+                  minHeight: MIN_HIT_TARGET,
+                  justifyContent: "center",
+                  paddingHorizontal: tokens.spacing.md,
+                  borderRadius: tokens.radius.sm,
+                  backgroundColor: isCurrent
+                    ? tokens.colors.highlight
+                    : "transparent",
+                }}
+              >
+                <Text variant="label" numberOfLines={1} style={{ color }}>
+                  {t(`locales.${target}`)}
+                </Text>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+function WebLanguageMenu({ locale }: { locale: Locale }) {
+  const pathname = usePathname();
+  const { maxHeight } = useMenuFrame();
+  const { tokens } = useTheme();
+  const t = createT(locale);
+  const code = locale.slice(0, 2).toUpperCase();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const containerRef = useRef<ComponentRef<typeof View>>(null);
+  const triggerRef = useRef<ComponentRef<typeof View>>(null);
+  // The focused option goes away with the menu: the keyboard keeps its place.
+  const closeToTrigger = () => {
+    setOpen(false);
+    (triggerRef.current as { focus?: () => void } | null)?.focus?.();
+  };
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        (triggerRef.current as { focus?: () => void } | null)?.focus?.();
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const container = containerRef.current as unknown as Node | null;
+      if (
+        container &&
+        typeof container.contains === "function" &&
+        event.target instanceof Node &&
+        !container.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [open]);
+
+  const search =
+    open && typeof window !== "undefined" ? window.location.search : "";
+
+  return (
+    <View ref={containerRef} style={{ position: "relative", zIndex: 30 }}>
+      <Pressable
+        ref={triggerRef}
+        testID="language-link"
+        role="button"
+        accessibilityRole="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${code}, ${t("home.language", {
+          language: t(`locales.${locale}`),
+        })}`}
+        onPress={() => setOpen((current) => !current)}
+        style={{
+          minWidth: 52,
+          minHeight: MIN_HIT_TARGET,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: tokens.spacing.md,
+          borderRadius: tokens.radius.full,
+          backgroundColor: tokens.colors.onBar,
+        }}
+      >
+        <Text variant="label" style={{ color: tokens.colors.bar }}>
+          {code}
+        </Text>
+      </Pressable>
+      {open ? (
+        <LanguageOptions
+          locale={locale}
+          pathname={pathname}
+          search={search}
+          menuId={menuId}
+          onSelect={closeToTrigger}
+          style={{
+            position: "absolute",
+            top: "100%",
+            right: 0,
+            marginTop: tokens.spacing.xs,
+            maxHeight,
+            zIndex: 30,
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function NativeLanguageMenu({ locale }: { locale: Locale }) {
+  const pathname = usePathname();
+  const params =
+    useGlobalSearchParams<Record<string, string | string[] | undefined>>();
+  const insets = useSafeAreaInsets();
+  const { top, maxHeight } = useMenuFrame();
+  const { tokens } = useTheme();
+  const t = createT(locale);
+  const code = locale.slice(0, 2).toUpperCase();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const search = open ? serializeQueryParams(pathname, params) : "";
+  const close = () => setOpen(false);
+
+  return (
+    <View>
+      <Pressable
+        testID="language-link"
+        role="button"
+        accessibilityRole="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${code}, ${t("home.language", {
+          language: t(`locales.${locale}`),
+        })}`}
+        onPress={() => setOpen((current) => !current)}
+        style={{
+          minWidth: 52,
+          minHeight: MIN_HIT_TARGET,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: tokens.spacing.md,
+          borderRadius: tokens.radius.full,
+          backgroundColor: tokens.colors.onBar,
+        }}
+      >
+        <Text variant="label" style={{ color: tokens.colors.bar }}>
+          {code}
+        </Text>
+      </Pressable>
+      <Modal
+        transparent
+        animationType="fade"
+        visible={open}
+        onRequestClose={close}
+      >
+        {/* VoiceOver's escape gesture: iOS has no back button, and the
+            backdrop is hidden from it. */}
+        <View style={{ flex: 1 }} onAccessibilityEscape={close}>
+          <Pressable
+            testID="language-menu-backdrop"
+            accessible={false}
+            importantForAccessibility="no"
+            onPress={close}
+            style={StyleSheet.absoluteFill}
+          />
+          <LanguageOptions
+            locale={locale}
+            pathname={pathname}
+            search={search}
+            menuId={menuId}
+            onSelect={close}
+            style={{
+              position: "absolute",
+              top,
+              maxHeight,
+              right: Math.max(insets.right, tokens.spacing.lg),
+            }}
+          />
+        </View>
+      </Modal>
+    </View>
   );
 }
