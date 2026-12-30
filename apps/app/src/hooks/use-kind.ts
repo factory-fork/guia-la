@@ -41,6 +41,16 @@ export function useSavedFilter(): [boolean, (saved: boolean) => void] {
 }
 
 /**
+ * The place the map was opened for (`?place=`). The exported page knows no
+ * place: whatever names it shows once the page is open.
+ */
+export function useAskedPlace(): string | undefined {
+  const { place } = useLocalSearchParams<{ place?: string }>();
+  const open = useOpen();
+  return open ? place : undefined;
+}
+
+/**
  * The search text the visitor typed (`?q=`). Lives in the address alongside
  * `?kind=` and `?saved=1` so the list and map share it. The exported page is
  * the whole list: a query counts once the page is open.

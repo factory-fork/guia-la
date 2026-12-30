@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ComponentType, ReactNode } from "react";
 import { View } from "react-native";
 
@@ -10,7 +10,9 @@ import {
   ErrorView,
   LoadingView,
   OfflineHint,
+  ShowingOriginalBadge,
 } from "@/components/journey-ui";
+import { MapBackLink } from "@/components/map-back-link";
 import {
   KindChips,
   kindsOf,
@@ -25,6 +27,7 @@ import { MAP_AREAS, type MapArea } from "@/data/map-area";
 import { useDestination } from "@/hooks/use-destination";
 import { useFavorites } from "@/hooks/use-favorites";
 import {
+  useAskedPlace,
   useClearPlaceFilters,
   useKind,
   useSavedFilter,
@@ -94,7 +97,7 @@ export default function PlacesHost(props: PlacesHostProps) {
 function HostBody({ locale, t, widget }: PlacesHostProps) {
   const router = useRouter();
   const { tokens } = useTheme();
-  const { place } = useLocalSearchParams<{ place?: string }>();
+  const place = useAskedPlace();
   const [asked, pick] = useKind();
   const [savedOnly, setSavedOnly] = useSavedFilter();
   const [query, setQuery, resetQuery] = useSyncedPlaceQuery();
@@ -131,6 +134,11 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   );
   const shown = filtered.map(({ place }) => place);
   const drawn = DRAWN_MAPS[destinationId];
+  // Match against all loaded places so filters hiding the pin still leave a way back.
+  const focusedPlace = places.find(({ slug }) => slug === place);
+  const focusedContent = focusedPlace
+    ? resolveContent(focusedPlace, locale, destination.defaultLocale)
+    : null;
   const emptyText =
     savedOnly && savedCount === 0
       ? t("places.noFavorites")
@@ -152,6 +160,18 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
               saved={savedOnly}
               searchQuery={query}
             />
+            {focusedPlace && focusedContent ? (
+              <MapBackLink
+                locale={locale}
+                slug={focusedPlace.slug}
+                label={t("places.backToPlace", { name: focusedContent.name })}
+                badge={
+                  focusedContent.isFallback ? (
+                    <ShowingOriginalBadge locale={focusedContent.locale} />
+                  ) : null
+                }
+              />
+            ) : null}
             <PlaceSearchInput value={query} onChangeText={setQuery} />
             <KindChips
               categories={categories}
