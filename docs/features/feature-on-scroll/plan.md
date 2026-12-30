@@ -32,8 +32,8 @@
    the list, static HTML, filtered lists, keyboard/focus and reduced motion.
    Measure the compact heights of the cards and feed compact tops, scroll
    offset, viewport and range to `pickFeatured`; never feed drawn positions
-   and never write `scrollTop`. Do not pass the drawn page's range as it is:
-   it changes at every switch (see Risks).
+   and never write `scrollTop` while the page moves. Do not pass the drawn
+   page's range as it is: it changes at every switch (see Risks).
 4. Evidence: from the real page at phone size 390 x 844, pt-BR, capture
    `1-top.png`, `2-middle.png`, `3-end.png`, `4-filtered.png`; measure in the
    browser over a slow scroll down and up how far the featured card jumps on
@@ -44,23 +44,26 @@
 
 ## Position guarantee (what we do and do not claim)
 
-- Switching from card `k - 1` to `k` closes `k - 1` and opens `k`. Card `k`
-  grows **upward** into the room the other freed: its bottom edge and all below
-  it stay put, except for the difference between the two cards'
-  `(large - compact)` heights.
-- Scrolling back up, card `k` closes and `k - 1` opens. Card `k - 1` keeps its
-  top and grows downward, so its own bottom edge moves by its whole extra
-  height; the bottom edge of the closing card `k` and all below it stay put,
-  except for the same difference.
-- The page never writes `scrollTop` to compensate, because that stops a
-  finger's momentum on iOS.
-- The featured card's name still moves up by about the height of the summary;
-  this is not zero and is reported in the measurements.
+- The name of the card that opens stays where it is on the screen, down and up.
+  A switch closes one card and opens its neighbour, which would move that name
+  by up to 52 px going down and by the picture's 260 px going up. The hook
+  reads where the name is before the switch and, in the commit that draws it,
+  shifts the content by the difference with `translateY`.
+- The shift is not a `scrollTop` write: that stops a finger's momentum on iOS.
+  Once no scroll event came for 150 ms and no finger is on the list, the shift
+  is folded into `scrollTop`, and nothing moves on the screen.
+- Going up, the browser's own offset can reach 0 while a shift is held. The
+  scroll has then ended by itself, so the shift is folded in at once and the
+  visitor scrolls on. A long flick up can therefore stop once before the top.
+- A name is held only as far as the page scrolls. At the very top the page
+  itself stays in place, not the first card's name.
+- Phone apps do not hold the name: it needs browser calls.
 - `overflow-anchor: none` on the scrolling list turns off the browser's own
   scroll anchoring so it cannot move the page a second time.
-- The choice depends only on scroll offset, compact card positions and a page
-  range that does not change with the featured card, never on drawn positions,
-  so a switch cannot cause another switch.
+- Holding a name moves the scroll position, so the borders alone could undo a
+  switch. `stepFeatured` therefore also keeps every card for a stretch of
+  scroll (64 px, less where the page is short) in either direction, and opens a
+  card above only where the page has room below to hold its name.
 - No size animation, so reduced motion needs no special case.
 
 ## How the hook measures and chooses
@@ -72,8 +75,12 @@
   fitted for a moment kept a range of 0 and never left its first card. At the
   top the first card is featured whatever the range is, so starting over there
   cannot flip a card.
+- **Room:** a list too short to give every card its turn gets extra space after
+  the page (`neededRange`), once it is measured. A list that fits the screen
+  gets it only where there is touch, because a mouse can point at its cards.
 - **Another list** (search, kind, saved) starts at its first card, then chooses
-  again from the current offset.
+  again from the current offset. The old choice is dropped, so going back to a
+  list does not revive it.
 - **Keyboard:** focus with `:focus-visible` on a card's link or favorite button
   features that card and holds it until the visitor scrolls 96 px away from
   where the focus left the page, or a quarter of the scroll range if that is
@@ -106,16 +113,23 @@
 - Source/API guard: no React import, no `scrollTop`, and extra drawn-position
   fields passed to `pickFeatured` do not change its choice.
 
+- `stepFeatured`: every card in order both ways while names are held, on the
+  shortest page `neededRange` allows and on a longer one, with room for every
+  hold; no switch back within 30 px; a jump to either end.
+
 `apps/app/src/components/featured-card.dom.test.tsx`: the real page with stubbed
 sizes: scrolling down and up, the end of full, filtered and searched lists,
 server HTML, same link and image nodes, keyboard focus, and the short list.
 
 `apps/app/src/hooks/use-featured-card.dom.test.tsx`: a page that grows after it
-fitted, a switch that makes the page longer, and another list while scrolled.
+fitted, a switch that makes the page longer, another list while scrolled, a list
+left and restored, and extra room on touchscreens only.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 wheel, finger, Tab, reduced motion and filtered lists, checked after every
-turn and frame by frame. It prints the movement at each switch.
+turn and frame by frame: the opened name moves by the scroll alone. Two
+restaurants at 390 x 1300 by finger, and a flick that goes on past a switch
+with no `scrollTop` write while the page moves. It prints the movement.
 
 Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 
@@ -140,8 +154,8 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 
 ## Rejected options
 
-- Writing `scrollTop` to compensate for the height change: stops finger
-  momentum on iOS.
+- Writing `scrollTop` at the switch to compensate for the height change: stops
+  finger momentum on iOS. It is written only once the page is still.
 - Deciding the featured card from its currently drawn top/bottom position: a
   switch changes drawn positions and could trigger another switch.
 - Leaving browser scroll anchoring on: it would move the page a second time.

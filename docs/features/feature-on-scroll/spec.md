@@ -8,7 +8,7 @@
      filtered list, with no tap needed.
   3. The list keeps its order. Tapping a card still opens its place page.
   4. Scrolling down and up works on touchscreens and desktop. No `scrollTop`
-     writes, no flicker, no forced stop of the scroll.
+     writes while the page moves, no flicker, no forced stop of the scroll.
   5. Keyboard users can reach the same details; focus stays stable and
      reduced-motion preferences are respected (no size animation needs no
      special case).
@@ -58,28 +58,19 @@ positions and scroll metrics, never the drawn position of the featured card.
 
 ## Position guarantee
 
-When the featured card switches from `k - 1` to `k`:
+When the featured card switches from `k - 1` to `k`, or back:
 
-1. Card `k - 1` closes and card `k` opens. Card `k` grows **upward** into the
-   room the other card freed: its bottom edge and everything below it stay put,
-   except for the difference between the two cards' `(large - compact)`
-   heights. The page never writes `scrollTop` to compensate, because that stops
-   a finger's momentum on iOS.
-   Scrolling back up is the mirror image: card `k` closes and card `k - 1`
-   opens. Card `k - 1` keeps its **top** and grows downward, so its own bottom
-   edge does move, by its whole extra height. What stays put, except for the
-   same difference, is the bottom edge of the closing card `k` and all below
-   it.
-2. This is not zero movement: the card's **name still moves up by about the
-   height of the summary** that appears above it. We do not claim zero; the
-   simulation test bounds the bottom-edge movement and the PR reports the
-   measured name movement.
+1. The **name of the card that opens stays where it is** on the screen. The
+   content is shifted by what the name would have moved, in the same commit.
+2. The shift goes into `scrollTop` only once the page is still, because writing
+   it during a scroll stops a finger's momentum on iOS. At the top edge, where
+   the browser has already ended the scroll, it goes in at once.
 3. The browser's own scroll anchoring is turned off (`overflow-anchor: none` on
    the scrolling list) so it cannot move the page a second time.
-4. The choice depends only on the scroll offset, the compact positions and
-   page measures that do not change with the featured card (see `range`), never
-   on where the cards are drawn at that moment. A switch therefore cannot cause
-   another switch by changing a drawn position.
+4. While scrolling, `stepFeatured` also asks for a stretch of scroll between
+   two switches, so holding a name cannot cause another switch. A list too
+   short for that gets extra room after the page (`neededRange`); a list that
+   fits the screen gets it on touch devices only.
 5. There is no size animation, so reduced motion needs no special case.
 
 ## i18n

@@ -4,7 +4,8 @@ import { logPageOnFailure, placesFor } from "./support";
 
 /**
  * Issue #259 on the real page: the place the visitor scrolls to is the large
- * card, one at a time, and a switch never scrolls the page by itself.
+ * card, one at a time, and a switch never moves the name of the card that
+ * opens nor writes the scroll offset while the page moves.
  */
 
 test.afterEach(logPageOnFailure);
@@ -25,7 +26,11 @@ type Card = {
   bottom: number;
   name: number;
 };
-type Shot = { y: number; end: number; cards: Card[] };
+/**
+ * `y` is how far the content is drawn above the top of the list. `offset` is
+ * the browser's own, which differs while a name is held still.
+ */
+type Shot = { y: number; end: number; offset: number; cards: Card[] };
 
 const listOf = (page: Page) => page.getByTestId("places-list").last();
 
@@ -36,9 +41,11 @@ function read(page: Page): Promise<Shot> {
       await new Promise((drawn) => requestAnimationFrame(drawn));
     }
     const links = list.querySelectorAll<HTMLElement>('[data-testid^="place-"]');
+    const content = list.firstElementChild!.getBoundingClientRect();
     return {
-      y: list.scrollTop,
-      end: list.scrollHeight - list.clientHeight,
+      y: list.getBoundingClientRect().top - content.top,
+      end: content.height - list.clientHeight,
+      offset: list.scrollTop,
       cards: Array.from(links, (link) => {
         const box = link.parentElement!.getBoundingClientRect();
         const name = link.querySelector('[role="heading"]')!;
@@ -93,14 +100,8 @@ const framesOf = (page: Page) =>
     () => (window as unknown as { featuredFrames: string[] }).featuredFrames,
   );
 
-type Switch = {
-  /** Movement on the screen, less the wheel turn, of the card that opened. */
-  opened: { bottom: number; top: number; name: number };
-  /** The same for the bottom edge of the lower of the two cards. */
-  lowerBottom: number;
-  /** How much more one of the two cards grows than the other. */
-  allowed: number;
-};
+/** Movement on the screen, less the wheel turn, of the card that opened. */
+type Switch = { bottom: number; top: number; name: number };
 
 /** Turns the wheel to one end, checking the page after every turn. */
 async function wheel(
@@ -109,6 +110,7 @@ async function wheel(
   step: number,
 ): Promise<Switch[]> {
   const switches: Switch[] = [];
+  let shortened = 0;
   let before = await read(page);
   const box = (await listOf(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -116,35 +118,32 @@ async function wheel(
     const to = before.y + direction * step;
     await page.mouse.wheel(0, direction * step);
     const after = await read(page);
-    // Only the wheel moves the page, by its own step or up to the end.
-    expect(
-      Math.abs(after.y - Math.min(Math.max(to, 0), before.end)),
-    ).toBeLessThanOrEqual(ROUNDING);
+    const asked = Math.min(Math.max(to, 0), before.end) - before.y;
+    // Going up, the browser's offset can run out while a name is held. That
+    // turn ends there; the page then has its whole way up again.
+    const turned = Math.max(asked, -before.offset);
+    if (turned - asked > ROUNDING) shortened += 1;
     const [was, now] = [before, after].map((shot) => {
       expect(largeOf(shot)).toHaveLength(1);
       return shot.cards.findIndex(({ large }) => large);
     }) as [number, number];
+    const moved = (index: number, edge: "top" | "bottom" | "name") =>
+      after.cards[index]![edge] - before.cards[index]![edge] + turned;
+    // The name of the large card moves by the wheel turn and nothing else,
+    // whether it was open before or opens now.
+    expect(Math.abs(moved(now, "name"))).toBeLessThanOrEqual(ROUNDING);
     if (was !== now) {
-      const moved = (index: number, edge: "top" | "bottom" | "name") =>
-        after.cards[index]![edge] -
-        before.cards[index]![edge] +
-        (after.y - before.y);
-      const height = (shot: Shot, index: number) =>
-        shot.cards[index]!.bottom - shot.cards[index]!.top;
-      const grown = height(after, now) - height(before, now);
-      const shrunk = height(before, was) - height(after, was);
       switches.push({
-        opened: {
-          bottom: moved(now, "bottom"),
-          top: moved(now, "top"),
-          name: moved(now, "name"),
-        },
-        lowerBottom: moved(Math.max(was, now), "bottom"),
-        allowed: Math.abs(grown - shrunk),
+        bottom: moved(now, "bottom"),
+        top: moved(now, "top"),
+        name: moved(now, "name"),
       });
     }
     before = after;
   }
+  // Never more often than the page has cards to open on the way.
+  expect(shortened).toBeLessThanOrEqual(direction === 1 ? 0 : switches.length);
+  console.log(`${shortened} wheel turns cut short, way ${direction}`);
   return switches;
 }
 
@@ -158,8 +157,8 @@ async function downAndUp(page: Page, order: string[], step = STEP) {
     ...order,
     ...order.slice(0, -1).reverse(),
   ]);
-  for (const { lowerBottom, allowed } of [...down, ...up]) {
-    expect(Math.abs(lowerBottom)).toBeLessThanOrEqual(allowed + ROUNDING);
+  for (const switches of [down, up]) {
+    expect(switches).toHaveLength(order.length - 1);
   }
   return { down, up };
 }
@@ -183,15 +182,12 @@ test("the wheel features every place in order, down and up", async ({
   expect(order).toEqual(slugs);
   const runs = await downAndUp(page, order, SLOW_STEP);
   for (const [way, switches] of Object.entries(runs)) {
-    expect(switches).toHaveLength(order.length - 1);
     console.log(
       [
         `scroll ${way}, ${SLOW_STEP} px a turn: ${switches.length} switches for ${order.length} places`,
-        `  opened card, bottom edge: ${summary(switches.map((s) => s.opened.bottom))}`,
-        `  opened card, top edge:    ${summary(switches.map((s) => s.opened.top))}`,
-        `  opened card, name:        ${summary(switches.map((s) => s.opened.name))}`,
-        `  lower card, bottom edge:  ${summary(switches.map((s) => s.lowerBottom))}`,
-        `  difference of the two extra heights: ${summary(switches.map((s) => s.allowed))}`,
+        `  opened card, bottom edge: ${summary(switches.map((s) => s.bottom))}`,
+        `  opened card, top edge:    ${summary(switches.map((s) => s.top))}`,
+        `  opened card, name:        ${summary(switches.map((s) => s.name))}`,
       ].join("\n"),
     );
   }
@@ -230,6 +226,24 @@ test("Tab features each card and keeps the focus", async ({ page }) => {
   }
 });
 
+test("a mouse opens the cards of a list that fits by pointing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1300 });
+  const order = await open(page, `${LIST}?kind=restaurant`);
+  const start = await read(page);
+  expect(start.end).toBeLessThanOrEqual(0);
+  for (const slug of [order[1]!, order[0]!]) {
+    await page.getByTestId(`place-${slug}`).hover();
+    await expect.poll(async () => largeOf(await read(page))).toEqual([slug]);
+    // Nothing is held on a page that cannot scroll, so nothing slips later.
+    const opened = await read(page);
+    expect(opened.y).toBe(start.y);
+    await page.waitForTimeout(300);
+    expect(await read(page)).toEqual(opened);
+  }
+});
+
 test.describe("reduced motion", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -245,57 +259,175 @@ test.describe("reduced motion", () => {
   });
 });
 
+/** Notes each write of the scroll offset that comes while the page moves. */
+async function watchWrites(page: Page) {
+  await listOf(page).evaluate((list) => {
+    const early: number[] = [];
+    Object.assign(window, { earlyWrites: early });
+    const offset = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "scrollTop",
+    )!;
+    let last = -Infinity;
+    list.addEventListener("scroll", () => (last = performance.now()));
+    Object.defineProperty(list, "scrollTop", {
+      configurable: true,
+      get: () => offset.get!.call(list) as number,
+      set: (y: number) => {
+        const quiet = performance.now() - last;
+        // At the top edge the browser has ended the scroll by itself.
+        if (quiet < 100 && offset.get!.call(list) > 0) early.push(quiet);
+        offset.set!.call(list, y);
+      },
+    });
+  });
+}
+
+const earlyWrites = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { earlyWrites: number[] }).earlyWrites,
+  );
+
 test.describe("touchscreen", () => {
   test.use({ hasTouch: true });
 
-  test("a finger features every place, and a tap opens a compact one", async ({
-    page,
-  }) => {
-    const order = await open(page);
-    await watchFrames(page);
+  /** One finger on the middle of the list. */
+  async function finger(page: Page) {
     const client = await page.context().newCDPSession(page);
     const box = (await listOf(page).boundingBox())!;
     const x = box.x + box.width / 2;
     const middle = box.y + box.height / 2;
-    /** Drags the list with one finger, 200 px at a time, to one end. */
-    const drag = async (direction: 1 | -1) => {
-      let { y, end } = await read(page);
-      while (direction === 1 ? y < end - ROUNDING : y > 0) {
-        const from = middle + direction * 100;
-        await client.send("Input.dispatchTouchEvent", {
-          type: "touchStart",
-          touchPoints: [{ x, y: from }],
-        });
-        for (let moved = 20; moved <= 200; moved += 20) {
-          await client.send("Input.dispatchTouchEvent", {
-            type: "touchMove",
-            touchPoints: [{ x, y: from - direction * moved }],
-          });
-          const now = await read(page);
-          // The list only follows the finger, never back or ahead of it.
-          expect((now.y - y) * direction).toBeGreaterThanOrEqual(-ROUNDING);
-          expect((now.y - y) * direction).toBeLessThanOrEqual(20 + ROUNDING);
-          expect(largeOf(now)).toHaveLength(1);
-          ({ y, end } = now);
-        }
-        await client.send("Input.dispatchTouchEvent", {
-          type: "touchEnd",
-          touchPoints: [],
-        });
-        ({ y, end } = await read(page));
-      }
-    };
-    await drag(1);
-    expect(await framesOf(page)).toEqual(order);
-    await drag(-1);
-    expect(await framesOf(page)).toEqual([
-      ...order,
-      ...order.slice(0, -1).reverse(),
-    ]);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    return { middle, send };
+  }
 
-    const second = page.getByTestId(`place-${order[1]}`);
-    await expect(second.locator('[aria-level="3"]')).toHaveCount(1);
-    await second.tap();
-    await expect(page).toHaveURL(new RegExp(`${LIST}/${order[1]}$`));
+  for (const { name, path, height } of [
+    { name: "the whole list", path: LIST, height: 844 },
+    // Without extra room this list fits the screen and cannot scroll.
+    {
+      name: "a short list on a tall screen",
+      path: `${LIST}?kind=restaurant`,
+      height: 1300,
+    },
+  ]) {
+    test(`a finger features every place, and a tap opens a compact one: ${name}`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.setViewportSize({ width: 390, height });
+      const order = await open(page, path);
+      expect(order.length).toBeGreaterThan(1);
+      await watchFrames(page);
+      await watchWrites(page);
+      const { middle, send } = await finger(page);
+      /** Drags the list with one finger, 200 px at a time, to one end. */
+      const drag = async (direction: 1 | -1) => {
+        let before = await read(page);
+        while (
+          direction === 1 ? before.y < before.end - ROUNDING : before.y > 0
+        ) {
+          const from = middle + direction * 100;
+          await send("touchStart", from);
+          for (let moved = 20; moved <= 200; moved += 20) {
+            await send("touchMove", from - direction * moved);
+            const now = await read(page);
+            expect(largeOf(now)).toHaveLength(1);
+            const large = now.cards.findIndex((card) => card.large);
+            const followed =
+              (before.cards[large]!.name - now.cards[large]!.name) * direction;
+            // The name only follows the finger, never back or ahead of it.
+            expect(followed).toBeGreaterThanOrEqual(-ROUNDING);
+            expect(followed).toBeLessThanOrEqual(20 + ROUNDING);
+            before = now;
+          }
+          await send("touchEnd");
+          before = await read(page);
+        }
+      };
+      await drag(1);
+      expect(await framesOf(page)).toEqual(order);
+      await drag(-1);
+      expect(await framesOf(page)).toEqual([
+        ...order,
+        ...order.slice(0, -1).reverse(),
+      ]);
+      expect(await earlyWrites(page)).toEqual([]);
+
+      const second = page.getByTestId(`place-${order[1]}`);
+      await expect(second.locator('[aria-level="3"]')).toHaveCount(1);
+      await second.tap();
+      await expect(page).toHaveURL(new RegExp(`${LIST}/${order[1]}$`));
+    });
+  }
+
+  test("a flick keeps its momentum through a switch, down and up", async ({
+    page,
+  }) => {
+    const order = await open(page);
+    await watchWrites(page);
+    const client = await page.context().newCDPSession(page);
+    const box = (await listOf(page).boundingBox())!;
+    const x = box.x + box.width / 2;
+    const middle = box.y + box.height / 2;
+    /** Px the page goes on by itself after a switch; 0 without a switch. */
+    const flick = async (direction: 1 | -1) => {
+      // The browser takes the speed at the end from these times; without
+      // them it sees a finger that stopped, and no momentum.
+      let timestamp = Date.now() / 1000;
+      const send = (
+        type: "touchStart" | "touchMove" | "touchEnd",
+        y?: number,
+      ) =>
+        client.send("Input.dispatchTouchEvent", {
+          type,
+          timestamp: (timestamp += 0.016),
+          touchPoints: y === undefined ? [] : [{ x, y }],
+        });
+      const from = middle + direction * 140;
+      await send("touchStart", from);
+      for (let moved = 40; moved <= 280; moved += 40) {
+        await send("touchMove", from - direction * moved);
+      }
+      await send("touchEnd");
+      // Every frame until the page has been still for 20 of them.
+      const frames = await listOf(page).evaluate(async (list) => {
+        const seen: { large: string; y: number }[] = [];
+        for (let still = 0; still < 20;) {
+          await new Promise((drawn) => requestAnimationFrame(drawn));
+          const large = list
+            .querySelector('[aria-level="2"]')!
+            .closest<HTMLElement>('[data-testid^="place-"]')!.dataset.testid!;
+          const y = -list.firstElementChild!.getBoundingClientRect().top;
+          const last = seen.at(-1);
+          still = last?.large === large && last.y === y ? still + 1 : 0;
+          seen.push({ large, y });
+        }
+        return seen;
+      });
+      const at = frames.findIndex(
+        ({ large }, frame) => frame > 0 && large !== frames[frame - 1]!.large,
+      );
+      return at < 0 ? 0 : (frames.at(-1)!.y - frames[at]!.y) * direction;
+    };
+    for (const direction of [1, -1] as const) {
+      let longest = 0;
+      for (let turn = 0; turn < order.length && longest < 20; turn += 1) {
+        longest = Math.max(longest, await flick(direction));
+      }
+      expect(longest).toBeGreaterThanOrEqual(20);
+    }
+    // At rest the held offset is folded into the scroll offset.
+    await expect
+      .poll(() =>
+        listOf(page).evaluate(
+          (list) => (list.firstElementChild as HTMLElement).style.transform,
+        ),
+      )
+      .toBe("");
+    expect(await earlyWrites(page)).toEqual([]);
   });
 });

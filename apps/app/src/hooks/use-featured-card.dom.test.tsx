@@ -46,6 +46,9 @@ function setup(ids: string[]) {
     scroller;
   return {
     featured: () => hook.featured,
+    pad: () =>
+      (hook.scrollProps.contentContainerStyle as { paddingBottom: number })
+        .paddingBottom,
     grow: (content: number) =>
       act(() => hook.scrollProps.onContentSizeChange(WIDTH, content)),
     scroll: (y: number, content: number) => {
@@ -130,6 +133,41 @@ describe("useFeaturedCard", () => {
     page.show(["b", "c"]);
     expect(page.featured()).toBe(1);
     page.unmount();
+  });
+
+  it("resets the keyed choice when a list changes away and back", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(0, VIEWPORT + 400);
+    page.scroll(400, VIEWPORT + 400);
+    expect(page.featured()).toBe(2);
+    // A short list that selects its first card, then the first list again
+    // at the top: picking zero was skipped as "already there", which revived
+    // the old choice while the ref said zero.
+    page.show(["x"]);
+    expect(page.featured()).toBe(0);
+    page.scroll(0, VIEWPORT + 400);
+    page.show(["a", "b", "c"]);
+    expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
+  it("makes a list that fits scroll on a touchscreen, and only there", () => {
+    const pads = [true, false].map((matches) => {
+      const media = vi
+        .spyOn(window, "matchMedia")
+        .mockReturnValue({ matches } as MediaQueryList);
+      const page = setup(["a", "b"]);
+      expect(page.pad()).toBe(0);
+      page.grow(VIEWPORT);
+      const pad = page.pad();
+      page.grow(VIEWPORT + pad + 400);
+      expect(page.pad()).toBe(0);
+      page.unmount();
+      media.mockRestore();
+      return pad;
+    });
+    // 32 px for each card and the 8 px before the end.
+    expect(pads).toEqual([72, 0]);
   });
 
   it("releases a keyboard hold when the visitor scrolls back to the top", async () => {
