@@ -9,6 +9,7 @@
 # proved the gate fails for exactly this).
 #
 # Usage: s1-assert.sh [destination-id]   (default: cotijuba)
+#        s1-assert.sh --print-locales    (print the locales checked, then stop)
 #
 # Asserts, for the root page, every locale's list page and EVERY fixture
 # place's detail page (expected pages are derived from
@@ -27,6 +28,15 @@ DEST="${1:-cotijuba}"
 DIST="apps/app/dist"
 FIXTURE="packages/fixtures/$DEST/places.json"
 LOCALES=("en" "pt-BR" "es" "fr" "nl" "de")
+
+# --print-locales prints the list above, one locale per line, and stops
+# before any other work: scripts/locale-parity.test.ts compares it with
+# core's UI_LOCALES without an export or a fixture. Any other argument is a
+# destination, as before.
+if [ "${1:-}" = "--print-locales" ]; then
+  printf '%s\n' "${LOCALES[@]}"
+  exit 0
+fi
 
 fail() {
   echo "s1-assert: FAIL — $1"
