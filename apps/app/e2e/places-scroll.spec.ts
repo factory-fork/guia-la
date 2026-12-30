@@ -364,6 +364,26 @@ test.describe("reduced motion", () => {
   });
 });
 
+test("a mouse can point through a three-place list with a one-pixel range", async ({
+  page,
+}) => {
+  const order = await open(page, `${LIST}?kind=beach`);
+  expect(order).toHaveLength(3);
+  await listOf(page).evaluate((list) => {
+    const element = list as HTMLElement;
+    element.style.flex = "none";
+    element.style.height = `${list.scrollHeight - 1}px`;
+  });
+  await expect
+    .poll(() =>
+      listOf(page).evaluate((list) => list.scrollHeight - list.clientHeight),
+    )
+    .toBe(1);
+  const middle = order[1]!;
+  await page.getByTestId(`place-${middle}`).hover();
+  await expect.poll(async () => largeOf(await read(page))).toEqual([middle]);
+});
+
 test("a mouse opens the cards of a list that fits by pointing", async ({
   page,
 }) => {

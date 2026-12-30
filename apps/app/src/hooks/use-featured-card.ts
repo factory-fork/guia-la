@@ -161,7 +161,13 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const { y, viewport, content } = metrics.current;
     if (event.nativeEvent.pointerType !== "mouse") return;
     const fromMouse = held.current?.source === "mouse";
-    if (content === 0 || (content > viewport && !fromMouse)) return;
+    if (
+      content === 0 ||
+      (content > viewport &&
+        content - viewport >= leastRange(ids.length) &&
+        !fromMouse)
+    )
+      return;
     held.current = { y, source: "mouse" };
     feature(index);
   }
