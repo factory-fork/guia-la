@@ -227,10 +227,11 @@ async function expectBoats(
     await expect(
       page.getByRole("heading", { level: 2, name: text.next.heading }),
     ).toBeVisible();
+    const card = page.getByTestId("next-departure");
     // The last boat of today has left: said plainly, with the next one shown.
     if (boats.data.departures.every((d) => d.day !== "today")) {
       await expect(
-        page.getByText(text.next.noneToday, { exact: true }),
+        card.getByText(text.next.noneToday, { exact: true }),
       ).toBeVisible();
     }
     // The card never derives a day or a time: it shows the server's.
@@ -240,7 +241,6 @@ async function expectBoats(
         : first.day === "tomorrow"
           ? text.day.tomorrow
           : undefined;
-    const card = page.getByTestId("next-departure");
     await expect(page.getByTestId("next-departure-time")).toHaveText(
       first.local_time,
     );
