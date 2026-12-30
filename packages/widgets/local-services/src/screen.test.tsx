@@ -440,6 +440,44 @@ describe("driver contact", () => {
     }
   });
 
+  it("announces each failure when the opener throws twice in a row", async () => {
+    const open = vi.spyOn(Linking, "openURL").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container)!;
+      await press(view.container);
+      const first = region.firstElementChild;
+      expect(first?.textContent).toContain("callFailed");
+      await press(view.container);
+      // Clearing and failing in one press is one render: the same words in
+      // the same node change nothing for a screen reader to announce.
+      expect(region.firstElementChild?.textContent).toBe(first!.textContent);
+      expect(region.firstElementChild).not.toBe(first);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
+  it("keeps the idle live region free of text, which would hold a blank line", async () => {
+    const open = vi
+      .spyOn(Linking, "openURL")
+      .mockRejectedValueOnce(new Error("blocked"));
+    const view = renderWithTheme(<LocalServicesScreen {...props} />);
+    try {
+      const region = live(view.container)!;
+      // The region is a box with nothing in it; the message is its child.
+      expect(region.childNodes).toHaveLength(0);
+      await press(view.container);
+      expect(region.childElementCount).toBe(1);
+    } finally {
+      open.mockRestore();
+      view.unmount();
+    }
+  });
+
   it("closes the gap while the failure live region is empty", async () => {
     const open = vi
       .spyOn(Linking, "openURL")
