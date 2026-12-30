@@ -96,6 +96,19 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      phone on its side or at 400% zoom nothing else could reach the last
      languages. With large text the navigation wraps and the button sits
      lower; the measured edge keeps the menu in the window then too.
+   - On native, the transparent `Modal`'s content view is measured as well,
+     because the Modal can have a window of its own that starts below the
+     status bar (Android). The button's edge is mapped into that window and the
+     cap is the Modal's height, so the menu is neither pushed down nor cut at
+     the bottom by the difference.
+   - A window size change while the menu is open (resize, rotation) measures
+     the button again, so a re-wrapped header never leaves a stale limit. The
+     menu stays open and the keyboard keeps its place.
+   - The menu keeps at least `MIN_HIT_TARGET` on screen. A real window can be
+     short enough that the 4 px gap plus one option does not fit below the
+     button: the menu then starts higher, giving up the gap rather than the
+     option. When even one option does not fit in the window, the excess is
+     clipped; nothing smaller would be usable.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

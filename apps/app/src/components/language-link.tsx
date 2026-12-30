@@ -116,12 +116,15 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   return <NativeLanguageMenu locale={locale} />;
 }
 
-/** What measuring the trigger needs; a host node has it on web and native. */
-type MeasuredTrigger = {
+/** What measuring a host node needs; it has it on web and native. */
+type MeasuredNode = {
   measureInWindow?: (
     callback: (x: number, y: number, width: number, height: number) => void,
   ) => void;
 };
+
+/** A node's place and height, in the window it was measured in. */
+type MeasuredFrame = { top: number; height: number };
 
 /**
  * Where the menu starts, below the header's button, and the most room it has
@@ -129,33 +132,53 @@ type MeasuredTrigger = {
  *
  * The button is not always on the header's first row: with large text the
  * navigation wraps, the button sits lower, and a menu placed by the one-row
- * estimate would hang below the window. Each time the menu opens, the
- * button's bottom edge is measured and used instead. Until it is measured
- * (and in the static export) the estimate is used, so the first render
- * never changes (React hydration).
+ * estimate would hang below the window. Each time the menu opens, and again
+ * when the window changes size, the button's bottom edge is measured and used
+ * instead. Until it is measured (and in the static export) the estimate is
+ * used, so the first render never changes (React hydration).
+ *
+ * A native `Modal` can have a window of its own, starting below the status bar
+ * on Android. `frameRef` is the Modal's content view: when it is measured, the
+ * button's edge is mapped into that window and the room is its height, not the
+ * app window's.
  */
-function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
+function useMenuFrame(
+  open: boolean,
+  triggerRef: RefObject<unknown>,
+  frameRef?: RefObject<unknown>,
+) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
   const [buttonBottom, setButtonBottom] = useState<number | null>(null);
+  const [frame, setFrame] = useState<MeasuredFrame | null>(null);
   useEffect(() => {
     if (!open) return;
-    const trigger = triggerRef.current as MeasuredTrigger | null;
+    const trigger = triggerRef.current as MeasuredNode | null;
     trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
       setButtonBottom(y + measuredHeight);
     });
-  }, [open, triggerRef]);
-  const top =
+    const container = frameRef?.current as MeasuredNode | null;
+    container?.measureInWindow?.((_x, y, _width, measuredHeight) => {
+      setFrame({ top: y, height: measuredHeight });
+    });
+  }, [open, triggerRef, frameRef, height, width]);
+  const gap = spacing.xs;
+  const bottomInset = Math.max(insets.bottom, spacing.xs);
+  // A zero-height frame means the Modal has not been laid out yet.
+  const measured = frame !== null && frame.height > 0 ? frame : null;
+  const origin = measured?.top ?? 0;
+  const room = measured?.height ?? height;
+  const below =
     buttonBottom === null
       ? Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2
-      : buttonBottom + spacing.xs;
+      : buttonBottom - origin + gap;
+  // Keep at least one option on screen: near the window's bottom the menu may
+  // give up the gap, never the option.
+  const top = Math.min(below, Math.max(0, room - bottomInset - MIN_HIT_TARGET));
   return {
     top,
-    maxHeight: Math.max(
-      height - top - Math.max(insets.bottom, spacing.xs),
-      MIN_HIT_TARGET,
-    ),
+    maxHeight: Math.max(room - top - bottomInset, MIN_HIT_TARGET),
   };
 }
 
@@ -344,7 +367,8 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
-  const { top, maxHeight } = useMenuFrame(open, triggerRef);
+  const modalRef = useRef<ComponentRef<typeof View>>(null);
+  const { top, maxHeight } = useMenuFrame(open, triggerRef, modalRef);
   const search = open ? serializeQueryParams(pathname, params) : "";
   const close = () => setOpen(false);
 
@@ -384,7 +408,7 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
       >
         {/* VoiceOver's escape gesture: iOS has no back button, and the
             backdrop is hidden from it. */}
-        <View style={{ flex: 1 }} onAccessibilityEscape={close}>
+        <View ref={modalRef} style={{ flex: 1 }} onAccessibilityEscape={close}>
           <Pressable
             testID="language-menu-backdrop"
             accessible={false}
