@@ -19,11 +19,29 @@ import { repoRoot } from "./worker-config";
 const scratch = mkdtempSync(join(tmpdir(), "launch-login-"));
 const log = join(scratch, "cf.log");
 const bin = join(scratch, "bin");
+// Hides the pinned cf from cf.ts in a child process: existsSync answers no
+// for that one path. The named exports of a builtin follow its CommonJS
+// exports only after syncBuiltinESMExports().
+const hidePinned = join(scratch, "hide-pinned-cf.mjs");
+writeFileSync(
+  hidePinned,
+  [
+    'import fs from "node:fs";',
+    'import { syncBuiltinESMExports } from "node:module";',
+    "const exists = fs.existsSync;",
+    "fs.existsSync = (path) =>",
+    '  String(path).endsWith("node_modules/.bin/cf") ? false : exists(path);',
+    "syncBuiltinESMExports();",
+    "",
+  ].join("\n"),
+);
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
+/** A stand-in `cf` on PATH: `auth list` answers `profiles`, `auth whoami` prints `whoami` and, when given, `whoamiStderr`. */
 function stubCf(
   profiles: string,
   whoami = '{"authenticated":true,"tokenValid":true,"accounts":[{"id":"a","name":"Rehearsal"}]}',
+  whoamiStderr = "",
 ) {
   mkdirSync(bin, { recursive: true });
   writeFileSync(
@@ -36,7 +54,9 @@ function stubCf(
       profiles,
       "JSON",
       "fi",
-      `if [ "$1" = "auth" ] && [ "$2" = "whoami" ]; then cat <<'JSON'`,
+      `if [ "$1" = "auth" ] && [ "$2" = "whoami" ]; then`,
+      ...(whoamiStderr === "" ? [] : [`printf '%s\\n' "${whoamiStderr}" >&2`]),
+      "cat <<'JSON'",
       whoami,
       "JSON",
       "fi",
@@ -48,10 +68,16 @@ function stubCf(
   chmodSync(join(bin, "cf"), 0o755);
 }
 
-function login(extraEnv: Record<string, string> = {}) {
+/** Runs pnpm launch:login, with `preload` loaded first when given. */
+function login(extraEnv: Record<string, string> = {}, preload?: string) {
   return spawnSync(
     process.execPath,
-    ["--import", "./tools/d1-parity/ts-resolve.mjs", "tools/launch/login.ts"],
+    [
+      "--import",
+      "./tools/d1-parity/ts-resolve.mjs",
+      ...(preload === undefined ? [] : ["--import", preload]),
+      "tools/launch/login.ts",
+    ],
     {
       cwd: repoRoot,
       env: {
@@ -125,5 +151,41 @@ describe("pnpm launch:login", () => {
     const output = done.stdout + done.stderr;
     expect(output).toContain("CLOUDFLARE_API_TOKEN");
     expect(output).not.toContain("now uses the cf profile");
+  });
+
+  it("explains how to install cf when the pinned one is missing, with no stack trace", () => {
+    // Another cf is on PATH here: it must not stand in for the pinned one.
+    stubCf('[{"name":"test-launch","boundDirectories":[]}]');
+    const done = login({ LAUNCH_CF_BIN: "" }, hidePinned);
+    expect(done.status).toBe(1);
+    const output = done.stdout + done.stderr;
+    expect(output).toContain("pnpm install --frozen-lockfile");
+    expect(output).not.toContain("now uses the cf profile");
+    expect(output).not.toMatch(/^\s+at /m);
+  });
+
+  it("shows what cf said when whoami prints no JSON", () => {
+    writeFileSync(log, "");
+    stubCf(
+      '[{"name":"test-launch","boundDirectories":[]}]',
+      "",
+      "Error: getaddrinfo ENOTFOUND api.cloudflare.com",
+    );
+    const done = login();
+    expect(done.status).toBe(1);
+    const output = done.stdout + done.stderr;
+    expect(output).toContain("getaddrinfo ENOTFOUND api.cloudflare.com");
+    expect(output).not.toContain("now uses the cf profile");
+  });
+
+  it("says a token in a .env file has to go before creating a missing profile", () => {
+    writeFileSync(log, "");
+    stubCf('[{"name":"other","boundDirectories":[]}]');
+    const done = login();
+    expect(done.status).toBe(1);
+    const output = done.stdout + done.stderr;
+    expect(output).toContain("cf auth create test-launch");
+    expect(output).toContain(".env");
+    expect(readFileSync(log, "utf8")).not.toContain("auth activate");
   });
 });

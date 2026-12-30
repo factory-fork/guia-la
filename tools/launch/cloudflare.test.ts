@@ -50,6 +50,7 @@ beforeEach(() => {
   cloudflare.databases.clear();
   cloudflare.scripts.clear();
   cloudflare.unknown.length = 0;
+  cloudflare.writes.length = 0;
   cloudflare.accounts.length = 1;
   cloudflare.refuseVersions = false;
   cloudflare.refuseRestores = false;
@@ -399,6 +400,72 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.scripts.size).toBe(0);
   });
 
+  it("leaves alone a traffic split that starts after its check, and the data as it was", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const script = cloudflare.scripts.get(test)!;
+    const split = {
+      id: "split",
+      created_on: "2026-12-27T10:00:00Z",
+      author_email: "owner@example.org",
+      source: "dash",
+      strategy: "percentage" as const,
+      annotations: {},
+      versions: [
+        { version_id: script.versions[0]!.id, percentage: 50 },
+        { version_id: script.versions[1]!.id, percentage: 50 },
+      ],
+    };
+    // Someone starts a split while this launch builds its site, which is
+    // after the launch's own look at the deployments.
+    const racing: Tools = {
+      ...tools,
+      buildSite: () => {
+        script.deployments.push(split);
+        return tools.buildSite("test");
+      },
+    };
+    await expect(launch("c", all, racing)).rejects.toThrow("traffic split");
+    // Cloudflare still sends half the visitors to each older version.
+    expect(cloudflare.scripts.get(test)?.deployments.at(-1)).toBe(split);
+    expect(cloudflare.scripts.get(test)?.versions).toHaveLength(2);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(said.at(-1)).toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("sends every change to the account it showed, wherever a cf child looks first", async () => {
+    const shown = cloudflare.accounts[0]!.id;
+    const stray = "f".repeat(32);
+    // Left alone, a cf child takes the account from a .env file in its
+    // working directory, from cloudflare.config.ts, or from the profile
+    // (cf 1.4.0). Stand in for one that lands on another account unless the
+    // launch hands it the account it showed the owner.
+    const unbound: string[] = [];
+    const elsewhere: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] !== "auth" && env?.CLOUDFLARE_ACCOUNT_ID === undefined) {
+          unbound.push(args.slice(0, 3).join(" "));
+        }
+        return tools.cf(args, { CLOUDFLARE_ACCOUNT_ID: stray, ...env }, cwd);
+      },
+    };
+    await launch("a", sample(), elsewhere);
+    await launch("b", sample(), elsewhere);
+    await goBack(elsewhere, "test");
+
+    expect(cloudflare.writes.length).toBeGreaterThan(0);
+    expect(
+      cloudflare.writes.filter((w) => !w.includes(`/accounts/${shown}/`)),
+    ).toEqual([]);
+    expect(unbound).toEqual([]);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("goes back between single-version deployments despite an older traffic split", async () => {
     const deployedBodies: string[] = [];
     const history: Tools = {
@@ -577,5 +644,38 @@ describe("cf profile selection", () => {
     expect(env.CLOUDFLARE_API_TOKEN).toBe("rehearsal");
     expect(env.CF_API_TOKEN).toBeUndefined();
     expect(env.CLOUDFLARE_API_KEY).toBeUndefined();
+  });
+
+  it("shows a whoami that failed as it is, instead of calling it signed out", async () => {
+    const broken: Tools = {
+      ...tools,
+      cf: async (args) => {
+        if (args[0] === "auth" && args[1] === "whoami") {
+          // Signed out, cf answers with JSON. This is Cloudflare failing.
+          throw new Error(
+            "cf auth whoami failed:\nCloudflare is down (HTTP 500)",
+          );
+        }
+        return tools.cf(args);
+      },
+    };
+    await expect(launch("a", sample(), broken)).rejects.toThrow(
+      "Cloudflare is down (HTTP 500)",
+    );
+    expect(said).toEqual([]);
+    expect(cloudflare.databases.size).toBe(0);
+  });
+
+  it("says cf could not run, not that the owner is signed out, when cf is missing", async () => {
+    vi.stubEnv("LAUNCH_CF_BIN", join(scratch, "no-such-cf"));
+    try {
+      await expect(launch("a")).rejects.toThrow(
+        /could not run[\s\S]*pnpm install --frozen-lockfile/,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(said).toEqual([]);
+    expect(cloudflare.databases.size).toBe(0);
   });
 });

@@ -47,6 +47,8 @@ export interface FakeCloudflare {
   refuseRollbacks: boolean;
   /** Requests this stand-in doesn't know; a test expects none. */
   unknown: string[];
+  /** Every request that changed something on an account, as `METHOD /accounts/<id>/…`, oldest first. */
+  writes: string[];
   accounts: { id: string; name: string }[];
   close(): Promise<void>;
 }
@@ -176,6 +178,10 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
       const path = url.pathname.replace("/client/v4", "");
       const method = request.method ?? "GET";
       const raw = await bodyOf(request);
+      // Kept with the account it went to: the stand-in serves every account
+      // from the same tables, so the path is the only place they differ.
+      if (method !== "GET" && path.startsWith("/accounts/"))
+        fake.writes.push(`${method} ${path}${url.search}`);
       const body = () => JSON.parse(raw.toString("utf8") || "{}");
       const answer = (
         result: unknown,
@@ -500,6 +506,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
     databases,
     scripts,
     unknown,
+    writes: [],
     accounts,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
