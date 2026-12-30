@@ -214,6 +214,15 @@ describe("header access", () => {
     expect(menu.style.maxHeight).toBe("292px");
   });
 
+  it("keeps the one-row estimate when the button has no layout to measure", async () => {
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    await act(async () => byId("language-link")!.click());
+    const before = byId("language-menu")!.style.maxHeight;
+    await flushMeasurement();
+    expect(byId("language-menu")!.style.maxHeight).toBe(before);
+  });
+
   it("moves the web menu up by the amount the clamp took from the gap", async () => {
     env.window = { width: 768, height: 200 };
     handle = renderWithTheme(<SiteHeader />);
