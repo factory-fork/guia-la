@@ -1,9 +1,10 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type {
   BoatData,
   BoatProvenanceData,
   BoatRouteData,
 } from "@guia-la/contracts";
+import { subscribeOnline } from "@/lib/net";
 import { useApiRead, type ApiReadReader } from "./use-api-read";
 import { useMoreBoats } from "./use-more-boats";
 
@@ -70,6 +71,15 @@ export function useBoatRead<T extends Boats & { fareDeadline?: number }>(
     () => false,
   );
   useMoreBoats(stale, refresh);
+  // Without a connection the offline worker answers with the saved timetable,
+  // which has no prices and looks like a live answer. Read again on the return.
+  useEffect(
+    () =>
+      subscribeOnline((online) => {
+        if (online) refresh();
+      }),
+    [refresh],
+  );
   if (state.status === "loaded" && stale) {
     return { ...result, state: { ...state, data: withoutPrices(state.data) } };
   }
