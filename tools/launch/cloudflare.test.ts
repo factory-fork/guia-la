@@ -483,7 +483,7 @@ describe("putting a version online and going back", () => {
     cloudflare.secretsChanged = true;
 
     await expect(goBackWith(tools, "test")).rejects.toThrow(
-      /EXAMPLE_SECRET[\s\S]*pnpm launch:back test --with-todays-secrets/,
+      /EXAMPLE_SECRET[\s\S]*same command again with --with-todays-secrets/,
     );
     // The newer version keeps its own data.
     expect(online()).toBe(second);
@@ -550,6 +550,50 @@ describe("putting a version online and going back", () => {
     expect(places(test)).toBe(fewer.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
+
+  it.each([
+    {
+      history: "an older canary of this version",
+      online: ["c", "b", "ac", "a"],
+      back: "b",
+    },
+    { history: "its own rollout", online: ["b", "ab", "a"], back: "a" },
+    {
+      history: "a return to this version",
+      online: ["b", "c", "b", "a"],
+      back: "a",
+    },
+  ])("goes back to $back past $history", async ({ online, back }) => {
+    const uploaded = ["c", "b", "a"].map((id, i) => ({
+      id,
+      created_on: `2026-12-27T0${9 - i}:00:00Z`,
+    }));
+    const sent: string[] = [];
+    const history: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] !== "workers") return tools.cf(args, env, cwd);
+        if (args[1] === "versions") return JSON.stringify({ items: uploaded });
+        if (args[2] === "create") {
+          sent.push(args[args.indexOf("--body") + 1]!);
+          return "{}";
+        }
+        // One letter is a full deployment, two are a split.
+        return JSON.stringify({
+          deployments: online.map((ids) => ({
+            versions: [...ids].map((version_id) => ({
+              version_id,
+              percentage: 100 / ids.length,
+            })),
+          })),
+        });
+      },
+    };
+    await goBack(history, "test");
+    expect(
+      sent.map((body) => (JSON.parse(body) as { versions: unknown }).versions),
+    ).toEqual([[{ version_id: back, percentage: 100 }]]);
+  });
 
   it("goes back after a traffic split that was resolved", async () => {
     const test = "guia-la-test";
