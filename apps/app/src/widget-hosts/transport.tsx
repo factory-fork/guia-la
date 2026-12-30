@@ -22,6 +22,7 @@ import {
 import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
 import { useApiRead, type ApiReadState } from "@/hooks/use-api-read";
+import { useBoatRead } from "@/hooks/use-boat-read";
 import { useMoreBoats } from "@/hooks/use-more-boats";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { LocaleProvider } from "@/i18n/provider";
@@ -113,7 +114,7 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
   const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
   // The route the visitor picked (the server's route_id).
   const [picked, setPicked] = useState<string | null>(null);
-  const next = useApiRead(
+  const next = useBoatRead(
     `${locale} ${reads}`,
     api ? () => readNextBoats(DEPARTURES) : null,
   );
@@ -259,7 +260,7 @@ function Route({
   routeId: string;
   now: number | null;
 }) {
-  const route = useApiRead(input, () => readBoatRoute(routeId));
+  const route = useBoatRead(input, () => readBoatRoute(routeId));
   return (
     <ReadView read={route} t={t}>
       {(data) => (

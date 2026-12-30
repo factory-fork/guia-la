@@ -32,6 +32,7 @@
     "openMap": "Abrir el mapa de calles",
     "pier": "Muelle",
     "language": "Idioma: {{language}}",
+    "fareInfo": "Tarifa: {{source}} · verificada el {{checked}} · válida hasta el {{until}}",
     "nextBoat": "Próximo barco a {{to}}",
     "otherBoat": "De {{from}} a {{to}}",
     "inMinutes": "en {{minutes}} min",

@@ -86,6 +86,18 @@ describe("parseCheckedContent", () => {
     expect(parse({ ...file, sample: true, places: [madeUp] }).ok).toBe(true);
   });
 
+  it("checks a synthetic fare source separately from the timetable", () => {
+    const fares = {
+      source: "Synthetic sample",
+      checkedAt: boat.checkedAt,
+      validUntil: boat.validUntil,
+      rates: { weekday: 1234 },
+    };
+    const input = { ...file, boats: [{ ...boat, fares }] };
+    expect(problem(input)).toContain("boats.0.fares.source");
+    expect(parse({ ...input, sample: true }).ok).toBe(true);
+  });
+
   it("needs someone to write to, unless the content is a sample", () => {
     const without = { ...file, contact: undefined };
     expect(problem(without)).toContain("contact");

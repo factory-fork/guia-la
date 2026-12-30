@@ -1,0 +1,323 @@
+pnpm exec vitest run apps/api/test/boat-route-detail.test.ts packages/widgets/transport/src/schedules.test.tsx tools/launch/launch.test.ts -t 'checked boat fares|checked fares|omits the tab|names unconfirmed'
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+ ❯ |api| apps/api/test/boat-route-detail.test.ts (13 tests | 3 failed | 10 skipped) 118ms
+   ❯ checked fares (3)
+     × keeps a single weekend fare without guessing a weekday 103ms
+     × distinguishes a holiday from a weekday and an unknown calendar 2ms
+     × drops expired fares exactly at Belém midnight 8ms
+ ❯ |packages| packages/widgets/transport/src/schedules.test.tsx (20 tests | 1 failed | 18 skipped) 127ms
+   ❯ RouteDetail (15)
+     × names unconfirmed days beside the single known rate 18ms
+ ❯ |tools| tools/launch/launch.test.ts (35 tests | 2 failed | 28 skipped) 123ms
+   ❯ checked boat fares (7)
+     × accepts a legacy file without details 23ms
+     × stores only known rates and leaves the previous version's projection readable 91ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/widgets/transport/src/schedules.test.tsx > RouteDetail > names unconfirmed days beside the single known rate
+AssertionError: expected undefined to be 'Fares' // Object.is equality
+
+- Expected:
+"Fares"
+
++ Received:
+undefined
+
+ ❯ packages/widgets/transport/src/schedules.test.tsx:140:34
+    138|     show({ ...routeDetail, schedules } as typeof routeDetail);
+    139|     const tabs = view!.container.querySelectorAll<HTMLElement>('[role=…
+    140|     expect(tabs[2]?.textContent).toBe("Fares");
+       |                                  ^
+    141|     act(() => tabs[2]!.click());
+    142|     expect(view!.container.textContent).toContain("Weekdays · Unconfir…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > keeps a single weekend fare without guessing a weekday
+AssertionError: expected { schedule_id: 'a', …(11) } to match object { fares: { rates: { …(1) } } }
+(12 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "fares": {
+-     "rates": {
+-       "saturday": Any<Number>,
+-     },
+-   },
++   "checked_at": "2026-11-01T00:00:00.000Z",
++   "days": [
++     "mon",
++     "tue",
++     "wed",
++     "thu",
++     "fri",
++   ],
++   "departures": [
++     "07:30",
++     "21:30",
++   ],
++   "exceptions": [],
++   "license": "CC-BY-4.0",
++   "operator": "Op a",
++   "schedule_id": "a",
++   "source": "seed",
++   "source_url": "https://example.invalid/seed",
++   "valid_from": "2026-01-05",
++   "valid_until": "2026-12-31",
++   "validity": "current",
+  }
+
+ ❯ apps/api/test/boat-route-detail.test.ts:253:31
+    251|   it("keeps a single weekend fare without guessing a weekday", async (…
+    252|     const data = await read("2026-12-21T12:00:00Z");
+    253|     expect(data.schedules[0]).toMatchObject({
+       |                               ^
+    254|       fares: { rates: { saturday: expect.any(Number) } },
+    255|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > distinguishes a holiday from a weekday and an unknown calendar
+AssertionError: expected undefined to be defined
+ ❯ apps/api/test/boat-route-detail.test.ts:259:26
+    257|   });
+    258|   it("distinguishes a holiday from a weekday and an unknown calendar",…
+    259|     expect(sample.fares).toBeDefined();
+       |                          ^
+    260|     const rates = { holiday: sample.fares.rates.saturday };
+    261|     const unknown = await read("2026-12-21T12:00:00Z", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |api| apps/api/test/boat-route-detail.test.ts > checked fares > drops expired fares exactly at Belém midnight
+AssertionError: expected { schedule_id: 'a', …(11) } to have property "fares"
+ ❯ apps/api/test/boat-route-detail.test.ts:280:9
+    278|       expect(
+    279|         (await read("2026-12-22T" + hour + ":59:59Z")).schedules[0],
+    280|       ).toHaveProperty("fares");
+       |         ^
+    281|     }
+    282|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |tools| tools/launch/launch.test.ts > checked boat fares > accepts a legacy file without details
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tools/launch/launch.test.ts:488:7
+    486|         payments: undefined,
+    487|       }).ok,
+    488|     ).toBe(true);
+       |       ^
+    489|   });
+    490|   it.each([-1, 0, 1.2, "1", Number.MAX_SAFE_INTEGER + 1])(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |tools| tools/launch/launch.test.ts > checked boat fares > stores only known rates and leaves the previous version's projection readable
+Error: no such column: details
+ ❯ tools/launch/launch.test.ts:506:8
+    504|     const before = db.prepare(old).all();
+    505|     const row = db
+    506|       .prepare("SELECT details FROM boat_schedules ORDER BY id")
+       |        ^
+    507|       .get();
+    508|     expect(JSON.parse(String(row?.details))).toMatchObject({ fares });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 6 passed | 56 skipped (68)
+   Start at  21:07:55
+   Duration  4.28s (import 47%, transform 22%, environment 19%, tests 11%, setup 1%, worker 1%)
+
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  12 passed | 56 skipped (68)
+   Start at  21:14:34
+   Duration  4.26s (import 36%, transform 26%, tests 24%, environment 12%, setup 1%)
+
+SQLite rollback rehearsal using the previous parser and launch loader
+OK: previous content → migration 0005 → new content → previous SQL. Both old schedules unchanged. Saturday quote requires calendar.
+System Chromium, 390 x 844, ArrowLeft Enter ArrowRight Space, selected tab and labelled panel
+pt-BR keyboard and panel OK [ 390, 390 ]
+en keyboard and panel OK [ 390, 390 ]
+es keyboard and panel OK [ 390, 390 ]
+fr keyboard and panel OK [ 390, 390 ]
+nl keyboard and panel OK [ 390, 390 ]
+de keyboard and panel OK [ 390, 390 ]
+
+PR review regression tests (18f25ab)
+pnpm exec vitest run apps/api/test/boat-route-detail.test.ts apps/app/src/components/home.dom.test.tsx packages/widgets/transport/src/schedules.test.tsx -t 'fare review'
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+ ❯ |api| apps/api/test/boat-route-detail.test.ts (17 tests | 4 failed | 13 skipped) 14ms
+   ❯ fare review (4)
+     × keeps other checked facts and reports invalid stored fare metadata 9ms
+     × withholds ordinary quotes without current, explicit coverage 2ms
+     × quotes only covered weekdays and weekends through the last valid local day 1ms
+     × respects local validity around 21:00 and midnight across a week of expiry dates 1ms
+ ❯ |app| apps/app/src/components/home.dom.test.tsx (33 tests | 1 failed | 31 skipped) 280ms
+   ❯ home (30)
+     × fare review shows a standalone quote before clock sync 121ms
+ ❯ |packages| packages/widgets/transport/src/schedules.test.tsx (22 tests | 2 failed | 20 skipped) 59ms
+   ❯ RouteDetail (17)
+     × fare review omits empty payment notes 49ms
+     × fare review lets the French catalog punctuate the payment sentence 9ms
+
+ Test Files  3 failed (3)
+      Tests  7 failed | 1 passed | 64 skipped (72)
+   Start at  23:23:09
+   Duration  2.57s (import 41%, environment 23%, transform 18%, tests 16%, setup 1%)
+
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  8 passed | 64 skipped (72)
+   Start at  23:24:07
+   Duration  1.93s (import 37%, tests 26%, environment 20%, transform 15%, setup 1%, worker 1%)
+
+Same three suites without a filter
+
+ RUN  v5.1.1 /workspace/guia-la/.worktrees/boat-226
+
+
+ Test Files  3 passed (3)
+      Tests  72 passed (72)
+   Start at  23:25:56
+   Duration  3.11s (tests 49%, import 23%, environment 17%, transform 10%, setup 1%)
+
+Previous checkout at 1ac3fb5, loader, parser, contracts and migration files identical to main 3573923
+boat rollback: OK — previous parser and loader before and after migration 0005
+pt-BR keyboard and panel OK [ 390, 390 ]
+en keyboard and panel OK [ 390, 390 ]
+es keyboard and panel OK [ 390, 390 ]
+fr keyboard and panel OK [ 390, 390 ]
+nl keyboard and panel OK [ 390, 390 ]
+de keyboard and panel OK [ 390, 390 ]
+pnpm check:ci --only s1,credentials,parity,workerd
+check:ci summary
+  PASS  s1
+  PASS  credentials
+  PASS  parity
+  PASS  workerd
+check:ci: OK
+
+Strict v1 clients, offline lists and separate fare provenance
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts tools/offline/offline.test.ts apps/app/src/components/home.dom.test.tsx packages/widgets/transport/src/next-departure.test.tsx apps/app/src/data/api.test.ts
+Red 593e35ac
+      Tests  13 failed | 129 passed (142)
+Green with details=1 and fare provenance
+      Tests  142 passed (142)
+
+Previous v1 response schemas (3573923) against a seeded API with enriched content, no details flag
+schedules true
+routes/r-76fe3925c7167317 true
+next true
+next?provenance=1 true
+
+Offline upgrade and delayed first render
+Red 0862760d
+pnpm exec vitest run apps/app/src/components/home.dom.test.tsx tools/offline/offline.test.ts -t 'already expired on first render|recovers a saved legacy route'
+      Tests  2 failed | 83 skipped (85)
+Green with the cache fallback and elapsed-time check
+      Tests  2 passed | 83 skipped (85)
+
+React deadline subscription and offline cache regression run
+pnpm exec vitest run apps/app/src/components/home.dom.test.tsx apps/app/src/widget-hosts/transport.dom.test.tsx tools/offline/offline.test.ts
+      Tests  103 passed (103)
+
+PR #242 fix round on boat-226, 2026-12-29 and 2026-12-30. Other sessions kept this machine at a load average of 45 to 70 on 8 cores for most of the round. The runs below that show timeouts are repeated once it fell.
+
+Branch brought up to date: merge 58aaed3c of origin/boat-193 at cb33f17b (main through ee3f6cfc plus PR #241). The boat details migration is 0006_boat_details.sql; main's 0005_place_details.sql, its snapshot and its journal entry are byte for byte as on main.
+pnpm check:migrations
+migration-guard: OK (7 file(s))
+pnpm api:generate
+      Tests  18 passed (18)
+  No difference from the automatic merge.
+pnpm exec vitest run packages/db/src apps/api/test/boat-route-detail.test.ts
+      Tests  2 failed | 511 passed (513)
+  Both are 5000 ms timeouts: place-writes "an identical patch is a no-op" and repository "tideObservations.window returns zero cross rows".
+pnpm exec vitest run packages/db/src/place-writes.test.ts packages/db/src/repository.test.ts
+      Tests  222 passed (222)
+pnpm exec vitest run tools/launch/launch.test.ts tools/launch/cloudflare.test.ts
+      Tests  3 failed | 40 passed (43)
+  All three are timeouts of tests that start wrangler (60000 and 180000 ms).
+pnpm exec vitest run tools/launch/cloudflare.test.ts tools/launch/launch.test.ts -t 'puts checked content on the live site|launches, replaces, goes back|take another program'
+      Tests  3 passed | 40 skipped (43)
+Rollback rehearsal against a checkout of origin/main at 6683f2a4, from this branch at bdbf2b09, with dependencies installed in both. It ends with exit code 0:
+node --import ./tools/d1-parity/ts-resolve.mjs tools/launch/check-boat-rollback.mjs /path/to/origin-main-checkout
+boat rollback: OK — previous parser and loader before and after migration 0006
+
+Boats lost when the API refuses the details key
+pnpm exec vitest run apps/app/src/data, at 2d5bc370
+      Tests  4 failed | 38 passed (42)
+  promise rejected "Error: API 400 bad_request: no destination (request req-1)" instead of resolving
+Same command with the reader fix (5ef00d10)
+      Tests  42 passed (42)
+
+A detailed timetable replayed with its expired prices
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts, at 1e1a5212
+      Tests  1 failed | 16 passed (17)
+AssertionError: expected 'public, max-age=60' to be 'no-store'
+pnpm exec vitest run tools/offline/offline.test.ts, at 1e1a5212
+      Tests  3 failed | 50 passed (53)
+  The previous release's worker (fixtures/previous-sw.js) replays the API's own answer offline, fareCentavos 101 included. This worker refuses a no-store answer (TypeError: offline).
+pnpm exec vitest run apps/api/test/boats-provenance.test.ts tools/offline/offline.test.ts, with the fix (5a26176a)
+      Tests  70 passed (70)
+
+Working-days wording of the weekday rate
+pnpm exec vitest run packages/widgets/transport/src/schedules.test.tsx -t 'names the weekday rate by its days', at b481aa79
+      Tests  3 failed | 3 passed | 25 skipped (31)
+pnpm exec vitest run packages/widgets/transport, with the fix (2f8d0571)
+      Tests  56 passed (56)
+
+Gates on the final tree (2f8d0571)
+pnpm exec vitest run apps/api/test apps/app/src/data apps/app/src/widget-hosts packages/widgets/transport packages/db/src packages/contracts/src tools/offline
+      Tests  1785 passed (1785)
+pnpm typecheck
+  19 packages report "typecheck: Done"; no error.
+pnpm lint
+  eslint . exits 0 and prints nothing.
+pnpm i18n:check
+i18n:check OK — 6 locales x 138 keys (reference: en)
+pnpm exec prettier --check on the 42 changed .ts, .tsx and .js files
+All matched files use Prettier code style!
+No visual baseline was updated.
+
+Saved route lost offline while the previous release's worker is in charge
+pnpm exec vitest run apps/app/src/data/api.test.ts, at 33bb7e40
+      Tests  2 failed | 38 passed (40)
+AssertionError: promise rejected "Error: API 0 internal_error: network erro…" instead of resolving
+pnpm exec vitest run apps/app/src/data/api.test.ts, with the fix
+      Tests  40 passed (40)
+
+Prices left out after a short loss of network, until the route is reopened
+pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/hooks/use-boat-read.dom.test.tsx, at 5ae86644
+      Tests  2 failed | 39 passed (41)
+pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/hooks/use-boat-read.dom.test.tsx, with the fix
+      Tests  41 passed (41)
+
+A late first read replaces the answer read after the connection returned
+pnpm exec vitest run apps/app/src/hooks/use-boat-read.dom.test.tsx, at ae1c6e8e
+      Tests  1 failed | 1 passed (2)
+pnpm exec vitest run apps/app/src/hooks/use-boat-read.dom.test.tsx, with the fix
+      Tests  2 passed (2)

@@ -63,6 +63,21 @@ const text = (
 };
 
 describe("NextDepartureCard", () => {
+  it("labels fare provenance separately", () => {
+    if (!nextToday.data_available) throw new Error("fixture");
+    const departures = nextToday.departures.map((d) => ({
+      ...d,
+      fareCentavos: 101,
+      fareInfo: {
+        source: "Fare office",
+        checkedAt: "2026-12-01",
+        validUntil: "2026-12-31",
+      },
+    }));
+    expect(text({ ...nextToday, departures })).toMatch(
+      /Fare office.*Dec 1, 2026.*Dec 31, 2026/,
+    );
+  });
   it("names today's next boat with route, operator and provenance", () => {
     const s = text(nextToday);
     expect(s).toContain("Next boat");

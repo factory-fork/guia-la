@@ -4,6 +4,8 @@
  * see docs/features/phase-03-design-system/spec.md for the contract.
  */
 
+export { formatBRL } from "./format-brl";
+
 // Primitives (batch 1, task 5)
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
