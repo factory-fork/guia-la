@@ -90,6 +90,18 @@ export async function readServerTime(): Promise<number> {
 }
 
 /**
+ * The release before this one knows no details key and refuses the whole
+ * request: 400 bad_request. After `launch:back` an open tab still asks with
+ * the key, so it asks once more without it: the boats are still there, only
+ * their details are not. No other refusal is asked again.
+ */
+function refusedDetails(result: ApiResult<unknown>): boolean {
+  return (
+    !result.ok && result.status === 400 && result.error.code === "bad_request"
+  );
+}
+
+/**
  * GET /boats/next, asked with provenance so each departure names its source
  * and checked date. The API answers the default shape or the provenance
  * shape, which is why both are returned.
@@ -100,14 +112,18 @@ export async function readNextBoats(
 ): Promise<(BoatData | BoatProvenanceData) & { fareDeadline?: number }> {
   const client = requireClient(true);
   const start = performance.now();
-  const result = await client.getNextBoats(
-    { slug: getAppConfig().destinationId },
-    {
+  const params = { slug: getAppConfig().destinationId };
+  let result = await client.getNextBoats(params, {
+    provenance: "1",
+    details: "1",
+    ...(limit !== undefined && { limit: String(limit) }),
+  });
+  if (refusedDetails(result)) {
+    result = await client.getNextBoats(params, {
       provenance: "1",
-      details: "1",
       ...(limit !== undefined && { limit: String(limit) }),
-    },
-  );
+    });
+  }
   const { data, meta } = answered(result);
   if (!data.departures.some((d) => d.fareCentavos !== undefined)) return data;
   return timeFares(data, meta, start);
@@ -128,13 +144,9 @@ export async function readBoatRoute(
 ): Promise<BoatRouteData & { fareDeadline?: number }> {
   const client = requireClient(true);
   const start = performance.now();
-  const result = await client.getBoatRoute(
-    {
-      slug: getAppConfig().destinationId,
-      routeId,
-    },
-    { details: "1" },
-  );
+  const params = { slug: getAppConfig().destinationId, routeId };
+  let result = await client.getBoatRoute(params, { details: "1" });
+  if (refusedDetails(result)) result = await client.getBoatRoute(params, {});
   const { data, meta } = answered(result);
   if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
   return timeFares(data, meta, start);
