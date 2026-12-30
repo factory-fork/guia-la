@@ -52,9 +52,10 @@
 - The shift is not a `scrollTop` write: that stops a finger's momentum on iOS.
   Once no scroll event came for 150 ms and no finger is on the list, the shift
   is folded into `scrollTop`, and nothing moves on the screen.
-- Going up, the browser's own offset can reach 0 while a shift is held. The
-  scroll has then ended by itself, so the shift is folded in at once and the
-  visitor scrolls on. A long flick up can therefore stop once before the top.
+- Web uses logical coordinates (`native offset - shift - reserve`) for
+  selection, measurement and focus. The reserve is excluded from list tops
+  and ranges, recalculated for each list, and cannot be exposed above the
+  visible top. The shift is not settled mid-ascent.
 - A name is held only as far as the page scrolls. At the very top the page
   itself stays in place, not the first card's name.
 - Phone apps do not hold the name: it needs browser calls.

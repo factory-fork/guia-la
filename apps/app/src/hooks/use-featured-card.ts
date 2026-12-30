@@ -118,7 +118,9 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
    * offset `reserve`, where the first card sits as it does with no reserve.
    * Zero on native apps, where names are not held, and until measured.
    */
-  const [reserve, setReserve] = useState(0);
+  const [reserveState, setReserveState] = useState({ key, value: 0 });
+  if (reserveState.key !== key) setReserveState({ key, value: 0 });
+  const reserve = reserveState.key === key ? reserveState.value : 0;
   const drawnReserve = useRef(0);
   /** The largest name lift seen for this list; the reserve is sized by it. */
   const maxLift = useRef(0);
@@ -174,7 +176,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const link = linksOf()[index];
     const heading = headingOf(link);
     // At the very top the page itself is what stays in place.
-    const atTop = index === 0 && metrics.current.y <= 0;
+    const atTop = index === 0 && logicalOf(nodeOf()?.scrollTop ?? 0) <= 0;
     anchor.current =
       link && heading && !atTop
         ? {
@@ -204,7 +206,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       anew = true;
     }
     const tops = compactTops({
-      firstTop: listTop.current + firstCardTop.current,
+      firstTop: listTop.current + firstCardTop.current - drawnReserve.current,
       heights: ids.map((id) => heights.get(id)),
       gap,
     });
@@ -228,11 +230,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const seen = smallest.current;
     const same = y > 0 && seen.viewport === viewport && seen.width === width;
     // Never less of it while the visitor is on the way: the end would move.
-    const bare = content - drawnPad.current - viewport;
+    const bare = content - drawnPad.current - drawnReserve.current - viewport;
     const lift = liftOf(linksOf());
     if (Platform.OS === "web" && lift > maxLift.current) {
       maxLift.current = lift;
-      setReserve(lift * ids.length);
+      setReserveState({ key, value: lift * ids.length });
     }
     const wanted =
       bare > 1 || hasTouch()
@@ -271,7 +273,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     // Only as far as the page scrolls: past that the hold could not stay.
     const content = node.firstElementChild as HTMLElement | null;
     const room = Math.max(0, (content?.offsetHeight ?? 0) - node.clientHeight);
-    const y = node.scrollTop - shift.current;
+    const y = logicalOf(node.scrollTop);
     const target = Math.min(Math.max(y + moved, 0), room);
     if (moved === 0 || target === y) return;
     draw(node.scrollTop - target);
@@ -287,6 +289,8 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     held.current = null;
     anchor.current = null;
     smallest.current = { viewport: 0, width: 0, range: Infinity };
+    maxLift.current = 0;
+    drawnReserve.current = 0;
     // The page may still be scrolled, and no event tells so when the new list
     // is as tall as the old one. If it is not, its size is reported next; so
     // the old range is used here but not remembered.
@@ -343,7 +347,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       if (held.current !== hold || !node) return;
       settle();
       card.scrollIntoView({ block: "nearest" });
-      hold.y = node.scrollTop;
+      hold.y = logicalOf(node.scrollTop);
     });
   }
 
@@ -365,19 +369,23 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       // Without it react-native-web reports only the start and the end.
       scrollEventThrottle: 16,
       onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        // At the edge the scroll has ended, and the rest of the page is
-        // within reach only once the shift is in the offset.
-        if (shift.current !== 0 && nativeEvent.contentOffset.y <= 0) settle();
+        // The reserve is not part of the page: keep native scrolling from
+        // exposing it above the visual top, including during an ascent.
+        const floor = drawnReserve.current + shift.current;
+        if (Platform.OS === "web" && nativeEvent.contentOffset.y < floor) {
+          const node = nodeOf();
+          if (node) node.scrollTop = Math.max(0, floor);
+        }
         const content = nodeOf()?.firstElementChild as HTMLElement | null;
         measured({
-          y: nativeEvent.contentOffset.y - shift.current,
+          y: logicalOf(nativeEvent.contentOffset.y),
           viewport: nativeEvent.layoutMeasurement.height,
           width: nativeEvent.layoutMeasurement.width,
           // The scroll height would count the shift.
           content:
             shift.current !== 0 && content
-              ? content.offsetHeight
-              : nativeEvent.contentSize.height,
+              ? content.offsetHeight - drawnReserve.current
+              : nativeEvent.contentSize.height - drawnReserve.current,
         });
         settleWhenStill();
       },
@@ -386,7 +394,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
         if (width > 0) measured({ viewport: height, width });
       },
       onContentSizeChange: (width: number, height: number) => {
-        if (width > 0) measured({ content: height });
+        if (width > 0) measured({ content: height - drawnReserve.current });
       },
     },
     listProps: {

@@ -2,7 +2,7 @@
 
 ## Summary
 
-In the places list, the place the visitor scrolls to is now the large card, one at a time, down and up; before, only the first place was ever large. A small pure function picks the card from the scroll offset and the compact positions, and a hook feeds it. The name of the card that opens stays where it is on the screen, and the page writes the scroll offset only once it is still. Refs #259: what was not tried on a real phone is under "What is left".
+In the places list, the place the visitor scrolls to is now the large card, one at a time, down and up; before, only the first place was ever large. A small pure function picks the card from the scroll offset and the compact positions, and a hook feeds it. On web, the name of the card that opens is held in place; native apps do not hold names. The page writes the scroll offset only once it is still. Refs #259: what was not tried on a real phone is under "What is left".
 
 ## Phase-task
 
@@ -16,7 +16,7 @@ Proof is in `apps/app/e2e/places-scroll.spec.ts` (Chromium on the real export, 3
 | --- | --- | --- |
 | One place at a time uses the existing featured layout, with the same photo and details | met | Exactly one large card after every wheel turn and in every frame. It is the same `PlaceCard` with `large`; pictures 1 to 3 show it on three places. |
 | Every result can become featured, also the last and in a filtered list, with no tap | met | All 10 places, `?kind=beach` (3) and `?kind=restaurant` (2) reach their last card. The two restaurants also at 390 x 1300 by finger, down and up: a list that fits gets extra room on touch devices. |
-| The list keeps its order; no shifted position, flicker or stopped scroll | met in Chromium | Cards are featured in list order; 9 switches each way for 10 places, none extra. The opened card's name moves by the scroll alone. A flick goes on past a switch, and nothing writes the offset while the page moves. |
+| The list keeps its order; no shifted position, flicker or stopped scroll | not established | Earlier runs are superseded; corrected-revision browser counts are not yet available. |
 | Works in both directions on touchscreens and desktop; a tap still opens the page | met in Chromium | Wheel and emulated finger, down and up; a tap on a compact card opens its page. Not tried on a real phone. |
 | Keyboard reaches the same details; reduced motion respected; focus stable | met | Tab features each card, on its link and its favorite button, and the focus stays on that control. Same order with `reducedMotion: "reduce"`; sizes are not animated. |
 
@@ -52,7 +52,7 @@ Refs #259
 - `./scripts/check.sh` — "check: OK"
 - `pnpm visual` — not run: Docker is not available on the machine used
 
-- After the final review fixes: `pnpm e2e places-scroll` — see the PR evidence for the run at the merged head
+- `pnpm exec vitest run --project app apps/app/src/hooks/use-featured-card.dom.test.tsx apps/app/src/lib/featured-card.test.ts` — 28 tests passed. Corrected-revision export/E2E and `./scripts/check.sh` have not been run.
 
 ## Artifacts
 

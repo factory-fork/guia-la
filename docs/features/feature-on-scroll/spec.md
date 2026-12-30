@@ -62,9 +62,10 @@ When the featured card switches from `k - 1` to `k`, or back:
 
 1. The **name of the card that opens stays where it is** on the screen. The
    content is shifted by what the name would have moved, in the same commit.
-2. The shift goes into `scrollTop` only once the page is still, because writing
-   it during a scroll stops a finger's momentum on iOS. At the top edge, where
-   the browser has already ended the scroll, it goes in at once.
+2. Web selection, measurement, anchoring and focus use logical coordinates:
+   native offset less held shift and top reserve. The reserve is excluded from
+   measured content and range, recalculated for each list, and clamped from
+   appearing above the visible top. Shifts settle only after scrolling stops.
 3. The browser's own scroll anchoring is turned off (`overflow-anchor: none` on
    the scrolling list) so it cannot move the page a second time.
 4. While scrolling, `stepFeatured` also asks for a stretch of scroll between

@@ -41,11 +41,13 @@ function read(page: Page): Promise<Shot> {
       await new Promise((drawn) => requestAnimationFrame(drawn));
     }
     const links = list.querySelectorAll<HTMLElement>('[data-testid^="place-"]');
-    const content = list.firstElementChild!.getBoundingClientRect();
+    const child = list.firstElementChild as HTMLElement;
+    const content = child.getBoundingClientRect();
+    const reserve = Number.parseFloat(getComputedStyle(child).paddingTop) || 0;
     return {
-      y: list.getBoundingClientRect().top - content.top,
-      end: content.height - list.clientHeight,
-      offset: list.scrollTop,
+      y: list.getBoundingClientRect().top - content.top - reserve,
+      end: content.height - reserve - list.clientHeight,
+      offset: list.scrollTop - reserve,
       cards: Array.from(links, (link) => {
         const box = link.parentElement!.getBoundingClientRect();
         const name = link.querySelector('[role="heading"]')!;
@@ -119,10 +121,8 @@ async function wheel(
     await page.mouse.wheel(0, direction * step);
     const after = await read(page);
     const asked = Math.min(Math.max(to, 0), before.end) - before.y;
-    // Going up, the browser's offset can run out while a name is held. That
-    // turn ends there; the page then has its whole way up again.
-    const turned = Math.max(asked, -before.offset);
-    if (turned - asked > ROUNDING) shortened += 1;
+    const turned = after.y - before.y;
+    if (Math.abs(turned - asked) > ROUNDING) shortened += 1;
     const [was, now] = [before, after].map((shot) => {
       expect(largeOf(shot)).toHaveLength(1);
       return shot.cards.findIndex(({ large }) => large);
@@ -142,7 +142,7 @@ async function wheel(
     before = after;
   }
   // Never more often than the page has cards to open on the way.
-  expect(shortened).toBeLessThanOrEqual(direction === 1 ? 0 : switches.length);
+  expect(shortened).toBe(0);
   console.log(`${shortened} wheel turns cut short, way ${direction}`);
   return switches;
 }
@@ -275,8 +275,7 @@ async function watchWrites(page: Page) {
       get: () => offset.get!.call(list) as number,
       set: (y: number) => {
         const quiet = performance.now() - last;
-        // At the top edge the browser has ended the scroll by itself.
-        if (quiet < 100 && offset.get!.call(list) > 0) early.push(quiet);
+        if (quiet < 100) early.push(quiet);
         offset.set!.call(list, y);
       },
     });

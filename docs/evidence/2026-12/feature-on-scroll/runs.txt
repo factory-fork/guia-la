@@ -138,7 +138,7 @@ scroll up, 8 px a turn: 9 switches for 10 places
 
   21 passed (1.2m)
 
-## 5. Numbers from run 4, /pt-BR/places, one slow scroll down and up
+## 5. SUPERSEDED — Numbers from run 4, /pt-BR/places, one slow scroll down and up
 Per switch, relative to the screen and less the wheel's own step; sizes
 without direction. Ideal number of switches: 9 each way (10 places - 1).
 scroll down, 8 px a turn: 9 switches for 10 places
@@ -166,7 +166,7 @@ cards that change: the opened one going down, the closing one going up.
   too would need a scrollTop write, which the plan rules out.
 - No extra switch, also counted frame by frame between the wheel turns.
 
-## 6. A list that fits the screen (the limit named in pr-notes.md)
+## 6. SUPERSEDED — A list that fits the screen (the limit named in pr-notes.md)
 /pt-BR/places?kind=restaurant (2 places), 390 px wide, one-off script.
 - 844 px and 1100 px tall: the page scrolls and the last card is featured.
 - 1300 px tall, touch: nothing scrolls; the first card stays large.
@@ -213,7 +213,7 @@ Exit status: 0
    Duration  349.90s (tests 78%, import 17%, environment 3%, transform 1%)
 check: OK
 
-## 10. Repeat on the review fixes
+## 10. SUPERSEDED — Repeat on the review fixes
 Code: d4fb283aa88dc0f9456ef7958b2914a2735226c9 (it changed the hook after
 runs 3 to 9) and the uncommitted files of this task. Its 5 new tests were
 committed together with the fixes, so there is no red run of them.
@@ -240,3 +240,18 @@ Exit status: 0
       Tests  4925 passed (4925)
    Duration  275.10s (tests 82%, import 14%, environment 3%)
 check: OK
+
+
+## Corrected-coordinate worktree check (2026-12-30)
+
+This worktree applies logical scroll coordinates and reserve exclusion in
+`use-featured-card.ts`. It is not a fresh web export and does not establish
+Chromium, touch, Home, smooth-scroll or flick behaviour.
+
+Command: `pnpm exec vitest run --project app apps/app/src/hooks/use-featured-card.dom.test.tsx apps/app/src/lib/featured-card.test.ts`
+Output: 2 test files passed; 28 tests passed.
+
+The required corrected-revision `places-scroll` export run, 390 × 1300 touch
+case, interruption/write counts, screenshots, and `./scripts/check.sh` are
+not recorded: they were not run in this worktree. Sections 5, 6 and 10 above
+are superseded and must not be used as evidence for this revision.
