@@ -200,6 +200,32 @@ function withCopy(file: string, check: (directory: string) => void): void {
 }
 
 describe.each([S1_ASSERT, S1_CLUSTER])("%s outside --print-locales", (file) => {
+  it("prints only for the lone flag, never in place of a check", () => {
+    withCopy(file, (directory) => {
+      const { status } = run(file, ["--print-locales", "x"], directory);
+      expect(status).toBe(1);
+    });
+  });
+
+  // The printed list is the list the checks use: nothing may change it later.
+  it("cannot change its list after declaring it", () => {
+    withCopy(file, (directory) => {
+      const source = readFileSync(join(directory, file), "utf8");
+      const [flag, change] =
+        file === S1_ASSERT
+          ? ["# --print-locales prints", 'LOCALES+=("xx")\n']
+          : ["// --print-locales prints", 'LOCALES.push("xx");\n'];
+      expect(source).toContain(flag);
+      writeFileSync(
+        join(directory, file),
+        source.replace(flag, () => change + flag),
+      );
+      const { status, stdout } = run(file, ["--print-locales"], directory);
+      expect(status).not.toBe(0);
+      expect(stdout).not.toContain("xx");
+    });
+  });
+
   it("keeps its default run and exit code", () => {
     withCopy(file, (directory) => {
       const { status, stdout, stderr } = run(file, [], directory);
