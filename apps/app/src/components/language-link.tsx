@@ -1,4 +1,9 @@
-import { Link, usePathname, type Href } from "expo-router";
+import {
+  Link,
+  useGlobalSearchParams,
+  usePathname,
+  type Href,
+} from "expo-router";
 import {
   type ComponentRef,
   createContext,
@@ -7,14 +12,18 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Locale } from "@guia-la/core";
 import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
 
 import { createT, LOCALES } from "@/i18n";
-import { switchLocalePath } from "@/lib/locale-path";
+import { serializeQueryParams, switchLocalePath } from "@/lib/locale-path";
+
+const NOOP_SUBSCRIBE = () => () => {};
 
 /**
  * Set to `true` around `<Stack>` in `_layout.tsx` when `SiteHeader` is
@@ -26,8 +35,12 @@ export const SharedHeaderContext = createContext(false);
 
 /**
  * The page's language switcher.
- * - `variant="menu"` (default, used in `SiteHeader`): toggles an accessible
- *   popover listing all 6 locales with same-page links (`switchLocalePath`).
+ * - `variant="menu"` (default, used in `SiteHeader`): renders a real `<Link href="/">`
+ *   anchor before hydration / without JS as progressive enhancement, then upgrades
+ *   to an interactive switcher listing all 6 locales with same-page links
+ *   (`switchLocalePath`). Web renders a disclosure popover; native renders a
+ *   transparent `Modal` overlay so taps outside the header bounds work on
+ *   Android and iOS.
  * - `variant="link"`: original `<Link href="/">` fallback kept for standalone
  *   renders outside `_layout.tsx` (avoids calling `usePathname()`).
  */
@@ -77,6 +90,98 @@ function LanguagePickerLink({ locale }: { locale: Locale }) {
 }
 
 function LanguageMenu({ locale }: { locale: Locale }) {
+  // Progressive enhancement: emit a real `<a href="/">` anchor in static HTML
+  // and during initial hydration so no-JS / pre-hydration visitors can always
+  // reach the language picker.
+  const hydrated = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    () => true,
+    () => false,
+  );
+  if (!hydrated) {
+    return <LanguagePickerLink locale={locale} />;
+  }
+  if (Platform.OS === "web") {
+    return <WebLanguageMenu locale={locale} />;
+  }
+  return <NativeLanguageMenu locale={locale} />;
+}
+
+function LanguageOptions({
+  locale,
+  pathname,
+  search,
+  menuId,
+  onSelect,
+  style,
+}: {
+  locale: Locale;
+  pathname: string;
+  search: string;
+  menuId: string;
+  onSelect: () => void;
+  style: object;
+}) {
+  const { tokens } = useTheme();
+  const t = createT(locale);
+  return (
+    <View
+      nativeID={menuId}
+      testID="language-menu"
+      role="group"
+      aria-label={t("nav.chooseLanguage")}
+      style={[
+        {
+          minWidth: 168,
+          padding: tokens.spacing.xs,
+          gap: 2,
+          borderRadius: tokens.radius.md,
+          borderWidth: 1,
+          borderColor: tokens.colors.border,
+          backgroundColor: tokens.colors.surface,
+        },
+        style,
+      ]}
+    >
+      {LOCALES.map((target) => {
+        const isCurrent = target === locale;
+        const color = isCurrent
+          ? tokens.colors.onHighlight
+          : tokens.colors.text;
+        return (
+          <Link
+            key={target}
+            href={switchLocalePath(pathname, search, target) as Href}
+            asChild
+          >
+            <Pressable
+              role="link"
+              testID={`language-option-${target}`}
+              aria-current={isCurrent ? "true" : undefined}
+              accessibilityState={{ selected: isCurrent }}
+              onPress={onSelect}
+              style={{
+                minHeight: MIN_HIT_TARGET,
+                justifyContent: "center",
+                paddingHorizontal: tokens.spacing.md,
+                borderRadius: tokens.radius.sm,
+                backgroundColor: isCurrent
+                  ? tokens.colors.highlight
+                  : "transparent",
+              }}
+            >
+              <Text variant="label" numberOfLines={1} style={{ color }}>
+                {t(`locales.${target}`)}
+              </Text>
+            </Pressable>
+          </Link>
+        );
+      })}
+    </View>
+  );
+}
+
+function WebLanguageMenu({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   const { tokens } = useTheme();
   const t = createT(locale);
@@ -87,7 +192,7 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
 
   useEffect(() => {
-    if (!open || Platform.OS !== "web" || typeof document === "undefined") {
+    if (!open || typeof document === "undefined") {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -116,9 +221,7 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   }, [open]);
 
   const search =
-    open && Platform.OS === "web" && typeof window !== "undefined"
-      ? window.location.search
-      : "";
+    open && typeof window !== "undefined" ? window.location.search : "";
 
   return (
     <View ref={containerRef} style={{ position: "relative", zIndex: 30 }}>
@@ -130,7 +233,6 @@ function LanguageMenu({ locale }: { locale: Locale }) {
         aria-expanded={open}
         aria-controls={menuId}
         accessibilityState={{ expanded: open }}
-        // The name a screen reader says holds the text a visitor sees.
         accessibilityLabel={`${code}, ${t("home.language", {
           language: t(`locales.${locale}`),
         })}`}
@@ -150,62 +252,96 @@ function LanguageMenu({ locale }: { locale: Locale }) {
         </Text>
       </Pressable>
       {open ? (
-        <View
-          nativeID={menuId}
-          testID="language-menu"
-          role="group"
-          aria-label={t("nav.chooseLanguage")}
+        <LanguageOptions
+          locale={locale}
+          pathname={pathname}
+          search={search}
+          menuId={menuId}
+          onSelect={() => setOpen(false)}
           style={{
             position: "absolute",
             top: "100%",
             right: 0,
             marginTop: tokens.spacing.xs,
-            minWidth: 168,
-            padding: tokens.spacing.xs,
-            gap: 2,
-            borderRadius: tokens.radius.md,
-            borderWidth: 1,
-            borderColor: tokens.colors.border,
-            backgroundColor: tokens.colors.surface,
             zIndex: 30,
           }}
-        >
-          {LOCALES.map((target) => {
-            const isCurrent = target === locale;
-            const color = isCurrent
-              ? tokens.colors.onHighlight
-              : tokens.colors.text;
-            return (
-              <Link
-                key={target}
-                href={switchLocalePath(pathname, search, target) as Href}
-                asChild
-              >
-                <Pressable
-                  role="link"
-                  testID={`language-option-${target}`}
-                  aria-current={isCurrent ? "true" : undefined}
-                  accessibilityState={{ selected: isCurrent }}
-                  onPress={() => setOpen(false)}
-                  style={{
-                    minHeight: MIN_HIT_TARGET,
-                    justifyContent: "center",
-                    paddingHorizontal: tokens.spacing.md,
-                    borderRadius: tokens.radius.sm,
-                    backgroundColor: isCurrent
-                      ? tokens.colors.highlight
-                      : "transparent",
-                  }}
-                >
-                  <Text variant="label" numberOfLines={1} style={{ color }}>
-                    {t(`locales.${target}`)}
-                  </Text>
-                </Pressable>
-              </Link>
-            );
-          })}
-        </View>
+        />
       ) : null}
+    </View>
+  );
+}
+
+function NativeLanguageMenu({ locale }: { locale: Locale }) {
+  const pathname = usePathname();
+  const params =
+    useGlobalSearchParams<Record<string, string | string[] | undefined>>();
+  const insets = useSafeAreaInsets();
+  const { tokens } = useTheme();
+  const t = createT(locale);
+  const code = locale.slice(0, 2).toUpperCase();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const search = open ? serializeQueryParams(pathname, params) : "";
+  const close = () => setOpen(false);
+
+  return (
+    <View>
+      <Pressable
+        testID="language-link"
+        role="button"
+        accessibilityRole="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${code}, ${t("home.language", {
+          language: t(`locales.${locale}`),
+        })}`}
+        onPress={() => setOpen((current) => !current)}
+        style={{
+          minWidth: 52,
+          minHeight: MIN_HIT_TARGET,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: tokens.spacing.md,
+          borderRadius: tokens.radius.full,
+          backgroundColor: tokens.colors.onBar,
+        }}
+      >
+        <Text variant="label" style={{ color: tokens.colors.bar }}>
+          {code}
+        </Text>
+      </Pressable>
+      <Modal
+        transparent
+        animationType="fade"
+        visible={open}
+        onRequestClose={close}
+      >
+        <View style={{ flex: 1 }}>
+          <Pressable
+            testID="language-menu-backdrop"
+            accessible={false}
+            importantForAccessibility="no"
+            onPress={close}
+            style={StyleSheet.absoluteFill}
+          />
+          <LanguageOptions
+            locale={locale}
+            pathname={pathname}
+            search={search}
+            menuId={menuId}
+            onSelect={close}
+            style={{
+              position: "absolute",
+              top:
+                Math.max(insets.top, tokens.spacing.xs) +
+                MIN_HIT_TARGET +
+                tokens.spacing.xs * 2,
+              right: Math.max(insets.right, tokens.spacing.lg),
+            }}
+          />
+        </View>
+      </Modal>
     </View>
   );
 }

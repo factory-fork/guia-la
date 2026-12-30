@@ -38,3 +38,45 @@ export function switchLocalePath(
     : `?${rawSearch}`;
   return `${base}${normalizedSearch}`;
 }
+
+/**
+ * Serializes Expo Router search params into a query string (`?a=1&b=2` or `""`),
+ * omitting dynamic route params already represented in `pathname` (`locale`,
+ * matching `slug` segments), internal `__*` keys, and empty/undefined entries.
+ */
+export function serializeQueryParams(
+  pathname: string,
+  params: Record<string, string | string[] | undefined>,
+): string {
+  const pathSegments = (pathname.split("#")[0] ?? "")
+    .split("?")[0]
+    ?.split("/")
+    .slice(2)
+    .filter(Boolean);
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (key === "locale" || key.startsWith("__") || value === undefined) {
+      continue;
+    }
+    if (
+      key === "slug" &&
+      typeof value === "string" &&
+      pathSegments?.includes(value)
+    ) {
+      continue;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== "") query.append(key, item);
+      }
+      continue;
+    }
+    if (value !== "") {
+      query.append(key, value);
+    }
+  }
+
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}

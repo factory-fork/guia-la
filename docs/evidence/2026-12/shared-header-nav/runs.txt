@@ -85,3 +85,49 @@ Output:
 
 ## Note on full check.sh and browser suites
 Full `./scripts/check.sh` and Playwright E2E/a11y suites were not run locally per orchestrator environment instructions; CI runs the full matrix on the PR.
+
+## 4. Review-fix round (PR #262: 2 Codex P2 + 4 Qodo Medium)
+
+Red commit: 8767c73966d2be16e89ac0e0de7fe9d5e30c6f5b
+
+### RED run (before review fixes)
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path-query.test.ts apps/app/src/components/site-header-review-fixes.dom.test.tsx
+
+Exit code: 1
+Output excerpts:
+- `renders a real anchor linking to / before hydration / without JS` — FAIL (received `<button ... data-testid="language-link">EN</button>` instead of `<a href="/" data-testid="language-link">`)
+- `renders native language menu inside a transparent Modal with backdrop and back-button close (android)` — FAIL (`AssertionError: expected null not to be null` for `native-modal`)
+- `renders native language menu inside a transparent Modal with backdrop and back-button close (ios)` — FAIL (`AssertionError: expected null not to be null` for `native-modal`)
+- `avoids double top safe-area gap on notched phones and preserves bottom inset on wide tablets` — FAIL (`expected [ '47px', '0px' ] to deeply equal [ '0px', '0px' ]`)
+- `serializeQueryParams` (4 tests) — FAIL (`TypeError: serializeQueryParams is not a function`)
+Summary: `Test Files  2 failed (2)` / `Tests  8 failed | 1 passed (9)`
+
+### GREEN run (after review fixes)
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/lib/locale-path-query.test.ts apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/lib/locale-path.test.ts apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/page-area.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/lib/bottom-bar.test.ts
+
+Exit code: 0
+Output:
+ ✓ |app| apps/app/src/components/site-header-review-fixes.dom.test.tsx (5 tests) 242ms
+ ✓ |app| apps/app/src/lib/locale-path-query.test.ts (4 tests) 7ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 3171ms
+ ✓ |app| apps/app/src/components/home.dom.test.tsx (32 tests) 3939ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (15 tests) 1512ms
+ ✓ |app| apps/app/src/components/site-header.dom.test.tsx (16 tests) 563ms
+ ✓ |app| apps/app/src/components/page-area.dom.test.tsx (2 tests) 63ms
+ ✓ |app| apps/app/src/lib/bottom-bar.test.ts (15 tests) 10ms
+ ✓ |app| apps/app/src/lib/locale-path.test.ts (14 tests) 10ms
+
+ Test Files  9 passed (9)
+      Tests  118 passed (118)
+   Start at  00:30:48
+   Duration  19.12s
+
+### Targeted checks
+- `NO_COLOR=1 pnpm i18n:check` (exit 0): `i18n:check OK — 6 locales x 139 keys (reference: en)`
+- `NO_COLOR=1 pnpm brand-colors:check` (exit 0): `brand-colors: OK — no color literals outside token files (125 files scanned)`
+- `NO_COLOR=1 pnpm typecheck` (exit 0): all workspace packages `Done`
+- `NO_COLOR=1 pnpm exec eslint` on all 5 changed TS/TSX files (exit 0, no output)
+- `NO_COLOR=1 pnpm exec prettier --check` on all 5 changed TS/TSX files (exit 0): `All matched files use Prettier code style!`
+- `NO_COLOR=1 CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0): `check-docs: OK` / `check-legacy: OK` / `OK: 12 file(s) validated (11 phase page(s)), no problems.` / `test-hooks: OK` / `check: OK (docs only; workspace checks skipped)`

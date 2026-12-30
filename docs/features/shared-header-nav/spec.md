@@ -57,30 +57,42 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
 1. Exports `SharedHeaderContext = createContext(false)` and `LanguageLink`.
 2. When rendered inside `SharedHeaderContext` (`true`), returns `null`.
 3. `variant="menu"` (default, used by `SiteHeader`):
-   - Trigger `<Pressable testID="language-link" role="button" accessibilityRole="button">`
-     shows the 2-letter uppercase code, `aria-expanded={open}`,
+   - Before hydration / without JS (`useSyncExternalStore` server snapshot
+     `false`), renders the real `<Link href="/">` anchor (`testID="language-link"`)
+     as progressive enhancement so no-JS and pre-hydration visitors can always
+     reach the language picker.
+   - Once hydrated, renders trigger `<Pressable testID="language-link" role="button" accessibilityRole="button">`
+     showing the 2-letter uppercase code, `aria-expanded={open}`,
      `aria-controls={menuId}`, `minHeight: MIN_HIT_TARGET`, and accessible label
      `"${code}, ${t("home.language", { language: t(\`locales.${locale}\`) })}"`.
-   - Opening renders an accessible disclosure group (`testID="language-menu"`,
-     `role="group"`, `aria-label={t("nav.chooseLanguage")}`) listing all 6
-     `LOCALES` as `<Link href={switchLocalePath(pathname, search, target)}>`
-     items (`minHeight: MIN_HIT_TARGET`, `aria-current="true"` and
-     `accessibilityState={{ selected: true }}` on the current locale).
-   - Reads `window.location.search` only on the client when open so static HTML
-     stays safe and live filter params (`?kind=`, `?saved=1`) are preserved.
-   - Closes on `Escape` (returning focus to trigger) and on clicking a locale
-     link or outside the menu on web.
+   - On web, opening renders an accessible disclosure group (`testID="language-menu"`,
+     `role="group"`, `aria-label={t("nav.chooseLanguage")}`) positioned below
+     the trigger, reading `window.location.search` only on the client when open,
+     and closing on `Escape` (returning focus to trigger), link press, or
+     outside `mousedown`.
+   - On native (`Platform.OS !== "web"`), opening renders the same 6-locale
+     option list inside a transparent `<Modal>` with a full-screen dismiss
+     backdrop (`testID="language-menu-backdrop"`) and `onRequestClose` (Android
+     back button) so taps outside the header bounds reach every option. Query
+     parameters are read via `useGlobalSearchParams()` and serialized with
+     `serializeQueryParams(pathname, params)` (omitting `locale`, matching
+     `slug`, internal `__*` keys, and empty values).
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.
 
-## Bottom Bar (`apps/app/src/components/bottom-bar.tsx`)
+## Bottom Bar & Safe Areas (`apps/app/src/components/bottom-bar.tsx`, `apps/app/src/components/page-area.tsx`)
 
-1. Consumes `useIsWideScreen()`. Returns `null` when `locale === null` or
-   `isWide` is `true`, so only one main navigation landmark exists at any
+1. `BottomBar` consumes `useIsWideScreen()`. Returns `null` when `locale === null`
+   or `isWide` is `true`, so only one main navigation landmark exists at any
    viewport size after hydration.
 2. Keeps `testID="bottom-bar"`, `role="navigation"`,
    `aria-label={t("nav.label")}`, and `testID="bar-${id}"` unchanged on phones.
+3. `PageArea` zeroes `top` only when `SharedHeaderContext` is `true` on a
+   localized route (`SiteHeader` owns `insets.top`, avoiding a double status-bar
+   gap on notched phones), and zeroes `bottom` only when `BottomBar` is shown
+   (localized and `!isWide`), preserving `insets.bottom` on wide tablets
+   (`>= 768px`) and both insets on non-localized routes.
 
 ## i18n Keys (all 6 locales: `en`, `pt-BR`, `es`, `fr`, `nl`, `de`)
 

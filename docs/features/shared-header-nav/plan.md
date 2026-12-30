@@ -9,12 +9,15 @@ New files:
 - `apps/app/src/hooks/use-wide-screen.ts` — SSR-safe breakpoint hook (`WIDE_BREAKPOINT = 768`).
 - `apps/app/src/components/site-header.tsx` — shared top header with destination name, offline badge, wide-screen nav, and language switcher.
 - `apps/app/src/components/site-header.dom.test.tsx` — DOM + SSR tests for `SiteHeader`, `BottomBar` responsiveness, `LanguageLink` menu, and `SharedHeaderContext` deduplication.
+- `apps/app/src/lib/locale-path-query.test.ts` — unit tests for `serializeQueryParams`.
+- `apps/app/src/components/site-header-review-fixes.dom.test.tsx` — regression tests for PR #262 review findings (no-JS anchor, native `Modal`, native query params, and `PageArea` safe-area insets).
 - `docs/features/shared-header-nav/{intent.md,spec.md,plan.md}`.
 - `docs/evidence/2026-12/shared-header-nav/runs.txt`.
 
 Modified files:
-- `apps/app/src/components/language-link.tsx` — add `SharedHeaderContext`, disclosure popover menu listing all 6 locales with `switchLocalePath`, `Escape` handling, and `variant="link"` fallback for standalone renders outside `_layout.tsx`.
+- `apps/app/src/components/language-link.tsx` — add `SharedHeaderContext`, no-JS `<Link href="/">` fallback before hydration, web disclosure popover with `Escape`/outside dismiss, native `Modal` overlay with backdrop/back-button dismiss and `useGlobalSearchParams()` filter preservation, and `variant="link"` fallback for standalone renders outside `_layout.tsx`.
 - `apps/app/src/components/bottom-bar.tsx` — hide on wide screens (`>= 768px`) using `useIsWideScreen()`.
+- `apps/app/src/components/page-area.tsx` — zero top inset only when `SharedHeaderContext` is active on localized routes; preserve bottom inset on wide viewports (`>= 768px`) where `BottomBar` is hidden.
 - `apps/app/src/app/_layout.tsx` — render `<SiteHeader />` and wrap the `<Stack>` in `<SharedHeaderContext.Provider value={true}>`.
 - `apps/app/src/app/[locale]/index.tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
 - `apps/app/src/app/[locale]/places/[slug].tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
