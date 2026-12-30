@@ -170,8 +170,9 @@ async function wheel(
     await page.mouse.wheel(0, direction * step);
     const after = await read(page);
     // Only the wheel moves the page, by its own step or up to the end, which a
-    // switch can bring a little closer.
-    const reach = Math.min(Math.max(to, 0), before.end, after.end);
+    // switch never brings closer.
+    expect(after.end).toBeGreaterThanOrEqual(before.end);
+    const reach = Math.min(Math.max(to, 0), before.end);
     expect(Math.abs(after.y - reach)).toBeLessThanOrEqual(ROUNDING);
     const [was, now] = [before, after].map((shot) => {
       expect(largeOf(shot)).toHaveLength(1);
@@ -344,16 +345,70 @@ for (const { name, path, range } of [
     page,
   }) => {
     const order = await open(page, path);
-    const { width, height } = page.viewportSize()!;
-    const { end } = await read(page);
-    await page.setViewportSize({
-      width,
-      height: Math.round(height + end - range),
-    });
-    await expect
-      .poll(async () => Math.abs((await read(page)).end - range))
-      .toBeLessThanOrEqual(ROUNDING);
+    await leaveRange(page, range);
     await downAndUp(page, order, SLOW_STEP, 0.7);
+  });
+}
+
+/** Makes the window as tall as it takes for the page to scroll this far. */
+async function leaveRange(page: Page, range: number) {
+  const { width, height } = page.viewportSize()!;
+  const { end } = await read(page);
+  await page.setViewportSize({
+    width,
+    height: Math.round(height + end - range),
+  });
+  await expect
+    .poll(async () => Math.abs((await read(page)).end - range))
+    .toBeLessThanOrEqual(ROUNDING);
+}
+
+for (const { name, path, width, range } of [
+  { name: "three beaches", path: `${LIST}?kind=beach`, width: 1280, range: 5 },
+  { name: "three beaches", path: `${LIST}?kind=beach`, width: 1280, range: 10 },
+  { name: "three beaches", path: `${LIST}?kind=beach`, width: 1280, range: 20 },
+  { name: "the whole list", path: LIST, width: 390, range: 10 },
+]) {
+  test(`a page that scrolls only ${range} px keeps its height and features each card: ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const order = await open(page, path);
+    await leaveRange(page, range);
+    await watchFrames(page);
+    await watchWrites(page);
+    const box = (await listOf(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    let { y, end } = await read(page);
+    /** One wheel turn: the page follows it and never gets shorter. */
+    const turn = async (step: number) => {
+      await page.mouse.wheel(0, step);
+      const now = await read(page);
+      const reach = Math.min(Math.max(y + step, 0), end);
+      expect(Math.abs(now.y - reach)).toBeLessThanOrEqual(ROUNDING);
+      expect(now.end).toBeGreaterThanOrEqual(end);
+      expect(largeOf(now)).toHaveLength(1);
+      ({ y, end } = now);
+    };
+    // The last scroll event of a turn can come a little after the page moved.
+    const frames = () => expect.poll(() => framesOf(page));
+    // Turns of one px, as a touchpad sends them, give each card its turn.
+    while (y < end - ROUNDING / 2) await turn(1);
+    await frames().toEqual(order);
+    while (y > 0) await turn(-1);
+    const back = [...order, ...order.slice(0, -1).reverse()];
+    await frames().toEqual(back);
+    // Whole turns go to the end, and the last card opens once and stays open.
+    for (let i = 0; i < 3; i += 1) await turn(100);
+    await stillness(page);
+    const down = (await framesOf(page)).slice(back.length);
+    expect(down.at(-1)).toBe(order.at(-1));
+    expect(down.indexOf(order.at(-1)!)).toBe(down.length - 1);
+    await turn(-100);
+    await expect
+      .poll(async () => largeOf(await read(page)))
+      .toEqual([order[0]]);
+    expect(await writesOf(page)).toEqual([]);
   });
 }
 

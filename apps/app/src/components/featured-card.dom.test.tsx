@@ -401,6 +401,9 @@ async function mount(
         width: viewportWidth,
         height: listHeight,
       });
+      // The column that holds the whole page is measured directly.
+      listView.parentElement!.getBoundingClientRect = () =>
+        new DOMRect(0, 0, viewportWidth, contentHeight);
     }
     for (const [outer, position] of positions) {
       setBox(outer, {

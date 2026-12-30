@@ -44,12 +44,22 @@ function setup(ids: string[]) {
   const scroller = { scrollTop: 0 } as unknown as HTMLElement;
   (hook.scrollProps.ref as unknown as { current: HTMLElement | null }).current =
     scroller;
+  /** What the page shows, without the room the hook adds after it. */
+  let column = 0;
+  (hook.columnRef as unknown as { current: unknown }).current = {
+    getBoundingClientRect: () => ({ height: column }),
+  };
   return {
     featured: () => hook.featured,
     minHeight: () => hook.scrollProps.contentContainerStyle.minHeight,
-    grow: (content: number) =>
-      act(() => hook.scrollProps.onContentSizeChange(WIDTH, content)),
-    scroll: (y: number, content: number) => {
+    grow: (content: number) => {
+      column = content;
+      act(() => hook.scrollProps.onContentSizeChange(WIDTH, content));
+    },
+    resize: (width: number) =>
+      act(() => hook.scrollProps.onLayout(box(0, width, VIEWPORT))),
+    scroll: (y: number, content: number, shown = content) => {
+      column = shown;
       scroller.scrollTop = y;
       return act(() =>
         hook.scrollProps.onScroll({
@@ -120,6 +130,26 @@ describe("useFeaturedCard", () => {
     expect(page.featured()).toBe(2);
     page.grow(VIEWPORT + 160);
     expect(page.featured()).toBe(2);
+    page.unmount();
+  });
+
+  it("keeps the page as tall as it was at a switch, for this list and width", () => {
+    const page = setup(["a", "b", "c"]);
+    page.scroll(0, VIEWPORT + 400);
+    expect(page.minHeight()).toBeUndefined();
+    page.scroll(260, VIEWPORT + 400);
+    expect(page.featured()).toBe(1);
+    expect(page.minHeight()).toBe(VIEWPORT + 400);
+    // The open card is smaller than the first one: the room makes up for it.
+    page.scroll(400, VIEWPORT + 400, VIEWPORT + 376);
+    expect(page.featured()).toBe(2);
+    expect(page.minHeight()).toBe(VIEWPORT + 400);
+    page.resize(WIDTH + 100);
+    expect(page.minHeight()).toBeUndefined();
+    page.scroll(0, VIEWPORT + 376);
+    expect(page.minHeight()).toBe(VIEWPORT + 376);
+    page.show(["b", "c"]);
+    expect(page.minHeight()).toBeUndefined();
     page.unmount();
   });
 
@@ -196,6 +226,18 @@ describe("useFeaturedCard", () => {
     page.scroll(8, VIEWPORT + 90);
     page.point(2);
     expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
+  it("lets the mouse point again on a list that fits after a taller card opened", () => {
+    const page = setup(["a", "b", "c"]);
+    page.grow(VIEWPORT);
+    page.point(1);
+    page.grow(VIEWPORT + 40);
+    page.scroll(40, VIEWPORT + 40);
+    expect(page.featured()).toBe(2);
+    page.point(1);
+    expect(page.featured()).toBe(1);
     page.unmount();
   });
 

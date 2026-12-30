@@ -33,7 +33,7 @@
    Measure the compact heights of the cards and feed compact tops, scroll
    offset, viewport and range to `pickFeatured`; never feed drawn positions
    and never write `scrollTop`. Do not pass the drawn page's range as it is:
-   it changes at every switch (see Risks).
+   it can change at a switch (see Risks).
 4. Evidence: from the real page at phone size 390 x 844, pt-BR, capture
    `1-top.png`, `2-middle.png`, `3-end.png`, `4-filtered.png`; measure in the
    browser over a slow scroll down and up how far the featured card jumps on
@@ -53,6 +53,8 @@
   the browser test measures it and the PR text reports it.
 - The hook never writes `scrollTop` to compensate, because that stops a
   finger's momentum on iOS, and it never draws the content shifted.
+- The page never gets shorter at a switch (next section), so the browser has no
+  reason to move the visitor back.
 - `overflow-anchor: none` on the scrolling list turns off the browser's own
   scroll anchoring so it cannot move the page a second time.
 - The choice depends only on scroll offset, compact card positions and a page
@@ -62,6 +64,12 @@
 
 ## How the hook measures and chooses
 
+- **Page height:** the hook has a ref on the column that holds the whole page.
+  When the choice changes it reads the column's height, and the content gets the
+  largest height read so far as its minimum height, in the same render that
+  switches the cards. What is missing is plain room at the end. The column does
+  not contain that room, so it cannot feed back. Another list or another width
+  starts over.
 - **Range:** the smallest `content - viewport` seen since the ids, the width or
   the viewport height changed, and since the page was last at its top. The last
   part is needed because the page also grows by itself: the offline panel under
@@ -81,12 +89,12 @@
   less, or reaches the top or the end. One frame after the focus the card is brought
   fully into view with `scrollIntoView({ block: "nearest" })`. This is the only
   place where the page moves itself. Focus from a press is ignored.
-- **Mouse:** pointing at a card features it only while the page scrolls less
-  than one px for each card, too little to give each its turn. On a longer
-  range it does nothing: the wheel moves cards under a resting mouse, and the
-  browser reports that as pointing too. A card opened by pointing may make the
-  page scroll a little more; pointing then still works until a scroll releases
-  it.
+- **Mouse:** pointing at a card features it only if the page with its first card
+  large fits, or scrolls less than one px for each card, too little to give each
+  its turn. On a longer range it does nothing: the wheel moves cards under a
+  resting mouse, and the browser reports that as pointing too. A taller card
+  opened by pointing may make the page scroll a little; that does not count. On
+  a touchscreen the page always scrolls far enough, so pointing is off.
 - Phones skip the keyboard part: it needs browser calls.
 
 ## Tests that prove it
@@ -117,14 +125,19 @@ server HTML, same link and image nodes, keyboard focus, and the short list.
 `apps/app/src/hooks/use-featured-card.dom.test.tsx`: a page that grows after it
 fitted, a switch that makes the page longer, another list while scrolled, a list
 left and restored, a hold let go at both ends and on a short page, extra room on
-touchscreens only, and no pointing on a page that scrolls 90 px.
+touchscreens only, the page height kept at a switch and dropped for another list
+or width, no pointing on a page that scrolls 90 px, and pointing that goes on
+after a taller card made a fitting page scroll.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 the first card before any scroll; wheel, finger, Tab, reduced motion and filtered
 lists, checked after every turn and frame by frame: one switch per card, no lost
 wheel travel, no scroll offset written by the code, and at most 20 px of movement
 outside the two cards. Home, a smooth scroll and a strong flick from the end
-reach 0. Two restaurants at 390 x 1300 by finger and by mouse. Pointing on a page
+reach 0. Pages that scroll only 5, 10 and 20 px (beach, 1280 px wide) and 10 px
+(the whole list, 390 px wide), by wheel turns of 1 and 100 px: each card in order
+down and up, the last one stays open at the end, the offset never jumps back and
+the page never gets shorter. Two restaurants at 390 x 1300 by finger and by mouse. Pointing on a page
 that scrolls one px. The wheel with the mouse resting over the cards, on pages
 that scroll 90 and 250 px, keeps the list order down and up. It prints the
 movement at each switch.
@@ -137,10 +150,13 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
   without writing `scrollTop` and without the browser anchoring moving the page
   again, and making the hysteresis robust to 1 px scroll jitter, filtered lists
   and very short pages. The simulation and jitter tests pin the properties.
-- The drawn page's range changes at every switch, and the borders near the end
-  follow it. Passed as it is, it makes the choice flip back and forth on a
-  short page while nobody scrolls. The wiring must pass a range that is the
-  same whichever card is large, and test a short page for it.
+- A switch to a card with less extra height would shorten the page. On a page
+  that scrolls only a little the browser then moves the visitor back to the top
+  and the first card opens again. The kept page height prevents it.
+- The drawn page's range still grows when a card opens that is taller than all
+  before it, and the borders near the end follow the range. Passed as it is, it
+  could undo a switch while nobody scrolls. The wiring must pass a range that is
+  the same whichever card is large, and test a short page for it.
 - Measuring the first card's compact height before it has ever closed is
   unknown; using the largest known height keeps later borders monotonic.
 - The last card must still be featured when the page barely scrolls; the
@@ -161,6 +177,8 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 - Deciding the featured card from its currently drawn top/bottom position: a
   switch changes drawn positions and could trigger another switch.
 - Leaving browser scroll anchoring on: it would move the page a second time.
+- Treating a page that scrolls less than the cards' height difference as one that
+  does not scroll: one more special rule, and the page would still jump.
 - Letting the mouse point on every page shorter than `leastRange`: cards that
   the wheel moved under a resting mouse opened out of order.
 - Animating card size: unnecessary and would need a reduced-motion branch.

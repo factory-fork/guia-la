@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   type PointerEvent,
   type ScrollViewInstance,
+  type ViewInstance,
   type ViewStyle,
 } from "react-native";
 
@@ -22,7 +23,7 @@ const RELEASE_SHARE = 1 / 4;
 type Metrics = { y: number; viewport: number; width: number; content: number };
 
 /** Kept open by keyboard focus or, on a page that hardly scrolls, the mouse. */
-type Hold = { y: number | undefined; source: "keyboard" | "mouse" };
+type Hold = { y: number | undefined };
 
 /** Off, so the browser does not move the page a second time at a switch. */
 const NO_ANCHOR =
@@ -42,10 +43,15 @@ const hasTouch = () =>
 export function useFeaturedCard(ids: readonly string[], gap: number) {
   const key = ids.join("\n");
   // A choice counts only for the list it was made in: another starts at 0.
-  const [choice, setChoice] = useState({ key, index: 0 });
+  // `height` is the tallest the page was at a switch. It stays that tall, with
+  // plain room at its end, or a card that grows less than the one before it
+  // would shorten the page and move the visitor back.
+  const start = { key, index: 0, height: 0 };
+  const [choice, setChoice] = useState(start);
   // It is dropped here, or going back to the first list would revive it.
-  if (choice.key !== key) setChoice({ key, index: 0 });
-  const featured = choice.key === key ? choice.index : 0;
+  if (choice.key !== key) setChoice(start);
+  const { index: featured, height: tallest } =
+    choice.key === key ? choice : start;
   /**
    * Height of a touchscreen's viewport. The page is made a little taller than
    * that, so a list that fits still scrolls and each card gets its turn.
@@ -54,6 +60,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const [touchViewport, setTouchViewport] = useState<number>();
 
   const scroller = useRef<ScrollViewInstance>(null);
+  /** All that the page shows, without the room at its end. */
+  const column = useRef<ViewInstance>(null);
+  /** Height of the column with the first card large, at the last switch. */
+  const firstHeight = useRef(0);
   /** The last choice asked for; it may not be drawn yet. */
   const latest = useRef(0);
   /** The large card on the page now, so a large height is never saved. */
@@ -64,18 +74,24 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const compact = useRef({ width: 0, heights: new Map<string, number>() });
   /**
    * The smallest range seen at this viewport size since the page was at its
-   * top. The drawn one changes a little at every switch and would flip cards
-   * at the end of the page. At the top the first card is featured whatever
-   * the range is, so there it follows a page that grows while it loads.
+   * top. The drawn one grows a little when a card opens that is taller than
+   * those before it, and would flip cards at the end of the page. At the top
+   * the first card is featured whatever the range is, so there it follows a
+   * page that grows while it loads.
    */
   const smallest = useRef({ viewport: 0, width: 0, range: Infinity });
   /** Opened by keyboard or mouse. `y` is unset until its focus has scrolled. */
   const held = useRef<Hold | null>(null);
 
+  const columnHeight = () =>
+    column.current?.getBoundingClientRect().height ?? 0;
+
   function feature(index: number) {
     if (index === latest.current) return;
     latest.current = index;
-    setChoice({ key, index });
+    const height = columnHeight();
+    if (drawnId.current === ids[0]) firstHeight.current = height;
+    setChoice((was) => ({ key, index, height: Math.max(was.height, height) }));
   }
 
   function choose(range: number) {
@@ -145,7 +161,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const target = event.target as unknown as HTMLElement;
     if (!target.matches(":focus-visible")) return;
     const card = event.currentTarget as unknown as HTMLElement;
-    const hold: Hold = { y: undefined, source: "keyboard" };
+    const hold: Hold = { y: undefined };
     held.current = hold;
     feature(index);
     // By the next frame the card is open and the browser has scrolled to it.
@@ -160,12 +176,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   function onCardPointerEnter(index: number, event: PointerEvent) {
     const { y, viewport, content } = metrics.current;
     if (event.nativeEvent.pointerType !== "mouse") return;
-    if (content === 0) return;
-    const fromMouse = held.current?.source === "mouse";
-    // Where the cards can take turns, they also pass under a resting mouse.
-    const scrolls = content - viewport >= ids.length;
-    if (scrolls && !fromMouse) return;
-    held.current = { y, source: "mouse" };
+    // With touch the page always scrolls far enough.
+    if (content === 0 || touchViewport) return;
+    // Where the cards can take turns, they also pass under a resting mouse. The
+    // first card decides, so a taller one opened by pointing changes nothing.
+    const isFirst = drawnId.current === ids[0];
+    const height = isFirst ? columnHeight() : firstHeight.current;
+    if (height - viewport >= ids.length) return;
+    held.current = { y };
     feature(index);
   }
 
@@ -175,7 +193,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       ref: scroller,
       style: NO_ANCHOR,
       contentContainerStyle: {
-        minHeight: touchViewport && touchViewport + leastRange(ids.length),
+        minHeight:
+          Math.max(
+            tallest,
+            touchViewport ? touchViewport + leastRange(ids.length) : 0,
+          ) || undefined,
       },
       // Without it react-native-web reports only the start and the end.
       scrollEventThrottle: 16,
@@ -183,19 +205,23 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
         measured({
           y: nativeEvent.contentOffset.y,
           viewport: nativeEvent.layoutMeasurement.height,
-          width: nativeEvent.layoutMeasurement.width,
           content: nativeEvent.contentSize.height,
         }),
       onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
         const { width, height } = nativeEvent.layout;
         if (width === 0) return;
         setTouchViewport(hasTouch() ? height : undefined);
+        // Another width gives the texts, and so the page, another height.
+        if (width !== metrics.current.width) {
+          setChoice((was) => ({ ...was, height: 0 }));
+        }
         measured({ viewport: height, width });
       },
       onContentSizeChange: (width: number, height: number) => {
         if (width > 0) measured({ content: height });
       },
     },
+    columnRef: column,
     listProps: {
       onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
         if (nativeEvent.layout.width > 0) {

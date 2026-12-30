@@ -166,7 +166,7 @@ function Places({
     })),
     { query, category: kind ?? undefined },
   );
-  const { scrollProps, listProps, cardProps } = useFeaturedCard(
+  const { scrollProps, columnRef, listProps, cardProps } = useFeaturedCard(
     shown.map(({ place }) => place.id),
     spacing.md,
   );
@@ -184,7 +184,10 @@ function Places({
       keyboardShouldPersistTaps="handled"
       {...scrollProps}
     >
-      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+      <View
+        ref={columnRef}
+        style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}
+      >
         <PlacesTop
           title={t("places.listTitle", { destination: destination.name })}
           view="list"

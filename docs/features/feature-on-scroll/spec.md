@@ -33,7 +33,9 @@ positions and scroll metrics, never the drawn position of the featured card.
   - `n <= 1`, `range <= 0` or `scrollY <= 0` -> `0`.
   - `line = min(0.25 * viewport, tops[0])`.
   - Natural border of card `k` is `tops[k] - line`.
-  - `end = range - min(8, range / 4)`.
+  - `end = range - min(8, range / 4, max(0, range - (n - 1)))`: the last card
+    opens a little before the end, but each switch keeps at least one px of
+    scroll where the range has that much.
   - `step = min(64, end / (n - 1))`.
   - `border[k] = min(natural[k], end - (n - 1 - k) * step)`.
   - Borders are positive (for the later cards), rising and reachable, so the
@@ -47,12 +49,11 @@ positions and scroll metrics, never the drawn position of the featured card.
     before it, or to 0)`, then return `raw`. This hysteresis stops a few
     pixels of jitter at a border from changing the featured card more than
     once.
-  - `range` must not change with the featured card. The drawn page gets longer
-    or shorter by the difference between the two cards at every switch, and
-    the borders near the end follow `range`: fed the drawn range, the choice
-    can flip back and forth without any scrolling. The caller therefore passes
-    a range that stays the same whichever card is large, and that is no longer
-    than the shortest drawn one, so the last card stays reachable.
+  - `range` must not change with the featured card. The borders near the end
+    follow it, so a range that changed at a switch could undo that switch
+    without any scrolling. The caller therefore passes a range that stays the
+    same whichever card is large, and that is no longer than the drawn one, so
+    the last card stays reachable.
   - Overscroll (negative `scrollY`, or beyond `range`) is safe and stays
     within the list.
 
@@ -74,19 +75,31 @@ At a switch two neighbouring cards trade their room in place:
 4. The code never writes the scroll offset while the visitor scrolls, never
    draws the content shifted, and keeps no reserve above the page. The one
    exception is showing a card that keyboard focus opened.
-5. The browser's own scroll anchoring is off (`overflow-anchor: none` on the
+5. The page never gets shorter at a switch: it keeps at least the height it
+   had, with plain room after the last thing on it. So the browser never has to
+   move the visitor back, however little the page scrolls. The room is the
+   difference between the open card's extra height and the largest one so far
+   (16 px at most in the fixtures at 390 px wide, 24 px for the beaches at
+   1280 px). When a card opens that is taller than all before it, the page
+   grows by that difference once.
+6. The browser's own scroll anchoring is off (`overflow-anchor: none` on the
    scrolling list), so it cannot move the page a second time.
-6. There is no size animation, so reduced motion needs no special case.
+7. There is no size animation, so reduced motion needs no special case.
 
 ## Lists that are short or change
 
 - On a touchscreen the page is at least `viewport + leastRange(count)` tall, so
   a list that would fit still scrolls. The room is plain and comes after the
-  last thing on the page. Without touch nothing is added: a mouse can point at
-  a card on a page that fits, or that scrolls less than one px for each card.
-  On a page that scrolls further only the scroll and the keyboard choose, so
-  cards that pass under a resting mouse do not open out of order.
-- Another list (search, kind, saved) drops the choice. Going back to the first
+  last thing on the page. Without touch only the room of point 5 above is
+  added.
+- Without touch, a mouse can point at a card on a list that fits, or that has
+  less than one px of scroll for each card, too little to give each its turn.
+  The page with its first card large decides, so a taller card opened by
+  pointing does not end it. On a page that scrolls further only the scroll and
+  the keyboard choose, so cards that pass under a resting mouse do not open out
+  of order.
+- Another list (search, kind, saved) drops the choice and the room. Another
+  width drops the room. Going back to the first
   list does not revive it.
 - A card held open by keyboard or mouse is let go at the top, at the end, and
   after a quarter of the scroll range on a short page.
