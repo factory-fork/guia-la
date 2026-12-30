@@ -98,7 +98,10 @@
     "about": "À propos",
     "howToGetThere": "Comment s'y rendre",
     "offers": "Ce que le lieu propose",
-    "tips": "Conseils"
+    "tips": "Conseils",
+    "backToPlace": "Retour à {{name}}",
+    "offlineNote": "Sans réseau, les détails enregistrés du lieu et les photos hors ligne restent accessibles. Ouvrir l'itinéraire dans une app de cartes externe nécessite du réseau ou des cartes hors ligne.",
+    "offlineNoteWithMap": "Sans réseau, les détails enregistrés du lieu, les photos hors ligne et la carte dessinée restent accessibles. Ouvrir l'itinéraire dans une app de cartes externe nécessite du réseau ou des cartes hors ligne."
   },
   "offers": {
     "food": "Nourriture",
