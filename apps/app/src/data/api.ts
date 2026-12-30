@@ -148,8 +148,16 @@ export async function readBoatRoute(
   let result = await client.getBoatRoute(params, { details: "1" });
   // Status 0 is no answer at all. Until the new offline worker takes over, the
   // previous one still holds the route under its address without the key.
-  if (refusedDetails(result) || (!result.ok && result.status === 0)) {
+  // When that finds the route, the network may be back too, so the details are
+  // asked for once more: no later read would bring the prices.
+  if (refusedDetails(result)) {
     result = await client.getBoatRoute(params, {});
+  } else if (!result.ok && result.status === 0) {
+    result = await client.getBoatRoute(params, {});
+    if (result.ok) {
+      const detailed = await client.getBoatRoute(params, { details: "1" });
+      if (detailed.ok) result = detailed;
+    }
   }
   const { data, meta } = answered(result);
   if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;

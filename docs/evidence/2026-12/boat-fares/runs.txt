@@ -309,3 +309,9 @@ pnpm exec vitest run apps/app/src/data/api.test.ts, at 33bb7e40
 AssertionError: promise rejected "Error: API 0 internal_error: network erro…" instead of resolving
 pnpm exec vitest run apps/app/src/data/api.test.ts, with the fix
       Tests  40 passed (40)
+
+Prices left out after a short loss of network
+pnpm exec vitest run apps/app/src/data/api.test.ts, at 2a39e2cd
+      Tests  2 failed | 39 passed (41)
+pnpm exec vitest run apps/app/src/data/api.test.ts, with the fix
+      Tests  41 passed (41)
