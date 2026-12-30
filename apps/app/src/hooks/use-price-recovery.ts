@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
+import { AppState } from "react-native";
+import { useIsFocused } from "expo-router";
 import { isOnline, subscribeOnline } from "@/lib/net";
 
 /** The waits between reads while prices are missing; after the last, stop. */
 const RETRY_DELAYS_MS = [15_000, 30_000, 60_000, 120_000];
 
-/** Native has no document, and counts as visible. */
+/** Native has no document; route focus and app state supply visibility there. */
 function isVisible(): boolean {
   return (
     typeof document === "undefined" || document.visibilityState !== "hidden"
@@ -38,6 +40,7 @@ export function usePriceRecovery(
   expired: boolean,
   refresh: () => void,
 ): () => void {
+  const focused = useIsFocused();
   // A read that is due, held here while the page is hidden or offline.
   const owed = useRef(false);
   // When the last read began: the next delay counts from it.
@@ -64,6 +67,7 @@ export function usePriceRecovery(
 
   useEffect(() => {
     let online = isOnline();
+    let foreground = AppState.currentState === "active";
     let used = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     last.current = performance.now();
@@ -74,17 +78,27 @@ export function usePriceRecovery(
     };
     const resume = () => {
       pause();
-      if (!online || !isVisible()) return;
-      if (owed.current) ask();
+      if (!online || !foreground || !focused || !isVisible()) return;
+      if (owed.current) {
+        const minimumWait =
+          last.current + RETRY_DELAYS_MS[0]! - performance.now();
+        if (minimumWait <= 0 && used < RETRY_DELAYS_MS.length) {
+          used += 1;
+          ask();
+        }
+      }
       const delay = RETRY_DELAYS_MS[used];
-      if (!stale || delay === undefined) return;
+      if (!stale || delay === undefined || used >= RETRY_DELAYS_MS.length)
+        return;
       const wait = last.current + delay - performance.now();
       timer = setTimeout(
         () => {
           // Another read may have begun since: then wait from that one.
           if (last.current + delay <= performance.now()) {
-            used += 1;
-            ask();
+            if (used < RETRY_DELAYS_MS.length) {
+              used += 1;
+              ask();
+            }
           }
           resume();
         },
@@ -100,13 +114,18 @@ export function usePriceRecovery(
       resume();
     });
     const stopVisible = subscribeVisible(resume);
+    const appSubscription = AppState.addEventListener("change", (state) => {
+      foreground = state === "active";
+      resume();
+    });
     resume();
     return () => {
       pause();
       stopOnline();
       stopVisible();
+      appSubscription.remove();
     };
-  }, [input, stale, ask]);
+  }, [input, stale, ask, focused]);
 
   return ask;
 }
