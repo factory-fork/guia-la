@@ -146,7 +146,11 @@ export async function readBoatRoute(
   const start = performance.now();
   const params = { slug: getAppConfig().destinationId, routeId };
   let result = await client.getBoatRoute(params, { details: "1" });
-  if (refusedDetails(result)) result = await client.getBoatRoute(params, {});
+  // Status 0 is no answer at all. Until the new offline worker takes over, the
+  // previous one still holds the route under its address without the key.
+  if (refusedDetails(result) || (!result.ok && result.status === 0)) {
+    result = await client.getBoatRoute(params, {});
+  }
   const { data, meta } = answered(result);
   if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
   return timeFares(data, meta, start);
