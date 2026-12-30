@@ -690,6 +690,28 @@ describe("cf profile selection", () => {
     expect(cloudflare.databases.size).toBe(0);
   });
 
+  it("says the sign-in could not be verified when cf could not reach Cloudflare", async () => {
+    const unverified: Tools = {
+      ...tools,
+      cf: async (args) => {
+        if (args[0] === "auth" && args[1] === "whoami") {
+          return JSON.stringify({
+            authenticated: true,
+            tokenValid: null,
+            profile: { name: "luandro", overridden: false },
+            accounts: [],
+          });
+        }
+        return tools.cf(args);
+      },
+    };
+    await expect(launch("a", sample(), unverified)).rejects.toThrow(
+      "could not verify",
+    );
+    expect(said).toEqual([]);
+    expect(cloudflare.databases.size).toBe(0);
+  });
+
   it("says cf could not run, not that the owner is signed out, when cf is missing", async () => {
     vi.stubEnv("LAUNCH_CF_BIN", join(scratch, "no-such-cf"));
     try {

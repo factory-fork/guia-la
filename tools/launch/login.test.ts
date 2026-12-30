@@ -178,6 +178,31 @@ describe("pnpm launch:login", () => {
     expect(output).not.toContain("now uses the cf profile");
   });
 
+  it("activates nothing when cf could not verify the sign-in", () => {
+    writeFileSync(log, "");
+    // What cf 1.4.0 prints, with exit code 0, when Cloudflare can't be reached.
+    stubCf(
+      '[{"name":"test-launch","boundDirectories":[]}]',
+      '{"authenticated":true,"tokenValid":null,"accounts":[],"profile":{"name":"test-launch"}}',
+    );
+    const done = login();
+    expect(done.status).toBe(1);
+    const output = done.stdout + done.stderr;
+    expect(output).toContain("could not verify");
+    expect(output).not.toContain("signed out");
+    expect(readFileSync(log, "utf8")).not.toContain("auth activate");
+  });
+
+  it("says that another profile has to be named on every launch command", () => {
+    writeFileSync(log, "");
+    stubCf('[{"name":"test-launch","boundDirectories":[]}]');
+    const done = login();
+    expect(done.status, done.stderr).toBe(0);
+    expect(done.stdout).toContain(
+      "LAUNCH_PROFILE=test-launch pnpm launch:test",
+    );
+  });
+
   it("says a token in a .env file has to go before creating a missing profile", () => {
     writeFileSync(log, "");
     stubCf('[{"name":"other","boundDirectories":[]}]');
