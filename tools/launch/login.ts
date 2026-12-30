@@ -3,16 +3,24 @@
 // child environment before `cf` reads it.
 import { spawnSync } from "node:child_process";
 
-import { cfBinary, cfEnv, launchProfile } from "./cf.ts";
+import { cfBinary, cfEnv, installCf, launchProfile } from "./cf.ts";
 import { repoRoot } from "./worker-config.ts";
 
 const profile = launchProfile();
 const env = cfEnv();
-const list = spawnSync(cfBinary(), ["auth", "list"], { env, encoding: "utf8" });
+let binary: string;
+try {
+  binary = cfBinary();
+} catch (error) {
+  // The instruction the launch commands give, and no stack trace.
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+const list = spawnSync(binary, ["auth", "list"], { env, encoding: "utf8" });
 if (list.error || list.status !== 0) {
   console.error(
     `Could not list cf profiles: ${(list.error?.message ?? list.stderr ?? list.stdout ?? String(list.status)).trim()}\n` +
-      "Install cf with `pnpm install --frozen-lockfile` and try again.",
+      installCf,
   );
   process.exit(1);
 }
@@ -27,12 +35,13 @@ if (!profiles.some((p) => p.name === profile)) {
   console.error(
     `There is no cf profile "${profile}". Create it with:\n` +
       `  env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create ${profile}\n` +
+      "A token in a .env file has to be removed from it first: cf auth create loads .env, and the token overrides the profile.\n" +
       "Then run pnpm launch:login again.",
   );
   process.exit(1);
 }
 const whoami = spawnSync(
-  cfBinary(),
+  binary,
   ["auth", "whoami", "--json", "--profile", profile],
   { env, encoding: "utf8" },
 );
@@ -51,7 +60,8 @@ try {
   who = JSON.parse(whoami.stdout) as typeof who;
 } catch {
   console.error(
-    `Could not verify cf profile "${profile}". Re-authenticate it with:\n` +
+    `Could not verify cf profile "${profile}". cf said:\n  ${(whoami.stderr + whoami.stdout).trim() || "nothing"}\n` +
+      "If it is signed out or expired, re-authenticate it with:\n" +
       `  env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create ${profile}\n` +
       "Then run pnpm launch:login again.",
   );
@@ -72,11 +82,10 @@ if (!who.authenticated || who.tokenValid === false || whoami.status !== 0) {
   );
   process.exit(1);
 }
-const activate = spawnSync(
-  cfBinary(),
-  ["auth", "activate", profile, repoRoot],
-  { env, stdio: "inherit" },
-);
+const activate = spawnSync(binary, ["auth", "activate", profile, repoRoot], {
+  env,
+  stdio: "inherit",
+});
 if (activate.error || activate.status !== 0) {
   console.error(
     activate.error?.message ?? `cf auth activate failed (${activate.status})`,

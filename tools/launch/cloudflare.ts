@@ -49,6 +49,12 @@ interface Version {
   annotations?: Record<string, string>;
 }
 
+/** An account the sign-in reaches. */
+interface Account {
+  id: string;
+  name: string;
+}
+
 const DATA_MARK = /data-before:([0-9a-f-]+)/;
 
 async function json<T>(tools: Tools, args: string[], cwd?: string): Promise<T> {
@@ -56,22 +62,17 @@ async function json<T>(tools: Tools, args: string[], cwd?: string): Promise<T> {
 }
 
 /** The signed-in account, or a plain instruction on how to sign in. */
-async function account(tools: Tools): Promise<string> {
-  let who: {
+async function account(tools: Tools): Promise<Account> {
+  // Nothing is caught here. Signed out, cf answers with JSON
+  // (`authenticated: false`); a whoami that fails is another problem, and
+  // calling it "not signed in" sends the owner to the wrong command.
+  const who = await json<{
     authenticated: boolean;
     tokenValid?: boolean | null;
-    accounts?: { name: string; id: string }[];
+    accounts?: Account[];
     profile?: { name: string; overridden?: boolean };
     error?: string;
-  };
-  try {
-    who = await json(tools, ["auth", "whoami", "--json"]);
-  } catch (error) {
-    // Let "cf could not run" through: hiding it sends the owner to login.
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("could not run")) throw error;
-    who = { authenticated: false };
-  }
+  }>(tools, ["auth", "whoami", "--json"]);
   if (who.profile?.overridden) {
     throw new Stopped(
       `An API token in the environment or a .env file overrode the cf profile "${who.profile.name}". ` +
@@ -96,7 +97,7 @@ async function account(tools: Tools): Promise<string> {
             .join("\n"),
       );
     }
-    return found.name;
+    return found;
   }
   if (accounts.length > 1) {
     throw new Stopped(
@@ -109,7 +110,23 @@ async function account(tools: Tools): Promise<string> {
   if (first === undefined) {
     throw new Stopped("Your sign-in reaches no Cloudflare account.");
   }
-  return first.name;
+  return first;
+}
+
+/**
+ * `tools` again, with every cf child sent to one account. Left alone, a cf
+ * child takes the account from a .env file in its working directory, from
+ * cloudflare.config.ts or from the profile, which may be another account
+ * than the one the owner just saw. cf 1.4.0 reads CLOUDFLARE_ACCOUNT_ID
+ * before any of those, and an inherited value is replaced here.
+ */
+function boundTo(tools: Tools, validated: Account): Tools {
+  const { cf } = tools;
+  return {
+    ...tools,
+    cf: (args, env, cwd) =>
+      cf(args, { ...env, CLOUDFLARE_ACCOUNT_ID: validated.id }, cwd),
+  };
 }
 
 /** The ids of the named databases, without creating anything. */
@@ -216,7 +233,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const name = nameFor(env);
   // Refuses made-up content for the live site, before anything else happens.
   const rows = contentSql(content, env);
-  const accountName = await account(tools);
+  const validated = await account(tools);
+  // From here on every cf child goes to that account, and to no other.
+  tools = boundTo(tools, validated);
   const existing = await currentDeployments(tools, name);
   if ((existing[0]?.versions?.length ?? 0) > 1) {
     throw new Stopped(
@@ -225,7 +244,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   }
   tools.say(
     [
-      `This puts the ${env} site online in the Cloudflare account "${accountName}".`,
+      `This puts the ${env} site online in the Cloudflare account "${validated.name}".`,
       `  Version:  ${commit}`,
       `  Content:  ${content.sample ? "made-up samples" : "checked"}: ${content.places.length} places, ${content.boats.length} boat timetables, ${content.services.length} moto-taxi drivers with their phone numbers`,
       `  Replaces: every place, boat timetable and moto-taxi driver in the database ${name}`,
@@ -302,10 +321,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       configDir,
     );
     tools.say("Loaded the content.");
+    // No --force: without it cf itself cancels the deploy, and changes no
+    // traffic, when a split starts after the check at the top of this
+    // function. Nobody can answer its prompt here.
     await tools.cf(
       [
         "deploy",
-        "--force",
         "--message",
         `data-before:${bookmark} code:${commit.slice(0, 7)}`,
       ],
@@ -339,7 +360,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
 /** Bring back the version, and the data, that were online before this one. */
 export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   const name = nameFor(env);
-  const accountName = await account(tools);
+  const validated = await account(tools);
+  // From here on every cf child goes to that account, and to no other.
+  tools = boundTo(tools, validated);
   const { deployments } = await json<{ deployments: Deployment[] }>(tools, [
     "workers",
     "deployments",
@@ -406,7 +429,7 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   )?.[1];
   tools.say(
     [
-      `This takes the ${env} site back in the Cloudflare account "${accountName}".`,
+      `This takes the ${env} site back in the Cloudflare account "${validated.name}".`,
       `Online now:  the version of ${when(current)} UTC`,
       `Going back:  to the version of ${when(previous)} UTC`,
       bookmark === undefined

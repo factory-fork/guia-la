@@ -27,11 +27,22 @@ export function stripTokens(env: Record<string, string | undefined>): void {
   for (const key of credentialVars) delete env[key];
 }
 
+/** What to do when cf is not where these commands expect it. */
+export const installCf =
+  "Install cf with `pnpm install --frozen-lockfile` and try again.";
+
 /** The pinned `cf` binary, or one explicitly supplied for tests. */
 export function cfBinary(): string {
   if (process.env.LAUNCH_CF_BIN) return process.env.LAUNCH_CF_BIN;
   const pinned = join(repoRoot, "tools/cf-cli/node_modules/.bin/cf");
-  return existsSync(pinned) ? pinned : "cf";
+  // Never a `cf` from PATH: it need not be the version these commands were
+  // tested with.
+  if (!existsSync(pinned)) {
+    throw new Error(
+      `cf could not run: tools/cf-cli/node_modules/.bin/cf is missing. ${installCf}`,
+    );
+  }
+  return pinned;
 }
 
 /** Environment for one `cf` child process. Inherited credentials are always removed first. */
@@ -68,10 +79,15 @@ export const runCf: RunCf = async (args, extraEnv = {}, cwd = repoRoot) => {
   let stderr = "";
   child.stdout.setEncoding("utf8").on("data", (text) => (stdout += text));
   child.stderr.setEncoding("utf8").on("data", (text) => (stderr += text));
-  const [code, signal] = (await once(child, "close")) as [
-    number | null,
-    NodeJS.Signals | null,
-  ];
+  // `once` rejects when the child cannot start at all (its "error" event).
+  // That is no failure cf reports, and never a sign-in problem.
+  const [code, signal] = (await once(child, "close").catch(
+    (error: NodeJS.ErrnoException) => {
+      throw new Error(
+        `cf ${args.slice(0, 3).join(" ")} could not run (${error.message}). ${installCf}`,
+      );
+    },
+  )) as [number | null, NodeJS.Signals | null];
   if (code !== 0) {
     if (signal !== null || (stdout === "" && stderr === "")) {
       throw new Error(
