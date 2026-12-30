@@ -56,7 +56,7 @@
       },
       "fare": {
         "heading": "Tarifas",
-        "weekday": "Dias úteis",
+        "weekday": "Segunda a sexta",
         "saturday": "Sábado",
         "sunday": "Domingo",
         "holiday": "Feriados",

@@ -56,7 +56,7 @@
       },
       "fare": {
         "heading": "Tarieven",
-        "weekday": "Werkdagen",
+        "weekday": "Maandag tot en met vrijdag",
         "saturday": "Zaterdag",
         "sunday": "Zondag",
         "holiday": "Feestdagen",
