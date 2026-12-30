@@ -147,8 +147,9 @@ function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
     });
   }, [open, triggerRef]);
   const top =
-    buttonBottom ??
-    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2;
+    buttonBottom === null
+      ? Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2
+      : buttonBottom + spacing.xs;
   return {
     top,
     maxHeight: Math.max(
