@@ -10,6 +10,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fr from "../locales/fr.json";
 import en from "../locales/en.json";
 import de from "../locales/de.json";
+import es from "../locales/es.json";
+import nl from "../locales/nl.json";
+import ptBR from "../locales/pt-BR.json";
 import { catalogT } from "./catalog-t";
 import {
   routeDetail,
@@ -167,6 +170,33 @@ describe("RouteDetail", () => {
     expect(view!.container.textContent).toContain("Weekdays · Unconfirmed");
     expect(view!.container.textContent).toContain("Saturday · R$");
   });
+  // The weekday rate covers Monday to Friday, a listed holiday aside. It is
+  // no working-days rate, so every catalog names the days themselves.
+  it.each([
+    ["pt-BR", ptBR, "Segunda a sexta"],
+    ["nl", nl, "Maandag tot en met vrijdag"],
+    ["fr", fr, "Du lundi au vendredi"],
+    ["es", es, "De lunes a viernes"],
+    ["de", de, "Montag bis Freitag"],
+    ["en", en, "Weekdays"],
+  ] as const)(
+    "names the weekday rate by its days in %s",
+    (locale, catalog, label) => {
+      if (!routeDetail.data_available) throw new Error("fixture");
+      const schedules = routeDetail.schedules.map((s) => ({
+        ...s,
+        fares: { ...sampleFares, rates: { weekday: 1234 } },
+      }));
+      show({ ...routeDetail, schedules } as typeof routeDetail, {
+        catalog,
+        locale,
+      });
+      const tabs =
+        view!.container.querySelectorAll<HTMLElement>('[role="tab"]');
+      act(() => tabs[2]!.click());
+      expect(view!.container.textContent).toContain(label + " · ");
+    },
+  );
   it("omits the Fares tab when fares have expired by the server local date while keeping timetable times", () => {
     if (!routeDetail.data_available) throw new Error("fixture");
     const expired = {
