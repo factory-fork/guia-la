@@ -269,6 +269,179 @@ describe("GET /v1/destinations/:slug/places/:placeSlug", () => {
     );
   });
 
+  it("keeps v1 list and detail responses unchanged unless details are requested", async () => {
+    const path = "/v1/destinations/cotijuba/places";
+    const read = async () =>
+      Promise.all(
+        [path, path + "/praia"].map(async (url) => {
+          const response = await w.get(url + "?locale=pt-BR");
+          expect(response.status).toBe(200);
+          return response.json();
+        }),
+      );
+    const before = await read();
+    await w.stand
+      .prepare("UPDATE places SET details = ? WHERE id = ?")
+      .bind(
+        JSON.stringify({
+          offers: ["food"],
+          tips: { en: "Bring water." },
+          howToGetThere: { en: "Walk." },
+        }),
+        IDS.a.place,
+      )
+      .run();
+    expect(await read()).toEqual(before);
+    for (const url of [
+      path,
+      path + "/praia",
+      "/v1/destinations/cotijuba/services",
+      "/v1/destinations/cotijuba/services/cafe",
+    ]) {
+      await expectError(
+        await w.get(
+          url + (url.includes("/services") ? "?details=1" : "?details=2"),
+        ),
+        400,
+        "bad_request",
+      );
+    }
+  });
+
+  it("serves offers, localized how_to_get_there and tips, marking missing translations as fallback", async () => {
+    await w.stand
+      .prepare("UPDATE places SET details = ? WHERE id = ?")
+      .bind(
+        JSON.stringify({
+          offers: ["toilets", "shade", "pix"],
+          howToGetThere: {
+            en: "Walk 15 min from the pier.",
+            "pt-BR": "Caminhe 15 min do trapiche.",
+          },
+          tips: {
+            en: "Bring water.",
+          },
+        }),
+        IDS.a.place,
+      )
+      .run();
+    const enRes = await w.get(
+      "/v1/destinations/cotijuba/places/praia?details=1&locale=en",
+    );
+    const enBody = placeResponseSchema.parse(await enRes.json());
+    expect(enBody.data).toMatchObject({
+      offers: ["toilets", "shade", "pix"],
+      how_to_get_there: {
+        value: "Walk 15 min from the pier.",
+        locale: "en",
+        fallback: false,
+        machineTranslated: false,
+      },
+      tips: {
+        value: "Bring water.",
+        locale: "en",
+        fallback: false,
+        machineTranslated: false,
+      },
+    });
+
+    // pt-BR has howToGetThere, lacks tips (falls back to default locale en).
+    const ptRes = await w.get(
+      "/v1/destinations/cotijuba/places/praia?details=1&locale=pt-BR",
+    );
+    const ptBody = placeResponseSchema.parse(await ptRes.json());
+    expect(ptBody.data).toMatchObject({
+      how_to_get_there: {
+        value: "Caminhe 15 min do trapiche.",
+        locale: "pt-BR",
+        fallback: false,
+        machineTranslated: false,
+      },
+      tips: {
+        value: "Bring water.",
+        locale: "en",
+        fallback: true,
+        machineTranslated: false,
+      },
+    });
+    expect(ptBody.meta.fallback).toBe(true);
+
+    // A place with NULL details omits the optional fields.
+    const plainRes = await w.get(
+      "/v1/destinations/cotijuba/places/cafe?details=1&locale=en",
+    );
+    const plainBody = placeResponseSchema.parse(await plainRes.json());
+    expect(plainBody.data).not.toHaveProperty("offers");
+    expect(plainBody.data).not.toHaveProperty("how_to_get_there");
+    expect(plainBody.data).not.toHaveProperty("tips");
+  });
+
+  it("keeps serving a place whose stored details hold future offers, keys or locales", async () => {
+    await w.stand
+      .prepare("UPDATE places SET details = ? WHERE id = ?")
+      .bind(
+        JSON.stringify({
+          offers: ["toilets", "future_offer", "pix"],
+          futureKey: { v: 1 },
+          howToGetThere: { en: "Walk from the pier.", ja: "未来" },
+          tips: { en: "Bring water." },
+        }),
+        IDS.a.place,
+      )
+      .run();
+
+    const detailRes = await w.get(
+      "/v1/destinations/cotijuba/places/praia?details=1&locale=en",
+    );
+    expect(detailRes.status).toBe(200);
+    const detailBody = placeResponseSchema.parse(await detailRes.json());
+    expect(detailBody.data).toMatchObject({
+      offers: ["toilets", "pix"],
+      how_to_get_there: {
+        value: "Walk from the pier.",
+        locale: "en",
+        fallback: false,
+        machineTranslated: false,
+      },
+      tips: {
+        value: "Bring water.",
+        locale: "en",
+        fallback: false,
+        machineTranslated: false,
+      },
+    });
+
+    const listRes = await w.get(
+      "/v1/destinations/cotijuba/places?details=1&locale=en&limit=100",
+    );
+    expect(listRes.status).toBe(200);
+    const listBody = placeListResponseSchema.parse(await listRes.json());
+    expect(listBody.data.find((p) => p.id === IDS.a.place)?.offers).toEqual([
+      "toilets",
+      "pix",
+    ]);
+    expect(listBody.data.map((p) => p.id)).toContain(IDS.a.place);
+  });
+
+  it("keeps serving a place whose stored details are malformed", async () => {
+    await w.stand
+      .prepare("UPDATE places SET details = ? WHERE id = ?")
+      .bind(
+        JSON.stringify({ offers: "not-an-array", howToGetThere: 42 }),
+        IDS.a.place,
+      )
+      .run();
+
+    const res = await w.get(
+      "/v1/destinations/cotijuba/places/praia?details=1&locale=en",
+    );
+    expect(res.status).toBe(200);
+    const body = placeResponseSchema.parse(await res.json());
+    expect(body.data.offers).toBeUndefined();
+    expect(body.data.how_to_get_there).toBeUndefined();
+    expect(body.data.name.value).toBe("SEED-A praia en");
+  });
+
   it("a draft is 404 by slug and by id; so is an unservable place", async () => {
     await expectError(
       await w.get("/v1/destinations/cotijuba/places/rascunho"),

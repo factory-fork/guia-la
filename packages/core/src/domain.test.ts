@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CATEGORY_IDS,
   categorySchema,
   destinationSchema,
   placeSchema,
   UI_LOCALES,
 } from "./domain.js";
+import { PLACE_OFFERS } from "./place-details.js";
 
 /** A minimal valid place; each test mutates one field. */
 const validPlace = {
@@ -222,5 +224,35 @@ describe("destinationSchema.locales", () => {
       locales: ["pt-BR"],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("CATEGORY_IDS and PLACE_OFFERS", () => {
+  it("includes culture, attraction and service as place kinds", () => {
+    expect(CATEGORY_IDS).toEqual([
+      "beach",
+      "restaurant",
+      "stay",
+      "waterfall",
+      "trail",
+      "culture",
+      "attraction",
+      "service",
+    ]);
+  });
+
+  it("defines the fixed list of place offer ids", () => {
+    expect(PLACE_OFFERS).toEqual([
+      "food",
+      "drinks",
+      "toilets",
+      "shower",
+      "shade",
+      "parking",
+      "stay",
+      "wheelchair",
+      "card",
+      "pix",
+    ]);
   });
 });
