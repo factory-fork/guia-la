@@ -555,6 +555,68 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps the data of the version online while it waits for an answer", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const seen: (number | undefined)[] = [];
+    const watching: Tools = {
+      ...tools,
+      confirm: async () => {
+        seen.push(places(test));
+        return true;
+      },
+    };
+    await launch("a", all);
+    cloudflare.lastDeployedFrom = "api";
+    await launch("b", fewer, watching);
+    expect(seen).toEqual([all.places.length, all.places.length]);
+    expect(places(test)).toBe(fewer.places.length);
+
+    seen.length = 0;
+    cloudflare.secretsChanged = true;
+    await goBack(watching, "test");
+    expect(seen).toEqual([fewer.places.length, fewer.places.length]);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("doesn't go back over a deployment that starts while it asks about secrets", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    cloudflare.secretsChanged = true;
+    const script = cloudflare.scripts.get(test)!;
+    const split = {
+      id: "split",
+      created_on: "2026-12-27T10:00:00Z",
+      author_email: "owner@example.org",
+      source: "dash",
+      strategy: "percentage" as const,
+      annotations: {},
+      versions: [
+        { version_id: script.versions[0]!.id, percentage: 50 },
+        { version_id: script.versions[1]!.id, percentage: 50 },
+      ],
+    };
+    let asked = 0;
+    const racing: Tools = {
+      ...tools,
+      confirm: async () => {
+        asked += 1;
+        if (asked === 2) script.deployments.push(split);
+        return true;
+      },
+    };
+    await expect(goBack(racing, "test")).rejects.toThrow("changed while");
+    expect(asked).toBe(2);
+    expect(script.deployments.at(-1)).toBe(split);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("sends every change to the account it showed, wherever a cf child looks first", async () => {
     const shown = cloudflare.accounts[0]!.id;
     const stray = "f".repeat(32);
