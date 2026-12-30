@@ -76,10 +76,13 @@
   again from the current offset.
 - **Keyboard:** focus with `:focus-visible` on a card's link or favorite button
   features that card and holds it until the visitor scrolls 96 px away from
-  where the focus left the page. One frame after the focus the card is brought
+  where the focus left the page, or a quarter of the scroll range if that is
+  less, or reaches the top or the end. One frame after the focus the card is brought
   fully into view with `scrollIntoView({ block: "nearest" })`. This is the only
   place where the page moves itself. Focus from a press is ignored.
 - **Mouse:** pointing at a card features it only while the page cannot scroll.
+  A card opened that way may make the page scroll a little; pointing then still
+  works until a scroll releases it.
 - Phones skip the keyboard part: it needs browser calls.
 
 ## Tests that prove it
@@ -109,6 +112,10 @@ server HTML, same link and image nodes, keyboard focus, and the short list.
 
 `apps/app/src/hooks/use-featured-card.dom.test.tsx`: a page that grows after it
 fitted, a switch that makes the page longer, and another list while scrolled.
+
+`apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
+wheel, finger, Tab, reduced motion and filtered lists, checked after every
+turn and frame by frame. It prints the movement at each switch.
 
 Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 
