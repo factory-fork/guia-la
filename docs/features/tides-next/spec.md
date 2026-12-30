@@ -1,0 +1,21 @@
+# Spec: tides-next
+
+- **Intent:** [intent.md](intent.md)
+- **Requirements:**
+  1. `resolveTideDay` for an available published table (`table !== null`) also returns `nextDayTide` when the same series covers the next local calendar day (`validFrom <= next day start` and `validUntil >= next day end - 1000 ms`) and has a point on that next local date. The field is the first such point, ascending by instant, with its `turn` read against the whole table. It is absent when the table does not cover the next day, when there is no point on it, or for a series that is not a published table.
+  2. On the last covered day (e.g. 30 April for an April row, or 31 December for the 2027 table) `nextDayTide` is absent even if the table has no/another day's points.
+  3. The tide API writes that point as the optional field `next_day_tide` on an available table answer, with `at` (ISO UTC), `local_time` (destination's wall time), `height_m` and optional `turn`. Other answers carry no `next_day_tide`.
+  4. The contract's available branch accepts `next_day_tide` as an optional `tidePointSchema`, and still parses a table answer without it.
+  5. `toTidesView` maps `next_day_tide` to `nextDayTide` on the table view (same shape as `TableTide`), or `null` when absent. It does no date arithmetic on the device clock and keeps the existing expiry rule.
+  6. The next-tide band, when there is no tide left today and the table view has `nextDayTide`, shows the tomorrow heading, the tide's destination time, its height and a countdown to its instant. It still uses the API's `now`; nothing is shown past the answer's validity.
+  7. The band shows the station line `widgets.tides.tableStation` (`Times for {{station}}`) with the table's station, next to the time. The note below the list stays.
+  8. New string `widgets.tides.next.tomorrow` exists in `en`, `pt-BR`, `es`, `fr`, `nl`, `de`, is declared in the widget manifest, and no other string is added.
+- **Design:**
+  - `apps/api/src/tides.ts`: extend the available `TideDay` with `nextDayTide?: TurnPoint`; compute from `newest.points` using `addDays`, `startOfLocalDay`, `endOfLocalDay`, `localParts`, and `turnOf` only when `table !== null` and the series covers the next local day.
+  - `packages/contracts/src/tides.ts`: add `next_day_tide: tidePointSchema.optional()` to the available object.
+  - `apps/api/src/routes/v1/tides.ts`: serialize `answer.nextDayTide` when present.
+  - `packages/widgets/tides/src/view.ts`: add `nextDayTide: TableTide | null` to the table view.
+  - `packages/widgets/tides/src/tides-panel.tsx`: `NextTide` falls back to `nextDayTide` after today's last tide, shows `widgets.tides.next.tomorrow` as the heading, counts down to its `at` with the existing countdown strings, and shows the station line in the band.
+  - `packages/widgets/tides/src/manifest.ts` and `locales/*.json`: add `widgets.tides.next.tomorrow`.
+- **i18n:** New key `widgets.tides.next.tomorrow` in six locales (e.g. en "Tomorrow's first tide", pt-BR "Primeira maré de amanhã").
+- **Flags:** None.

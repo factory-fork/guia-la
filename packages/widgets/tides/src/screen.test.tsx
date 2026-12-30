@@ -25,6 +25,7 @@ import {
   noSeries,
   providerFailed,
   tableDay,
+  tableDayWithNextDay,
 } from "./fixtures";
 
 const LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
@@ -213,7 +214,7 @@ describe("tides screen with data", () => {
       await settle();
       const band = view.container.querySelector('[data-testid="next-tide"]');
       expect(band?.textContent).toBe(
-        "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
+        "widgets.tides.next.rising14:35widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
       );
       const row = view.container.querySelector('[data-testid="next-tide-row"]');
       expect(row?.textContent).toContain("14:35");
@@ -233,6 +234,23 @@ describe("tides screen with data", () => {
       expect(
         view.container.querySelector('[data-testid="next-tide-row"]'),
       ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the day's last tide counts down to tomorrow's first tide", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDayWithNextDay, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+      );
+      expect(textOf(view.container)).not.toContain(
+        "widgets.tides.next.lastTide",
+      );
     } finally {
       view.unmount();
     }

@@ -14,6 +14,7 @@ import {
   serverFailure,
   seriesInvalid,
   tableDay,
+  tableDayWithNextDay,
 } from "./fixtures";
 import {
   formatInstant,
@@ -76,6 +77,26 @@ describe("toTidesView", () => {
       ],
     });
     expect(view).not.toHaveProperty("points");
+  });
+
+  it("carries the next day's first tide from the table answer", () => {
+    const view = toTidesView(tableDayWithNextDay, at("2027-01-15T01:00:00Z"));
+    expect(view).toMatchObject({
+      kind: "table",
+      nextDayTide: {
+        at: "2027-01-15T05:10:00.000Z",
+        localTime: "02:10",
+        heightM: 3.4,
+        turn: "high",
+      },
+    });
+  });
+
+  it("has no next day's tide when the table answer does not carry one", () => {
+    const view = toTidesView(tableDay, at("2027-01-14T15:00:00Z"));
+    expect(
+      (view as unknown as { nextDayTide?: unknown }).nextDayTide,
+    ).toBeNull();
   });
 
   it("stops showing yesterday's table once local midnight has passed", () => {

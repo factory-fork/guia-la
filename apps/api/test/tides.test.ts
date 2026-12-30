@@ -479,6 +479,27 @@ describe("resolveTideDay: a published table", () => {
     expect(alone.available && alone.points[0]?.turn).toBeUndefined();
   });
 
+  it("gives the first tide of the next local day from the same table", () => {
+    const r = resolve(noon, [table()], []);
+    if (!r.available) throw new Error("expected available");
+    expect((r as { nextDayTide?: unknown }).nextDayTide).toEqual({
+      at: ms("2027-04-02T01:38:00-03:00"),
+      heightM: 1.18,
+      turn: "low",
+    });
+  });
+
+  it("has no next day's tide on the table's last covered day", () => {
+    const points = [
+      point("2027-04-30T06:40:00-03:00", 2.55),
+      point("2027-04-30T12:06:00-03:00", 1.26),
+      point("2027-05-01T01:38:00-03:00", 1.18),
+    ];
+    const r = resolve("2027-04-30T12:00:00-03:00", [table({ points })], []);
+    expect(r.available && r.localDate).toBe("2027-04-30");
+    expect((r as { nextDayTide?: unknown }).nextDayTide).toBeUndefined();
+  });
+
   it("leaves the samples of a curve as they were", () => {
     const r = resolve("2026-12-06T12:00:00Z", [series()]);
     if (!r.available) throw new Error("expected available");
