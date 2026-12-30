@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 import { isBlank } from "./text";
+import { UI_LOCALES } from "./ui-locales";
 
-const UI_LOCALE_LIST = ["en", "pt-BR", "es", "fr", "nl", "de"] as const;
-const noteLocaleSchema = z.enum(UI_LOCALE_LIST);
+const noteLocaleSchema = z.enum(UI_LOCALES);
 
 /**
  * Fixed list of things a place can offer (issue #222). Names live in the six
