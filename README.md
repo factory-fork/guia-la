@@ -11,6 +11,10 @@ spec, non-goals and vocabulary in [SPEC.md](SPEC.md).
 - **pnpm 12.10.1** (`corepack enable` picks it up from `packageManager`)
 - **pre-commit** (runs the checks + trufflehog on commit)
 - **trufflehog** and **jq** (used by the pre-commit hooks)
+- **The local test engines** that [AGENTS.md](AGENTS.md) makes mandatory where
+  a machine can run them: `scripts/install-test-engines.sh` installs
+  `blood-browser` and Tinydroid at the pinned versions
+  ([runbook](docs/runbooks/local-test-engines.md))
 
 If pnpm cannot be fetched through Corepack (for example `EAI_AGAIN` reaching
 registry.npmjs.org on some cloud machines, either during `corepack enable` or

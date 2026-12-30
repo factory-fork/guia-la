@@ -86,8 +86,10 @@ per clone.
 ## Test engines: browser and Android
 
 Two engines show a change the way a visitor sees it, before a pull request.
-They are mandatory on every machine that can run them; install them once per
-machine with [docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md).
+They are mandatory on every machine that can run them. Install them once per
+machine with `scripts/install-test-engines.sh`;
+[docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md)
+says how to run them and what to do where an engine cannot run.
 
 - **Web: `blood-browser`** (v0.1.12) renders the web export: a screenshot, the
   visible text, the raw HTML, or a `run` script that walks a journey on the

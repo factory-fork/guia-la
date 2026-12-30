@@ -56,10 +56,20 @@ Chromium; for Android, the Android Studio emulator if there is one, otherwise
 
 ## 2. Install blood-browser
 
-The pin is v0.1.12. Three ways. A `SHA256SUMS` from the same release as the
-binary proves the download is intact, not that the publisher was not
-compromised; for that, the first way is the best of the three, because npm
-shows a provenance attestation for the package (SLSA, built by GitHub Actions).
+The pin is v0.1.12. From the repository root, one command installs both
+engines where this machine can run them, at the pins in this runbook:
+
+    scripts/install-test-engines.sh
+
+`--dry-run` prints the plan and `--prefix DIR` installs elsewhere. It
+downloads over HTTPS only, checks each file against a SHA-256 written into the
+script, and refuses an engine this machine cannot run, with the reason.
+
+The three ways below are what it does, for when you want to see or choose each
+step. A `SHA256SUMS` from the same release as the binary proves the download is
+intact, not that the publisher was not compromised; for that, the first way is
+the best of the three, because npm shows a provenance attestation for the
+package (SLSA, built by GitHub Actions).
 
 Without installing anything, through npm (Node 20 or newer). The package has
 no install scripts and brings one platform binary as an optional dependency:
@@ -241,7 +251,9 @@ The pin is v0.11.4, the version run here. Version 0.11.5 was released on
 2026-12-29 and was not run. The bundle carries the Android 11 image and a
 `storage/` folder; nothing else is downloaded. `adb` comes from the Android
 SDK. These steps were run on 2026-12-29; on 2026-12-30 only the checksum of
-the unpacked release was checked again.
+the unpacked release was checked again. The script from section 2 installs
+Tinydroid too on Linux x86-64 (`scripts/install-test-engines.sh --only
+tinydroid`). By hand:
 
     mkdir -p ~/Dev/Tools_Apps/tinydroid-v0.11.4
     cd ~/Dev/Tools_Apps/tinydroid-v0.11.4
