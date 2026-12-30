@@ -785,6 +785,93 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps what an editor saves right after a restore, before anything else runs", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    cloudflare.secretsChanged = true;
+    let saved = false;
+    const editing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args[2] === "restore" && !saved) {
+          saved = true;
+          cloudflare.databases
+            .get(test)!
+            .db.exec(
+              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
+            );
+        }
+        return out;
+      },
+    };
+    await expect(goBack(editing, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*older data[\s\S]*saved work[\s\S]*bookmark[\s\S]*with-todays-secrets/,
+    );
+    expect(saved).toBe(true);
+    expect(
+      cloudflare.databases
+        .get(test)!
+        .db.prepare("SELECT id FROM editor_roles")
+        .all(),
+    ).toHaveLength(1);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("undoes nothing for a version that doesn't say how many edits there were", async () => {
+    const all = sample();
+    await launch("a", all);
+    // What a launch wrote before it recorded the edits.
+    const older: Tools = {
+      ...tools,
+      cf: (args, env, cwd) =>
+        tools.cf(
+          args.map((arg) => arg.replace(/ edits:\d+/, "")),
+          env,
+          cwd,
+        ),
+    };
+    await launch("b", sample({ places: all.places.slice(2) }), older);
+    cloudflare.secretsChanged = true;
+    await expect(goBack(tools, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*older data[\s\S]*couldn't check[\s\S]*bookmark[\s\S]*with-todays-secrets/,
+    );
+    expect(places("guia-la-test")).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("shows why a launch failed, and the bookmark, when the data can't be put back", async () => {
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    let bookmark: string | undefined;
+    const failing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") throw new Error("Cloudflare is away");
+        if (args[2] === "restore") throw new Error("no restore today");
+        const out = await tools.cf(args, env, cwd);
+        if (args[2] === "get-bookmark") {
+          bookmark = (JSON.parse(out) as { bookmark: string }).bookmark;
+        }
+        return out;
+      },
+    };
+    await expect(launch("b", fewer, failing)).rejects.toThrow(
+      "Cloudflare is away",
+    );
+    expect(bookmark).toBeTruthy();
+    expect(said.at(-1)).toContain("no restore today");
+    expect(said.at(-1)).toContain(`bookmark ${bookmark}`);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(places("guia-la-test")).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("undoes nothing when it can't tell whether someone saved work since", async () => {
     const all = sample();
     await launch("a", all);
