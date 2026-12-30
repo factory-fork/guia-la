@@ -1,0 +1,256 @@
+=== RED RUN (commit 98d51b2) ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ❯ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests | 9 failed) 1160ms
+   ❯ usePlaceQuery and useClearPlaceFilters (3)
+     × returns empty string on SSR even when ?q= is present, and reads string ?q= on client 15ms
+     × ignores non-string ?q= array values 33ms
+     × clears kind, saved, and q in a single router.setParams call 11ms
+   ❯ PlacesTop searchQuery param preservation (2)
+     × preserves trimmed ?q= alongside ?kind= and ?saved=1 in both tab links 85ms
+     ✓ omits ?q= when searchQuery is empty or whitespace-only 27ms
+   ❯ PlacesList shared URL search (2)
+     × initializes input and filters places accent-insensitively from ?q= and preserves it on map-link 416ms
+     × updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 433ms
+   ❯ PlacesHost shared URL search and filtering (3)
+     × delegates filtering to widget.filterPlaces, renders accessible search input, and filters both pins and StillMap 20ms
+     × updates URL ?q= when typing in the map search input and filters pins live 69ms
+     × shows empty state and Clear button on map for zero search matches even without savedOnly, and clears kind/saved/q 48ms
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  00:15:53
+   Duration  7.24s (transform 51%, import 18%, tests 17%, environment 13%, worker 1%)
+
+Exit code: 1
+
+Note on test harness adjustments after red commit:
+1. In apps/app/src/components/places-shared-search.dom.test.tsx, added optional
+   `deliveredParams` to the mock router so the stale-echo test simulates a
+   lagging async router echo of `"p"` instead of replaying an already-committed
+   URL value (keeping every assertion intact, plus verifying the router catches
+   up to `"ponta"`).
+2. Replaced the direct `import { renderToString } from "react-dom/server"` with
+   `createRequire(import.meta.url)("react-dom/server")` to match repo convention
+   (no `@types/react-dom` package in `apps/app`).
+
+=== GREEN RUN (compose + targeted vitest) ===
+Command:
+pnpm compose --profile cotijuba-web && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx packages/widgets/places/
+
+$ node --import ./tools/d1-parity/ts-resolve.mjs tools/compose/compose.mjs --profile cotijuba-web
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 1633ms
+   ✓ PlacesList shared URL search (2)
+     ✓ updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 938ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 4791ms
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests) 3747ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (8 tests) 809ms
+ ✓ |packages| packages/widgets/places/src/save-offline.test.ts (13 tests) 3309ms
+ ✓ |packages| packages/widgets/places/src/map.test.tsx (10 tests) 804ms
+ ✓ |packages| packages/widgets/places/src/screen.test.tsx (7 tests) 199ms
+ ✓ |packages| packages/widgets/places/src/map-load.test.tsx (3 tests) 276ms
+ ✓ |packages| packages/widgets/places/src/save-offline-button.test.tsx (4 tests) 288ms
+ ✓ |packages| packages/widgets/places/src/search.test.ts (10 tests) 12ms
+
+ Test Files  10 passed (10)
+      Tests  94 passed (94)
+   Start at  00:18:01
+   Duration  42.34s (tests 41%, import 32%, environment 20%, transform 5%, worker 1%)
+
+Exit code: 0
+
+=== RE-RUN AFTER createRequire CHANGE ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 1296ms
+   ✓ PlacesList shared URL search (2)
+     ✓ updates ?q= as the user types, syncs external changes, avoids stale echoes, and clears all filters 706ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  00:21:06
+   Duration  3.64s (tests 38%, import 27%, transform 20%, environment 14%)
+
+Exit code: 0
+
+=== pnpm i18n:check ===
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 137 keys (reference: en)
+
+=== pnpm typecheck ===
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck: Done
+packages/contracts typecheck: Done
+packages/fixtures typecheck: Done
+packages/widget-sdk typecheck: Done
+packages/map typecheck: Done
+packages/ui typecheck: Done
+packages/api-client typecheck: Done
+tools/d1-parity typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/db typecheck: Done
+packages/widgets/guides typecheck: Done
+packages/widgets/places typecheck: Done
+packages/widgets/local-services typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/trails typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+=== eslint ===
+(exited 0, no output)
+
+=== prettier --check ===
+Checking formatting...
+All matched files use Prettier code style!
+
+=== CHECK_DOCS_ONLY=1 ./scripts/check.sh ===
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+check: OK (docs only; workspace checks skipped)
+
+=== FINAL places-shared-search.dom.test.tsx RED RUN AGAINST main@952477f (Thread #4 evidence) ===
+Command:
+git checkout 952477f -- apps/app/src/hooks/use-kind.ts apps/app/src/components/places-top.tsx apps/app/src/app/[locale]/places/index.tsx apps/app/src/widget-hosts/places.tsx
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/places-shared-search.dom.test.tsx
+
+(Same 9 expected failures: missing usePlaceQuery, missing q clear, missing PlacesTop ?q= param, missing list/map URL sync, missing widget.filterPlaces delegation, missing map search input, missing map empty state.)
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  00:33:22
+   Duration  3.03s (tests 32%, import 30%, transform 21%, environment 16%, setup 1%)
+
+=== CI RUN FOR 97f7911 ===
+CI run: 52645282314 (all required/core jobs passed)
+Test-report artifact: 18197627498
+
+=== ROUND 2 RED RUN (commit aa8724e) ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ❯ |app| apps/app/src/hooks/use-synced-place-query.dom.test.tsx (5 tests | 3 failed) 1141ms
+   ❯ useSyncedPlaceQuery edge cases (5)
+     × retires duplicate pending entries when router coalesces a -> ab -> a to final a 47ms
+     ✓ ignores delayed ab when user returns to committed URL value a while ab is in flight 7ms
+     ✓ ignores lagging in-order echo p before ponta and adopts external p after catch-up 6ms
+     × keeps PlacesList cleared when a pre-clear echo arrives after pressing Clear 938ms
+     × keeps PlacesHost cleared when a pre-clear echo arrives after pressing Clear 141ms
+
+Failures:
+1. retires duplicate pending entries when router coalesces a -> ab -> a to final a
+   AssertionError: expected 'a' to be 'ab' // Object.is equality
+2. keeps PlacesList cleared when a pre-clear echo arrives after pressing Clear
+   AssertionError: expected 'museum' to be '' // Object.is equality
+3. keeps PlacesHost cleared when a pre-clear echo arrives after pressing Clear
+   AssertionError: expected [] to have a length of 10 but got +0
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  00:33:07
+   Duration  4.33s (import 30%, tests 29%, transform 23%, environment 17%, setup 1%)
+
+=== ROUND 2 GREEN RUN + VERIFICATION ===
+Command:
+NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx packages/widgets/places/
+
+ RUN  v5.1.1 /home/antigravity/luandro/guia-la/.worktrees/feat-221-places-shared-search
+
+ ✓ |app| apps/app/src/hooks/use-synced-place-query.dom.test.tsx (5 tests) 1005ms
+ ✓ |app| apps/app/src/components/places-shared-search.dom.test.tsx (10 tests) 4485ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 5850ms
+ ✓ |app| apps/app/src/components/favorites.dom.test.tsx (14 tests) 2298ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (8 tests) 292ms
+ ✓ |packages| packages/widgets/places/src/save-offline.test.ts (13 tests) 1664ms
+ ✓ |packages| packages/widgets/places/src/map.test.tsx (10 tests) 400ms
+ ✓ |packages| packages/widgets/places/src/map-load.test.tsx (3 tests) 295ms
+ ✓ |packages| packages/widgets/places/src/save-offline-button.test.tsx (4 tests) 362ms
+ ✓ |packages| packages/widgets/places/src/screen.test.tsx (7 tests) 206ms
+ ✓ |packages| packages/widgets/places/src/search.test.ts (10 tests) 32ms
+
+ Test Files  11 passed (11)
+      Tests  99 passed (99)
+   Start at  00:33:37
+   Duration  42.34s (tests 43%, import 32%, environment 20%, transform 3%, worker 1%, setup 1%)
+
+=== pnpm i18n:check ===
+i18n:check OK — 6 locales x 137 keys (reference: en)
+
+=== pnpm typecheck ===
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+=== eslint ===
+(exited 0, no output)
+
+=== prettier --check ===
+Checking formatting...
+All matched files use Prettier code style!
+
+=== CHECK_DOCS_ONLY=1 ./scripts/check.sh ===
+check-docs: OK
+check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
+test-hooks: OK
+note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+check: OK (docs only; workspace checks skipped)
+
+=== GitHub Actions CI run 52647224832 (head d70af54) ===
+Workspace checks: pass (9m19s) — includes format, lint, typecheck, unit tests, S1 export, credential check, all 3 widget profile exclusion/browser smokes, and dependency audit
+Build the web export: pass (1m9s)
+Deploy the PR preview: pass (26s)
+Docs checks: pass (6s)
+Storybook + app a11y (not required): pass (5m21s)
+Dependency review: pass (8s)
+CodeQL analyze (actions): pass (26s)
+CodeQL analyze (javascript-typescript): pass (1m17s)
+Secret scan (gitleaks): pass (6s)
+Secret scan (trufflehog): pass (21s)
+GitGuardian Security Checks: pass
+Test report artifact: https://github.com/luandro/guia-la/actions/runs/52647224832/artifacts/18196774100
+Visual baselines (not required): fail (3m46s, pre-existing on main)
+E2E (Playwright) and test report: fail (7m16s) — only unrelated late-evening Belem strict-mode bug in apps/app/e2e/transport-local-api.spec.ts:233 (both next-departure and today render noneToday after last boat of the day)
+
+=== ROUND 3 RED RUN, in-flight edit (test commit a10a8ed4, apps/app/src/hooks/use-kind.ts taken from 97f7911e) ===
+Command: pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx
+Exit code: 1
+     × retires duplicate pending entries when router coalesces a -> ab -> a to final a 118ms
+     × keeps the newest text when an edit back to the committed value is still in flight 42ms
+     × keeps PlacesList cleared when a pre-clear echo arrives after pressing Clear 3021ms
+     × keeps PlacesHost cleared when a pre-clear echo arrives after pressing Clear 481ms
+AssertionError: expected 'a' to be 'ac' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+
+=== ROUND 3 RED RUN, taps with the keyboard open (test commit a10a8ed4) ===
+Command: pnpm exec vitest run apps/app/src/components/kind-chips-keyboard.dom.test.tsx packages/widgets/places/src/map-keyboard.test.tsx
+Exit code: 1
+   × lets the first tap on a kind through while the keyboard is open 378ms
+     × lets the first tap through on the map and on its list 429ms
+AssertionError: expected undefined to be 'handled' // Object.is equality
+AssertionError: expected [ undefined ] to include 'handled'
+ Test Files  2 failed (2)
+      Tests  2 failed (2)
+
+=== ROUND 3 GREEN RUN ===
+Command: pnpm exec vitest run apps/app/src/hooks/use-synced-place-query.dom.test.tsx packages/widgets/places/src/map-keyboard.test.tsx apps/app/src/components/kind-chips-keyboard.dom.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/components/places-shared-search.dom.test.tsx
+Exit code: 0
+ Test Files  5 passed (5)
+      Tests  28 passed (28)
+   Duration  62.54s
