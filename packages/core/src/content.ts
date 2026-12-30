@@ -1,5 +1,6 @@
 import type { ContentEntry, Locale, Place } from "./domain";
 import type { LocalizedNote } from "./place-details";
+import { isBlank } from "./text";
 
 /** A place's content resolved for one UI locale (D-14). */
 export interface ResolvedContent {
@@ -31,7 +32,7 @@ export function resolveContent(
   defaultLocale: Locale,
 ): ResolvedContent {
   const exact: ContentEntry | undefined = place.content[locale];
-  if (exact) {
+  if (exact && !isBlank(exact.name) && !isBlank(exact.summary)) {
     return {
       name: exact.name,
       summary: exact.summary,
