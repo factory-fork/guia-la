@@ -247,4 +247,30 @@ describe("UpdateBanner", () => {
       .click();
     expect(env.dismissOfflineUpdate).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps the mounted empty status region and puts the update notice inside it", async () => {
+    const { UpdateBanner } = await import("./update-banner");
+    handle = renderWithTheme(<UpdateBanner />);
+
+    const statusRegion = handle.container.querySelector(
+      '[data-testid="update-banner"]',
+    );
+    expect(statusRegion).not.toBeNull();
+    expect(statusRegion?.getAttribute("role")).toBe("status");
+    expect(statusRegion?.textContent).toBe("");
+
+    env.updateWaiting = { postMessage: vi.fn() };
+    for (const listener of env.updateListeners) listener(env.updateWaiting);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const afterUpdate = handle.container.querySelector(
+      '[data-testid="update-banner"]',
+    );
+    expect(afterUpdate).toBe(statusRegion);
+    expect(afterUpdate?.isConnected).toBe(true);
+    expect(afterUpdate?.getAttribute("role")).toBe("status");
+    expect(afterUpdate?.textContent).toContain(
+      "Uma nova versão do guia está pronta.",
+    );
+  });
 });
