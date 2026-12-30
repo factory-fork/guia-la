@@ -631,6 +631,61 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps what an editor saves between the load and a refused deploy", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    cloudflare.lastDeployedFrom = "api";
+    const editing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") {
+          cloudflare.databases
+            .get(test)!
+            .db.exec(
+              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
+            );
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(launch("b", fewer, editing)).rejects.toThrow("conflicts");
+    expect(
+      cloudflare.databases
+        .get(test)!
+        .db.prepare("SELECT id FROM editor_roles")
+        .all(),
+    ).toHaveLength(1);
+    // The version online has the new content, and the owner is told so.
+    expect(places(test)).toBe(fewer.places.length);
+    expect(said.at(-1)).toMatch(/An editor saved work[\s\S]*bookmark/);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("says where the data is when it undoes a restore, or can't", async () => {
+    const all = sample();
+    await launch("a", all);
+    await launch("b", sample({ places: all.places.slice(2) }));
+    cloudflare.secretsChanged = true;
+    await expect(goBack(tools, "test")).rejects.toThrow(
+      /with-todays-secrets[\s\S]*bookmark/,
+    );
+    const failing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        // The first restore works, and the one that undoes it doesn't.
+        if (args[2] === "create") cloudflare.refuseRestores = true;
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(goBack(failing, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*still has the older data[\s\S]*with-todays-secrets/,
+    );
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("goes back after a traffic split that was resolved", async () => {
     const test = "guia-la-test";
     const all = sample();
