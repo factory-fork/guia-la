@@ -347,12 +347,20 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       // cf also refuses when the Worker was last changed outside cf, which
       // may include going back. Only the owner can say that it may go on.
       if (!/because of conflicts/.test(String(error))) throw error;
-      const [now] = await currentDeployments(tools, name);
-      if ((now?.versions?.length ?? 0) > 1) throw error;
       tools.say(
         `The ${env} site's Worker was last changed outside this command: by going back, in the Cloudflare dashboard or through the API. Going on replaces any settings changed there.`,
       );
       if (!(await tools.confirm("Go on?"))) throw error;
+      // --force also lets cf replace a split, and the owner didn't agree to
+      // that: look again after the answer, as late as possible.
+      const [now] = await currentDeployments(tools, name);
+      if ((now?.versions?.length ?? 0) > 1) {
+        throw new Stopped(
+          `A traffic split between versions of the ${env} site started during this launch. Resolve the split in Cloudflare, then launch again.`,
+        );
+      }
+      // The refused try may have reported a deploy without an address.
+      rmSync(report, { force: true });
       await deploy("--force");
     }
   } catch (error) {
@@ -465,10 +473,20 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
+  // Puts back the data of the version online, if the owner changes their mind.
+  let undo: (() => Promise<unknown>) | undefined;
   if (bookmark !== undefined) {
     try {
       const ids = await databaseIds(tools, [name]);
-      await restore(tools, ids.get(name) ?? "", bookmark);
+      const id = ids.get(name) ?? "";
+      const today = await json<{ bookmark: string }>(tools, [
+        "d1",
+        "time-travel",
+        "get-bookmark",
+        id,
+      ]);
+      await restore(tools, id, bookmark);
+      undo = () => restore(tools, id, today.bookmark);
       dataIsBack = true;
     } catch (error) {
       tools.say(
@@ -504,7 +522,11 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
         `A Worker secret changed since that version was online:\n${error instanceof Error ? error.message : String(error)}`,
       );
       if (!(await tools.confirm("Bring that version back anyway?"))) {
-        throw error;
+        await undo?.();
+        dataIsBack = false;
+        throw new Stopped(
+          `Stopped. The version and the data of the ${env} site are as they were.`,
+        );
       }
       await rollBack("--bypass-deployment-checks");
     }
