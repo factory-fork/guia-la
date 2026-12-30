@@ -466,4 +466,209 @@ Exit status: 0; openapi.json gained the tides details query, operations.gen.ts i
 Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides.test.ts packages/contracts/src/tides.test.ts packages/contracts/src/openapi.test.ts packages/api-client/src/codegen.test.ts packages/api-client/src/client.types.test.ts --maxWorkers=2
 Exit status: 0; 5 files passed, 76 tests passed.
 
+## 6. ROUND 4: ask again without details=1 after a rollback or offline
+
+`readTides` now asks once more without the query when the API refuses the key
+(400 bad_request: an open tab or installed app newer than the API after a
+rollback) or gives no answer at all (status 0: the previous offline worker only
+holds the address without the query). The second answer is returned whole, a
+failure included, and any other error is asked once only. Four of the five new
+tests failed in the red run; the 500 test passed already.
+
+### RED run (before implementation; commit 8674f3a3)
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit status: 1
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |app| apps/app/src/data/api.test.ts (45 tests | 4 failed) 271ms
+   ❯ tide reader (10)
+     ❯ when details=1 cannot be answered (5)
+       × asks once more without it when the API refuses the key 31ms
+       × asks once more without it when there is no answer at all 6ms
+       × returns the second failure as the result when the API refuses the key and the plain request fails too 6ms
+       × returns the second failure as the result when there is no answer at all and the plain request fails too 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > asks once more without it when the API refuses the key
+AssertionError: expected { ok: false, status: 400, …(1) } to deeply equal { ok: true, data: { …(7) }, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "data_available": true,
+-     "local_date": "2026-12-23",
+-     "points": [
+-       {
+-         "at": "2026-12-23T15:00:00.000Z",
+-         "height_m": 1.2,
+-         "local_time": "12:00",
+-       },
+-     ],
+-     "series": {
+-       "fetched_at": "2026-11-01T12:00:00.000Z",
+-       "valid_from": "2026-12-01T03:00:00.000Z",
+-       "valid_until": "2026-12-31T02:59:59.000Z",
+-     },
+-     "source": "Synthetic Harbour Office tide table",
+-     "station_id": "synthetic-station-01",
+-     "timezone": "America/Belem",
+-   },
+-   "meta": {
+-     "cache": "public-short",
+-     "destination": "cotijuba",
+-     "fallback": false,
+-     "generated_at": "2026-12-23T12:00:00.000Z",
+-     "locale": "en",
+-     "source": "seed",
+-     "valid_until": null,
++   "error": {
++     "code": "bad_request",
++     "message": "no destination",
++     "reason": "bad_request",
++     "requestId": "req-1",
+    },
+-   "ok": true,
++   "ok": false,
++   "status": 400,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:492:31
+    490|         .mockResolvedValueOnce(answer(TIDE_DAY));
+    491|
+    492|       await expect(readTides()).resolves.toEqual({
+       |                               ^
+    493|         ok: true,
+    494|         data: TIDE_DAY,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > asks once more without it when there is no answer at all
+AssertionError: expected { ok: false, status: +0, …(1) } to deeply equal { ok: true, data: { …(7) }, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "data_available": true,
+-     "local_date": "2026-12-23",
+-     "points": [
+-       {
+-         "at": "2026-12-23T15:00:00.000Z",
+-         "height_m": 1.2,
+-         "local_time": "12:00",
+-       },
+-     ],
+-     "series": {
+-       "fetched_at": "2026-11-01T12:00:00.000Z",
+-       "valid_from": "2026-12-01T03:00:00.000Z",
+-       "valid_until": "2026-12-31T02:59:59.000Z",
+-     },
+-     "source": "Synthetic Harbour Office tide table",
+-     "station_id": "synthetic-station-01",
+-     "timezone": "America/Belem",
+-   },
+-   "meta": {
+-     "cache": "public-short",
+-     "destination": "cotijuba",
+-     "fallback": false,
+-     "generated_at": "2026-12-23T12:00:00.000Z",
+-     "locale": "en",
+-     "source": "seed",
+-     "valid_until": null,
++   "error": {
++     "code": "internal_error",
++     "message": "network error",
++     "reason": "internal_error",
++     "requestId": "unknown",
+    },
+-   "ok": true,
++   "ok": false,
++   "status": 0,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:506:31
+    504|         .mockResolvedValueOnce(answer(TIDE_DAY));
+    505|
+    506|       await expect(readTides()).resolves.toEqual({
+       |                               ^
+    507|         ok: true,
+    508|         data: TIDE_DAY,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > returns the second failure as the result when the API refuses the key and the plain request fails too
+AssertionError: expected { ok: false, status: 400, …(1) } to deeply equal { ok: false, status: +0, …(1) }
+
+- Expected
++ Received
+
+  {
+    "error": {
+-     "code": "internal_error",
+-     "message": "network error",
+-     "reason": "internal_error",
+-     "requestId": "unknown",
++     "code": "bad_request",
++     "message": "no destination",
++     "reason": "bad_request",
++     "requestId": "req-1",
+    },
+    "ok": false,
+-   "status": 0,
++   "status": 400,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:532:33
+    530|
+    531|         // The read answered a failure before, so it must not throw no…
+    532|         await expect(readTides()).resolves.toEqual({
+       |                                 ^
+    533|           ok: false,
+    534|           status: 0,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > returns the second failure as the result when there is no answer at all and the plain request fails too
+AssertionError: expected [ Array(1) ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ apps/app/src/data/api.test.ts:543:24
+    541|         });
+    542|
+    543|         expect(urls()).toHaveLength(2);
+       |                        ^
+    544|       },
+    545|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 41 passed (45)
+   Start at  15:10:52
+   Duration  1.63s (transform 43%, import 34%, tests 21%, setup 1%, worker 1%)
+
+### GREEN run (after implementation)
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit status: 0
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  1 passed (1)
+      Tests  45 passed (45)
+   Start at  15:13:11
+   Duration  1.69s (import 40%, transform 30%, tests 26%, setup 3%, worker 2%)
+
+
 

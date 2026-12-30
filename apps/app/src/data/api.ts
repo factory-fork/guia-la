@@ -181,13 +181,20 @@ function timeFares<T>(
  * screen show its own error and retry. So nothing is cut down or rejected
  * here; only a build with no API rejects. details=1 opts in to the next day's
  * first tide; without it the answer is the one the previous release parses.
+ * An API that refuses the key (an open tab after a rollback) or does not
+ * answer at all (the previous offline worker only saved the plain address)
+ * is asked once more without it, and that answer is returned whole.
  */
 export async function readTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
-  return client.getTides(
-    { slug: getAppConfig().destinationId },
-    { details: "1" },
-  );
+  const params = { slug: getAppConfig().destinationId };
+  let result = await client.getTides(params, { details: "1" });
+  if (refusedDetails(result)) {
+    result = await client.getTides(params, {});
+  } else if (!result.ok && result.status === 0) {
+    result = await client.getTides(params, {});
+  }
+  return result;
 }
 
 /**
