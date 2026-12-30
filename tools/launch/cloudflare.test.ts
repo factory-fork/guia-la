@@ -752,6 +752,60 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps what an editor saves after a restore that Cloudflare then refuses", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    cloudflare.secretsChanged = true;
+    const editing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[2] === "create") {
+          cloudflare.databases
+            .get(test)!
+            .db.exec(
+              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
+            );
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(goBack(editing, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*older data[\s\S]*saved work[\s\S]*bookmark[\s\S]*with-todays-secrets/,
+    );
+    expect(
+      cloudflare.databases
+        .get(test)!
+        .db.prepare("SELECT id FROM editor_roles")
+        .all(),
+    ).toHaveLength(1);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("undoes nothing when it can't tell whether someone saved work since", async () => {
+    const all = sample();
+    await launch("a", all);
+    await launch("b", sample({ places: all.places.slice(2) }));
+    cloudflare.secretsChanged = true;
+    let refused = false;
+    const failing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (refused && args[1] === "query") throw new Error("D1 is away");
+        if (args[2] === "create") refused = true;
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(goBack(failing, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*older data[\s\S]*D1 is away[\s\S]*bookmark[\s\S]*with-todays-secrets/,
+    );
+    expect(places("guia-la-test")).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("goes back after a traffic split that was resolved", async () => {
     const test = "guia-la-test";
     const all = sample();
