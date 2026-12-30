@@ -19,6 +19,7 @@ import {
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { locateImporter } from "./workspace-root.mjs";
 
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 // The one place a package may import app code: the regression suite that
@@ -133,19 +134,6 @@ function isDirectory(abs) {
     return statSync(abs).isDirectory();
   } catch {
     return false;
-  }
-}
-
-/**
- * The workspace root above a path: the nearest directory with a
- * pnpm-workspace.yaml. Directory shape is no evidence of a root, so a nested
- * empty packages/ + apps/ pair cannot shadow the real one. Null when no
- * pnpm-workspace.yaml exists above the path.
- */
-function workspaceRoot(start) {
-  for (let dir = start; ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir;
-    if (path.dirname(dir) === dir) return null;
   }
 }
 
@@ -348,11 +336,7 @@ const rule = {
   create(context) {
     // ESLint may run from any directory: classify the importer against the
     // workspace root, not the invocation cwd.
-    const abs = path.isAbsolute(context.filename)
-      ? context.filename
-      : path.resolve(context.cwd ?? process.cwd(), context.filename);
-    const cwd =
-      workspaceRoot(path.dirname(abs)) ?? context.cwd ?? process.cwd();
+    const { file: abs, root: cwd } = locateImporter(context);
     const rel = posix(path.relative(cwd, abs));
     const inPackages = rel.startsWith("packages/");
     const inApps = rel.startsWith("apps/");
@@ -443,9 +427,11 @@ const rule = {
     const entersNodeModules = (target, spec, complete) =>
       boundaryMatch(target, NODE_MODULES, spec, complete);
     // apps/<name> and everything under it, on a whole-segment boundary; an
-    // incomplete prefix stays open only while it can still become one.
-    const reachesApp = (target, complete) =>
-      boundaryMatch(target, /^apps\/[^/]+(?:\/|$)/, target, complete);
+    // incomplete prefix stays open only while it can still become one. The
+    // resolved path drops a trailing slash, so the boundary is read from the
+    // specifier text.
+    const reachesApp = (target, spec, complete) =>
+      boundaryMatch(target, /^apps\/[^/]+(?:\/|$)/, spec, complete);
     const appNames = appWorkspaceNames(cwd);
     // Resolve a bare app workspace name (or subpath on a confirmed segment
     // boundary) to its directory (`apps/<name>`). An incomplete prefix without
@@ -483,7 +469,9 @@ const rule = {
         if (
           !isTest &&
           !REGRESSION_IMPORTER.test(rel) &&
-          targets.some((resolvedTarget) => reachesApp(resolvedTarget, complete))
+          targets.some((resolvedTarget) =>
+            reachesApp(resolvedTarget, spec, complete),
+          )
         ) {
           context.report({
             node,
