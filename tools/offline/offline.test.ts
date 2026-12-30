@@ -952,6 +952,23 @@ describe("a tides answer, asked for with details", () => {
     });
   });
 
+  it("opens the newest answer when an old tab read the tides last", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(detailed, ORIGIN).href, () =>
+      Response.json({ data: { day: 1, next_day_tide: { at: "x" } } }),
+    );
+    await worker.request(detailed);
+    // The next day, only a tab of the previous release is online.
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 2 } }),
+    );
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { day: 2 },
+    });
+  });
+
   it("opens the answer the previous release saved when the detailed one is not saved", async () => {
     const { net, worker } = await installed();
     net.answers.set(new URL(tides, ORIGIN).href, () =>
