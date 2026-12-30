@@ -17,9 +17,8 @@ import { instantOf } from "../../clock";
 import { scopeOf } from "../../context";
 import { fail, ok } from "../../envelope";
 import { publishedSchedules } from "../../boat-reads";
-import { cache } from "../../middleware/cache";
 import { parseQuery } from "../../query";
-import { scheduleRoutes } from "./boat-schedules";
+import { scheduleRoutes, timetableCache } from "./boat-schedules";
 
 /** A data_available: false answer is cached briefly so recovery shows fast. */
 const UNAVAILABLE_MAX_AGE = 15;
@@ -28,7 +27,7 @@ export function boatRoutes() {
   const r = new Hono<ApiEnv>();
   // 08-3a: the schedule list (and route detail) live in their own file.
   scheduleRoutes(r);
-  r.get("/next", cache("public-short"), async (c) => {
+  r.get("/next", timetableCache, async (c) => {
     const params = OPERATIONS.getNextBoats.params.safeParse(c.req.param());
     if (!params.success) return fail(c, 400, "bad_request");
     const query = parseQuery(c, OPERATIONS.getNextBoats.query);
