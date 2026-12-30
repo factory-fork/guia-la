@@ -53,7 +53,10 @@ export function SiteHeader() {
         backgroundColor: tokens.colors.bar,
         paddingTop: Math.max(insets.top, tokens.spacing.xs),
         paddingBottom: tokens.spacing.xs,
-        paddingHorizontal: tokens.spacing.lg,
+        // A phone on its side puts a notch on one side: keep the header's
+        // content clear of it, never closer than the base spacing.
+        paddingLeft: Math.max(insets.left, tokens.spacing.lg),
+        paddingRight: Math.max(insets.right, tokens.spacing.lg),
       }}
     >
       <View

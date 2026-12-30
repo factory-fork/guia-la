@@ -207,3 +207,51 @@ Exit code: 0
  Test Files  3 passed (3)
       Tests  27 passed (27)
    Duration  5.26s (import 42%, environment 29%, tests 23%, transform 5%, setup 1%)
+
+## Round 6: the menu under a wrapped header, and side insets
+
+Precondition: `pnpm compose --profile cotijuba-web` (the generated locales are
+not committed in a fresh worktree).
+
+### RED run (test commit 48f6e5f2)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+Output (excerpts):
+     × caps the web menu to the room below a button the wrapped header pushed down 59ms
+     × starts the native menu below a button the wrapped header pushed down 44ms
+     × keeps the header clear of the side safe areas 31ms
+ FAIL  ... > caps the web menu to the room below a button the wrapped header pushed down
+AssertionError: expected '964px' to be '820px' // Object.is equality
+Expected: "820px"
+Received: "964px"
+ FAIL  ... > starts the native menu below a button the wrapped header pushed down
+AssertionError: expected '56px' to be '200px' // Object.is equality
+Expected: "200px"
+Received: "56px"
+ FAIL  ... > keeps the header clear of the side safe areas
+AssertionError: expected '16px' to be '40px' // Object.is equality
+Expected: "40px"
+Received: "16px"
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+Output:
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/header-edges-218
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:07:45
+   Duration  1.69s (tests 33%, import 33%, environment 23%, transform 10%, setup 1%, worker 1%)
+
+Related suites (site-header, review fixes, home, places journey, place page) after the fix:
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  6 passed (6)
+      Tests  106 passed (106)
+   Duration  17.59s (tests 56%, import 18%, environment 14%, transform 11%)
+
+The new E2E case in apps/app/e2e/language-menu.spec.ts was not run here;
+the E2E job of CI runs it.

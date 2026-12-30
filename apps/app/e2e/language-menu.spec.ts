@@ -25,3 +25,22 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/de\/places\?kind=stay$/);
   });
 }
+
+test("the menu stays in the window when large text wraps the header", async ({
+  page,
+}) => {
+  // Desktop width, short window: the navigation wraps onto a second row and
+  // pushes the language button below the header's first row.
+  await page.setViewportSize({ width: 768, height: 400 });
+  await page.goto("/en/places?kind=stay");
+  await page.addStyleTag({
+    content:
+      '[data-testid="top-nav"] * { font-size: 28px !important; line-height: 36px !important; }',
+  });
+  await page.getByTestId("language-link").click();
+  const menu = page.getByTestId("language-menu");
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(400);
+});

@@ -34,7 +34,11 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
    `barLocale(pathname) !== null` (hidden on `/`, `/storybook`, `/+not-found`).
 2. Uses `role="banner"`, theme tokens (`colors.bar`, `colors.onBar`,
    `colors.highlight`, `colors.onHighlight`, `colors.surface`, `colors.warning`,
-   `colors.text`), and `paddingTop: Math.max(insets.top, spacing.xs)`.
+   `colors.text`), `paddingTop: Math.max(insets.top, spacing.xs)` and
+   `paddingBottom: spacing.xs`. Side padding is
+   `Math.max(insets.left, spacing.lg)` on the left and the same with
+   `insets.right` on the right, so a notch on one side of a phone on its side
+   never covers the header's content.
 3. Shows:
    - Destination name resolved from `destinationDefinitions` (fallback to
      `t("common.appName")`), linked to `/${locale}` (not an `<h1>` so each page
@@ -82,11 +86,16 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).
-   - On both, the open menu never reaches past the visible window: its height is
-     capped at the room below the header (minus the bottom inset) and the
-     options scroll inside it. The exported page hides the body's overflow, so
-     on a phone on its side or at 400% zoom nothing else could reach the last
-     languages.
+   - On both, the open menu never reaches past the visible window: when it
+     opens, the trigger's bottom edge is measured (`measureInWindow`) and the
+     menu starts there on native (web anchors it to the trigger) with its
+     height capped at the room below it, minus the bottom inset. The options
+     scroll inside it. Before the measurement (and in the static export) the
+     one-row header estimate is used, so the first render never changes
+     (React hydration). The exported page hides the body's overflow, so on a
+     phone on its side or at 400% zoom nothing else could reach the last
+     languages. With large text the navigation wraps and the button sits
+     lower; the measured edge keeps the menu in the window then too.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

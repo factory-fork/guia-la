@@ -7,6 +7,7 @@ import {
 import {
   type ComponentRef,
   createContext,
+  type RefObject,
   useContext,
   useEffect,
   useId,
@@ -115,15 +116,38 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   return <NativeLanguageMenu locale={locale} />;
 }
 
+/** What measuring the trigger needs; a host node has it on web and native. */
+type MeasuredTrigger = {
+  measureInWindow?: (
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ) => void;
+};
+
 /**
  * Where the menu starts, below the header's button, and the most room it has
  * from there. The page around it never scrolls, so the menu must.
+ *
+ * The button is not always on the header's first row: with large text the
+ * navigation wraps, the button sits lower, and a menu placed by the one-row
+ * estimate would hang below the window. Each time the menu opens, the
+ * button's bottom edge is measured and used instead. Until it is measured
+ * (and in the static export) the estimate is used, so the first render
+ * never changes (React hydration).
  */
-function useMenuFrame() {
+function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
+  const [buttonBottom, setButtonBottom] = useState<number | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const trigger = triggerRef.current as MeasuredTrigger | null;
+    trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
+      setButtonBottom(y + measuredHeight);
+    });
+  }, [open, triggerRef]);
   const top =
+    buttonBottom ??
     Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2;
   return {
     top,
@@ -213,7 +237,6 @@ function LanguageOptions({
 
 function WebLanguageMenu({ locale }: { locale: Locale }) {
   const pathname = usePathname();
-  const { maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
@@ -221,6 +244,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   const menuId = useId();
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
+  const { maxHeight } = useMenuFrame(open, triggerRef);
   // The focused option goes away with the menu: the keyboard keeps its place.
   const closeToTrigger = () => {
     setOpen(false);
@@ -313,18 +337,20 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
   const params =
     useGlobalSearchParams<Record<string, string | string[] | undefined>>();
   const insets = useSafeAreaInsets();
-  const { top, maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
   const [open, setOpen] = useState(false);
   const menuId = useId();
+  const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const { top, maxHeight } = useMenuFrame(open, triggerRef);
   const search = open ? serializeQueryParams(pathname, params) : "";
   const close = () => setOpen(false);
 
   return (
     <View>
       <Pressable
+        ref={triggerRef}
         testID="language-link"
         role="button"
         accessibilityRole="button"
