@@ -29,7 +29,10 @@
       "pix": "Pix",
       "card": "tarjeta",
       "join": "Soy mototaxista y quiero aparecer",
-      "joinNote": "Cada persona aceptó aparecer aquí y sale cuando lo pida."
+      "joinNote": "Cada persona aceptó aparecer aquí y sale cuando lo pida.",
+      "email": "Correo electrónico",
+      "callFailed": "No se pudo iniciar la llamada. Marca este número:",
+      "whatsappFailed": "No se pudo abrir WhatsApp. Copia este número:"
     }
   }
 }

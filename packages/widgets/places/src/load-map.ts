@@ -8,5 +8,5 @@ import type { MapViewProps } from "@guia-la/map";
  * remembered: calling this again asks again.
  */
 export async function loadMap(): Promise<ComponentType<MapViewProps>> {
-  return (await import("@guia-la/map/src/map")).MapView;
+  return (await import("@guia-la/map/view")).MapView;
 }
