@@ -315,3 +315,9 @@ pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/hooks/use-boat-r
       Tests  2 failed | 39 passed (41)
 pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/hooks/use-boat-read.dom.test.tsx, with the fix
       Tests  41 passed (41)
+
+A late first read replaces the answer read after the connection returned
+pnpm exec vitest run apps/app/src/hooks/use-boat-read.dom.test.tsx, at ae1c6e8e
+      Tests  1 failed | 1 passed (2)
+pnpm exec vitest run apps/app/src/hooks/use-boat-read.dom.test.tsx, with the fix
+      Tests  2 passed (2)
