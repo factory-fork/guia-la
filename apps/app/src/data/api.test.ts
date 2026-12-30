@@ -527,6 +527,28 @@ describe("an API without the details key", () => {
     ]);
   });
 
+  it("opens a route saved by the previous release when the network is gone", async () => {
+    // The previous worker is still in charge of the page: it saved the route
+    // under the address without the key, and it matches whole addresses.
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(answer(ROUTE));
+
+    await expect(readBoatRoute(ROUTE_ID)).resolves.toEqual(ROUTE);
+
+    expect(urls()).toEqual([
+      `${BASE}/routes/${ROUTE_ID}?details=1`,
+      `${BASE}/routes/${ROUTE_ID}`,
+    ]);
+  });
+
+  it("fails as the network does when no route was saved either", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(readBoatRoute(ROUTE_ID)).rejects.toThrow("network error");
+    expect(urls()).toHaveLength(2);
+  });
+
   it("asks once more only: a second refusal is the read's failure", async () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(refusal(400, "bad_request")),
