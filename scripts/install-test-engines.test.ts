@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -291,6 +292,45 @@ describe("scripts/install-test-engines.sh", () => {
     expect(result.stderr).toContain("nothing was installed");
     expect(existsSync(join(prefix, "bin", "blood-browser"))).toBe(false);
     expect(existsSync(prefix) ? readdirSync(prefix) : []).toEqual([]);
+  });
+
+  /** A blood-browser that is already there, with what its receipt says. */
+  function installed(program: string, receipt: string) {
+    const prefix = scratch();
+    const bin = join(prefix, "bin");
+    mkdirSync(bin);
+    scriptFile(join(bin, "blood-browser"), program);
+    writeFileSync(join(bin, ".blood-browser-version"), receipt);
+    return prefix;
+  }
+  const again = (prefix: string) =>
+    run(["--only", "blood-browser", "--prefix", prefix], {
+      ...LINUX_X64,
+      curlWrites: "not a browser",
+    });
+
+  it("keeps the program it installed, and replaces one that changed since", () => {
+    const program = "#!/bin/sh\necho never run >&2\n";
+    const digest = createHash("sha256").update(program).digest("hex");
+    const receipt = `${pin("BLOOD_BROWSER_VERSION")} ${digest}\n`;
+    const same = again(installed(program, receipt));
+    expect(same.stderr).toBe("");
+    expect(same.status).toBe(0);
+    expect(same.stdout).toContain("already installed");
+    // It goes on to download, which the stand-in for curl makes fail.
+    const changed = again(installed(`${program}# newer\n`, receipt));
+    expect(changed.stdout).not.toContain("already installed");
+    expect(changed.status).toBe(1);
+    expect(changed.stderr).toContain("does not match its SHA-256");
+  });
+
+  it("refuses a directory where the program goes", () => {
+    const prefix = scratch();
+    mkdirSync(join(prefix, "bin", "blood-browser"), { recursive: true });
+    const result = again(prefix);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("is a directory");
+    expect(readdirSync(join(prefix, "bin", "blood-browser"))).toEqual([]);
   });
 
   it("the script's pins are the runbook's and AGENTS.md's", () => {
