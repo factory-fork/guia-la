@@ -581,6 +581,43 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps what an editor saves while it asks about an outside change", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const editors = () =>
+      cloudflare.databases
+        .get(test)!
+        .db.prepare("SELECT id FROM editor_roles")
+        .all().length;
+    await launch("a", all);
+    cloudflare.lastDeployedFrom = "api";
+    for (const answer of [true, false]) {
+      let asked = 0;
+      const editing: Tools = {
+        ...tools,
+        confirm: async () => {
+          asked += 1;
+          if (asked === 1) return true;
+          cloudflare.databases
+            .get(test)!
+            .db.exec(
+              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
+            );
+          return answer;
+        },
+      };
+      await expect(launch("b", fewer, editing)).rejects.toThrow(
+        answer ? "Editors have worked" : "conflicts",
+      );
+      expect(asked).toBe(2);
+      expect(editors()).toBe(1);
+      expect(places(test)).toBe(all.places.length);
+      cloudflare.databases.get(test)!.db.exec("DELETE FROM editor_roles");
+    }
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("doesn't go back over a deployment that starts while it asks about secrets", async () => {
     const test = "guia-la-test";
     const all = sample();
