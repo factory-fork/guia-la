@@ -75,6 +75,24 @@ describe("pnpm launch:test|live|back wrapper", () => {
     expect(done.stderr).toContain("SPY_LEAKED:[]");
   });
 
+  it("knows the flags that a stopped command names", () => {
+    const done = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "./tools/d1-parity/ts-resolve.mjs",
+        "tools/launch/run-launch.ts",
+        "back",
+        "nowhere",
+        "--with-todays-secrets",
+        "--replace-settings",
+      ],
+      { cwd: repoRoot, env: process.env, encoding: "utf8" },
+    );
+    expect(done.status).toBe(1);
+    expect(done.stderr).toContain("Use: pnpm launch:test");
+  });
+
   it("reports missing content for launch:live", () => {
     const done = spawnSync(
       process.execPath,

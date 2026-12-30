@@ -463,168 +463,67 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
-  it("goes back over a changed Worker secret only when the owner agrees", async () => {
+  // Neither command waits for a second answer halfway: it puts everything back
+  // and names the flag for a new run, which checks everything again.
+  it("goes back over a changed Worker secret only with its flag", async () => {
     const test = "guia-la-test";
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
     const online = () =>
       cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    const goBackWith = goBack as (
+      tools: Tools,
+      env: "test",
+      options?: { withTodaysSecrets?: boolean },
+    ) => Promise<void>;
     await launch("a", all);
     const first = online();
     await launch("b", fewer);
     const second = online();
     cloudflare.secretsChanged = true;
 
-    // Yes to going back, no to the older version with today's secrets.
-    answers = [true, false];
-    await expect(goBack(tools, "test")).rejects.toThrow("as they were");
-    // Both questions were asked, and which secret changed.
-    expect(answers).toEqual([]);
-    expect(said.join("\n")).toContain("EXAMPLE_SECRET");
+    await expect(goBackWith(tools, "test")).rejects.toThrow(
+      /EXAMPLE_SECRET[\s\S]*pnpm launch:back test --with-todays-secrets/,
+    );
     // The newer version keeps its own data.
     expect(online()).toBe(second);
     expect(places(test)).toBe(fewer.places.length);
 
-    await goBack(tools, "test");
+    await goBackWith(tools, "test", { withTodaysSecrets: true });
     expect(online()).toBe(first);
     expect(places(test)).toBe(all.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
-  it("replaces a change made outside these commands only when the owner agrees", async () => {
+  it("replaces a change made outside these commands only with its flag, and never a split", async () => {
     const test = "guia-la-test";
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
     const online = () =>
       cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    const replacing = (content: CheckedContent, t: Tools = tools) =>
+      putOnline(
+        t,
+        Object.assign(
+          { env: "test" as const, content, commit: "b" },
+          { replaceSettings: true },
+        ),
+      );
     await launch("a", all);
     const first = online();
     // Going back may count as a change through the API.
     cloudflare.lastDeployedFrom = "api";
 
-    answers = [true, false];
-    await expect(launch("b", fewer)).rejects.toThrow("conflicts");
-    // Both questions were asked.
-    expect(answers).toEqual([]);
+    await expect(launch("b", fewer)).rejects.toThrow("--replace-settings");
     expect(online()).toBe(first);
     expect(places(test)).toBe(all.places.length);
     expect(said.at(-1)).toContain("as it was");
 
-    await launch("b", fewer);
+    await replacing(fewer);
     expect(online()).not.toBe(first);
     expect(places(test)).toBe(fewer.places.length);
-    expect(cloudflare.unknown).toEqual([]);
-  }, 240_000);
 
-  it("leaves alone a traffic split that starts while it asks about an outside change", async () => {
-    const test = "guia-la-test";
-    const all = sample();
-    const fewer = sample({ places: all.places.slice(2) });
-    await launch("a", all);
-    await launch("b", fewer);
-    const script = cloudflare.scripts.get(test)!;
-    cloudflare.lastDeployedFrom = "api";
-    const split = {
-      id: "split",
-      created_on: "2026-12-27T10:00:00Z",
-      author_email: "owner@example.org",
-      source: "dash",
-      strategy: "percentage" as const,
-      annotations: {},
-      versions: [
-        { version_id: script.versions[0]!.id, percentage: 50 },
-        { version_id: script.versions[1]!.id, percentage: 50 },
-      ],
-    };
-    let asked = 0;
-    const racing: Tools = {
-      ...tools,
-      confirm: async () => {
-        asked += 1;
-        // The second question is the one about the outside change.
-        if (asked === 2) script.deployments.push(split);
-        return true;
-      },
-    };
-    await expect(launch("c", all, racing)).rejects.toThrow("traffic split");
-    expect(asked).toBe(2);
-    expect(cloudflare.scripts.get(test)?.deployments.at(-1)).toBe(split);
-    expect(cloudflare.scripts.get(test)?.versions).toHaveLength(2);
-    expect(places(test)).toBe(fewer.places.length);
-    expect(said.at(-1)).toContain("as it was");
-    expect(cloudflare.unknown).toEqual([]);
-  }, 240_000);
-
-  it("keeps the data of the version online while it waits for an answer", async () => {
-    const test = "guia-la-test";
-    const all = sample();
-    const fewer = sample({ places: all.places.slice(2) });
-    const seen: (number | undefined)[] = [];
-    const watching: Tools = {
-      ...tools,
-      confirm: async () => {
-        seen.push(places(test));
-        return true;
-      },
-    };
-    await launch("a", all);
-    cloudflare.lastDeployedFrom = "api";
-    await launch("b", fewer, watching);
-    expect(seen).toEqual([all.places.length, all.places.length]);
-    expect(places(test)).toBe(fewer.places.length);
-
-    seen.length = 0;
-    cloudflare.secretsChanged = true;
-    await goBack(watching, "test");
-    expect(seen).toEqual([fewer.places.length, fewer.places.length]);
-    expect(places(test)).toBe(all.places.length);
-    expect(cloudflare.unknown).toEqual([]);
-  }, 240_000);
-
-  it("keeps what an editor saves while it asks about an outside change", async () => {
-    const test = "guia-la-test";
-    const all = sample();
-    const fewer = sample({ places: all.places.slice(2) });
-    const editors = () =>
-      cloudflare.databases
-        .get(test)!
-        .db.prepare("SELECT id FROM editor_roles")
-        .all().length;
-    await launch("a", all);
-    cloudflare.lastDeployedFrom = "api";
-    for (const answer of [true, false]) {
-      let asked = 0;
-      const editing: Tools = {
-        ...tools,
-        confirm: async () => {
-          asked += 1;
-          if (asked === 1) return true;
-          cloudflare.databases
-            .get(test)!
-            .db.exec(
-              "INSERT INTO editor_roles (id, email, destination_id, role) VALUES ('r', 'a@example.org', 'cotijuba', 'editor')",
-            );
-          return answer;
-        },
-      };
-      await expect(launch("b", fewer, editing)).rejects.toThrow(
-        answer ? "Editors have worked" : "conflicts",
-      );
-      expect(asked).toBe(2);
-      expect(editors()).toBe(1);
-      expect(places(test)).toBe(all.places.length);
-      cloudflare.databases.get(test)!.db.exec("DELETE FROM editor_roles");
-    }
-    expect(cloudflare.unknown).toEqual([]);
-  }, 240_000);
-
-  it("doesn't go back over a deployment that starts while it asks about secrets", async () => {
-    const test = "guia-la-test";
-    const all = sample();
-    const fewer = sample({ places: all.places.slice(2) });
-    await launch("a", all);
-    await launch("b", fewer);
-    cloudflare.secretsChanged = true;
+    // A split that starts after the first look at the deployments stays.
     const script = cloudflare.scripts.get(test)!;
     const split = {
       id: "split",
@@ -638,19 +537,50 @@ describe("putting a version online and going back", () => {
         { version_id: script.versions[1]!.id, percentage: 50 },
       ],
     };
-    let asked = 0;
     const racing: Tools = {
       ...tools,
-      confirm: async () => {
-        asked += 1;
-        if (asked === 2) script.deployments.push(split);
-        return true;
+      buildSite: () => {
+        script.deployments.push(split);
+        return tools.buildSite("test");
       },
     };
-    await expect(goBack(racing, "test")).rejects.toThrow("changed while");
-    expect(asked).toBe(2);
+    await expect(replacing(all, racing)).rejects.toThrow("traffic split");
     expect(script.deployments.at(-1)).toBe(split);
+    expect(script.versions).toHaveLength(2);
     expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("goes back after a traffic split that was resolved", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const script = cloudflare.scripts.get(test)!;
+    const [a, b] = script.versions.map((v) => v.id);
+    const deployment = (id: string, versions: [string, number][]) => ({
+      id,
+      created_on: "2026-12-27T10:00:00Z",
+      author_email: "owner@example.org",
+      source: "dash",
+      strategy: "percentage" as const,
+      annotations: {},
+      versions: versions.map(([version_id, percentage]) => ({
+        version_id,
+        percentage,
+      })),
+    });
+    script.deployments.push(
+      deployment("split", [
+        [a!, 50],
+        [b!, 50],
+      ]),
+      deployment("resolved", [[b!, 100]]),
+    );
+    await goBack(tools, "test");
+    expect(script.deployments.at(-1)?.versions[0]?.version_id).toBe(a);
+    expect(places(test)).toBe(all.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
