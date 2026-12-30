@@ -1,0 +1,54 @@
+# Spec: map back-to-place link and place offline note
+
+## 1. Explicit "Back to `<place>`" link on the map
+
+- **Trigger:** `?place=<slug>` on the map screen (`apps/app/src/widget-hosts/places.tsx`).
+- **Resolution:** look up `focusedPlace = places.find(({ slug }) => slug === place)`
+  against the full loaded `places` list (not only the filtered `shown` subset),
+  so even when a kind or favorites filter hides the pin, the visitor still has
+  an explicit way back to the place they came from.
+- **Reloads and direct links:** because resolution reads the URL query param
+  `place`, it survives page reloads and direct links.
+- **Unknown or missing slug:** when `place` is omitted or matches no loaded
+  place, render nothing.
+- **Component:** `apps/app/src/components/map-back-link.tsx` (`MapBackLink`):
+  - Props: `{ locale: Locale; slug: string; label: string }`.
+  - Wraps `<Link href={`/${locale}/places/${slug}` as Href} asChild>` around a
+    `<Pressable testID="map-back-to-place">` using flattened
+    `linkTargetStyle(tokens)` (preserving `MIN_HIT_TARGET` and avoiding array
+    styles under `Link asChild`), containing a back arrow `<Icon name="back" />`
+    and `<Text variant="label">` with `label`.
+  - Sets `accessibilityLabel={label}`.
+  - Uses only theme tokens (`colors.primary`, `spacing.*`).
+- **Placement:** rendered inside `PlacesMap`'s `header` immediately below
+  `<PlacesTop />`.
+- **Locale key:** `places.backToPlace` (`"Back to {{name}}"` and equivalents
+  in `pt-BR`, `es`, `fr`, `nl`, `de`), interpolated with the resolved localized
+  place name (`resolveContent(focusedPlace, locale, destination.defaultLocale).name`).
+- **Pin focus unchanged:** `focus` passed to `PlacesMap` continues to check
+  `shown`, so the map only focuses a visible pin.
+
+## 2. Offline-capabilities note on the place page
+
+- **Trigger:** `state.offline === true` on `apps/app/src/app/[locale]/places/[slug].tsx`.
+- **Visibility:** rendered only when `state.offline` is true; absent when online.
+- **Element:** `<View testID="place-offline-note" role="note">` containing
+  `<Text variant="bodySmall">` with `t("places.offlineNote")`.
+  - Uses `role="note"` so it does not duplicate the existing `role="status"`
+    live region provided by `<OfflineHint visible={state.offline} />`.
+  - Styled strictly with theme tokens (`colors.soft`, `colors.border`,
+    `colors.text`, `radius.md`, `spacing.*`).
+- **Placement:** inside the place detail column right below the action buttons
+  row (`see-on-map`, `directions`, `place-favorite`).
+- **Content:** states clearly that without a signal, saved place details,
+  offline photos, and the drawn map still work, and that opening directions in
+  an external maps app needs a signal or offline maps.
+- **Locale key:** `places.offlineNote` in all 6 locales (`en`, `pt-BR`, `es`,
+  `fr`, `nl`, `de`).
+
+## 3. Locale catalogs
+
+Every one of `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json` adds:
+
+- `places.backToPlace`
+- `places.offlineNote`

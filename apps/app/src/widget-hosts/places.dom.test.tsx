@@ -173,4 +173,72 @@ describe("places host", () => {
     expect(ids.has("attraction")).toBe(true);
     expect(ids.has("service")).toBe(true);
   });
+
+  it("shows an explicit link back to the focused place in the route language", () => {
+    address.params = { place: "praia-da-ponta-norte" };
+    open("en");
+    const headerEn = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const backEn = headerEn.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(backEn?.getAttribute("href")).toBe(
+      "/en/places/praia-da-ponta-norte",
+    );
+    expect(backEn?.textContent).toBe("Back to Ponta Norte Beach");
+    headerEn.unmount();
+
+    screen?.unmount();
+    address.params = { place: "praia-da-ponta-norte" };
+    open("nl");
+    const headerNl = renderWithTheme(
+      <LocaleProvider locale="nl">{props?.header}</LocaleProvider>,
+    );
+    const backNl = headerNl.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(backNl?.getAttribute("href")).toBe(
+      "/nl/places/praia-da-ponta-norte",
+    );
+    expect(backNl?.textContent).toBe("Terug naar Ponta Norte-strand");
+    headerNl.unmount();
+  });
+
+  it("keeps the back-to-place link even when a filter hides the pin", () => {
+    address.params = { place: "sabor-da-mata", kind: "stay" };
+    open("en");
+    expect(props?.focus).toBeUndefined();
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const back = header.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(back?.getAttribute("href")).toBe("/en/places/sabor-da-mata");
+    expect(back?.textContent).toBe("Back to Sabor da Mata");
+    header.unmount();
+  });
+
+  it("hides the back-to-place link when no valid place is in the address", () => {
+    open("en");
+    const none = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      none.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    none.unmount();
+
+    screen?.unmount();
+    address.params = { place: "somewhere-else" };
+    open("en");
+    const unknown = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      unknown.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    unknown.unmount();
+  });
 });

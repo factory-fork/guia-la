@@ -14,6 +14,7 @@ import { renderWithTheme } from "@guia-la/testing/render";
 const harness = vi.hoisted(() => ({
   params: { locale: "en", slug: "praia-da-ponta-norte" },
   openInMapsApp: vi.fn(),
+  online: true,
 }));
 
 vi.mock("@/data/destination", () => ({
@@ -30,7 +31,7 @@ vi.mock("@/generated/registry", () => ({
   registry: { places: { openInMapsApp: harness.openInMapsApp } },
 }));
 vi.mock("@/lib/net", () => ({
-  isOnline: () => true,
+  isOnline: () => harness.online,
   subscribeOnline: () => () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({
@@ -65,6 +66,7 @@ const byId = (root: HTMLElement, id: string) =>
 
 beforeEach(() => {
   harness.params = { locale: "en", slug: "praia-da-ponta-norte" };
+  harness.online = true;
   harness.openInMapsApp.mockClear();
 });
 afterEach(() => {
@@ -170,4 +172,36 @@ describe("place page", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toContain("Useful service");
   });
+
+  it("hides the offline capabilities note while online", async () => {
+    harness.online = true;
+    const page = await show();
+    expect(byId(page, "place-offline-note")).toBeNull();
+  });
+
+  it("explains what still works without a signal while offline", async () => {
+    harness.online = false;
+    const page = await show({ locale: "en", slug: "praia-da-ponta-norte" });
+    const note = byId(page, "place-offline-note");
+    expect(note).not.toBeNull();
+    expect(note?.getAttribute("role")).toBe("note");
+    expect(note?.textContent).toContain("saved place details");
+    expect(note?.textContent).toContain("offline photos");
+    expect(note?.textContent).toContain("drawn map");
+    expect(note?.textContent).toContain("maps app");
+  });
+
+  it.each(UI_LOCALES)(
+    "%s: offline capabilities note is localized",
+    async (locale) => {
+      harness.online = false;
+      const page = await show({ locale });
+      const note = byId(page, "place-offline-note");
+      expect(note).not.toBeNull();
+      expect(note?.textContent?.trim().length).toBeGreaterThan(0);
+      expect(page.innerHTML).not.toMatch(
+        /(?:places|home|common|offers)\.[a-z]|\{\{/i,
+      );
+    },
+  );
 });
