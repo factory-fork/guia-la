@@ -225,6 +225,35 @@ describe("useSyncedPlaceQuery edge cases", () => {
     }
   });
 
+  it("keeps the newest text when an edit back to the committed value is still in flight", async () => {
+    let onChange: ((q: string) => void) | undefined;
+    function Probe() {
+      const [query, setQuery] = useSyncedPlaceQuery();
+      onChange = setQuery;
+      return <span data-testid="probe">{query}</span>;
+    }
+
+    harness.params = { q: "a" };
+    harness.deliveredParams = { q: "a" };
+    const handle = renderWithTheme(<Probe />);
+    try {
+      await settle();
+      act(() => onChange!("ab"));
+      act(() => onChange!("a"));
+      act(() => onChange!("ac"));
+
+      // The router catches up one edit at a time.
+      for (const q of ["ab", "a", "ac"]) {
+        harness.deliveredParams = { q };
+        handle.rerender(<Probe />);
+        await settle();
+        expect(byId(handle.container, "probe")?.textContent).toBe("ac");
+      }
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("ignores lagging in-order echo p before ponta and adopts external p after catch-up", async () => {
     let onChange: ((q: string) => void) | undefined;
     function Probe() {
