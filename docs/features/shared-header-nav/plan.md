@@ -1,0 +1,52 @@
+# Plan: shared header and responsive navigation
+
+## Files that change
+
+New files:
+- `apps/app/src/lib/locale-path.ts` — pure `switchLocalePath(pathname, search, nextLocale)`.
+- `apps/app/src/lib/locale-path.test.ts` — unit tests for `switchLocalePath`.
+- `apps/app/src/hooks/use-online.ts` — SSR-safe connectivity hook reusing `@/lib/net`.
+- `apps/app/src/hooks/use-wide-screen.ts` — SSR-safe breakpoint hook (`WIDE_BREAKPOINT = 768`).
+- `apps/app/src/components/site-header.tsx` — shared top header with destination name, offline badge, wide-screen nav, and language switcher.
+- `apps/app/src/components/site-header.dom.test.tsx` — DOM + SSR tests for `SiteHeader`, `BottomBar` responsiveness, `LanguageLink` menu, and `SharedHeaderContext` deduplication.
+- `docs/features/shared-header-nav/{intent.md,spec.md,plan.md}`.
+- `docs/evidence/2026-12/shared-header-nav/runs.txt`.
+
+Modified files:
+- `apps/app/src/components/language-link.tsx` — add `SharedHeaderContext`, disclosure popover menu listing all 6 locales with `switchLocalePath`, `Escape` handling, and `variant="link"` fallback for standalone renders outside `_layout.tsx`.
+- `apps/app/src/components/bottom-bar.tsx` — hide on wide screens (`>= 768px`) using `useIsWideScreen()`.
+- `apps/app/src/app/_layout.tsx` — render `<SiteHeader />` and wrap the `<Stack>` in `<SharedHeaderContext.Provider value={true}>`.
+- `apps/app/src/app/[locale]/index.tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
+- `apps/app/src/app/[locale]/places/[slug].tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
+- `apps/app/src/components/page-hero.tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
+- `apps/app/src/components/places-top.tsx` — pass `variant="link"` on inner `<LanguageLink />` (hidden inside `_layout.tsx`).
+- `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json` — add `nav.offline` and `nav.chooseLanguage`.
+
+Unchanged on purpose:
+- `apps/app/src/lib/bottom-bar.ts` (avoids conflict with open PR #256).
+- `apps/app/src/app/index.tsx` (`/` language picker page required by S1).
+- `apps/app/src/app/[locale]/privacy.tsx`, `package.json`, `pnpm-lock.yaml`, `.github/workflows/`, visual baselines.
+
+## Order of work (TDD)
+
+1. Write D-15 docs and failing tests (`locale-path.test.ts`, `site-header.dom.test.tsx`).
+2. Run targeted vitest (red), record verbatim output, commit red.
+3. Implement `locale-path.ts`, `use-online.ts`, `use-wide-screen.ts`, `language-link.tsx`, `site-header.tsx`, `bottom-bar.tsx`, `_layout.tsx`, screen `variant="link"` props, and all 6 locale catalogs.
+4. Run targeted vitest suite (green), `pnpm i18n:check`, `pnpm typecheck`, `eslint`, `prettier --check`, and `CHECK_DOCS_ONLY=1 ./scripts/check.sh`.
+5. Record verbatim RED/GREEN and check outputs in `docs/evidence/2026-12/shared-header-nav/runs.txt` and commit.
+6. Push branch and open PR (`Closes #218`).
+
+## Risks
+
+- **Duplicate landmarks / testIDs**: mitigated by `SharedHeaderContext` suppressing inner `<LanguageLink />` inside `_layout.tsx`, and `useIsWideScreen()` mutually excluding `top-nav` and `bottom-bar`.
+- **Hydration mismatch on desktop**: mitigated by `useSyncExternalStore` hydration guard in both `useOnline` (`true` on SSR) and `useIsWideScreen` (`false` on SSR), matching `install-banner.tsx`.
+- **Small phone overflow (`320px`)**: single compact row on narrow screens with `flex: 1` truncated destination name and `MIN_HIT_TARGET` controls.
+- **Standalone unit test compatibility**: `variant="link"` keeps existing `home.dom.test.tsx`, `places-journey.dom.test.tsx`, and `place-page.dom.test.tsx` unmodified and green without weakening assertions.
+- **Popover z-index / stacking**: `SiteHeader` sets `position: "relative", zIndex: 20` and the menu popover uses `zIndex: 30` so it opens cleanly above the screen content.
+
+## Tests that prove it
+
+- `apps/app/src/lib/locale-path.test.ts`
+- `apps/app/src/components/site-header.dom.test.tsx`
+- Existing suites: `home.dom.test.tsx`, `places-journey.dom.test.tsx`, `place-page.dom.test.tsx`, `bottom-bar.test.ts`
+- Gates: `pnpm i18n:check`, `pnpm typecheck`, `eslint`, `prettier --check`, `CHECK_DOCS_ONLY=1 ./scripts/check.sh`

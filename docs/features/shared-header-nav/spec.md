@@ -1,0 +1,89 @@
+# Spec: shared header and responsive navigation
+
+Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
+
+## Locale Path Rewriting (`apps/app/src/lib/locale-path.ts`)
+
+1. `switchLocalePath(pathname, search, nextLocale)` rewrites `/<oldLocale>/...`
+   plus optional query string to `/<nextLocale>/...` with the same query string.
+2. Normalizes leading `?` on `search`, drops empty `"?"`, removes trailing
+   slashes and collapses duplicate slashes in the path suffix so no
+   protocol-relative path (`//...`) can be emitted.
+3. Also handles query strings embedded in `pathname` when `search` is empty.
+4. Validates both the existing leading segment and `nextLocale` against
+   `isLocale`:
+   - If `nextLocale` is invalid, returns `"/"`.
+   - If `pathname` has no valid leading locale segment, returns `/<nextLocale>`
+     without carrying over an unrelated route's query string.
+
+## Connectivity & Viewport Hooks
+
+1. `useOnline()` (`apps/app/src/hooks/use-online.ts`) reuses `isOnline` and
+   `subscribeOnline` from `@/lib/net` via `useSyncExternalStore`. The server
+   snapshot is always `true` so static HTML and initial hydration never flash
+   the offline indicator.
+2. `useIsWideScreen()` (`apps/app/src/hooks/use-wide-screen.ts`) exports
+   `WIDE_BREAKPOINT = 768` and uses `useWindowDimensions()` gated by a
+   `useSyncExternalStore` hydration flag (server snapshot `false`). Static HTML
+   and initial client hydration stay mobile-first so `e2e/no-js.spec.ts` keeps
+   one navigation bar in raw HTML and desktop hydration never mismatches.
+
+## Shared Header (`apps/app/src/components/site-header.tsx`)
+
+1. Rendered in `apps/app/src/app/_layout.tsx` above `<Stack>` only when
+   `barLocale(pathname) !== null` (hidden on `/`, `/storybook`, `/+not-found`).
+2. Uses `role="banner"`, theme tokens (`colors.bar`, `colors.onBar`,
+   `colors.highlight`, `colors.onHighlight`, `colors.surface`, `colors.warning`,
+   `colors.text`), and `paddingTop: Math.max(insets.top, spacing.xs)`.
+3. Shows:
+   - Destination name resolved from `destinationDefinitions` (fallback to
+     `t("common.appName")`), linked to `/${locale}` (not an `<h1>` so each page
+     keeps exactly one `<h1>`).
+   - Concise offline badge (`testID="offline-badge"`) only when `!online`,
+     styled like `OfflineBanner` (surface background, warning border and
+     decorative dot, text token) with `t("nav.offline")` and polite live region.
+   - On wide screens (`>= 768px`): the exact same widget-filtered `BAR_ITEMS`
+     from `@/lib/bottom-bar`, with `role="navigation"`,
+     `aria-label={t("nav.label")}`, `testID="top-nav"`, `testID="bar-${id}"`,
+     `aria-current="page"` and `accessibilityState={{ selected: on }}`.
+   - The same-page `LanguageLink` switcher (`variant="menu"`).
+4. Wraps the page `<Stack>` in `<SharedHeaderContext.Provider value={true}>` so
+   inner `<LanguageLink />` instances inside `Home`, `PlaceDetail`, `PlacesTop`,
+   and `PageHero` return `null` inside `_layout.tsx` (zero duplicate
+   `testID="language-link"`).
+
+## Same-Page Language Switcher (`apps/app/src/components/language-link.tsx`)
+
+1. Exports `SharedHeaderContext = createContext(false)` and `LanguageLink`.
+2. When rendered inside `SharedHeaderContext` (`true`), returns `null`.
+3. `variant="menu"` (default, used by `SiteHeader`):
+   - Trigger `<Pressable testID="language-link" role="button" accessibilityRole="button">`
+     shows the 2-letter uppercase code, `aria-expanded={open}`,
+     `aria-controls={menuId}`, `minHeight: MIN_HIT_TARGET`, and accessible label
+     `"${code}, ${t("home.language", { language: t(\`locales.${locale}\`) })}"`.
+   - Opening renders an accessible disclosure group (`testID="language-menu"`,
+     `role="group"`, `aria-label={t("nav.chooseLanguage")}`) listing all 6
+     `LOCALES` as `<Link href={switchLocalePath(pathname, search, target)}>`
+     items (`minHeight: MIN_HIT_TARGET`, `aria-current="true"` and
+     `accessibilityState={{ selected: true }}` on the current locale).
+   - Reads `window.location.search` only on the client when open so static HTML
+     stays safe and live filter params (`?kind=`, `?saved=1`) are preserved.
+   - Closes on `Escape` (returning focus to trigger) and on clicking a locale
+     link or outside the menu on web.
+4. `variant="link"` (used inside screens for standalone DOM tests rendered
+   outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
+   calling `usePathname()`, so existing standalone tests remain unchanged.
+
+## Bottom Bar (`apps/app/src/components/bottom-bar.tsx`)
+
+1. Consumes `useIsWideScreen()`. Returns `null` when `locale === null` or
+   `isWide` is `true`, so only one main navigation landmark exists at any
+   viewport size after hydration.
+2. Keeps `testID="bottom-bar"`, `role="navigation"`,
+   `aria-label={t("nav.label")}`, and `testID="bar-${id}"` unchanged on phones.
+
+## i18n Keys (all 6 locales: `en`, `pt-BR`, `es`, `fr`, `nl`, `de`)
+
+Added under `nav`:
+- `offline`
+- `chooseLanguage`
