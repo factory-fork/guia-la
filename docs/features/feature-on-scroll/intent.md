@@ -30,11 +30,14 @@
   - The featured choice is a pure function of the scroll offset and compact
     card positions; never the cards' drawn positions, never React.
   - No size animation, so reduced motion needs no special case.
-  - Do not write `scrollTop` to compensate for a height change while the
-    visitor is moving; settle the held-name translation only after scrolling
-    stops. On web, reserve native scroll range above the content so an ascent
-    can reach the visual top without exhausting `scrollTop`; settling at the
-    top must clamp to that top. Native apps do not hold names.
+  - Never write `scrollTop` to compensate for a height change: that stops a
+    finger's momentum on iOS. Turn off the browser's own scroll anchoring
+    instead.
+  - "Does not shift the reader's position" means: at a switch the two cards
+    trade their room in place, and everything outside them stays within the
+    small difference of their heights. The photo and the name inside the two
+    cards may move (design decision of 30 December 2026, by the agent that
+    prepared the goal; the owner judges it in the preview).
 
 ## Owner's words from issue #259
 

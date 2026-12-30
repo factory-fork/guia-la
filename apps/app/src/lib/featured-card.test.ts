@@ -3,12 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  compactTops,
-  neededRange,
-  pickFeatured,
-  stepFeatured,
-} from "./featured-card";
+import { compactTops, leastRange, pickFeatured } from "./featured-card";
 
 type Metrics = {
   tops: readonly number[];
@@ -197,6 +192,21 @@ describe("pickFeatured", () => {
     expect(up.order).toEqual([4, 3, 2, 1, 0]);
   });
 
+  it("reaches every card on the shortest page a touchscreen gets", () => {
+    for (const count of [2, 3, 10]) {
+      const range = leastRange(count);
+      const metrics = {
+        tops: Array.from({ length: count }, (_, k) => 336 + k * 112),
+        viewport: 1300,
+        range,
+      };
+      const order = Array.from({ length: count }, (_, k) => k);
+      expect(sweepDown(metrics).order).toEqual(order);
+      expect(sweepUp(metrics, range).order).toEqual(order.reverse());
+    }
+    expect(leastRange(1)).toBe(0);
+  });
+
   it("works on a filtered list and clamps a current from outside it", () => {
     const tops = compactTops({
       firstTop: 60,
@@ -368,90 +378,5 @@ describe("featured card layout simulation", () => {
         Math.abs(lowerBottomAfter - lowerBottomBefore),
       ).toBeLessThanOrEqual(bound + 1e-9);
     }
-  });
-});
-
-describe("stepFeatured", () => {
-  const LIFT = 260;
-  /** Px a name moves up when the card above it closes and its own opens. */
-  const DROP = 52;
-
-  /** Scrolls 1 px at a time; a switch moves the offset to hold the name. */
-  function visitor(count: number, room: number) {
-    const tops = Array.from({ length: count }, (_, k) => 336 + k * 112);
-    const page = { scrollY: 0, index: 0, from: 0 };
-    const scroll = (px: number) => {
-      const order: number[] = [];
-      for (let moved = 0; moved < Math.abs(px); moved += 1) {
-        const y = page.scrollY + Math.sign(px);
-        page.scrollY = Math.min(Math.max(y, 0), room);
-        const next = stepFeatured({
-          tops,
-          scrollY: page.scrollY,
-          viewport: 844,
-          range: room,
-          room,
-          lift: LIFT,
-          current: page.index,
-          from: page.from,
-        });
-        page.from = next.from;
-        if (next.index === page.index) continue;
-        const held = next.index > page.index ? -DROP : LIFT;
-        page.index = next.index;
-        order.push(next.index);
-        if (page.scrollY === 0) continue;
-        page.scrollY += held;
-        page.from += held;
-        // There is room to hold the name still.
-        expect(page.scrollY).toBeGreaterThanOrEqual(0);
-        expect(page.scrollY).toBeLessThanOrEqual(room);
-      }
-      return order;
-    };
-    return { page, scroll };
-  }
-
-  for (const count of [2, 3, 10]) {
-    it(`features ${count} cards in order both ways while names are held`, () => {
-      for (const room of [neededRange(count, LIFT), 1500]) {
-        const { scroll } = visitor(count, room);
-        const down = Array.from({ length: count - 1 }, (_, k) => k + 1);
-        expect(scroll(9000)).toEqual(down);
-        expect(scroll(-9000)).toEqual([...down.slice(0, -1).reverse(), 0]);
-      }
-    });
-  }
-
-  it("does not switch back when the visitor turns round for a few px", () => {
-    const { page, scroll } = visitor(10, 1500);
-    scroll(700);
-    for (const way of [1, -1]) {
-      while (scroll(way).length === 0);
-      const { index } = page;
-      expect(scroll(-way * 30)).toEqual([]);
-      expect(scroll(way * 30)).toEqual([]);
-      expect(page.index).toBe(index);
-    }
-  });
-
-  it("goes straight to both ends when the page jumps there", () => {
-    const at = {
-      tops: [336, 448, 560, 672],
-      viewport: 844,
-      range: 900,
-      room: 900,
-      lift: LIFT,
-    };
-    expect(
-      stepFeatured({ ...at, scrollY: 900, current: 0, from: 0 }).index,
-    ).toBe(3);
-    expect(
-      stepFeatured({ ...at, scrollY: 0, current: 3, from: 640 }).index,
-    ).toBe(0);
-  });
-
-  it("asks for no room for a single card", () => {
-    expect(neededRange(1, LIFT)).toBe(0);
   });
 });

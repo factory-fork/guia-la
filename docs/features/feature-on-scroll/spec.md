@@ -8,7 +8,7 @@
      filtered list, with no tap needed.
   3. The list keeps its order. Tapping a card still opens its place page.
   4. Scrolling down and up works on touchscreens and desktop. No `scrollTop`
-     writes while the page moves, no flicker, no forced stop of the scroll.
+     writes, no flicker, no forced stop of the scroll.
   5. Keyboard users can reach the same details; focus stays stable and
      reduced-motion preferences are respected (no size animation needs no
      special case).
@@ -56,23 +56,38 @@ positions and scroll metrics, never the drawn position of the featured card.
   - Overscroll (negative `scrollY`, or beyond `range`) is safe and stays
     within the list.
 
+- `leastRange(count) -> px`: `32 * count + 8`, or 0 for one card or none. How
+  far a page has to scroll to give each card its turn on a touchscreen.
+
 ## Position guarantee
 
-When the featured card switches from `k - 1` to `k`, or back:
+At a switch two neighbouring cards trade their room in place:
 
-1. The **name of the card that opens stays where it is** on the screen. The
-   content is shifted by what the name would have moved, in the same commit.
-2. Web selection, measurement, anchoring and focus use logical coordinates:
-   native offset less held shift and top reserve. The reserve is excluded from
-   measured content and range, recalculated for each list, and clamped from
-   appearing above the visible top. Shifts settle only after scrolling stops.
-3. The browser's own scroll anchoring is turned off (`overflow-anchor: none` on
-   the scrolling list) so it cannot move the page a second time.
-4. While scrolling, `stepFeatured` also asks for a stretch of scroll between
-   two switches, so holding a name cannot cause another switch. A list too
-   short for that gets extra room after the page (`neededRange`); a list that
-   fits the screen gets it on touch devices only.
-5. There is no size animation, so reduced motion needs no special case.
+1. Going down, card `k - 1` closes and card `k` grows **upward** into the room
+   it gives back. Going up, card `k` closes and card `k - 1` grows
+   **downward** from its own top edge.
+2. Everything outside the two cards stays where it is, except for the
+   difference between the two cards' `(large - compact)` heights: 16 px in the
+   fixtures, and the browser test allows 20 px.
+3. The **photo and the name inside the two cards do move**. That is the
+   exchange itself. The PR text says by how much.
+4. The code never writes the scroll offset while the visitor scrolls, never
+   draws the content shifted, and keeps no reserve above the page. The one
+   exception is showing a card that keyboard focus opened.
+5. The browser's own scroll anchoring is off (`overflow-anchor: none` on the
+   scrolling list), so it cannot move the page a second time.
+6. There is no size animation, so reduced motion needs no special case.
+
+## Lists that are short or change
+
+- On a touchscreen the page is at least `viewport + leastRange(count)` tall, so
+  a list that would fit still scrolls. The room is plain and comes after the
+  last thing on the page. Without touch nothing is added: a mouse can point at
+  a card on a page that fits.
+- Another list (search, kind, saved) drops the choice. Going back to the first
+  list does not revive it.
+- A card held open by keyboard or mouse is let go at the top, at the end, and
+  after a quarter of the scroll range on a short page.
 
 ## i18n
 

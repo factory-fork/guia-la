@@ -15,7 +15,7 @@ const END_MARGIN = 8;
 const MAX_STEP = 64;
 /** Most px to scroll back above a border before the card closes again. */
 const HYSTERESIS = 16;
-/** Least px of scroll for each card on a page made longer for them. */
+/** Px of scroll for each card on a page made longer to give them a turn. */
 const LEAST_STEP = 32;
 
 export type CompactTopsInput = {
@@ -77,10 +77,12 @@ function bordersOf({
   return tops.map((top, k) => Math.min(top - line, end - (last - k) * step));
 }
 
-/**
- * Index of the card to feature at this scroll offset, wherever the visitor
- * came from: for another list, or when a card held open is let go.
- */
+/** How far a page has to scroll to give each of `count` cards its turn. */
+export function leastRange(count: number): number {
+  return count > 1 ? count * LEAST_STEP + END_MARGIN : 0;
+}
+
+/** Index of the card to feature at this scroll offset. */
 export function pickFeatured({
   tops,
   scrollY,
@@ -104,71 +106,4 @@ export function pickFeatured({
   const before = Math.max(0, borders[kept - 1] ?? 0);
   const hold = Math.min(HYSTERESIS, (border - before) / 2);
   return scrollY < border - hold ? raw : kept;
-}
-
-/**
- * How far the page has to scroll for every card to get its turn both ways,
- * with room to keep a name still when the card above opens (`lift`).
- */
-export function neededRange(count: number, lift: number): number {
-  return count > 1 ? lift + count * LEAST_STEP + END_MARGIN : 0;
-}
-
-export type StepFeaturedInput = PickFeaturedInput & {
-  /** How far the page scrolls as it is drawn now. */
-  room: number;
-  /** Px a name moves down inside its card when the card opens. */
-  lift: number;
-  /** Scroll offset of the last switch, moved along with the held name. */
-  from: number;
-};
-
-/**
- * The card to feature while the visitor scrolls, and the offset of the switch.
- *
- * Holding a name still moves the offset at every switch (`from` moves with
- * it), so the borders alone could undo a switch. Each card therefore also
- * keeps its place for a stretch of scroll, in either direction. A card above
- * opens only once the page has room below to hold its name still.
- */
-export function stepFeatured(input: StepFeaturedInput): {
-  index: number;
-  from: number;
-} {
-  const { tops, scrollY, range, room, lift } = input;
-  const last = tops.length - 1;
-  if (last < 1 || range <= 0 || scrollY <= 0) return { index: 0, from: 0 };
-
-  const borders = bordersOf(input);
-  const step = Math.min(MAX_STEP, Math.max(0, room - lift) / (last + 1));
-  const current = Math.min(Math.max(input.current, 0), last);
-  let index = current;
-  let from = input.from;
-  while (index < last) {
-    const stretch = Math.max(0, room - from) / (last - index);
-    const next = Math.max(
-      borders[index + 1] ?? 0,
-      from + Math.min(MAX_STEP, stretch),
-    );
-    if (scrollY < next) break;
-    index += 1;
-    from = next;
-  }
-  if (index > current) return { index, from };
-
-  while (index > 0) {
-    const border = borders[index] ?? 0;
-    const before = Math.max(0, borders[index - 1] ?? 0);
-    const leave = border - Math.min(HYSTERESIS, (border - before) / 2);
-    const roomy = room - lift - step * (last - index + 1);
-    const next = Math.min(
-      // With too little room for that, the card above still gets its turn.
-      step < END_MARGIN ? leave / 2 : Math.min(leave, roomy),
-      from - Math.min(MAX_STEP, Math.max(0, from) / index),
-    );
-    if (scrollY >= next) break;
-    index -= 1;
-    from = next;
-  }
-  return { index, from };
 }
