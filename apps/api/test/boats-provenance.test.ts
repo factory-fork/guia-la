@@ -10,6 +10,7 @@ import { seedDestination, seedRows } from "@guia-la/db/test-support";
 import { describe, expect, it, vi } from "vitest";
 
 import { world } from "./seed.test-helper";
+import { pricedRouteAnswer } from "./priced-boat.test-helper";
 
 // JSON.parse is typed loosely on purpose: bodies are asserted field by field.
 type Body = ReturnType<typeof JSON.parse>;
@@ -275,6 +276,35 @@ describe("boat detail negotiation", () => {
       fareCentavos: 101,
       fareInfo,
     });
+  });
+  it("lets no cache keep an answer with prices; without them the routes stay public-short", async () => {
+    // The previous release's offline worker keeps a public answer and
+    // replays it offline once its prices have expired
+    // (tools/offline/offline.test.ts runs that worker on this answer).
+    const { url, response, get } = await pricedRouteAnswer();
+    expect(JSON.stringify(await response.clone().json())).toContain(
+      "fareCentavos",
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(((await response.json()) as Body).meta.cache).toBe("no-store");
+
+    const next = await get(
+      "/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
+    );
+    expect(next.status).toBe(200);
+    expect(next.headers.get("cache-control")).toBe("no-store");
+    expect(((await next.json()) as Body).meta.cache).toBe("no-store");
+
+    for (const path of [
+      url.slice(0, url.indexOf("?")),
+      "/v1/destinations/cotijuba/boats/next?provenance=1",
+    ]) {
+      const plain = await get(path);
+      expect(plain.headers.get("cache-control")).toMatch(
+        /^public, max-age=\d+$/,
+      );
+      expect(((await plain.json()) as Body).meta.cache).toBe("public-short");
+    }
   });
   it.each([
     ["24", 101],
