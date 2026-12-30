@@ -4,7 +4,8 @@
 // schemas registered under ids; `:name` path params become `{name}`.
 import { z } from "zod";
 
-import packageJson from "../package.json";
+import packageJson from "../package.json" with { type: "json" };
+
 import {
   adminPlaceContentSchema,
   adminPlaceCreateBodySchema,

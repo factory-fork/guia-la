@@ -3,10 +3,10 @@
 import { existsSync } from "node:fs";
 
 import { UI_LOCALES } from "@guia-la/core";
+import packageJson from "../package.json" with { type: "json" };
 import { z } from "zod";
 import { describe, expect, it } from "vitest";
 
-import packageJson from "../package.json";
 import { ERROR_CODES } from "./envelope";
 import { buildOpenApi, parametersOf, stableJson } from "./openapi";
 import { OPERATIONS } from "./operations";
