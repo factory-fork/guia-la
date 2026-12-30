@@ -348,6 +348,22 @@ starts with 16 bytes, then 4 bytes per pixel); `tdsettled` writes a PNG once
 two captures 2 s apart match and, when given a second file, differ from it,
 and fails with a message after 30 s.
 
+Connect adb and wait for Android 11. `-s localhost:5555` only selects a
+device that is already connected, so the connect comes first:
+
+    for i in $(seq 1 40); do
+      timeout 20 "$ADB" connect localhost:5555 2>/dev/null | grep -q connected && break
+      sleep 0.5
+    done
+    for i in $(seq 1 40); do
+      [ "$(tdadb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+      sleep 0.5
+    done
+    tdadb shell getprop sys.boot_completed
+
+The last line prints `1`. An `error:` line instead means Tinydroid's adb is
+not answering: check that Tinydroid is still running.
+
 Reset the app and start it. A release build takes no taps, so the deep link is
 the only way to navigate it. Send a link only after the first screen is drawn:
 one that arrives during the splash is dropped. Wait for the screen to settle
