@@ -9,7 +9,9 @@ import {
 
 import { BottomBar } from "@/components/bottom-bar";
 import { InstallBanner } from "@/components/install-banner";
+import { SharedHeaderContext } from "@/components/language-link";
 import { PageArea } from "@/components/page-area";
+import { SiteHeader } from "@/components/site-header";
 import { UpdateBanner } from "@/components/update-banner";
 import { navigationThemeFor } from "@/lib/navigation-theme";
 import { subscribeOfflineUpdate } from "@/lib/offline-worker";
@@ -50,11 +52,14 @@ function TokenThemedNavigator() {
   return (
     <NavigationThemeProvider value={navigationThemeFor(tokens, mode)}>
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
-          <PageArea>
-            <Stack screenOptions={{ headerShown: false }} />
-          </PageArea>
-        </View>
+        <SiteHeader />
+        <SharedHeaderContext.Provider value={true}>
+          <View style={{ flex: 1 }}>
+            <PageArea>
+              <Stack screenOptions={{ headerShown: false }} />
+            </PageArea>
+          </View>
+        </SharedHeaderContext.Provider>
         <PwaNotices />
         <BottomBar />
       </View>

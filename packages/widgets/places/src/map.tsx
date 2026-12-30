@@ -138,7 +138,11 @@ export function PlacesMap({
 
   if (noMap || lost || (blank && drawing)) {
     return (
-      <ScrollView testID="places-map-list">
+      <ScrollView
+        testID="places-map-list"
+        // The header may hold a search field: its keyboard must not eat a tap.
+        keyboardShouldPersistTaps="handled"
+      >
         {header}
         <View style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}>
           <Text accessibilityLiveRegion="polite">
@@ -180,7 +184,11 @@ export function PlacesMap({
 
   return (
     // A chosen place's card may need more room than a small phone has left.
-    <ScrollView testID="places-map" contentContainerStyle={{ flexGrow: 1 }}>
+    <ScrollView
+      testID="places-map"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ flexGrow: 1 }}
+    >
       {header}
       <View
         style={{

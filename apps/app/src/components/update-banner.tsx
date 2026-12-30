@@ -33,97 +33,93 @@ export function UpdateBanner() {
 
   if (Platform.OS !== "web") return null;
 
-  if (!hasUpdate) {
-    return (
-      <View
-        accessibilityLiveRegion="polite"
-        role="status"
-        testID="update-banner"
-      />
-    );
-  }
-
   const locale = barLocale(pathname) ?? "en";
   const t = createT(locale);
 
   return (
     <View
-      style={{
-        backgroundColor: tokens.colors.background,
-        paddingHorizontal: tokens.spacing.md,
-        paddingTop: tokens.spacing.xs,
-      }}
+      role="status"
+      accessibilityLiveRegion="polite"
+      testID="update-banner"
+      style={
+        hasUpdate
+          ? {
+              backgroundColor: tokens.colors.background,
+              paddingHorizontal: tokens.spacing.md,
+              paddingTop: tokens.spacing.xs,
+            }
+          : undefined
+      }
     >
-      <View
-        role="status"
-        accessibilityLiveRegion="polite"
-        testID="update-banner"
-        style={{
-          alignSelf: "center",
-          width: "100%",
-          maxWidth: BANNER_MAX_WIDTH,
-          backgroundColor: tokens.colors.surface,
-          borderColor: tokens.colors.primary,
-          borderWidth: 1,
-          borderRadius: tokens.radius.md,
-          paddingHorizontal: tokens.spacing.md,
-          paddingVertical: tokens.spacing.sm,
-          gap: tokens.spacing.xs,
-        }}
-      >
-        <Text variant="bodySmall" style={{ color: tokens.colors.text }}>
-          {t("pwa.updateReady")}
-        </Text>
+      {hasUpdate ? (
         <View
           style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: tokens.spacing.sm,
-            paddingTop: tokens.spacing.xs,
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: BANNER_MAX_WIDTH,
+            backgroundColor: tokens.colors.surface,
+            borderColor: tokens.colors.primary,
+            borderWidth: 1,
+            borderRadius: tokens.radius.md,
+            paddingHorizontal: tokens.spacing.md,
+            paddingVertical: tokens.spacing.sm,
+            gap: tokens.spacing.xs,
           }}
         >
-          <Pressable
-            role="button"
-            accessibilityRole="button"
-            testID="update-banner-action"
-            onPress={() => {
-              applyOfflineUpdate();
-            }}
+          <Text variant="bodySmall" style={{ color: tokens.colors.text }}>
+            {t("pwa.updateReady")}
+          </Text>
+          <View
             style={{
-              minHeight: MIN_HIT_TARGET,
-              justifyContent: "center",
-              paddingHorizontal: tokens.spacing.md,
-              borderRadius: tokens.radius.full,
-              backgroundColor: tokens.colors.primary,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: tokens.spacing.sm,
+              paddingTop: tokens.spacing.xs,
             }}
           >
-            <Text variant="label" style={{ color: tokens.colors.onPrimary }}>
-              {t("pwa.updateAction")}
-            </Text>
-          </Pressable>
-          <Pressable
-            role="button"
-            accessibilityRole="button"
-            testID="update-banner-dismiss"
-            onPress={() => {
-              dismissOfflineUpdate();
-            }}
-            style={{
-              minHeight: MIN_HIT_TARGET,
-              justifyContent: "center",
-              paddingHorizontal: tokens.spacing.md,
-              borderRadius: tokens.radius.full,
-              borderColor: tokens.colors.border,
-              borderWidth: 1,
-              backgroundColor: "transparent",
-            }}
-          >
-            <Text variant="label" style={{ color: tokens.colors.text }}>
-              {t("pwa.updateDismiss")}
-            </Text>
-          </Pressable>
+            <Pressable
+              role="button"
+              accessibilityRole="button"
+              testID="update-banner-action"
+              onPress={() => {
+                applyOfflineUpdate();
+              }}
+              style={{
+                minHeight: MIN_HIT_TARGET,
+                justifyContent: "center",
+                paddingHorizontal: tokens.spacing.md,
+                borderRadius: tokens.radius.full,
+                backgroundColor: tokens.colors.primary,
+              }}
+            >
+              <Text variant="label" style={{ color: tokens.colors.onPrimary }}>
+                {t("pwa.updateAction")}
+              </Text>
+            </Pressable>
+            <Pressable
+              role="button"
+              accessibilityRole="button"
+              testID="update-banner-dismiss"
+              onPress={() => {
+                dismissOfflineUpdate();
+              }}
+              style={{
+                minHeight: MIN_HIT_TARGET,
+                justifyContent: "center",
+                paddingHorizontal: tokens.spacing.md,
+                borderRadius: tokens.radius.full,
+                borderColor: tokens.colors.border,
+                borderWidth: 1,
+                backgroundColor: "transparent",
+              }}
+            >
+              <Text variant="label" style={{ color: tokens.colors.text }}>
+                {t("pwa.updateDismiss")}
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }

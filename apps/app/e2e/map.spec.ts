@@ -111,6 +111,24 @@ test("a place's page opens the map on that place, and leads back", async ({
   ).toBeVisible();
 });
 
+test("a shared map link opens cleanly and leads back to its place", async ({
+  page,
+}) => {
+  await page.route(TILES, (route) => route.fulfill({ json: SEA }));
+  const { errors } = watch(page);
+  const { slug, content } = places[1]!;
+  await page.goto(`/en/widgets/places?place=${slug}`);
+  const back = page.getByTestId("map-back-to-place");
+  await expect(back).toContainText(content.name);
+  await expect(page.getByTestId("places-map-card")).toContainText(content.name);
+  // The exported page holds no link: the browser must not find a page other
+  // than the one it was sent.
+  expect(errors).toEqual([]);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/en/places/${slug}$`));
+  expect(errors).toEqual([]);
+});
+
 test("a browser that cannot draw a map gets the list", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

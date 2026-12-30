@@ -22,7 +22,9 @@
     "today": "Vandaag",
     "places": "Plekken",
     "boats": "Boten",
-    "mototaxi": "Mototaxi"
+    "mototaxi": "Mototaxi",
+    "offline": "Offline",
+    "chooseLanguage": "Kies taal"
   },
   "home": {
     "title": "{{destination}} vandaag",
@@ -98,7 +100,10 @@
     "about": "Over",
     "howToGetThere": "Hoe kom je er",
     "offers": "Wat er te vinden is",
-    "tips": "Tips"
+    "tips": "Tips",
+    "backToPlace": "Terug naar {{name}}",
+    "offlineNote": "Zonder bereik blijven de opgeslagen gegevens van deze plek en offline foto's werken. Een route openen in een externe kaarten-app vereist bereik of offline kaarten.",
+    "offlineNoteWithMap": "Zonder bereik blijven de opgeslagen gegevens van deze plek, offline foto's en de getekende kaart werken. Een route openen in een externe kaarten-app vereist bereik of offline kaarten."
   },
   "offers": {
     "food": "Eten",
