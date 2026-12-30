@@ -21,8 +21,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "scripts", "install-test-engines.sh");
 const runbookPath = join(root, "docs", "runbooks", "local-test-engines.md");
 
+// The installer plans an engine where that engine can run and refuses it
+// with exit 3 everywhere else, so these tests run on every machine and
+// assert the outcome that machine must produce. No test is skipped.
 const linuxX64 = process.platform === "linux" && process.arch === "x64";
 const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
+const avx2 =
+  process.platform !== "linux" ||
+  !existsSync("/proc/cpuinfo") ||
+  readFileSync("/proc/cpuinfo", "utf8").includes(" avx2 ");
+const bloodBrowserHere = (linuxX64 && avx2) || appleSilicon;
 
 function run(args: string[]) {
   return spawnSync("bash", [script, ...args], {
@@ -63,47 +71,51 @@ describe("scripts/install-test-engines.sh", () => {
     }
   });
 
-  it.skipIf(!linuxX64 && !appleSilicon)(
-    "--dry-run names the pinned blood-browser and writes nothing",
-    () => {
-      const prefix = scratch();
-      const result = run([
-        "--dry-run",
-        "--only",
-        "blood-browser",
-        "--prefix",
-        prefix,
-      ]);
+  it("--dry-run plans blood-browser where it runs, refuses it elsewhere", () => {
+    const prefix = scratch();
+    const result = run([
+      "--dry-run",
+      "--only",
+      "blood-browser",
+      "--prefix",
+      prefix,
+    ]);
+    expect(entries(prefix)).toEqual([]);
+    if (bloodBrowserHere) {
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("blood-browser 0.1.12");
       expect(result.stdout).toContain(
         "https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-",
       );
-      expect(entries(prefix)).toEqual([]);
-    },
-  );
+    } else {
+      expect(result.status).toBe(3);
+      expect(result.stderr).toContain("blood-browser: not installed");
+    }
+  });
 
-  it.skipIf(!linuxX64)(
-    "--dry-run names the pinned Tinydroid and writes nothing",
-    () => {
-      const prefix = scratch();
-      const result = run([
-        "--dry-run",
-        "--only",
-        "tinydroid",
-        "--prefix",
-        prefix,
-      ]);
+  it("--dry-run plans Tinydroid where it runs, refuses it elsewhere", () => {
+    const prefix = scratch();
+    const result = run([
+      "--dry-run",
+      "--only",
+      "tinydroid",
+      "--prefix",
+      prefix,
+    ]);
+    expect(entries(prefix)).toEqual([]);
+    if (linuxX64) {
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("Tinydroid 0.11.4");
       expect(result.stdout).toContain(
         "https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz",
       );
-      expect(entries(prefix)).toEqual([]);
-    },
-  );
+    } else {
+      expect(result.status).toBe(3);
+      expect(result.stderr).toContain("Tinydroid: not installed");
+    }
+  });
 
   it("the script's pins are the runbook's pins", () => {
     const text = readFileSync(script, "utf8");
