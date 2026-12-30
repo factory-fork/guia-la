@@ -186,8 +186,8 @@ It brings back the version that was online before, with the places, boats and mo
 | "could not verify" your sign-in or profile | cf couldn't reach Cloudflare. Check your connection and run the command again |
 | "overrode the cf profile" | Remove `CLOUDFLARE_API_TOKEN` / `CF_API_TOKEN` from the shell and `.env` files |
 | "has a traffic split between versions" | In the Cloudflare dashboard, send all traffic to one version, then run the command again |
-| "was last changed outside this command" | Answer `yes` to replace settings changed in the dashboard or through the API. Don't run `cf deploy --force` by hand: it skips the data steps |
-| "A Worker secret changed since that version was online" | Answer `yes` if the older version works with today's secrets |
+| "was last changed outside this command" | Run the same command again with `--replace-settings` to replace settings changed in the dashboard or through the API. Don't run `cf deploy --force` by hand: it skips the data steps |
+| "A Worker secret changed since that version was online" | If the older version works with today's secrets, run the `--with-todays-secrets` command it prints. Otherwise launch the version you want |
 | "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
 | "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |

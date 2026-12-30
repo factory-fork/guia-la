@@ -48,7 +48,12 @@ async function main(args: string[]): Promise<void> {
   } = parseArgs({
     args,
     allowPositionals: true,
-    options: { content: { type: "string" }, domain: { type: "string" } },
+    options: {
+      content: { type: "string" },
+      domain: { type: "string" },
+      "replace-settings": { type: "boolean" },
+      "with-todays-secrets": { type: "boolean" },
+    },
   });
   // pnpm runs this from the repository's root; the owner may be elsewhere.
   const path =
@@ -61,6 +66,7 @@ async function main(args: string[]): Promise<void> {
       env: "test",
       content: file?.content ?? sample(),
       commit: commitMarker(commit, changed),
+      replaceSettings: values["replace-settings"],
     });
     console.log(
       `\nThe test site is online: ${origin}\n` +
@@ -82,10 +88,13 @@ async function main(args: string[]): Promise<void> {
       content: file.content,
       commit,
       domain: values.domain,
+      replaceSettings: values["replace-settings"],
     });
     console.log(`\nThe live site is online: ${origin}`);
   } else if (command === "back" && (site === "test" || site === "live")) {
-    await goBack(tools(), site);
+    await goBack(tools(), site, {
+      withTodaysSecrets: values["with-todays-secrets"],
+    });
   } else {
     throw new Stopped(
       "Use: pnpm launch:test, pnpm launch:live --content <file>, or pnpm launch:back test|live",

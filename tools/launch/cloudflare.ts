@@ -230,6 +230,8 @@ export interface Launch {
   content: CheckedContent;
   commit: string;
   domain?: string;
+  /** Replace settings changed outside these commands (`--replace-settings`). */
+  replaceSettings?: boolean;
 }
 
 /** Put the site and the API online with this content. Returns the address. */
@@ -241,12 +243,15 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const validated = await account(tools);
   // From here on every cf child goes to that account, and to no other.
   tools = boundTo(tools, validated);
-  const existing = await currentDeployments(tools, name);
-  if ((existing[0]?.versions?.length ?? 0) > 1) {
-    throw new Stopped(
-      `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before launching, so a launch cannot overwrite the split with a 100% rollout.`,
-    );
-  }
+  const refuseSplit = async () => {
+    const [now] = await currentDeployments(tools, name);
+    if ((now?.versions?.length ?? 0) > 1) {
+      throw new Stopped(
+        `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before launching, so a launch cannot overwrite the split with a 100% rollout.`,
+      );
+    }
+  };
+  await refuseSplit();
   tools.say(
     [
       `This puts the ${env} site online in the Cloudflare account "${validated.name}".`,
@@ -272,6 +277,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const siteDir = join(root, "site");
   prepareSite(tools.buildSite(env), siteDir, env);
   const sql = join(root, "content.sql");
+  // D1 recognizes a file it has loaded before and may skip it, so the same
+  // content loaded again, as after going back, needs a file of its own.
+  writeFileSync(sql, `-- Loaded ${tools.now().toISOString()}\n` + rows);
 
   // Both databases from the start, so the live one is ready to be loaded.
   const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
@@ -306,84 +314,51 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     ["d1", "time-travel", "get-bookmark", dbId],
     configDir,
   );
-  const stopForEditors = async () => {
-    const [result] = await json<{ results: { edited: number }[] }[]>(
-      tools,
-      ["d1", "query", dbId, "--sql", editedSql(content.destination)],
-      configDir,
+  const [result] = await json<{ results: { edited: number }[] }[]>(
+    tools,
+    ["d1", "query", dbId, "--sql", editedSql(content.destination)],
+    configDir,
+  );
+  if (result?.results[0]?.edited !== 0) {
+    throw new Stopped(
+      `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
     );
-    if (result?.results[0]?.edited !== 0) {
-      throw new Stopped(
-        `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
-      );
-    }
-  };
-  await stopForEditors();
+  }
   const report = join(root, "deploy.ndjson");
-  // Whether the database holds this launch's content, and has to go back.
-  let loaded = false;
-  const load = async () => {
-    loaded = true;
-    // D1 recognizes a file it has loaded before and may skip it, so the same
-    // content loaded again, as after going back, needs a file of its own.
-    writeFileSync(sql, `-- Loaded ${tools.now().toISOString()}\n` + rows);
+  try {
     await tools.cf(
       ["d1", "query", dbId, "--sql:file", sql],
       undefined,
       configDir,
     );
     tools.say("Loaded the content.");
-  };
-  try {
-    await load();
-    const deploy = (...flags: string[]) =>
-      tools.cf(
-        [
-          "deploy",
-          ...flags,
-          "--message",
-          `data-before:${bookmark} code:${commit.slice(0, 7)}`,
-        ],
-        { WRANGLER_OUTPUT_FILE_PATH: report },
-        configDir,
-      );
-    try {
-      // No --force: without it cf itself cancels the deploy, and changes no
-      // traffic, when a split starts after the check at the top of this
-      // function. Nobody can answer its prompt here.
-      await deploy();
-    } catch (error) {
-      // cf also refuses when the Worker was last changed outside cf, which
-      // may include going back. Only the owner can say that it may go on.
-      if (!/because of conflicts/.test(String(error))) throw error;
-      // The version online keeps its own data while the owner decides.
-      await restore(tools, dbId, bookmark, configDir);
-      loaded = false;
-      tools.say(
-        `The ${env} site's Worker was last changed outside this command: by going back, in the Cloudflare dashboard or through the API. Going on replaces any settings changed there.`,
-      );
-      if (!(await tools.confirm("Go on?"))) throw error;
-      await stopForEditors();
-      await load();
-      // --force also lets cf replace a split, and the owner didn't agree to
-      // that: look again after the answer, as late as possible.
-      const [now] = await currentDeployments(tools, name);
-      if ((now?.versions?.length ?? 0) > 1) {
-        throw new Stopped(
-          `A traffic split between versions of the ${env} site started during this launch. Resolve the split in Cloudflare, then launch again.`,
-        );
-      }
-      // The refused try may have reported a deploy without an address.
-      rmSync(report, { force: true });
-      await deploy("--force");
-    }
+    // Without --force, cf itself cancels the deploy, and changes no traffic,
+    // when a split starts after the check at the top of this function: nobody
+    // can answer its prompt here. --force gives that up, so look again.
+    if (launch.replaceSettings) await refuseSplit();
+    await tools.cf(
+      [
+        "deploy",
+        ...(launch.replaceSettings ? ["--force"] : []),
+        "--message",
+        `data-before:${bookmark} code:${commit.slice(0, 7)}`,
+      ],
+      { WRANGLER_OUTPUT_FILE_PATH: report },
+      configDir,
+    );
   } catch (error) {
-    // The version online before still answers: give it back its data. Data
-    // that already went back may hold an editor's work since then.
-    if (loaded) await restore(tools, dbId, bookmark, configDir);
+    // The version online before still answers: give it back its data.
+    await restore(tools, dbId, bookmark, configDir);
     tools.say(
       `The new version didn't go online. The ${env} site is as it was.`,
     );
+    // cf also refuses a Worker last changed outside cf, which may include
+    // going back. No question here: a new run checks everything again.
+    if (/because of conflicts/.test(String(error))) {
+      throw new Stopped(
+        `${error instanceof Error ? error.message : String(error)}\n\nThe ${env} site's Worker was last changed outside this command: by going back, in the Cloudflare dashboard or through the API. To replace any settings changed there, run the same command again with --replace-settings. Don't run cf deploy --force by hand: it skips the data steps.`,
+      );
+    }
     throw error;
   }
   const deployed = readFileSync(report, "utf8")
@@ -403,7 +378,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
 }
 
 /** Bring back the version, and the data, that were online before this one. */
-export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
+export async function goBack(
+  tools: Tools,
+  env: OnlineEnv,
+  /** Go back even if a Worker secret changed since (`--with-todays-secrets`). */
+  options: { withTodaysSecrets?: boolean } = {},
+): Promise<void> {
   const name = nameFor(env);
   const validated = await account(tools);
   // From here on every cf child goes to that account, and to no other.
@@ -435,11 +415,11 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   const previousIndex = lastCurrentIndex >= 0 ? lastCurrentIndex + 1 : -1;
   const previousDeployment =
     previousIndex >= 0 ? deployments[previousIndex] : undefined;
-  const relevant =
-    previousIndex >= 0 ? deployments.slice(0, previousIndex + 1) : deployments;
-  if (relevant.some((d) => (d.versions?.length ?? 0) > 1)) {
+  // The split of the current deployment is refused above, and one that was
+  // resolved since doesn't matter.
+  if ((previousDeployment?.versions?.length ?? 0) > 1) {
     throw new Stopped(
-      `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before going back, so rollback cannot send all traffic to a partial version.`,
+      `The ${env} site had a traffic split between versions before this one, so there is no single version to go back to. Launch the version you want instead.`,
     );
   }
   const previous = previousDeployment?.versions[0]?.version_id;
@@ -488,8 +468,6 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
-  // The same restore again, and the way back to the data of the version online.
-  let redo: (() => Promise<unknown>) | undefined;
   let undo: (() => Promise<unknown>) | undefined;
   if (bookmark !== undefined) {
     try {
@@ -501,8 +479,7 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
         "get-bookmark",
         id,
       ]);
-      redo = () => restore(tools, id, bookmark);
-      await redo();
+      await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today.bookmark);
       dataIsBack = true;
     } catch (error) {
@@ -514,14 +491,14 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
       }
     }
   }
-  const rollBack = (...flags: string[]) =>
-    tools.cf([
+  try {
+    await tools.cf([
       "workers",
       "deployments",
       "create",
       "--worker",
       name,
-      ...flags,
+      ...(options.withTodaysSecrets ? ["--bypass-deployment-checks"] : []),
       "--body",
       JSON.stringify({
         strategy: "percentage",
@@ -529,37 +506,15 @@ export async function goBack(tools: Tools, env: OnlineEnv): Promise<void> {
         annotations: { "workers/message": "launch:back" },
       }),
     ]);
-  try {
-    try {
-      await rollBack();
-    } catch (error) {
-      // 10220: a secret changed since that version was online.
-      if (!/10220|secrets have changed/i.test(String(error))) throw error;
-      // The version online keeps its own data while the owner decides.
-      if (dataIsBack) {
-        await undo?.();
-        dataIsBack = false;
-      }
-      tools.say(
-        `A Worker secret changed since that version was online:\n${error instanceof Error ? error.message : String(error)}`,
-      );
-      if (!(await tools.confirm("Bring that version back anyway?"))) {
-        throw new Stopped(
-          `Stopped. The version and the data of the ${env} site are as they were.`,
-        );
-      }
-      const [now] = await currentDeployments(tools, name);
-      if (now?.versions.length !== 1 || now.versions[0]?.version_id !== current)
-        throw new Stopped(
-          `Stopped. What is online on the ${env} site changed while this command waited. Look at it in Cloudflare, then run the same command again.`,
-        );
-      if (undo !== undefined) {
-        await redo?.();
-        dataIsBack = true;
-      }
-      await rollBack("--bypass-deployment-checks");
-    }
   } catch (error) {
+    // 10220: a secret changed since that version was online. The same command
+    // would fail again, so give the version online its data back.
+    if (/10220|secrets have changed/i.test(String(error))) {
+      await undo?.();
+      throw new Stopped(
+        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online. The ${env} site is as this command found it. If that version works with today's secrets, run: pnpm launch:back ${env} --with-todays-secrets`,
+      );
+    }
     if (dataIsBack) {
       tools.say(
         "The data is back, but the version isn't. Run the same command again.",
