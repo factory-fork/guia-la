@@ -191,7 +191,7 @@ const restore = (
   bookmark: string,
   cwd?: string,
 ) =>
-  json(
+  json<{ previous_bookmark: string }>(
     tools,
     [
       "d1",
@@ -477,14 +477,9 @@ export async function goBack(
     try {
       const ids = await databaseIds(tools, [name]);
       const id = ids.get(name) ?? "";
-      const today = await json<{ bookmark: string }>(tools, [
-        "d1",
-        "time-travel",
-        "get-bookmark",
-        id,
-      ]);
-      await restore(tools, id, bookmark);
-      undo = () => restore(tools, id, today.bookmark);
+      // This restore's own way back, so it includes whatever was saved up to it.
+      const { previous_bookmark: today } = await restore(tools, id, bookmark);
+      undo = () => restore(tools, id, today);
       dataIsBack = true;
     } catch (error) {
       tools.say(
