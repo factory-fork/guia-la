@@ -261,6 +261,19 @@ describe("putting a version online and going back", () => {
       cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
     await launch("a", all);
     const first = online();
+    // Include the draft shared by the drivers as well as published places.
+    const before = cloudflare.databases
+      .get(test)!
+      .db.prepare(
+        "SELECT slug, status, content, NULL AS details FROM places ORDER BY slug",
+      )
+      .all();
+    // Simulate the last release before 0005, with existing places.
+    cloudflare.databases
+      .get(test)!
+      .db.exec(
+        "ALTER TABLE places DROP COLUMN details; DELETE FROM d1_migrations WHERE name = '0005_place_details.sql';",
+      );
     await launch("b", fewer);
     const second = online();
 
@@ -277,6 +290,17 @@ describe("putting a version online and going back", () => {
     await expect(goBack(tools, "test")).rejects.toThrow("Refused for a test");
     cloudflare.refuseRollbacks = false;
     expect(said.at(-1)).toContain("Run the same command again");
+
+    // Data is back but the new Worker still projects places.details.
+    expect(online()).toBe(second);
+    expect(
+      cloudflare.databases
+        .get(test)!
+        .db.prepare(
+          "SELECT slug, status, content, places.details FROM places ORDER BY slug",
+        )
+        .all(),
+    ).toEqual(before);
 
     await goBack(tools, "test");
     expect(online()).toBe(first);

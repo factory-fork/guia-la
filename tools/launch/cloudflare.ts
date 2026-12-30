@@ -285,12 +285,6 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     join(root, "cf"),
   );
 
-  // Where the data stands before this version, for going back to it.
-  const { bookmark } = await json<{ bookmark: string }>(
-    tools,
-    ["d1", "time-travel", "get-bookmark", dbId],
-    configDir,
-  );
   await tools.cf(
     [
       "d1",
@@ -301,6 +295,13 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       join(repoRoot, "packages/db/drizzle"),
     ],
     undefined,
+    configDir,
+  );
+  // Keep additive migrations when restoring the previous content. The current
+  // Worker still reads this schema until its rollback succeeds.
+  const { bookmark } = await json<{ bookmark: string }>(
+    tools,
+    ["d1", "time-travel", "get-bookmark", dbId],
     configDir,
   );
   const [result] = await json<{ results: { edited: number }[] }[]>(

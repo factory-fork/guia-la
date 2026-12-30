@@ -44,6 +44,13 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
           "machineTranslated": false
         }
       },
+      "offers": ["food", "drinks", "toilets", "shade", "pix"],
+      "howToGetThere": {
+        "pt-BR": "Caminhada a partir do trapiche."
+      },
+      "tips": {
+        "pt-BR": "Leve água e protetor solar."
+      },
       "photos": [
         {
           "file": "praia-de-exemplo.jpg",
@@ -68,8 +75,11 @@ The live site takes one JSON file with everything a visitor reads. Keep it outsi
 ```
 
 - `contact` is who answers for the site and gets the mistakes visitors report. The name and address are public, on the privacy page and in the report link of each place. The live site needs one.
-- `category` is `beach`, `restaurant`, `stay`, `waterfall` or `trail`.
+- `category` is `beach`, `restaurant`, `stay`, `waterfall`, `trail`, `culture`, `attraction` or `service`. A `service` place is a fixed public or visitor point (such as a health post or the pier), separate from `services` below, which lists individual moto-taxi drivers (D-31).
 - `content` needs `pt-BR`. A missing language shows the Portuguese text with a label.
+- `offers`, `howToGetThere` and `tips` are optional. Leave out any field you have not checked; the site hides empty sections.
+  - `offers` takes unique ids from this fixed list: `food`, `drinks`, `toilets`, `shower`, `shade`, `parking`, `stay`, `wheelchair`, `card`, `pix`. Each id has its name in all six languages.
+  - `howToGetThere` and `tips` hold text per language. When either field is used, it needs `pt-BR`; a missing language falls back to Portuguese with the "showing original" label.
 - Visitors see `source`, `license`, `checkedAt` and each photo's `credit`. They don't see `permissionOn`, the day the photo's author agreed in writing.
 - Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken, and one heavier than 500 KB, because visitors open it on a weak signal.
 - `services` holds the moto-taxi drivers, one entry each. They are people, not stands (D-31), so an entry has no position. It needs `slug`, `name`, `vehicle` (`moto` or `motorrete`), `phone` and `consent`: `consentedAt` (the day of the yes), `recordedBy` (a role, not a name) and `scope`. `whatsapp`, `hours`, `area`, `priceFrom` (in reais) and `payments` (`cash`, `pix`, `card`) are for what the driver told you; leave out the rest. The consent stays in your file: it never goes to the site or its database. If a driver wants to leave, remove the whole entry and launch the live site again, and the test site too if it ever held the entry. Don't use `launch:back` after that, because an earlier version would bring them back.
@@ -147,7 +157,7 @@ You can run the same check any time:
     pnpm launch:back test
     pnpm launch:back live
 
-It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
 
 **After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their name, text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
