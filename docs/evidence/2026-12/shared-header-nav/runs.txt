@@ -188,3 +188,22 @@ Exit code: 0
  Test Files  3 passed (3)
       Tests  26 passed (26)
    Duration  6.58s (import 41%, environment 28%, tests 24%, transform 5%, setup 1%)
+
+## Round 5: one link longer than the row
+
+### RED run (test commit 820b2a1e)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 1
+     × keeps one long link inside the navigation, its label cut short 152ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one long link inside the navigation, its label cut short
+AssertionError: expected '' to be '100%' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Duration  10.70s (import 38%, environment 36%, transform 15%, tests 10%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+Exit code: 0
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+   Duration  5.26s (import 42%, environment 29%, tests 23%, transform 5%, setup 1%)

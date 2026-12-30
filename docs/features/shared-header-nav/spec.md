@@ -48,7 +48,8 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      from `@/lib/bottom-bar`, with `role="navigation"`,
      `aria-label={t("nav.label")}`, `testID="top-nav"`, `testID="bar-${id}"`,
      `aria-current="page"` and `accessibilityState={{ selected: on }}`. The
-     links wrap onto another row when large text needs it.
+     links wrap onto another row when large text needs it, and one link longer
+     than the row has its label cut short.
    - The same-page `LanguageLink` switcher (`variant="menu"`).
 4. Wraps the page `<Stack>` in `<SharedHeaderContext.Provider value={true}>` so
    inner `<LanguageLink />` instances inside `Home`, `PlaceDetail`, `PlacesTop`,
@@ -75,8 +76,9 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      trigger), or outside `mousedown`.
    - On native (`Platform.OS !== "web"`), opening renders the same 6-locale
      option list inside a transparent `<Modal>` with a full-screen dismiss
-     backdrop (`testID="language-menu-backdrop"`) and `onRequestClose` (Android
-     back button) and `onAccessibilityEscape` (VoiceOver) so taps outside the header bounds reach every option. Query
+     backdrop (`testID="language-menu-backdrop"`), so taps outside the header
+     bounds reach every option. `onRequestClose` (Android back button) and
+     `onAccessibilityEscape` (VoiceOver) also close it. Query
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).

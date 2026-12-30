@@ -113,6 +113,7 @@ export function SiteHeader() {
                     accessibilityState={{ selected: on }}
                     style={{
                       minHeight: MIN_HIT_TARGET,
+                      maxWidth: "100%",
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "center",
@@ -125,7 +126,11 @@ export function SiteHeader() {
                     }}
                   >
                     <Icon name={id} color={color} size={18} />
-                    <Text variant="label" numberOfLines={1} style={{ color }}>
+                    <Text
+                      variant="label"
+                      numberOfLines={1}
+                      style={{ color, flexShrink: 1 }}
+                    >
                       {t(labelKey)}
                     </Text>
                   </Pressable>
