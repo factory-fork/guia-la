@@ -686,6 +686,50 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it.each(["a failed launch", "a refused return", "a failed return"])(
+    "names the bookmark of the data that a restore replaced in %s",
+    async (path) => {
+      const all = sample();
+      const fewer = sample({ places: all.places.slice(2) });
+      await launch("a", all);
+      if (path !== "a failed launch") await launch("b", fewer);
+      cloudflare.secretsChanged = path === "a refused return";
+      let replaced: string | undefined;
+      const watching: Tools = {
+        ...tools,
+        cf: async (args, env, cwd) => {
+          if (args[0] === "deploy") throw new Error("Cloudflare is away");
+          if (args[2] === "create" && path === "a failed return") {
+            throw new Error("Cloudflare is away");
+          }
+          const out = await tools.cf(args, env, cwd);
+          if (args[2] === "restore") {
+            replaced = (JSON.parse(out) as { previous_bookmark: string })
+              .previous_bookmark;
+            // Only the first restore works.
+            cloudflare.refuseRestores = true;
+          }
+          return out;
+        },
+      };
+      const failure: unknown = await (
+        path === "a failed launch"
+          ? launch("b", fewer, watching)
+          : goBack(watching, "test")
+      ).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(Error);
+      expect(replaced).toBeTruthy();
+      expect([...said, String(failure)].join("\n")).toContain(
+        `bookmark ${replaced}`,
+      );
+      expect(cloudflare.unknown).toEqual([]);
+    },
+    240_000,
+  );
+
   it("says where the data is when it undoes a restore, or can't", async () => {
     const all = sample();
     await launch("a", all);
