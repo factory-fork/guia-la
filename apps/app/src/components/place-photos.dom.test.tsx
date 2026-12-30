@@ -61,7 +61,9 @@ beforeEach(() => {
   reducedMotionMatches = false;
   mediaListeners = [];
   window.matchMedia = ((query: string) => ({
-    matches: /prefers-reduced-motion/.test(query) ? reducedMotionMatches : false,
+    matches: /prefers-reduced-motion/.test(query)
+      ? reducedMotionMatches
+      : false,
     media: query,
     onchange: null,
     addEventListener: (type: string, listener: MediaListener) => {
