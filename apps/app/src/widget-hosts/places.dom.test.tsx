@@ -1,15 +1,21 @@
 // @vitest-environment happy-dom
-import { act, type ReactElement } from "react";
+import { createRequire } from "node:module";
+import { act, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadDestination } from "@guia-la/fixtures/profile";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { ThemeProvider } from "@guia-la/ui";
 
 import { MAP_AREAS } from "@/data/map-area";
 import { createT } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 
 import PlacesHost, { type PlacesWidget } from "./places";
+
+const { renderToStaticMarkup } = createRequire(import.meta.url)(
+  "react-dom/server",
+) as { renderToStaticMarkup: (element: ReactNode) => string };
 
 /**
  * The map screen's host. Failure class served: a map that misses a place the
@@ -240,6 +246,23 @@ describe("places host", () => {
       unknown.container.querySelector('[data-testid="map-back-to-place"]'),
     ).toBeNull();
     unknown.unmount();
+  });
+
+  it("leaves the back-to-place link out of the exported page", () => {
+    address.params = { place: "praia-da-ponta-norte" };
+    renderToStaticMarkup(
+      <ThemeProvider initialPresetId="cotijuba" initialModeSetting="light">
+        <PlacesHost locale="en" t={createT("en")} widget={widget} />
+      </ThemeProvider>,
+    );
+    expect(props?.header).toBeDefined();
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      header.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    header.unmount();
   });
 
   it("marks fallback-language place names beside the back-to-place link", () => {
