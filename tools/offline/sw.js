@@ -362,6 +362,11 @@ async function data(url) {
     if (kept) {
       // A phone without room still gets the answer.
       await cache.put(url.href, kept).catch(() => {});
+      // An old tab read the tides last: an older detailed answer must not
+      // hide this one from the new app offline.
+      if (url.pathname.endsWith("/tides") && !url.search) {
+        await cache.delete(url.href + "?details=1").catch(() => {});
+      }
     }
     return response;
   });
