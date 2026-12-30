@@ -15,7 +15,7 @@ const seen = vi.hoisted(() => ({
   map: undefined as unknown,
   taps: {} as Record<string, unknown>,
 }));
-vi.mock("@guia-la/map/src/map", () => ({
+vi.mock("@guia-la/map/view", () => ({
   MapView: (props: unknown) => {
     seen.map = props;
     return null;

@@ -86,6 +86,18 @@ describe("parseCheckedContent", () => {
     expect(parse({ ...file, sample: true, places: [madeUp] }).ok).toBe(true);
   });
 
+  it("checks a synthetic fare source separately from the timetable", () => {
+    const fares = {
+      source: "Synthetic sample",
+      checkedAt: boat.checkedAt,
+      validUntil: boat.validUntil,
+      rates: { weekday: 1234 },
+    };
+    const input = { ...file, boats: [{ ...boat, fares }] };
+    expect(problem(input)).toContain("boats.0.fares.source");
+    expect(parse({ ...input, sample: true }).ok).toBe(true);
+  });
+
   it("needs someone to write to, unless the content is a sample", () => {
     const without = { ...file, contact: undefined };
     expect(problem(without)).toContain("contact");
@@ -148,6 +160,12 @@ describe("parseCheckedContent", () => {
     expect(withPhoto({ permissionOn: undefined })).toContain("permissionOn");
     expect(withPhoto({ alt: { en: "The beach" } })).toContain(
       "places.0.photos.0.alt: needs text in pt-BR",
+    );
+    expect(
+      withPhoto({ caption: { "pt-BR": "Maré baixa", en: "Low tide" } }),
+    ).toBe("");
+    expect(withPhoto({ caption: { en: "Low tide" } })).toContain(
+      "places.0.photos.0.caption: needs text in pt-BR",
     );
   });
 

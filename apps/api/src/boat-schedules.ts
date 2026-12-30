@@ -17,6 +17,7 @@ import {
   localParts,
   nextLocalDateChange,
   timesOnDate,
+  tripDetails,
 } from "./boats";
 import type { Schedule } from "./boats";
 
@@ -94,7 +95,15 @@ export function schedulePayload(
               departures: e.departures,
             },
     );
+  const { fares, ...details } = s.details ?? {};
   return {
+    ...details,
+    ...(fares &&
+    fares.checkedAt <= today &&
+    today <= fares.validUntil &&
+    s.validFrom <= fares.validUntil
+      ? { fares }
+      : {}),
     schedule_id: s.id,
     operator: s.operator,
     days: weekdaysOf(s.daysOfWeek),
@@ -270,10 +279,14 @@ export async function routeDetail(
     // share it (as nextDepartures does).
     const converted = new Map<string, Date | null>();
     for (const s of live) {
-      if (date >= s.validFrom && date <= s.validUntil) {
-        if (s.exceptions.some((e) => e.date === date)) exception = true;
+      const times = timesOnDate(s, date);
+      if (!exception && s.exceptions.some((e) => e.date === date)) {
+        const regular = timesOnDate({ ...s, exceptions: [] }, date);
+        exception =
+          times.length !== regular.length ||
+          times.some((time, index) => time !== regular[index]);
       }
-      for (const time of timesOnDate(s, date)) {
+      for (const time of times) {
         let at = converted.get(time);
         if (at === undefined) {
           at = localInstant(date, time, zone);
@@ -288,6 +301,7 @@ export async function routeDetail(
         const departed = at.getTime() < now.getTime();
         if (!departed && at < validUntil) validUntil = at;
         departures.push({
+          ...tripDetails(s, date, today),
           schedule_id: s.id,
           operator: s.operator,
           local_time: time,

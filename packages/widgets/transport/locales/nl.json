@@ -53,6 +53,21 @@
         "minutes": "over {{minutes}} min",
         "now": "vertrekt nu",
         "last": "laatste van de dag"
+      },
+      "fare": {
+        "heading": "Tarieven",
+        "weekday": "Maandag tot en met vrijdag",
+        "saturday": "Zaterdag",
+        "sunday": "Zondag",
+        "holiday": "Feestdagen",
+        "unknown": "Onbevestigd",
+        "regular": "Gewone boot",
+        "fast": "Snelle boot",
+        "minutes": "{{count}} min",
+        "cash": "Contant",
+        "pix": "Pix",
+        "card": "Kaart",
+        "payment": "Betaling: {{methods}}"
       }
     }
   }
