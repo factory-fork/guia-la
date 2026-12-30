@@ -969,6 +969,24 @@ describe("a tides answer, asked for with details", () => {
     });
   });
 
+  it("keeps the saved answer when the phone has no room for the newer one", async () => {
+    const { net, stores, worker } = await installed();
+    const first = { data: { day: 1, next_day_tide: { at: "x" } } };
+    net.answers.set(new URL(detailed, ORIGIN).href, () => Response.json(first));
+    await worker.request(detailed);
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    for (const store of stores.values()) {
+      store.put = async () => {
+        throw new DOMException("no room", "QuotaExceededError");
+      };
+    }
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual(first);
+  });
+
   it("opens the answer the previous release saved when the detailed one is not saved", async () => {
     const { net, worker } = await installed();
     net.answers.set(new URL(tides, ORIGIN).href, () =>
