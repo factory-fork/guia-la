@@ -131,3 +131,40 @@ Output:
 - `NO_COLOR=1 pnpm exec eslint` on all 5 changed TS/TSX files (exit 0, no output)
 - `NO_COLOR=1 pnpm exec prettier --check` on all 5 changed TS/TSX files (exit 0): `All matched files use Prettier code style!`
 - `NO_COLOR=1 CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0): `check-docs: OK` / `check-legacy: OK` / `OK: 12 file(s) validated (11 phase page(s)), no problems.` / `test-hooks: OK` / `check: OK (docs only; workspace checks skipped)`
+
+## Round 3: the language menu on short screens
+
+### RED run, browser (test commit a57b9006, against the PR preview of 72e2617e)
+Command: playwright test language-menu (Chrome, baseURL https://pr-262-guia-la-preview.mangadl.workers.dev)
+
+Exit code: 1
+Output (first failure; 320x256 fails the same way):
+  ✘  1 apps/app/e2e/language-menu.spec.ts:10:3 › every language can be reached at 640x280 (8.9s)
+  ✘  2 apps/app/e2e/language-menu.spec.ts:10:3 › every language can be reached at 320x256 (10.6s)
+    Error: expect(locator).toBeInViewport() failed
+    Locator:  getByTestId('language-option-de')
+    Expected: in viewport
+    Received: viewport ratio 0
+  2 failed
+
+### RED run, DOM (test commit a57b9006)
+Command: pnpm exec vitest run apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx
+
+Exit code: 1
+Output:
+     × keeps the open menu inside a short window (web) 338ms
+     × keeps the open menu inside a short window (android) 247ms
+AssertionError: expected NaN to be greater than 0
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 21 passed (23)
+
+### GREEN run, DOM (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx
+
+Exit code: 0
+Output:
+ Test Files  3 passed (3)
+      Tests  55 passed (55)
+   Duration  93.41s
+
+The browser test's green run is the E2E job of CI on the head that holds this file.

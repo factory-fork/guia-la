@@ -39,6 +39,8 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
    - Destination name resolved from `destinationDefinitions` (fallback to
      `t("common.appName")`), linked to `/${locale}` (not an `<h1>` so each page
      keeps exactly one `<h1>`).
+   - Not the page title, which issue #218 also listed: it stays in each page's
+     `<h1>`, so it isn't shown twice.
    - Concise offline badge (`testID="offline-badge"`) only when `!online`,
      styled like `OfflineBanner` (surface background, warning border and
      decorative dot, text token) with `t("nav.offline")` and polite live region.
@@ -77,6 +79,11 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).
+   - On both, the open menu never reaches past the visible window: its height is
+     capped at the room below the header (minus the bottom inset) and the
+     options scroll inside it. The exported page hides the body's overflow, so
+     on a phone on its side or at 400% zoom nothing else could reach the last
+     languages.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

@@ -14,7 +14,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Locale } from "@guia-la/core";
@@ -107,6 +115,25 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   return <NativeLanguageMenu locale={locale} />;
 }
 
+/**
+ * Where the menu starts, below the header's button, and the most room it has
+ * from there. The page around it never scrolls, so the menu must.
+ */
+function useMenuFrame() {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const { spacing } = useTheme().tokens;
+  const top =
+    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2;
+  return {
+    top,
+    maxHeight: Math.max(
+      height - top - Math.max(insets.bottom, spacing.xs),
+      MIN_HIT_TARGET,
+    ),
+  };
+}
+
 function LanguageOptions({
   locale,
   pathname,
@@ -133,8 +160,6 @@ function LanguageOptions({
       style={[
         {
           minWidth: 168,
-          padding: tokens.spacing.xs,
-          gap: 2,
           borderRadius: tokens.radius.md,
           borderWidth: 1,
           borderColor: tokens.colors.border,
@@ -143,46 +168,52 @@ function LanguageOptions({
         style,
       ]}
     >
-      {LOCALES.map((target) => {
-        const isCurrent = target === locale;
-        const color = isCurrent
-          ? tokens.colors.onHighlight
-          : tokens.colors.text;
-        return (
-          <Link
-            key={target}
-            href={switchLocalePath(pathname, search, target) as Href}
-            asChild
-          >
-            <Pressable
-              role="link"
-              testID={`language-option-${target}`}
-              aria-current={isCurrent ? "true" : undefined}
-              accessibilityState={{ selected: isCurrent }}
-              onPress={onSelect}
-              style={{
-                minHeight: MIN_HIT_TARGET,
-                justifyContent: "center",
-                paddingHorizontal: tokens.spacing.md,
-                borderRadius: tokens.radius.sm,
-                backgroundColor: isCurrent
-                  ? tokens.colors.highlight
-                  : "transparent",
-              }}
+      <ScrollView
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{ padding: tokens.spacing.xs, gap: 2 }}
+      >
+        {LOCALES.map((target) => {
+          const isCurrent = target === locale;
+          const color = isCurrent
+            ? tokens.colors.onHighlight
+            : tokens.colors.text;
+          return (
+            <Link
+              key={target}
+              href={switchLocalePath(pathname, search, target) as Href}
+              asChild
             >
-              <Text variant="label" numberOfLines={1} style={{ color }}>
-                {t(`locales.${target}`)}
-              </Text>
-            </Pressable>
-          </Link>
-        );
-      })}
+              <Pressable
+                role="link"
+                testID={`language-option-${target}`}
+                aria-current={isCurrent ? "true" : undefined}
+                accessibilityState={{ selected: isCurrent }}
+                onPress={onSelect}
+                style={{
+                  minHeight: MIN_HIT_TARGET,
+                  justifyContent: "center",
+                  paddingHorizontal: tokens.spacing.md,
+                  borderRadius: tokens.radius.sm,
+                  backgroundColor: isCurrent
+                    ? tokens.colors.highlight
+                    : "transparent",
+                }}
+              >
+                <Text variant="label" numberOfLines={1} style={{ color }}>
+                  {t(`locales.${target}`)}
+                </Text>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
 
 function WebLanguageMenu({ locale }: { locale: Locale }) {
   const pathname = usePathname();
+  const { maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
@@ -263,6 +294,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
             top: "100%",
             right: 0,
             marginTop: tokens.spacing.xs,
+            maxHeight,
             zIndex: 30,
           }}
         />
@@ -276,6 +308,7 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
   const params =
     useGlobalSearchParams<Record<string, string | string[] | undefined>>();
   const insets = useSafeAreaInsets();
+  const { top, maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
@@ -333,10 +366,8 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
             onSelect={close}
             style={{
               position: "absolute",
-              top:
-                Math.max(insets.top, tokens.spacing.xs) +
-                MIN_HIT_TARGET +
-                tokens.spacing.xs * 2,
+              top,
+              maxHeight,
               right: Math.max(insets.right, tokens.spacing.lg),
             }}
           />
