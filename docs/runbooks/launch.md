@@ -103,6 +103,22 @@ Look at the site with your content on your own computer first, at `http://127.0.
 
 `pnpm launch:test --content <file>` puts the same on the test site, where anyone with the address can read it.
 
+### Boat details
+
+On each boat you may add `kind` (`regular` or `fast`), `crossingMinutes` (a positive whole number), and `payments` (a list of distinct values from `cash`, `pix`, `card`). Leave out anything unconfirmed.
+
+For a price list add `fares` with its own `source`, `checkedAt`, `validUntil` and `rates`. Write calendar dates as YYYY-MM-DD. Use positive whole centavos, with no currency sign or decimal point. Give only the confirmed keys in `rates` — `weekday` (Monday through Friday), `saturday`, `sunday`, `holiday`. A single key is enough. See the fictitious Saturday example in tools/launch/sample-content.ts.
+
+List confirmed local holidays in `fares.holidayDates`. A listed date uses only the holiday rate. If it is missing, the site gives no price for that sailing.
+
+For ordinary-day quotes, also supply `fares.holidayCoverage` with inclusive `from` and `until` dates. Confirm every holiday in that interval with the source first. Leave coverage out if unsure. An unlisted day is priced only inside that interval and only when at least one holiday falls in it. A missing or empty list leaves the table visible without quoting individual sailings.
+
+The server stops showing the table at midnight in Belém after the last valid day. A later sailing never inherits an expired price.
+
+Migration 0006 (`0006_boat_details.sql`) adds a nullable column to `boat_schedules`. Older files need no edits and the previous release can read the original columns during `launch:back`. Leave the column in place.
+
+To rehearse rollback locally, use a checkout of the previous release with dependencies installed and migrations through `0005_place_details.sql`. From the new checkout run `node --import ./tools/d1-parity/ts-resolve.mjs tools/launch/check-boat-rollback.mjs /path/to/previous-checkout`. This runs the old and new loaders against in-memory SQLite with sample content.
+
 ## 3. The live site
 
     pnpm launch:live --content tools/launch/content/launch.json

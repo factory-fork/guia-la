@@ -50,7 +50,10 @@ export function provenanceOf(row: unknown): Provenance | null {
   return valid ? provenance : null;
 }
 
-export async function publishedSchedules(scope: Scope): Promise<{
+export async function publishedSchedules(
+  scope: Scope,
+  includeDetails = false,
+): Promise<{
   rows: number;
   schedules: Schedule[];
   provenance: Map<string, Provenance>;
@@ -76,7 +79,8 @@ export async function publishedSchedules(scope: Scope): Promise<{
     }
     rows += batch.length;
     for (const row of batch) {
-      const s = parseSchedule(row);
+      // Older v1 clients reject unknown keys. Only opt-in reads project details.
+      const s = parseSchedule(includeDetails ? row : { ...row, details: null });
       const p = provenanceOf(row);
       if (p !== null && s !== null) provenance.set(s.id, p);
       if (s === null) {

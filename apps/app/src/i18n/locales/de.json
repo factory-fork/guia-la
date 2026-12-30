@@ -32,6 +32,7 @@
     "openMap": "Straßenkarte öffnen",
     "pier": "Anleger",
     "language": "Sprache: {{language}}",
+    "fareInfo": "Fahrpreis: {{source}} · geprüft am {{checked}} · gültig bis {{until}}",
     "nextBoat": "Nächstes Boot nach {{to}}",
     "otherBoat": "Von {{from}} nach {{to}}",
     "inMinutes": "in {{minutes}} Min.",

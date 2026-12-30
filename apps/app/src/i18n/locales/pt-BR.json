@@ -32,6 +32,7 @@
     "openMap": "Abrir o mapa de ruas",
     "pier": "Trapiche",
     "language": "Idioma: {{language}}",
+    "fareInfo": "Tarifa: {{source}} · verificada em {{checked}} · válida até {{until}}",
     "nextBoat": "Próximo barco para {{to}}",
     "otherBoat": "De {{from}} para {{to}}",
     "inMinutes": "em {{minutes}} min",

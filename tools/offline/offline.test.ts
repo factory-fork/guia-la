@@ -11,6 +11,7 @@ import { runInNewContext } from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pricedRouteAnswer } from "../../apps/api/test/priced-boat.test-helper";
 import { buildWorker, pagePath } from "./build-sw.mjs";
 
 const ORIGIN = "https://guide.example.org";
@@ -718,6 +719,70 @@ describe("a photo changed under the same name", () => {
 describe("what may be stored (legacy #65)", () => {
   const schedules = "/v1/destinations/cotijuba/boats/schedules";
 
+  it("strips fares from previously cached schedule lists", async () => {
+    const { net, worker } = await installed();
+    const row = { operator: "A", fares: { rates: { weekday: 1234 } } };
+    net.answers.set(schedules, () =>
+      Response.json({ data: { routes: [{ schedules: [row] }] } }),
+    );
+    await worker.request(schedules);
+    net.online = false;
+    expect(await (await worker.request(schedules))!.json()).toEqual({
+      data: { routes: [{ schedules: [{ operator: "A" }] }] },
+    });
+  });
+  it("recovers a saved legacy route on a detailed request without replaying fares", async () => {
+    const { net, worker } = await installed();
+    const route = "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef";
+    const detailed = route + "?details=1";
+    net.answers.set(route, () =>
+      Response.json({
+        data: {
+          operator: "Old",
+          fares: {},
+          fareCentavos: 1234,
+          fareInfo: { source: "A" },
+        },
+      }),
+    );
+    await worker.request(route);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "Old" },
+    });
+    net.online = true;
+    net.answers.set(route, () =>
+      Response.json({ data: { operator: "New", fareCentavos: 1234 } }),
+    );
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "New", fareCentavos: 1234 },
+    });
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { operator: "New" },
+    });
+    expect(await (await worker.request(route))!.json()).toEqual({
+      data: { operator: "Old" },
+    });
+  });
+  it("retains the offline timetable without replaying unverified prices", async () => {
+    const { net, worker } = await installed();
+    const url = "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef";
+    const data = {
+      schedules: [{ operator: "A", fares: { rates: { weekday: 1234 } } }],
+      days: [{ departures: [{ local_time: "10:00", fareCentavos: 1234 }] }],
+    };
+    net.answers.set(url, () => Response.json({ data }));
+    expect(await (await worker.request(url))!.json()).toEqual({ data });
+    net.online = false;
+    expect(await (await worker.request(url))!.json()).toEqual({
+      data: {
+        schedules: [{ operator: "A" }],
+        days: [{ departures: [{ local_time: "10:00" }] }],
+      },
+    });
+  });
+
   it("keeps a public answer, asked for without credentials", async () => {
     const { net, worker } = await installed();
     net.answers.set(schedules, () => new Response("times"));
@@ -769,5 +834,97 @@ describe("what may be stored (legacy #65)", () => {
   ])("never touches %s %j", async (path, init) => {
     const { worker } = await installed();
     expect(await worker.request(path, init)).toBeNull();
+  });
+});
+
+describe("a detailed timetable, whose prices end with their day", () => {
+  // fixtures/previous-sw.js is tools/offline/sw.js of main at 67965cdd
+  // (blob 9dc062f0), byte for byte: the worker a visitor still has when
+  // this app first runs, until its own tabs close. It keeps any public
+  // answer and replays it offline as it was, and the app would start the
+  // prices' deadline anew (apps/app/src/data/api.ts). So the API lets no
+  // cache keep such an answer, and this worker keeps a copy without the
+  // prices itself.
+  const PREVIOUS = new URL("./fixtures/previous-sw.js", import.meta.url);
+  const PRICES = /fares|fareCentavos|fareInfo/;
+  // The network answers a route whatever query it was asked with.
+  const routePath = (url: string) => new URL(url, ORIGIN).pathname;
+
+  /** The previous release's worker on `stores`. data() needs no build. */
+  function previous(net: Net, stores: Map<string, FakeCache>) {
+    write("sw.js", readFileSync(PREVIOUS, "utf8"));
+    return start(net, stores);
+  }
+
+  it("is replayed with its prices by that worker while the API sends it public", async () => {
+    const { url, response } = await pricedRouteAnswer();
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "public, max-age=60");
+    const text = await response.text();
+    const net = site();
+    net.answers.set(routePath(url), () => new Response(text, { headers }));
+    const worker = previous(net, new Map());
+    await worker.request(url);
+    net.online = false;
+    const replay = await worker.request(url);
+    expect(replay!.headers.get("Cache-Control")).toBe("public, max-age=60");
+    expect(JSON.stringify(await replay!.json())).toMatch(PRICES);
+  });
+
+  it("is kept by that worker no longer: the API sends it no-store", async () => {
+    const { url, response } = await pricedRouteAnswer();
+    const net = site();
+    net.answers.set(routePath(url), () => response.clone());
+    const worker = previous(net, new Map());
+    // Online the page still gets the API's answer as it is.
+    expect(await (await worker.request(url))!.json()).toEqual(
+      await response.clone().json(),
+    );
+    // Offline there is nothing left to replay.
+    net.online = false;
+    await expect(worker.request(url)).rejects.toThrow("offline");
+  });
+
+  it("is kept by this worker whatever its Cache-Control, and opens offline without the prices", async () => {
+    const detailed =
+      "/v1/destinations/cotijuba/boats/routes/r-0123456789abcdef?details=1";
+    const priced = {
+      data: {
+        operator: "A",
+        fares: { rates: { weekday: 1234 } },
+        days: [{ departures: [{ local_time: "10:00", fareCentavos: 1234 }] }],
+      },
+    };
+    const { net, worker } = await installed();
+    net.answers.set(routePath(detailed), () =>
+      Response.json(priced, { headers: { "Cache-Control": "no-store" } }),
+    );
+    expect(await (await worker.request(detailed))!.json()).toEqual(priced);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: {
+        operator: "A",
+        days: [{ departures: [{ local_time: "10:00" }] }],
+      },
+    });
+  });
+
+  it("leaves that worker no price to replay from what this one kept", async () => {
+    const { url, response } = await pricedRouteAnswer();
+    const net = site();
+    const stores = new Map<string, FakeCache>();
+    buildWorker(dist);
+    const worker = start(net, stores);
+    net.answers.set(routePath(url), () => response.clone());
+    await worker.request(url);
+    net.online = false;
+    // The saved timetable still opens under this worker, details included.
+    const saved = await (await worker.request(url))!.json();
+    expect(saved.data.route.route_from).toBe("Priced Pier");
+    expect(saved.data.schedules[0].kind).toBe("regular");
+    expect(JSON.stringify(saved)).not.toMatch(PRICES);
+    // After launch:back the previous release's worker reads the same cache.
+    const old = previous(net, stores);
+    expect(await (await old.request(url))!.json()).toEqual(saved);
   });
 });

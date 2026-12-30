@@ -2,6 +2,7 @@
 // caller passes the instant and the destination's IANA zone. Every day-level
 // decision (validity window, weekday mask, exceptions, "today") is made on the
 // LOCAL calendar date in that zone, never on the UTC date.
+import { boatDetailsSchema } from "@guia-la/contracts";
 import { destinationDefinitions } from "@guia-la/core";
 import { z } from "zod";
 
@@ -11,6 +12,7 @@ export interface ScheduleException {
   departures?: string[];
 }
 export interface Schedule {
+  details?: z.infer<typeof boatDetailsSchema>;
   id: string;
   routeFrom: string;
   routeTo: string;
@@ -107,6 +109,39 @@ const scheduleSchema = z
 
 const unique = (times: string[]) => [...new Set(times)].sort();
 
+/** A damaged optional field cannot suppress other verified facts. Keep the
+ * fare set atomic so a broken calendar can never change a price selection. */
+function readDetails(value: unknown): Schedule["details"] {
+  if (value == null) return undefined;
+  const parsed = boatDetailsSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  const report = (field: string) =>
+    console.error("response field dropped", {
+      category: "contract_violation",
+      kind: "boat_schedule",
+      field,
+    });
+  if (typeof value !== "object" || Array.isArray(value)) {
+    report("details");
+    return undefined;
+  }
+  const fields = value as Record<string, unknown>;
+  const valid: Record<string, unknown> = {};
+  for (const [name, schema] of Object.entries(boatDetailsSchema.shape)) {
+    if (!Object.hasOwn(fields, name)) continue;
+    const part = schema.safeParse(fields[name]);
+    if (part.success) valid[name] = part.data;
+    else report(name);
+  }
+  if (
+    Object.keys(fields).some(
+      (name) => !Object.hasOwn(boatDetailsSchema.shape, name),
+    )
+  )
+    report("unknown");
+  return Object.keys(valid).length ? boatDetailsSchema.parse(valid) : undefined;
+}
+
 /**
  * A stored row becomes a Schedule or null. Null means the row is malformed
  * (the database checks only JSON types): it must not be served, because a
@@ -129,7 +164,9 @@ export function parseSchedule(row: unknown): Schedule | null {
       : row;
   const parsed = scheduleSchema.safeParse(picked);
   if (!parsed.success) return null;
+  const details = readDetails((row as { details?: unknown }).details);
   return {
+    ...(details ? { details } : {}),
     ...parsed.data,
     departures: unique(parsed.data.departures),
     exceptions: parsed.data.exceptions.map((e) =>
@@ -137,6 +174,50 @@ export function parseSchedule(row: unknown): Schedule | null {
         ? { date: e.date, kind: e.kind }
         : { date: e.date, kind: e.kind, departures: unique(e.departures) },
     ),
+  };
+}
+
+/** Use the departure's destination date, even for the next boat tomorrow. */
+export function tripDetails(s: Schedule, date: string, today: string) {
+  const { kind, crossingMinutes, fares } = s.details ?? {};
+  const trip = {
+    ...(kind ? { kind } : {}),
+    ...(crossingMinutes ? { crossingMinutes } : {}),
+  };
+  if (
+    !fares?.holidayDates?.length ||
+    fares.checkedAt > today ||
+    date > fares.validUntil ||
+    today > fares.validUntil
+  )
+    return trip;
+  const holiday = fares.holidayDates.includes(date);
+  const range = fares.holidayCoverage;
+  // A positive listing stands on its own. Absence only tells us something
+  // inside a confirmed calendar containing dates for that period.
+  if (
+    !holiday &&
+    (!range ||
+      date < range.from ||
+      date > range.until ||
+      !fares.holidayDates.some((d) => d >= range.from && d <= range.until))
+  )
+    return trip;
+  const day = weekdayBit(date);
+  const key = holiday
+    ? "holiday"
+    : day === 5
+      ? "saturday"
+      : day === 6
+        ? "sunday"
+        : "weekday";
+  const amount = fares.rates[key];
+  if (amount === undefined) return trip;
+  const { source, checkedAt, validUntil } = fares;
+  return {
+    ...trip,
+    fareCentavos: amount,
+    fareInfo: { source, checkedAt, validUntil },
   };
 }
 

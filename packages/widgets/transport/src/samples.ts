@@ -209,3 +209,11 @@ export const routeDetailExpired: BoatRouteData = {
   valid_until: "2026-12-31",
   route: routeAB,
 };
+
+// Made-up sample content only. Never a published rate.
+export const sampleFares = {
+  source: "Synthetic sample",
+  checkedAt: "2026-12-01",
+  validUntil: "2026-12-31",
+  rates: { saturday: 1234 },
+};
