@@ -1,0 +1,227 @@
+# Evidence runs — place-map-back-offline (Issue #224)
+
+Base commit: main@952477f
+Branch: feat-224-place-map-back-offline
+RED commit: 80866a9ce5329397f4273e63c43bec7fc1d63f73
+
+## 1. RED run (before implementation)
+
+Command:
+  pnpm compose --profile cotijuba-web && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx
+
+Exit code: 1
+
+Verbatim excerpt:
+ ❯ |app| apps/app/src/widget-hosts/places.dom.test.tsx (11 tests | 2 failed) 814ms
+   ❯ places host (11)
+     ✓ hands every place of the list to the map, where it is 77ms
+     ✓ shows places inside the area a visitor can reach 14ms
+     ✓ names places in the route's language, or the original 14ms
+     ✓ opens the place's own page, in the same language 13ms
+     ✓ shows the kind in its address, and takes it back to the list 102ms
+     ✓ opens on the place that its page asked for, if there is one 15ms
+     ✓ has the drawn island ready, with a dot for each place on it 54ms
+     ✓ passes categoryId to the map for consistent kind icon and color 7ms
+     × shows an explicit link back to the focused place in the route language 131ms
+     × keeps the back-to-place link even when a filter hides the pin 127ms
+     ✓ hides the back-to-place link when no valid place is in the address 255ms
+ ❯ |app| apps/app/src/components/place-page.dom.test.tsx (23 tests | 7 failed) 2604ms
+     ✓ hides the offline capabilities note while online 61ms
+     × explains what still works without a signal while offline 71ms
+     × en: offline capabilities note is localized 66ms
+     × pt-BR: offline capabilities note is localized 86ms
+     × es: offline capabilities note is localized 79ms
+     × fr: offline capabilities note is localized 89ms
+     × nl: offline capabilities note is localized 77ms
+     × de: offline capabilities note is localized 77ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > explains what still works without a signal while offline
+AssertionError: expected null not to be null
+ ❯ apps/app/src/components/place-page.dom.test.tsx:186:22
+
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > en: offline capabilities note is localized
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > pt-BR: offline capabilities note is localized
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > es: offline capabilities note is localized
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > fr: offline capabilities note is localized
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > nl: offline capabilities note is localized
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > de: offline capabilities note is localized
+AssertionError: expected null not to be null
+ ❯ apps/app/src/components/place-page.dom.test.tsx:200:24
+
+ FAIL  |app| apps/app/src/widget-hosts/places.dom.test.tsx > places host > shows an explicit link back to the focused place in the route language
+AssertionError: expected undefined to be '/en/places/praia-da-ponta-norte' // Object.is equality
+ ❯ apps/app/src/widget-hosts/places.dom.test.tsx:186:42
+
+ FAIL  |app| apps/app/src/widget-hosts/places.dom.test.tsx > places host > keeps the back-to-place link even when a filter hides the pin
+AssertionError: expected undefined to be '/en/places/sabor-da-mata' // Object.is equality
+ ❯ apps/app/src/widget-hosts/places.dom.test.tsx:218:40
+
+ Test Files  2 failed (2)
+      Tests  9 failed | 25 passed (34)
+   Start at  00:14:55
+   Duration  9.60s (tests 38%, import 25%, transform 20%, environment 17%)
+
+## 2. First post-implementation run (caught fixture name mismatch in test)
+
+Command:
+  pnpm compose --profile cotijuba-web && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx
+
+Exit code: 1 -> Test expectation corrected from "Back to Sabor da Mata" to the exact English fixture name "Back to Sabor da Mata Restaurant" in apps/app/src/widget-hosts/places.dom.test.tsx:219 (no assertion weakened).
+
+Verbatim excerpt:
+ FAIL  |app| apps/app/src/widget-hosts/places.dom.test.tsx > places host > keeps the back-to-place link even when a filter hides the pin
+AssertionError: expected 'Back to Sabor da Mata Restaurant' to be 'Back to Sabor da Mata' // Object.is equality
+
+Expected: "Back to Sabor da Mata"
+Received: "Back to Sabor da Mata Restaurant"
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 48 passed (49)
+   Start at  00:15:25
+   Duration  13.27s (tests 56%, import 19%, transform 14%, environment 11%)
+
+## 3. GREEN run (after correcting fixture display name expectation)
+
+Command:
+  pnpm compose --profile cotijuba-web && NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx
+
+Exit code: 0
+
+Verbatim excerpt:
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (11 tests) 2080ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 5015ms
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (23 tests) 3241ms
+
+ Test Files  3 passed (3)
+      Tests  49 passed (49)
+   Start at  00:17:53
+   Duration  20.48s (tests 54%, import 24%, environment 15%, transform 6%, worker 1%)
+
+## 4. i18n, typecheck, brand colors, eslint, prettier, docs checks
+
+Commands & verbatim final lines:
+- `pnpm i18n:check` (exit 0):
+  i18n:check OK — 6 locales x 139 keys (reference: en)
+- `pnpm typecheck` (exit 0):
+  apps/api typecheck: Done
+  apps/app typecheck: Done
+- `pnpm brand-colors:check` (exit 0):
+  brand-colors: OK — no color literals outside token files (122 files scanned)
+- `pnpm exec eslint apps/app/src/components/map-back-link.tsx apps/app/src/widget-hosts/places.tsx "apps/app/src/app/[locale]/places/[slug].tsx" apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx` (exit 0):
+  (no output)
+- `pnpm exec prettier --check <changed files>` (exit 0):
+  Checking formatting...
+  All matched files use Prettier code style!
+- `CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0):
+  check-docs: OK
+  check-legacy: OK
+  OK: 12 file(s) validated (11 phase page(s)), no problems.
+  test-hooks: OK
+  note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+  check: OK (docs only; workspace checks skipped)
+
+Note: Full `./scripts/check.sh` was intentionally NOT run in this worker per task instructions; GitHub CI will run the full suite.
+
+## 5. CI run for 437a60d (before review fixes)
+
+Run: https://github.com/luandro/guia-la/actions/runs/52644605152
+Test report artifact: https://github.com/luandro/guia-la/actions/runs/52644605152/artifacts/18196996715
+Jobs:
+- Workspace checks: success
+- Docs checks: success
+- Fast gate: success
+- E2E (Playwright) and test report: success
+- Storybook + app a11y (not required): success
+- Secret scan (trufflehog): success
+- Secret scan (gitleaks): success
+- Dependency review: success
+- CodeQL analyze (actions): success
+- CodeQL analyze (javascript-typescript): success
+- Visual baselines (not required): failure
+
+## 6. Review-fix round 1 — RED run (8cbb108)
+
+Command:
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx
+
+Exit code: 1
+
+Verbatim excerpt:
+ FAIL  |app| apps/app/src/components/place-page.dom.test.tsx > place page > omits the drawn map claim when no drawn map is shown for the place
+AssertionError: expected 'Without a signal, saved place details…' not to contain 'drawn map'
+
+ FAIL  |app| apps/app/src/widget-hosts/places.dom.test.tsx > places host > marks fallback-language place names beside the back-to-place link
+AssertionError: expected 'Map of placesENListMapBack to Praia d…' to contain 'Showing original'
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 34 passed (36)
+   Start at  00:28:31
+   Duration  6.07s (tests 47%, import 24%, environment 18%, transform 10%, setup 1%)
+
+## 7. Review-fix round 1 — GREEN run & checks
+
+Command:
+  NO_COLOR=1 VITEST_MAX_WORKERS=1 pnpm exec vitest run apps/app/src/components/place-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx
+
+Exit code: 0
+
+Verbatim excerpt:
+ ✓ |app| apps/app/src/components/place-page.dom.test.tsx (24 tests) 2066ms
+ ✓ |app| apps/app/src/widget-hosts/places.dom.test.tsx (12 tests) 558ms
+ ✓ |app| apps/app/src/components/places-journey.dom.test.tsx (15 tests) 2955ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  00:29:03
+   Duration  10.61s (tests 56%, import 21%, environment 14%, transform 8%)
+
+- `pnpm i18n:check` (exit 0):
+  i18n:check OK — 6 locales x 140 keys (reference: en)
+- `pnpm typecheck` (exit 0):
+  apps/api typecheck: Done
+  apps/app typecheck: Done
+- `pnpm brand-colors:check` (exit 0):
+  brand-colors: OK — no color literals outside token files (122 files scanned)
+- `pnpm exec eslint <changed files>` (exit 0):
+  (no output)
+- `pnpm exec prettier --write apps/app/src/widget-hosts/places.dom.test.tsx && pnpm exec prettier --check apps/app/src/widget-hosts/places.dom.test.tsx` (exit 0; whitespace wrap on line 254 only):
+  Checking formatting...
+  All matched files use Prettier code style!
+- `CHECK_DOCS_ONLY=1 ./scripts/check.sh` (exit 0):
+  check-docs: OK
+  check-legacy: OK
+  OK: 12 file(s) validated (11 phase page(s)), no problems.
+  test-hooks: OK
+  note: CHECK_DOCS_ONLY=1 — workspace checks left to the per-file hooks and pre-push.
+  check: OK (docs only; workspace checks skipped)
+
+## Round 2: a shared map link and its exported page
+
+### RED, browser (test commit e9ab809e, against the PR preview of 652159d0)
+Command: playwright test map.spec -g "shared map link" (Chrome, baseURL https://pr-261-guia-la-preview.mangadl.workers.dev)
+Exit code: 1
+  ✘  1 apps/app/e2e/map.spec.ts:114:1 › a shared map link opens cleanly and leads back to its place (8.8s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Array []
+    +   "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message [...]"
+  1 failed
+
+### RED, DOM (test commit e9ab809e)
+Command: pnpm exec vitest run apps/app/src/widget-hosts/places.dom.test.tsx
+Exit code: 1
+  × leaves the back-to-place link out of the exported page
+  AssertionError: expected <a …(6)>…(2)</a> to be null
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+
+### GREEN, DOM (after merging #264 and the fix)
+Command: pnpm exec vitest run apps/app/src/widget-hosts/places.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/favorites.dom.test.tsx --testTimeout=30000
+Exit code: 0
+ Test Files  4 passed (4)
+      Tests  61 passed (61)
+   Duration  143.31s (tests 48%, import 27%, environment 20%, transform 4%)
+A first run without the longer timeout had one 5000 ms timeout in places-shared-search.dom.test.tsx, on a machine at load average 50.
+
+The browser test's green run is the E2E job of CI on the head that holds this file.

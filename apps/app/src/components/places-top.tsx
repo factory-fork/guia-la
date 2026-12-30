@@ -58,7 +58,7 @@ export function PlacesTop({
         <Heading level={1} style={{ flex: 1 }}>
           {title}
         </Heading>
-        <LanguageLink locale={locale} />
+        <LanguageLink locale={locale} variant="link" />
       </View>
       <View
         role="navigation"

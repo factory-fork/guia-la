@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-import { act, type ReactElement } from "react";
+import { createRequire } from "node:module";
+import { act, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadDestination } from "@guia-la/fixtures/profile";
 import { renderWithTheme } from "@guia-la/testing/render";
+import { ThemeProvider } from "@guia-la/ui";
 import { flagshipRegistry } from "@guia-la/testing/widgets";
 
 import { MAP_AREAS } from "@/data/map-area";
@@ -11,6 +13,10 @@ import { createT } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 
 import PlacesHost, { type PlacesWidget } from "./places";
+
+const { renderToStaticMarkup } = createRequire(import.meta.url)(
+  "react-dom/server",
+) as { renderToStaticMarkup: (element: ReactNode) => string };
 
 /**
  * The map screen's host. Failure class served: a map that misses a place the
@@ -174,5 +180,106 @@ describe("places host", () => {
     expect(ids.has("culture")).toBe(true);
     expect(ids.has("attraction")).toBe(true);
     expect(ids.has("service")).toBe(true);
+  });
+
+  it("shows an explicit link back to the focused place in the route language", () => {
+    address.params = { place: "praia-da-ponta-norte" };
+    open("en");
+    const headerEn = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const backEn = headerEn.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(backEn?.getAttribute("href")).toBe(
+      "/en/places/praia-da-ponta-norte",
+    );
+    expect(backEn?.textContent).toBe("Back to Ponta Norte Beach");
+    headerEn.unmount();
+
+    screen?.unmount();
+    address.params = { place: "praia-da-ponta-norte" };
+    open("nl");
+    const headerNl = renderWithTheme(
+      <LocaleProvider locale="nl">{props?.header}</LocaleProvider>,
+    );
+    const backNl = headerNl.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(backNl?.getAttribute("href")).toBe(
+      "/nl/places/praia-da-ponta-norte",
+    );
+    expect(backNl?.textContent).toBe("Terug naar Ponta Norte-strand");
+    headerNl.unmount();
+  });
+
+  it("keeps the back-to-place link even when a filter hides the pin", () => {
+    address.params = { place: "sabor-da-mata", kind: "stay" };
+    open("en");
+    expect(props?.focus).toBeUndefined();
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const back = header.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(back?.getAttribute("href")).toBe("/en/places/sabor-da-mata");
+    expect(back?.textContent).toBe("Back to Sabor da Mata Restaurant");
+    header.unmount();
+  });
+
+  it("hides the back-to-place link when no valid place is in the address", () => {
+    open("en");
+    const none = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      none.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    none.unmount();
+
+    screen?.unmount();
+    address.params = { place: "somewhere-else" };
+    open("en");
+    const unknown = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      unknown.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    unknown.unmount();
+  });
+
+  it("leaves the back-to-place link out of the exported page", () => {
+    address.params = { place: "praia-da-ponta-norte" };
+    renderToStaticMarkup(
+      <ThemeProvider initialPresetId="cotijuba" initialModeSetting="light">
+        <PlacesHost locale="en" t={createT("en")} widget={widget} />
+      </ThemeProvider>,
+    );
+    expect(props?.header).toBeDefined();
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    expect(
+      header.container.querySelector('[data-testid="map-back-to-place"]'),
+    ).toBeNull();
+    header.unmount();
+  });
+
+  it("marks fallback-language place names beside the back-to-place link", () => {
+    address.params = { place: "praia-do-vento-leste" };
+    open("en");
+    const header = renderWithTheme(
+      <LocaleProvider locale="en">{props?.header}</LocaleProvider>,
+    );
+    const back = header.container.querySelector(
+      '[data-testid="map-back-to-place"]',
+    );
+    expect(back?.getAttribute("href")).toBe("/en/places/praia-do-vento-leste");
+    expect(back?.textContent).toBe("Back to Praia do Vento Leste");
+    expect(header.container.textContent).toContain("Showing original");
+    expect(header.container.textContent).toContain("Português");
+    header.unmount();
   });
 });

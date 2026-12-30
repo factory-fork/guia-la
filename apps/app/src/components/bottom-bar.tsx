@@ -6,6 +6,7 @@ import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { getAppConfig } from "@/config/runtime";
+import { useIsWideScreen } from "@/hooks/use-wide-screen";
 import { createT } from "@/i18n";
 import { activeItem, BAR_ITEMS, barLocale } from "@/lib/bottom-bar";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
@@ -14,17 +15,19 @@ import { useVisibleWidgets } from "@/lib/visible-widgets";
 const BAR_WIDTH = 480;
 
 /**
- * The guide's main links (issue #218), under every page that has a language.
- * It takes its own room instead of floating over the page, so the last line of
- * a page is never behind it.
+ * The guide's main links (issue #218), under every page that has a language on
+ * narrow screens. On wide screens (`>= 768px`), the same links move into
+ * `SiteHeader`. It takes its own room instead of floating over the page, so
+ * the last line of a page is never behind it.
  */
 export function BottomBar() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
   const widgets = useVisibleWidgets(getAppConfig().destinationId);
+  const isWide = useIsWideScreen();
   const locale = barLocale(pathname);
-  if (locale === null) return null;
+  if (locale === null || isWide) return null;
   const t = createT(locale);
   const active = activeItem(pathname);
   const items = BAR_ITEMS.filter(
