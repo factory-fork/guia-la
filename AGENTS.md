@@ -190,6 +190,14 @@ once, record it, and proceed.
 Track this repo's tasks on the tsk board under the `guia.la` project (this
 repo's path). Keep the goal tracker (`.state/goal.json`) in sync with the active task.
 
+**Issues labelled `factory:skeleton` belong to the software factory's runner**,
+which works from another machine. Check an issue's labels before you start on it.
+While the label is on, do not fix that bug, open a PR for it, or edit or close the
+issue, unless the owner names that issue to you. If the issue is edited or closed
+meanwhile, the runner throws away its finished work. The label is the owner's
+go-ahead for the runner, so do not add or remove it unless the owner asks. Once it
+is off, the issue is open to everyone.
+
 ## Project records
 
 - Platform spec, non-goals and vocabulary: [SPEC.md](SPEC.md).
