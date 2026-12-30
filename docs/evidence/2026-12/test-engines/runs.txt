@@ -28,8 +28,10 @@ Contents
  9. Tinydroid: the runbook's own blocks, verbatim
 10. Tinydroid: earlier runs the runbook cites
 11. Tinydroid: a second start, headless --script, no --serve
-12. The repository check
-13. Screenshots
+12. scripts/install-test-engines.sh: red, green, and a real install
+13. The runbook's blocks from a disconnected adb
+14. The repository check
+15. Screenshots
 
 1. Web export
 -------------
@@ -510,7 +512,122 @@ exit 0
    its capture was /tmp/shot.png (87239 bytes), moved into scratch
 CLEANUP: no tinydroid process left: yes
 
-12. The repository check
+12. scripts/install-test-engines.sh: red, green, and a real install
+--------------------------------------------------------------
+
+The test first, with the script absent (test-red.out; the first red of this
+test pointed one directory too high and was discarded):
+     × --help prints the usage and exits 0 23ms
+     × an unknown option or engine is a usage error 9ms
+     × --dry-run names the pinned blood-browser and writes nothing 11ms
+     × --dry-run names the pinned Tinydroid and writes nothing 8ms
+     × the script's pins are the runbook's pins 2ms
+     × the runbook sends the reader to the script 5ms
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+
+Green, with the script and the runbook's pointer in place (test-green.out):
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+A real install into a scratch prefix, a second run, the usage errors, and a
+fake uname standing for an Apple-silicon Mac (install-real.out):
+== 1. real install, both engines, into a scratch prefix ==
+blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
+   installed: /tmp/opencode/te-install/prefix/bin/blood-browser
+Tinydroid 0.11.4: from https://github.com/zhinea/tinydroid/releases/download/v0.11.4/tinydroid-v0.11.4-linux-x86_64.tar.xz
+   installed: /tmp/opencode/te-install/prefix/tinydroid/tinydroid, from /tmp/opencode/te-install/prefix/tinydroid-v0.11.4
+scripts/install-test-engines.sh --prefix "$P"  2,99s user 0,65s system 77% cpu 4,703 total
+exit: 0
+== 2. what was installed ==
+blood-browser 0.1.12
+/tmp/opencode/te-install/prefix/tinydroid-v0.11.4/tinydroid-linux-x86_64
+tinydroid [options] [app.apk]
+  --serve PORT     show the screen at http://localhost:PORT
+bin tinydroid tinydroid-v0.11.4 
+== 3. a second run ==
+blood-browser 0.1.12: already installed at /tmp/opencode/te-install/prefix/bin/blood-browser
+Tinydroid 0.11.4: already unpacked; /tmp/opencode/te-install/prefix/tinydroid/tinydroid is the program
+exit: 0
+== 4. usage errors ==
+install-test-engines: --only takes blood-browser or tinydroid, not 'nope'
+usage: scripts/install-test-engines.sh [--only blood-browser|tinydroid] [--prefix DIR] [--dry-run]
+  --only NAME   install one engine (default: both)
+  --prefix DIR  blood-browser goes to DIR/bin and Tinydroid to DIR
+                (default: ~/.local and ~/Dev/Tools_Apps)
+  --dry-run     print the plan: download nothing, write nothing, start nothing
+exit: 2
+install-test-engines: unknown option: --bogus
+exit: 
+== 5. a Mac on Apple silicon (fake uname), dry run: Tinydroid must be refused, exit 3 ==
+blood-browser 0.1.12: from https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-macos-arm64.gz
+   would check: SHA-256 e8fdd3185fa9eb95e19add2e6353cba49a078b5eebcf002f58f352f638d185bd
+   would run: fetch https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-macos-arm64.gz \<download\>/blood-browser-macos-arm64.gz
+   would run: mkdir -p /tmp/opencode/te-install/plan-mac/bin
+   would run: gunzip -c <download>/blood-browser-macos-arm64.gz > /tmp/opencode/te-install/plan-mac/bin/blood-browser
+   would run: chmod 755 /tmp/opencode/te-install/plan-mac/bin/blood-browser
+   would run: /tmp/opencode/te-install/plan-mac/bin/blood-browser version   # must print: blood-browser 0.1.12
+Tinydroid: not installed, no release for Darwin arm64: Windows has tinydroid.exe, a Mac has nothing
+   docs/runbooks/local-test-engines.md, section 1, says what to do instead
+exit: 3
+== 6. temp dirs left behind by the installs: 0 ==
+
+The flaky-quarantine gate then rejected the two platform skips that version
+of the test had (check-final2.log):
+scripts/install-test-engines.test.ts:66: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
+scripts/install-test-engines.test.ts:87: unannotated: skip/fixme/runIf without a valid, unused quarantine marker
+quarantine-check: 2 problem(s)
+
+With the skips gone (commit c7284a1f), the gate and the test again:
+quarantine-check: OK
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+The refusal the test asserts elsewhere, from a fake uname standing for an Intel
+Mac (install-refusal.out):
+== an Intel Mac (fake uname): both refused, exit 3 ==
+blood-browser: not installed, no release for Darwin x86_64
+   docs/runbooks/local-test-engines.md, section 1, says what to do instead
+exit: 3
+Tinydroid: not installed, no release for Darwin x86_64: Windows has tinydroid.exe, a Mac has nothing
+   docs/runbooks/local-test-engines.md, section 1, says what to do instead
+exit: 3
+ls: não foi possível acessar '/tmp/opencode/te-install/plan-x': Arquivo ou diretório inexistente
+
+13. The runbook's blocks from a disconnected adb
+---------------------------------------------
+
+The Codex connector's review of #275 found that the runbook never ran
+`adb connect`: -s localhost:5555 only selects a connected device, and the
+wrapper of the earlier doc tests had done the connecting. doctest.sh now
+starts Tinydroid and connects nothing; the runbook's connect block has to:
+
+block helpers: parses, 23 lines
+block connect: parses, 9 lines
+block sequence: parses, 12 lines
+block stop: parses, 2 lines
+adb devices mentioning 5555 before: 0
+== the runbook's start command (the wrapper does not connect adb) ==
+== the runbook's helper block, verbatim ==
+== the runbook's connect block, verbatim ==
+1
+connect block exit: 0 after .529 s
+adb devices now: localhost:5555 device;
+== the runbook's sequence block, verbatim ==
+Success
+Starting: Intent { flg=0x10000000 cmp=la.guia.app.preview/.MainActivity }
+Starting: Intent { act=android.intent.action.VIEW dat=guiala://pt-BR/places flg=0x10000000 pkg=la.guia.app.preview }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+sequence exit: 0 after 13.4 s; launch 59628 bytes, places 107811 bytes
+== the runbook's stop block, verbatim ==
+12-30 13:11:39.149  4321     7 I ReactNativeJS: Running "main"
+disconnected localhost:5555
+stop block exit: 0
+adb devices mentioning 5555 after: 0
+RSS tinydroid (MB): 34
+CLEANUP: no tinydroid process left: yes
+
+14. The repository check
 ------------------------
 
 ./scripts/check.sh on the task worktree while Tinydroid runs loaded the
@@ -661,8 +778,9 @@ failed twice (vitest-main.log), same filter:
       Tests  4 failed | 5 passed (9)
    Duration  117.41s (tests 97%, transform 1%, environment 1%, import 1%)
 
-./scripts/check.sh once more on the final tree, on an idle machine (check-final.log).
-Same filter; the four failures are the four that fail on pristine main above:
+./scripts/check.sh on the final tree, on an idle machine (check-final3.log), with
+the six new tests of scripts/install-test-engines.test.ts in the count. Same
+filter; the four failures are the four that fail on pristine main above:
 check-docs: OK
 check-legacy: OK
 test-hooks: OK
@@ -671,8 +789,8 @@ packages/core typecheck: Done
 packages/fixtures typecheck: Done
 packages/map typecheck: Done
 packages/contracts typecheck: Done
-packages/ui typecheck: Done
 tools/d1-parity typecheck: Done
+packages/ui typecheck: Done
 packages/api-client typecheck: Done
 apps/storybook typecheck: Done
 packages/testing typecheck: Done
@@ -689,21 +807,21 @@ apps/app typecheck: Done
 brand-colors: OK — no color literals outside token files (124 files scanned)
 migration-guard: OK (7 file(s))
 quarantine-check: OK
-     × puts checked content on the live site and its domain, and leaves the test site alone 35494ms
-     × launches, replaces, goes back, launches again, and stops for editors 34904ms
-     × finishes going back on a second try, whichever half failed 31834ms
-     × brings back the version alone when its data is too old 11182ms
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/9797a573-cee4-4b43-a863-fb2526250e3b/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/95302c38-2306-44d0-9a2a-a8081a20f443/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/aee4a3cd-ab43-4adf-a60f-37dc72f441dd/time_travel/bookmark? -> 500 Internal Server Error
-  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/3da15799-d077-4315-88a8-24184661e4b2/time_travel/bookmark? -> 500 Internal Server Error
- Test Files  1 failed | 296 passed (297)
-      Tests  4 failed | 5167 passed (5171)
-   Duration  240.55s (tests 77%, import 18%, environment 4%, transform 1%)
+     × puts checked content on the live site and its domain, and leaves the test site alone 30475ms
+     × launches, replaces, goes back, launches again, and stops for editors 39735ms
+     × finishes going back on a second try, whichever half failed 30967ms
+     × brings back the version alone when its data is too old 17543ms
+  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/e3dd26ea-d651-427f-ba3a-67b4d5ea3628/time_travel/bookmark? -> 500 Internal Server Error
+  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/53e33768-3974-4d0a-a8a4-596653e5d08d/time_travel/bookmark? -> 500 Internal Server Error
+  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/26102125-7114-4e22-9a26-1529eb0aa39a/time_travel/bookmark? -> 500 Internal Server Error
+  GET /accounts/0123456789abcdef0123456789abcdef/d1/database/7af29b67-1ad8-4624-9de5-9baf43e8d9af/time_travel/bookmark? -> 500 Internal Server Error
+ Test Files  1 failed | 297 passed (298)
+      Tests  4 failed | 5173 passed (5177)
+   Duration  256.77s (tests 73%, import 20%, environment 5%, transform 1%)
 check.sh exit: 1
-wall seconds: 519
+wall seconds: 389
 
-13. Screenshots
+15. Screenshots
 --------------
 
   blood-browser-places.png      /pt-BR/places, blood-browser v0.1.12 (web-raw.sh)
