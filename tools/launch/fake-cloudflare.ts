@@ -45,6 +45,10 @@ export interface FakeCloudflare {
   refuseRestores: boolean;
   /** While true, a version that exists can't go back online. */
   refuseRollbacks: boolean;
+  /** A Worker secret changed since the older versions, so Cloudflare takes them back only with `force`. */
+  secretsChanged: boolean;
+  /** What Cloudflare says last changed the Worker: "cf", "api" or "dash". */
+  lastDeployedFrom: string;
   /** Requests this stand-in doesn't know; a test expects none. */
   unknown: string[];
   /** Every request that changed something on an account, as `METHOD /accounts/<id>/…`, oldest first. */
@@ -432,7 +436,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
           return answer({
             default_environment: {
               environment: "production",
-              script: { tag: "tag", last_deployed_from: "cf" },
+              script: { tag: "tag", last_deployed_from: fake.lastDeployedFrom },
             },
           });
         if (action === "versions" && method === "POST") return answer(create());
@@ -454,6 +458,12 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         if (action === "deployments" && method === "POST") {
           if (fake.refuseRollbacks) {
             return missing(10021, "Refused for a test.");
+          }
+          if (fake.secretsChanged && url.searchParams.get("force") !== "true") {
+            return missing(
+              10220,
+              "The following secrets have changed: EXAMPLE_SECRET",
+            );
           }
           const sent = body() as {
             versions: { version_id: string }[];
@@ -503,6 +513,8 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
     refuseVersions: false,
     refuseRestores: false,
     refuseRollbacks: false,
+    secretsChanged: false,
+    lastDeployedFrom: "cf",
     databases,
     scripts,
     unknown,

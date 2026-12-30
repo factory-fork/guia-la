@@ -55,6 +55,8 @@ beforeEach(() => {
   cloudflare.refuseVersions = false;
   cloudflare.refuseRestores = false;
   cloudflare.refuseRollbacks = false;
+  cloudflare.secretsChanged = false;
+  cloudflare.lastDeployedFrom = "cf";
   said = [];
   answers = [];
   checked = [];
@@ -458,6 +460,57 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.scripts.get(test)?.versions).toHaveLength(2);
     expect(places(test)).toBe(fewer.places.length);
     expect(said.at(-1)).toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("goes back over a changed Worker secret only when the owner agrees", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    await launch("b", fewer);
+    const second = online();
+    cloudflare.secretsChanged = true;
+
+    // Yes to going back, no to the older version with today's secrets.
+    answers = [true, false];
+    await expect(goBack(tools, "test")).rejects.toThrow("EXAMPLE_SECRET");
+    // Both questions were asked.
+    expect(answers).toEqual([]);
+    expect(online()).toBe(second);
+    expect(said.at(-1)).toContain("Run the same command again");
+
+    await goBack(tools, "test");
+    expect(online()).toBe(first);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("replaces a change made outside these commands only when the owner agrees", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    // Going back may count as a change through the API.
+    cloudflare.lastDeployedFrom = "api";
+
+    answers = [true, false];
+    await expect(launch("b", fewer)).rejects.toThrow("conflicts");
+    // Both questions were asked.
+    expect(answers).toEqual([]);
+    expect(online()).toBe(first);
+    expect(places(test)).toBe(all.places.length);
+    expect(said.at(-1)).toContain("as it was");
+
+    await launch("b", fewer);
+    expect(online()).not.toBe(first);
+    expect(places(test)).toBe(fewer.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
