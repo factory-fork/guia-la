@@ -121,4 +121,12 @@ describe("header access", () => {
     await act(async () => {});
     expect(getComputedStyle(byId("top-nav")!).flexWrap).toBe("wrap");
   });
+
+  it("keeps one long link inside the navigation, its label cut short", async () => {
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    const link = byId("bar-places")!;
+    expect(getComputedStyle(link).maxWidth).toBe("100%");
+    expect(getComputedStyle(link.lastElementChild!).flexShrink).toBe("1");
+  });
 });
