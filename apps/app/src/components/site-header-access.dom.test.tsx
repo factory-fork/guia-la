@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement, type ReactElement, type ReactNode } from "react";
-import type { ViewProps } from "react-native";
+import type { LayoutChangeEvent, ModalProps, ViewProps } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithTheme } from "@guia-la/testing/render";
@@ -13,6 +13,10 @@ import { renderWithTheme } from "@guia-la/testing/render";
 const env = vi.hoisted(() => ({
   platform: "web" as "web" | "ios",
   escape: undefined as undefined | (() => void),
+  layout: undefined as undefined | ((event: LayoutChangeEvent) => void),
+  modal: undefined as
+    | undefined
+    | Pick<ModalProps, "statusBarTranslucent" | "navigationBarTranslucent">,
   insets: { top: 0, bottom: 0, left: 0, right: 0 },
   window: { width: 768, height: 1024 },
 }));
@@ -33,18 +37,19 @@ vi.mock("react-native", async () => {
       scale: 1,
       fontScale: 1,
     }),
-    // The web build of View drops this handler, so it is kept here.
+    // The web build of View drops these handlers, so they are kept here.
     View: (props: ViewProps) => {
       if (props.onAccessibilityEscape) env.escape = props.onAccessibilityEscape;
+      if (props.onLayout) env.layout = props.onLayout;
       return createElement(actual.View, props);
     },
-    Modal: ({
-      visible,
-      children,
-    }: {
-      visible?: boolean;
-      children?: ReactNode;
-    }) => (visible ? children : null),
+    Modal: (props: ModalProps) => {
+      env.modal = {
+        statusBarTranslucent: props.statusBarTranslucent,
+        navigationBarTranslucent: props.navigationBarTranslucent,
+      };
+      return props.visible ? props.children : null;
+    },
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -123,6 +128,8 @@ const flushMeasurement = async () => {
 beforeEach(() => {
   env.platform = "web";
   env.escape = undefined;
+  env.layout = undefined;
+  env.modal = undefined;
   env.insets = { top: 0, bottom: 0, left: 0, right: 0 };
   env.window = { width: 768, height: 1024 };
 });
@@ -182,23 +189,44 @@ describe("header access", () => {
     expect(menu.style.maxHeight).toBe("816px");
   });
 
-  it("places the native menu in the Modal's window, not the app's", async () => {
+  it("gives the native Modal the edge-to-edge window and follows its later layout", async () => {
     env.platform = "ios";
     handle = renderWithTheme(<SiteHeader />);
     await act(async () => {});
     stubButtonBounds(byId("language-link")!);
     await act(async () => byId("language-link")!.click());
-    // On Android the Modal's window can start below the status bar.
-    stubBounds(byId("language-menu")!.parentElement!, {
-      top: 24,
-      height: 1000,
-    });
+    await flushMeasurement();
+    // Expo SDK 58 makes Android edge-to-edge, so the Modal shares the app
+    // window's origin: the button's coordinates need no mapping.
+    expect(env.modal?.statusBarTranslucent).toBe(true);
+    expect(env.modal?.navigationBarTranslucent).toBe(true);
+    expect(byId("language-menu")!.style.top).toBe("204px");
+    expect(byId("language-menu")!.style.maxHeight).toBe("816px");
+    // The Android Dialog can lay out after the app window; onLayout reports it.
+    await act(async () =>
+      env.layout!({
+        nativeEvent: { layout: { x: 0, y: 0, width: 768, height: 500 } },
+      } as LayoutChangeEvent),
+    );
+    const menu = byId("language-menu")!;
+    expect(menu.style.top).toBe("204px");
+    // 500 (Modal height) - 204 (menu top) - 4 (smallest bottom inset).
+    expect(menu.style.maxHeight).toBe("292px");
+  });
+
+  it("moves the web menu up by the amount the clamp took from the gap", async () => {
+    env.window = { width: 768, height: 200 };
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!, 180);
+    await act(async () => byId("language-link")!.click());
     await flushMeasurement();
     const menu = byId("language-menu")!;
-    // 200 (button bottom) - 24 (Modal top) + 4 (gap).
-    expect(menu.style.top).toBe("180px");
-    // 1000 (Modal height) - 180 (menu top) - 4 (smallest bottom inset).
-    expect(menu.style.maxHeight).toBe("816px");
+    // The menu starts at 152, 28 px above the button's 180 px bottom plus
+    // the 4 px gap; the margin gives those 28 px back.
+    expect(menu.style.marginTop).toBe("-28px");
+    // 200 (window) - 152 (menu top) - 4 (smallest bottom inset).
+    expect(menu.style.maxHeight).toBe("44px");
   });
 
   it("measures the button again when the window changes size while the menu is open", async () => {
