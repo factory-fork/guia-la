@@ -178,7 +178,7 @@ function Guide({
             {destination.name}
           </Heading>
           {ready ? <WeatherPill locale={locale} hour={ready.hour} /> : null}
-          <LanguageLink locale={locale} />
+          <LanguageLink locale={locale} variant="link" />
         </View>
         {"transport" in widgets ? (
           <River
