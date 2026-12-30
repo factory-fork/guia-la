@@ -46,3 +46,13 @@ The weekday rate is named by its days in pt-BR, nl and fr ("Segunda a sexta", "M
 Mark only sanitized route replays in tools/offline/sw.js; propagate the validated success marker through packages/api-client/src/client.ts and apps/app/src/data/api.ts. Keep the cache contents, network responses, timeout selection and other resources unchanged. Reader and worker tests cover the marker, unpriced live answers and stripping cached prices; run `node_modules/.bin/vitest run tools/offline/offline.test.ts apps/app/src/data/api.test.ts packages/api-client/src/client.test.ts`. Also exercise slow and 503 fallbacks, legacy entries and late writes without allowing prices into saved responses. The marker initiates the existing deadline mechanism; bounded retries are a separate task.
 
 Baseline on committed tests: 2 failed, 112 passed (missing replay header and missing immediate fare deadline). After implementation: 3 test files passed, 114 tests passed.
+
+## Open-route retry follow-up (#274)
+
+`apps/app/src/hooks/use-price-recovery.ts` makes every automatic read of `useBoatRead`: at the deadline, on the return of the connection, and after 15, 30, 60 and 120 seconds while a saved or expired answer is on the screen. Then it stops until the connection returns or a priced answer expires. This replaces the 15 second read of a saved answer and the endless `useMoreBoats` interval inside `useBoatRead`; the hosts keep their own `useMoreBoats` for a timetable that ran out, and a read they start moves the next retry back.
+
+One timer serves an episode, keyed by the input. A page that is hidden or offline asks nothing: a read that fell due then is made once on the return, and the budget is never started over. Prices still go at their deadline on a hidden page.
+
+`boat-retry.dom.test.tsx` covers this, with the 503 and slow cases through the real `tools/offline/sw.js`, client and reader.
+
+Red, with the hook as committed before this change: `boat-recovery.dom.test.tsx` 2 failed (the timetable is shown, the new price never comes), `boat-retry.dom.test.tsx` 9 failed, 5 passed. Green, with it: 2 and 14 passed.
