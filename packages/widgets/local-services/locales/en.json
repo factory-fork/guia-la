@@ -29,7 +29,10 @@
       "pix": "Pix",
       "card": "card",
       "join": "I drive a moto-taxi and want to be here",
-      "joinNote": "Each driver agreed to be here, and leaves whenever they ask."
+      "joinNote": "Each driver agreed to be here, and leaves whenever they ask.",
+      "email": "Email",
+      "callFailed": "Couldn’t start the call. Dial this number manually:",
+      "whatsappFailed": "Couldn’t open WhatsApp. Copy this number:"
     }
   }
 }

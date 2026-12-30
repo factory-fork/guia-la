@@ -11,6 +11,7 @@ import { Band, BandTime, Heading, Text, useTheme, View } from "@guia-la/ui";
 
 import {
   dayLabel,
+  tripNotes,
   formatCheckedAt,
   formatLocalDate,
   k,
@@ -139,7 +140,10 @@ export function NextDepartureCard({
         </Text>
       ))}
       <Text variant="caption" style={{ ...on, marginTop: tokens.spacing.sm }}>
-        {t(k("operator"), { operator: first.operator })}
+        {[
+          t(k("operator"), { operator: first.operator }),
+          ...tripNotes(first, t, locale),
+        ].join(" · ")}
       </Text>
       {[...sources].map((line) => (
         <Text key={line} variant="caption" style={on}>

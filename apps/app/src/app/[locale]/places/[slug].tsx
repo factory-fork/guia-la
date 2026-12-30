@@ -194,6 +194,7 @@ function DetailContent({ slug }: { slug: string }) {
             <PlacePhotos
               place={place}
               defaultLocale={destination.defaultLocale}
+              offline={state.offline}
             />
           ) : (
             <Picture

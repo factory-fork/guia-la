@@ -29,7 +29,10 @@
       "pix": "Pix",
       "card": "Karte",
       "join": "Ich fahre ein Mototaxi und möchte hier stehen",
-      "joinNote": "Alle hier haben zugestimmt und werden auf Wunsch entfernt."
+      "joinNote": "Alle hier haben zugestimmt und werden auf Wunsch entfernt.",
+      "email": "E-Mail",
+      "callFailed": "Der Anruf konnte nicht gestartet werden. Wähle diese Nummer:",
+      "whatsappFailed": "WhatsApp konnte nicht geöffnet werden. Kopiere diese Nummer:"
     }
   }
 }

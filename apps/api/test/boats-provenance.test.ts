@@ -10,6 +10,7 @@ import { seedDestination, seedRows } from "@guia-la/db/test-support";
 import { describe, expect, it, vi } from "vitest";
 
 import { world } from "./seed.test-helper";
+import { pricedRouteAnswer } from "./priced-boat.test-helper";
 
 // JSON.parse is typed loosely on purpose: bodies are asserted field by field.
 type Body = ReturnType<typeof JSON.parse>;
@@ -205,4 +206,121 @@ describe("boats/next provenance", () => {
     expect(res.status).toBe(400);
     expect(body.error.code).toBe("bad_request");
   });
+});
+
+describe("boat detail negotiation", () => {
+  const fareInfo = {
+    source: "Fare office",
+    checkedAt: "2026-12-01",
+    validUntil: "2026-12-31",
+  };
+  async function priced(day: string) {
+    const w = await world({
+      now: () => new Date("2026-12-" + day + "T09:00:00Z"),
+    });
+    await seedRows(w.stand, w.a, "boatSchedules", [
+      {
+        id: "priced",
+        routeFrom: "A",
+        routeTo: "B",
+        operator: "Ferry",
+        daysOfWeek: 127,
+        departures: ["07:00"],
+        exceptions: [],
+        validFrom: "2026-12-01",
+        validUntil: "2026-12-31",
+        source: "Timetable",
+        sourceUrl: "https://example.invalid/A",
+        checkedAt: new Date("2026-12-02T00:00:00Z"),
+        license: "CC0-1.0",
+        status: "published",
+        details: {
+          kind: "regular",
+          crossingMinutes: 30,
+          payments: ["pix"],
+          fares: {
+            ...fareInfo,
+            holidayCoverage: { from: "2026-12-01", until: "2026-12-31" },
+            holidayDates: ["2026-12-25"],
+            rates: { weekday: 101, saturday: 202, sunday: 303, holiday: 404 },
+          },
+        },
+      },
+    ]);
+    return async (path: string) => {
+      const res = await w.get("/v1/destinations/cotijuba/boats/" + path);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as Body).data;
+    };
+  }
+  it("keeps strict older readers on their original wire format", async () => {
+    const read = await priced("24");
+    const list = await read("schedules");
+    const id = list.routes.find(
+      (r: { route_from: string }) => r.route_from === "A",
+    ).route_id;
+    for (const data of [
+      list,
+      await read("routes/" + id),
+      await read("next"),
+      await read("next?provenance=1"),
+    ]) {
+      expect(JSON.stringify(data)).toContain("priced");
+      expect(JSON.stringify(data)).not.toMatch(
+        /"(kind|crossingMinutes|payments|fares|fareCentavos|fareInfo)":/,
+      );
+    }
+    const detail = await read("routes/" + id + "?details=1");
+    expect(detail.schedules[0].fares).toMatchObject(fareInfo);
+    expect(detail.days[0].departures[0]).toMatchObject({
+      fareCentavos: 101,
+      fareInfo,
+    });
+  });
+  it("lets no cache keep an answer with prices; without them the routes stay public-short", async () => {
+    // The previous release's offline worker keeps a public answer and
+    // replays it offline once its prices have expired
+    // (tools/offline/offline.test.ts runs that worker on this answer).
+    const { url, response, get } = await pricedRouteAnswer();
+    expect(JSON.stringify(await response.clone().json())).toContain(
+      "fareCentavos",
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(((await response.json()) as Body).meta.cache).toBe("no-store");
+
+    const next = await get(
+      "/v1/destinations/cotijuba/boats/next?provenance=1&details=1",
+    );
+    expect(next.status).toBe(200);
+    expect(next.headers.get("cache-control")).toBe("no-store");
+    expect(((await next.json()) as Body).meta.cache).toBe("no-store");
+
+    for (const path of [
+      url.slice(0, url.indexOf("?")),
+      "/v1/destinations/cotijuba/boats/next?provenance=1",
+    ]) {
+      const plain = await get(path);
+      expect(plain.headers.get("cache-control")).toMatch(
+        /^public, max-age=\d+$/,
+      );
+      expect(((await plain.json()) as Body).meta.cache).toBe("public-short");
+    }
+  });
+  it.each([
+    ["24", 101],
+    ["25", 404],
+    ["26", 202],
+    ["27", 303],
+  ] as const)(
+    "selects the actual sailing rate for December %s",
+    async (day, amount) => {
+      const read = await priced(day);
+      const data = await read("next?provenance=1&details=1");
+      expect(data.departures[0]).toMatchObject({
+        source: "Timetable",
+        fareCentavos: amount,
+        fareInfo,
+      });
+    },
+  );
 });

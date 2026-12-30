@@ -11,6 +11,7 @@ import type {
 } from "@guia-la/contracts";
 import {
   Chip,
+  formatBRL,
   EmptyState,
   Heading,
   Pressable,
@@ -24,6 +25,7 @@ import { useId, useState } from "react";
 
 import {
   dayLabel,
+  tripNotes,
   formatCheckedAt,
   formatLocalDate,
   k,
@@ -68,6 +70,16 @@ function ScheduleSummary({
       <Text variant="bodySmall" style={muted}>
         {[
           t(k("operator"), { operator: schedule.operator }),
+          ...tripNotes(schedule, t, locale),
+          ...(schedule.payments?.length
+            ? [
+                t(k("fare.payment"), {
+                  methods: schedule.payments
+                    .map((method) => t(k("fare." + method)))
+                    .join(", "),
+                }),
+              ]
+            : []),
           schedule.days.map((d) => t(k("weekday." + d))).join(", "),
           t(k(upcoming ? "schedules.startsOn" : "schedules.validUntil"), {
             date: formatLocalDate(
@@ -159,10 +171,67 @@ export interface RouteDetailProps extends Shared {
 type Available = Extract<BoatRouteData, { data_available: true }>;
 type Day = Available["days"][number];
 
-/** One route: today's boats as a line of time, and the week. */
+/** One fare table per checked schedule, including unconfirmed categories. */
+function FareTable({
+  schedules,
+  t,
+  locale,
+}: Shared & { schedules: BoatSchedulePayload[] }) {
+  const { tokens } = useTheme();
+  return (
+    <View style={{ gap: tokens.spacing.lg }}>
+      {schedules.map((s) => {
+        const fares = s.fares;
+        if (!fares) return null;
+        return (
+          <View key={s.schedule_id} style={{ gap: tokens.spacing.sm }}>
+            <Heading level={3}>
+              {[s.operator, ...tripNotes(s, t, locale)].join(" · ")}
+            </Heading>
+            <Text variant="bodySmall">{s.departures.join(", ")}</Text>
+            {(["weekday", "saturday", "sunday", "holiday"] as const).map(
+              (day) => {
+                const amount = fares.rates[day];
+                return (
+                  <Text key={day}>
+                    {t(k("fare." + day)) +
+                      " · " +
+                      (amount === undefined
+                        ? t(k("fare.unknown"))
+                        : formatBRL(amount, locale))}
+                  </Text>
+                );
+              },
+            )}
+            <Text variant="caption">
+              {t(k("provenance"), {
+                source: fares.source,
+                date: formatCheckedAt(fares.checkedAt, locale, "UTC"),
+              }) +
+                " · " +
+                t(k("schedules.validUntil"), {
+                  date: formatCheckedAt(fares.validUntil, locale, "UTC"),
+                })}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function localDateIn(timeZone: string, now: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
   const { tokens } = useTheme();
-  const [view, setView] = useState<"today" | "week">("today");
+  const [choice, setView] = useState<"today" | "week" | "fares">("today");
   const panel = useId();
   if (!data.data_available) {
     return (
@@ -177,6 +246,18 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
       />
     );
   }
+  const asOf =
+    now === null
+      ? data.local_date
+      : [data.local_date, localDateIn(data.timezone, now)].sort().at(-1)!;
+  const priced = data.schedules.filter(
+    (s) =>
+      s.fares !== undefined &&
+      s.fares.checkedAt <= asOf &&
+      asOf <= s.fares.validUntil,
+  );
+  const hasFares = priced.length > 0;
+  const view = choice === "fares" && !hasFares ? "today" : choice;
   const today = data.days.find((day) => day.day === "today");
   return (
     <View style={{ gap: tokens.spacing.lg }}>
@@ -187,13 +268,18 @@ export function RouteDetail({ data, t, locale, now }: RouteDetailProps) {
         items={[
           { id: "today", label: t(k("day.today")) },
           { id: "week", label: t(k("detail.heading")) },
+          ...(hasFares
+            ? [{ id: "fares" as const, label: t(k("fare.heading")) }]
+            : []),
         ]}
         selected={view}
         onSelect={setView}
         panel={panel}
       />
       <TabPanel id={panel} selected={view}>
-        {view === "today" ? (
+        {view === "fares" ? (
+          <FareTable schedules={priced} t={t} locale={locale} />
+        ) : view === "today" ? (
           today === undefined ? (
             <Text>{t(k("detail.noService"))}</Text>
           ) : (
@@ -297,10 +383,19 @@ function Today({
             >
               {d.local_time}
             </Text>
-            <Text variant="bodySmall" style={{ color: colors.textMuted }}>
-              {[...(several ? [d.operator] : []), t(k("detail.departed"))].join(
-                " · ",
-              )}
+            <Text
+              variant="bodySmall"
+              style={{
+                color: colors.textMuted,
+                flexShrink: 1,
+                textAlign: "right",
+              }}
+            >
+              {[
+                ...(several ? [d.operator] : []),
+                ...tripNotes(d, t, locale),
+                t(k("detail.departed")),
+              ].join(" · ")}
             </Text>
           </View>
         ))}
@@ -309,6 +404,7 @@ function Today({
           const last = index === coming.length - 1;
           const color = first ? colors.onHighlight : colors.text;
           const notes = [
+            ...tripNotes(d, t, locale),
             ...(several ? [d.operator] : []),
             ...(now !== null && (first || !last)
               ? [timeLeft(d.departs_at, now, t)]
@@ -409,9 +505,10 @@ function Week({
               >
                 {day.departures.map((d) => {
                   const left = hasLeft(d, now);
-                  const name = several
-                    ? d.local_time + " " + d.operator
-                    : d.local_time;
+                  const name = [
+                    several ? d.local_time + " " + d.operator : d.local_time,
+                    ...tripNotes(d, t, locale),
+                  ].join(" · ");
                   return (
                     <Text
                       key={d.departs_at + d.schedule_id}

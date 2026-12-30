@@ -1,5 +1,5 @@
 import type { CacheClass } from "@guia-la/contracts";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 
 import type { ApiEnv } from "../app";
 
@@ -13,17 +13,26 @@ const CREDENTIALS = ["authorization", "cookie", "cf-access-jwt-assertion"];
 
 /**
  * Sets the route's cache class. A request that carries credentials is never
- * served a public class, and any non-2xx response is no-store. No cookies.
+ * served a public class, and any non-2xx response is no-store. A route may
+ * name requests whose answer no cache may keep even on success (`noStore`),
+ * as the boat routes do for prices that end with their day. No cookies.
  */
 export const cache =
   (
     cls: CacheClass,
-    opts: { varyAcceptLanguage?: boolean } = {},
+    opts: {
+      varyAcceptLanguage?: boolean;
+      /** Read before the handler runs; true means no-store. */
+      noStore?: (c: Context<ApiEnv>) => boolean;
+    } = {},
   ): MiddlewareHandler<ApiEnv> =>
   async (c, next) => {
     const authed = CREDENTIALS.some((h) => c.req.header(h) !== undefined);
-    const effective: CacheClass =
-      authed && cls.startsWith("public") ? "private-no-store" : cls;
+    const effective: CacheClass = opts.noStore?.(c)
+      ? "no-store"
+      : authed && cls.startsWith("public")
+        ? "private-no-store"
+        : cls;
     c.set("cacheClass", effective);
     await next();
     const ok = c.res.status >= 200 && c.res.status < 300;
