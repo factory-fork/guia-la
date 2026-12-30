@@ -63,10 +63,6 @@ vi.mock("@/lib/visible-widgets", () => ({
   useVisibleWidgets: () =>
     Object.fromEntries(harness.widgets.map((id) => [id, {}])),
 }));
-vi.mock("@/lib/net", () => ({
-  isOnline: () => true,
-  subscribeOnline: () => () => {},
-}));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -245,6 +241,13 @@ async function render(ui: ReactNode) {
 async function settle() {
   for (let i = 0; i < 8; i += 1) await act(async () => {});
   return handle!.container;
+}
+/** The phone's signal goes or comes back on the open page. */
+async function signal(online: boolean) {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  await act(async () => {
+    window.dispatchEvent(new Event(online ? "online" : "offline"));
+  });
 }
 const byId = (root: ParentNode, id: string) =>
   root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -993,6 +996,28 @@ describe("weather on the home page", () => {
       expect(page.innerHTML).toBe(baseline);
     },
   );
+
+  it("takes the pill and the card away when the signal goes, and shows a new forecast when it is back", async () => {
+    harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+    const page = await render(<Home />);
+    await settle();
+    expect(byId(page, "weather-pill")?.textContent).toContain("31°");
+    expect(byId(page, "weather-card")).not.toBeNull();
+
+    await signal(false);
+    expect(byId(page, "weather-pill")).toBeNull();
+    expect(byId(page, "weather-card")).toBeNull();
+    expect(page.textContent).not.toContain("°");
+
+    const newer = weatherData();
+    if (newer.data_available) newer.hours[0]!.temp_c = 22;
+    harness.weather.mockResolvedValue(weatherAnswer(newer));
+    await signal(true);
+    await settle();
+    expect(harness.weather).toHaveBeenCalledTimes(2);
+    expect(byId(page, "weather-pill")?.textContent).toContain("22°");
+    expect(byId(page, "weather-card")?.textContent).toContain("22°");
+  });
 
   it("names no day that has begun among the next days, with yesterday's answer after midnight", async () => {
     // 00:20 on the 28th, and the answer was made on the 27th: the read after

@@ -137,6 +137,13 @@ const retry = async () => {
   await act(async () => handle!.container.querySelector("button")!.click());
   await settle();
 };
+/** The phone's signal goes or comes back on the open page. */
+const signal = async (online: boolean) => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  await act(async () => {
+    window.dispatchEvent(new Event(online ? "online" : "offline"));
+  });
+};
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -345,6 +352,21 @@ describe("useWeather", () => {
     expect(shown()).toBe("unavailable");
     harness.weather.mockImplementation(async () => forecast());
     await retry();
+    expect(shown()).toMatch(/^ready 14:00/);
+  });
+
+  it("drops the forecast at once when the signal goes, and reads again when it is back", async () => {
+    await open();
+    expect(shown()).toMatch(/^ready 14:00/);
+    // The API goes on answering here: the signal alone must decide.
+    await signal(false);
+    expect(shown()).toBe("unavailable");
+    await retry();
+    expect(shown()).toBe("unavailable");
+    const reads = harness.weather.mock.calls.length;
+    await signal(true);
+    await settle();
+    expect(harness.weather).toHaveBeenCalledTimes(reads + 1);
     expect(shown()).toMatch(/^ready 14:00/);
   });
 

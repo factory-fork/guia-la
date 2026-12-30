@@ -158,6 +158,49 @@ test("a forecast that was seen is not shown again without signal", async ({
   await expect(page.getByTestId("home")).not.toContainText("°");
 });
 
+for (const { path, seen, gone } of [
+  {
+    path: "/en",
+    seen: "weather-pill",
+    gone: async (page: Page) => {
+      await expect(page.getByTestId("weather-pill")).toHaveCount(0);
+      await expect(page.getByTestId("weather-card")).toHaveCount(0);
+      await expect(page.getByTestId("home")).not.toContainText("°");
+    },
+  },
+  {
+    path: "/en/weather",
+    seen: "weather-sky",
+    gone: async (page: Page) => {
+      await expect(page.getByText(appCopy.weather.unavailable)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: appCopy.weather.retry }),
+      ).toBeVisible();
+      await expect(page.getByTestId("weather")).not.toContainText("°");
+    },
+  },
+]) {
+  test(`${path} drops its forecast when the signal goes, and reads a new one after`, async ({
+    page,
+    context,
+  }) => {
+    const host = await site();
+    await serveWeather(page);
+    await page.goto(`${host.url}${path}`);
+    await expect(page.getByTestId(seen)).toContainText("31°");
+
+    // The page stays open: only the browser's own signal changes.
+    await context.setOffline(true);
+    await gone(page);
+
+    // Another number, so that only a new request can show it.
+    await serveWeather(page, 28);
+    await context.setOffline(false);
+    await expect(page.getByTestId(seen)).toContainText("28°");
+    await host.close();
+  });
+}
+
 test("a language that was not saved leads to the ones there are", async ({
   page,
 }) => {

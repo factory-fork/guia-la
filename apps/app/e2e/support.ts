@@ -31,7 +31,7 @@ export const BACKEND_DOWN_BUDGET_MS = 5_000;
  * runs that have no API. The first hour is 31 degrees, and three hours of sure
  * rain put the widest numbers side by side.
  */
-export async function serveWeather(page: Page): Promise<void> {
+export async function serveWeather(page: Page, temp = 31): Promise<void> {
   await page.context().route("**/v1/destinations/*/weather", (route) => {
     const now = Date.now();
     const HOUR = 3_600_000;
@@ -54,7 +54,7 @@ export async function serveWeather(page: Page): Promise<void> {
       hours: Array.from({ length: 25 }, (_, n) => ({
         at: iso(first + n * HOUR),
         local_time: local(first + n * HOUR).slice(11, 16),
-        temp_c: 31 - (n % 8),
+        temp_c: temp - (n % 8),
         feels_c: 36 - (n % 8),
         humidity: 74,
         wind_kmh: 14,

@@ -263,6 +263,14 @@ async function open(): Promise<HTMLElement> {
   return handle.container;
 }
 
+/** The phone's signal goes or comes back on the open page. */
+async function signal(online: boolean): Promise<void> {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  await act(async () => {
+    window.dispatchEvent(new Event(online ? "online" : "offline"));
+  });
+}
+
 const byId = (root: ParentNode, id: string) =>
   root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const all = (root: ParentNode, selector: string) => [
@@ -709,6 +717,31 @@ describe("the weather page without a usable forecast", () => {
       expect(page.textContent).not.toContain(t("weather.unavailable"));
     },
   );
+
+  it("drops the numbers when the signal goes on an open page, and shows a new forecast when it is back", async () => {
+    const page = await open();
+    expect(byId(page, "weather-sky")?.textContent).toContain("31°");
+    const expectNothing = () => {
+      expect(page.textContent).toContain(createT("en")("weather.unavailable"));
+      expect(retryButton(page)).not.toBeNull();
+      expect(page.textContent).not.toMatch(/\d+\s*[°%]/);
+      expect(byId(page, "weather-tiles")).toBeNull();
+    };
+
+    await signal(false);
+    expectNothing();
+    await act(async () => retryButton(page)!.click());
+    await settle();
+    expectNothing();
+
+    const newer = weatherData();
+    if (newer.data_available) newer.hours[0]!.temp_c = 22;
+    harness.weather.mockReset().mockResolvedValue(answer(newer));
+    await signal(true);
+    await settle();
+    expect(harness.weather).toHaveBeenCalledTimes(1);
+    expect(byId(page, "weather-sky")?.textContent).toContain("22°");
+  });
 
   it("shows loading skeleton and no forecast while the read is pending", async () => {
     harness.weather.mockReturnValue(new Promise(() => {}));
