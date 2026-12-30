@@ -314,12 +314,15 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     ["d1", "time-travel", "get-bookmark", dbId],
     configDir,
   );
-  const [result] = await json<{ results: { edited: number }[] }[]>(
-    tools,
-    ["d1", "query", dbId, "--sql", editedSql(content.destination)],
-    configDir,
-  );
-  if (result?.results[0]?.edited !== 0) {
+  const edited = async () => {
+    const [result] = await json<{ results: { edited: number }[] }[]>(
+      tools,
+      ["d1", "query", dbId, "--sql", editedSql(content.destination)],
+      configDir,
+    );
+    return result?.results[0]?.edited !== 0;
+  };
+  if (await edited()) {
     throw new Stopped(
       `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
     );
@@ -347,6 +350,13 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       configDir,
     );
   } catch (error) {
+    // Putting the data back would undo work saved since the check above.
+    if (await edited()) {
+      tools.say(
+        `The new version didn't go online. An editor saved work during this launch, so the database ${name} keeps it, with the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.`,
+      );
+      throw error;
+    }
     // The version online before still answers: give it back its data.
     await restore(tools, dbId, bookmark, configDir);
     tools.say(
@@ -472,7 +482,7 @@ export async function goBack(
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
-  let undo: (() => Promise<unknown>) | undefined;
+  let undo: (() => ReturnType<typeof restore>) | undefined;
   if (bookmark !== undefined) {
     try {
       const ids = await databaseIds(tools, [name]);
@@ -509,9 +519,14 @@ export async function goBack(
     // 10220: a secret changed since that version was online. The same command
     // would fail again, so give the version online its data back.
     if (/10220|secrets have changed/i.test(String(error))) {
-      await undo?.();
+      const data = await undo?.().then(
+        ({ previous_bookmark: replaced }) =>
+          ` If someone saved work while this command ran, it is at the Time Travel bookmark ${replaced} for 7 days on the free plan.`,
+        (failure: unknown) =>
+          ` But the newer version still has the older data, because putting its own data back failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
       throw new Stopped(
-        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online. The ${env} site is as this command found it. If that version works with today's secrets, run the same command again with --with-todays-secrets.`,
+        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one.${data ?? ""}\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets.`,
       );
     }
     if (dataIsBack) {

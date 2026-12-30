@@ -173,7 +173,7 @@ You can run the same check any time:
     pnpm launch:back test
     pnpm launch:back live
 
-It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If a Worker secret changed since the earlier version was online, the command stops and names the flag to use (see the table below). If going back stops for any other reason, run the same command again: it carries on from where it stopped.
 
 **After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their name, text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
@@ -190,7 +190,7 @@ It brings back the version that was online before, with the places, boats and mo
 | "A Worker secret changed since that version was online" | If the older version works with today's secrets, run the same command again with `--with-todays-secrets`. Otherwise launch the version you want |
 | "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
-| "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |
+| "The new version didn't go online" | The site is as it was, unless the message says that an editor saved work: then the database has the new content and that work. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |
 
 ## Rehearsed without an account
