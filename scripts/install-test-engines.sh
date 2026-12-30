@@ -171,6 +171,15 @@ check_sha256() {
   fi
 }
 
+# FILE: its SHA-256, so a receipt speaks for one file and not only a version.
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum <"$1" | cut -d' ' -f1
+  else
+    shasum -a 256 <"$1" | cut -d' ' -f1
+  fi
+}
+
 # URL DEST: HTTPS only, into DEST.
 fetch() {
   curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 900 \
@@ -240,13 +249,14 @@ install_blood_browser() {
   local dest="$bin/blood-browser"
   local receipt="$bin/.blood-browser-version"
   local work stage got
+  [ ! -d "$dest" ] || die "$dest is a directory; move it away, then run again"
   echo "blood-browser $BLOOD_BROWSER_VERSION: from $url"
   if $dry_run; then
     echo "   would check: SHA-256 $bb_sha"
     echo "   would install: $dest (replacing what is there once the new file passed its check)"
     return 0
   fi
-  if [ -x "$dest" ] && [ "$(cat "$receipt" 2>/dev/null || true)" = "$BLOOD_BROWSER_VERSION" ]; then
+  if [ -x "$dest" ] && [ "$(cat "$receipt" 2>/dev/null || true)" = "$BLOOD_BROWSER_VERSION $(sha256_of "$dest")" ]; then
     echo "   already installed: $dest"
     return 0
   fi
@@ -268,7 +278,7 @@ install_blood_browser() {
     die "the downloaded program did not print 'blood-browser $BLOOD_BROWSER_VERSION', it printed '${got:-nothing}'; nothing was installed"
   fi
   mv -f "$stage" "$dest"
-  printf '%s\n' "$BLOOD_BROWSER_VERSION" >"$receipt"
+  printf '%s %s\n' "$BLOOD_BROWSER_VERSION" "$(sha256_of "$dest")" >"$receipt"
   echo "   installed: $dest"
   case ":$PATH:" in
     *":$bin:"*) ;;

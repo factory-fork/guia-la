@@ -429,6 +429,15 @@ for i in $(seq 1 40); do
 done
 [ "$(prop sys.boot_completed)" = "1" ] || fail "Android 11 did not come up in Tinydroid"
 
+# The app's own crashes in the log so far, from Java and from native code.
+# Android uses the AndroidRuntime tag for ordinary starts too, so the tag alone
+# is not a crash. An adb failure stops the check: it is not zero crashes.
+crashes() {
+  tdadb logcat -d >"$OUT/guia-logcat.txt" || fail "logcat failed"
+  grep -cE "Process: $PKG, PID|>>> $PKG <<<" "$OUT/guia-logcat.txt" || true
+}
+crashed_before=$(crashes)
+
 # 2. A fresh app, started.
 tdadb shell pm clear "$PKG" >/dev/null || fail "pm clear failed"
 tdadb shell am start -n "$PKG/.MainActivity" >/dev/null || fail "am start failed"
@@ -452,10 +461,11 @@ tdadb shell am start -a android.intent.action.VIEW -d "$LINK" "$PKG" >/dev/null 
   fail "the deep link could not be sent: $LINK"
 tdsettled "$OUT/guia-screen.png" "$OUT/guia-before.raw"
 
-# 5. Crashes: the log is read once, into a file. An adb failure here stops the
-#    check; it does not read as zero crashes.
-tdadb logcat -d >"$OUT/guia-logcat.txt" || fail "logcat failed"
-echo "FATAL or AndroidRuntime lines: $(grep -cE 'FATAL|AndroidRuntime' "$OUT/guia-logcat.txt" || true)"
+# 5. Crashes since the start of this check.
+crashed_after=$(crashes)
+[ "$crashed_after" -eq "$crashed_before" ] ||
+  fail "the app crashed during this check: see $OUT/guia-logcat.txt"
+echo "crashes of $PKG during this check: 0"
 grep -E 'ReactNativeJS' "$OUT/guia-logcat.txt" | tail -n 5 || true
 echo "screens: $OUT/guia-launch.png, $OUT/guia-screen.png"
 
@@ -490,7 +500,9 @@ What it does, and why each step is there:
   during the splash is dropped. And a screen draws in stages: the first frame
   of the places list showed its card as a dark placeholder.
 - The log is read into a file first. An adb failure there stops the check; it
-  does not print as zero crashes.
+  does not print as zero crashes. The check fails when the app has crashed more
+  often at the end than at the start. The lines it counts were tried on written
+  samples only: this Tinydroid run had no crash to catch.
 
 On 2026-12-30: Android was up 0.4 to 0.9 s after the start in three runs; the
 first screen was up in 6.6 to 6.8 s on an idle machine and was still the splash
