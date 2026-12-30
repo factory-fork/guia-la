@@ -1,0 +1,108 @@
+# Plan: feature each place in turn as visitors scroll through the places list
+
+## Files that change
+
+- `docs/features/feature-on-scroll/{intent.md,spec.md,plan.md}` — these notes.
+- `apps/app/src/lib/featured-card.ts` — new pure module (`compactTops`,
+  `pickFeatured`); type-checking stubs land with the red tests, the behaviour
+  lands in the next commit.
+- `apps/app/src/lib/featured-card.test.ts` — new unit and simulation tests.
+- `apps/app/src/app/[locale]/places/index.tsx` — later, small wiring: measure
+  compact positions, read scroll offset/range, switch the featured index, turn
+  off scroll anchoring (`overflow-anchor: none`), keep the first card featured
+  in static HTML, keep focus stable, and make keyboard reach the same details.
+  Do not copy #264, #262 or #263 and do not touch `places-top.tsx`,
+  `use-kind.ts`, `place-photos.tsx` or `places/[slug].tsx`.
+- No locale files expected (no new user-facing text). No new dependency or
+  lockfile change.
+
+## Order of work (failing tests first — D-15)
+
+1. Write these notes and `featured-card.test.ts` with the smallest typed stubs
+   in `featured-card.ts` so the import and type check pass. Run the targeted
+   test and commit the failing tests before any implementation.
+2. Implement `compactTops` and `pickFeatured`; run
+   `pnpm exec vitest run --project app apps/app/src/lib/featured-card.test.ts`
+   green. Update this plan if a constant or name changes.
+3. Wire `places/index.tsx` (small change) and add DOM/integration tests for
+   the list, static HTML, filtered lists, keyboard/focus and reduced motion.
+   Measure the compact heights of the cards and feed compact tops, scroll
+   offset, viewport and range to `pickFeatured`; never feed drawn positions
+   and never write `scrollTop`.
+4. Evidence: from the real page at phone size 390 x 844, pt-BR, capture
+   `1-top.png`, `2-middle.png`, `3-end.png`, `4-filtered.png`; measure in the
+   browser over a slow scroll down and up how far the featured card jumps on
+   screen and how often the featured card changes; report the numbers in the
+   PR. Name any visual baseline that would change; do not update baselines.
+5. Run `./scripts/check.sh` and relevant `pnpm check:ci` steps; quote verbatim
+   outputs in the PR evidence.
+
+## Position guarantee (what we do and do not claim)
+
+- Switching from card `k - 1` to `k` closes `k - 1` and opens `k`. Card `k`
+  grows **upward** into the room the other freed: its bottom edge and all below
+  it stay put, except for the difference between the two cards'
+  `(large - compact)` heights.
+- The page never writes `scrollTop` to compensate, because that stops a
+  finger's momentum on iOS.
+- The featured card's name still moves up by about the height of the summary;
+  this is not zero and is reported in the measurements.
+- `overflow-anchor: none` on the scrolling list turns off the browser's own
+  scroll anchoring so it cannot move the page a second time.
+- The choice depends only on scroll offset and compact card positions, never on
+  drawn positions, so a switch cannot cause another switch.
+- No size animation, so reduced motion needs no special case.
+
+## Tests that prove it
+
+`apps/app/src/lib/featured-card.test.ts`:
+
+- `compactTops`: stacking, unknown compact height counting as the largest
+  known one, and learning the real height only lowering later tops/borders and
+  never flipping the choice back.
+- `pickFeatured`: first card at top and overscroll, last card at page end, one
+  card, a list that cannot scroll (gives 0), a page that scrolls only 40 px
+  reaching every index, a filtered list (including one remaining card),
+  clamping a `current` from outside the list, scrolling down then up with
+  hysteresis, and a few pixels of jitter at every border changing the featured
+  card no more than once.
+- Simulation: cards with different compact and large heights, sweeping the
+  scroll 1 px at a time down and up; every index is featured in order both
+  ways; at each switch the newly featured card's bottom edge moves no more than
+  the difference of the two cards' extra `(large - compact)` heights.
+- Source/API guard: no React import, no `scrollTop`, and extra drawn-position
+  fields passed to `pickFeatured` do not change its choice.
+
+Later integration tests in the app project cover static HTML first-card
+featured and all links present, filtered lists, keyboard/focus and reduced
+motion. Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that
+apply.
+
+## Risks and the riskiest step
+
+- **Riskiest:** keeping the reader's position stable while card heights change
+  without writing `scrollTop` and without the browser anchoring moving the page
+  again, and making the hysteresis robust to 1 px scroll jitter, filtered lists
+  and very short pages. The simulation and jitter tests pin the properties.
+- Measuring the first card's compact height before it has ever closed is
+  unknown; using the largest known height keeps later borders monotonic.
+- The last card must still be featured when the page barely scrolls; the
+  border step cap handles that.
+- Overlap with open PRs #264, #262 and #263 on the same page; keep the
+  `places/index.tsx` diff small and avoid their files.
+- Static export/hydration: the first card must stay featured and all links must
+  remain in raw HTML.
+
+## Rejected options
+
+- Writing `scrollTop` to compensate for the height change: stops finger
+  momentum on iOS.
+- Deciding the featured card from its currently drawn top/bottom position: a
+  switch changes drawn positions and could trigger another switch.
+- Leaving browser scroll anchoring on: it would move the page a second time.
+- Animating card size: unnecessary and would need a reduced-motion branch.
+- Scrolling the last card up to the reading position: fights the visitor's
+  scroll; borders capped to the page end make it reachable instead.
+- Adding a dependency or using a virtualization library: static HTML must keep
+  every place link (existing list is deliberately a plain ScrollView).
+- Adding new visible text: not needed; any text would require six locales.
