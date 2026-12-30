@@ -396,9 +396,9 @@ export async function goBack(
     name,
   ]);
   // `cf` lists deployments and versions newest first. Going back twice puts
-  // the same current version back on top, so find what came before it first
-  // went online (the last occurrence of current in the newest-first list,
-  // including any split that carried it).
+  // the same current version back on top, so find when it first had all the
+  // traffic, and what came before that. A split that carried it right before
+  // was its own rollout; an older one, with other versions since, was not.
   const currentDeployment = deployments[0];
   if ((currentDeployment?.versions?.length ?? 0) > 1) {
     throw new Stopped(
@@ -406,15 +406,19 @@ export async function goBack(
     );
   }
   const current = currentDeployment?.versions[0]?.version_id;
-  const lastCurrentIndex =
+  const firstFull =
     current === undefined
       ? -1
-      : deployments.findLastIndex((d) =>
-          d.versions?.some((v) => v.version_id === current),
+      : deployments.findLastIndex(
+          (d) =>
+            d.versions.length === 1 && d.versions[0]?.version_id === current,
         );
-  const previousIndex = lastCurrentIndex >= 0 ? lastCurrentIndex + 1 : -1;
   const previousDeployment =
-    previousIndex >= 0 ? deployments[previousIndex] : undefined;
+    firstFull < 0
+      ? undefined
+      : deployments
+          .slice(firstFull + 1)
+          .find((d) => !d.versions.some((v) => v.version_id === current));
   // The split of the current deployment is refused above, and one that was
   // resolved since doesn't matter.
   if ((previousDeployment?.versions?.length ?? 0) > 1) {
@@ -512,7 +516,7 @@ export async function goBack(
     if (/10220|secrets have changed/i.test(String(error))) {
       await undo?.();
       throw new Stopped(
-        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online. The ${env} site is as this command found it. If that version works with today's secrets, run: pnpm launch:back ${env} --with-todays-secrets`,
+        `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online. The ${env} site is as this command found it. If that version works with today's secrets, run the same command again with --with-todays-secrets.`,
       );
     }
     if (dataIsBack) {
