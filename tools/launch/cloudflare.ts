@@ -56,6 +56,8 @@ interface Account {
 }
 
 const DATA_MARK = /data-before:([0-9a-f-]+)/;
+/** The edits counted just before that bookmark. Older launches don't say. */
+const EDITS_MARK = / edits:(\d+)$/;
 
 async function json<T>(tools: Tools, args: string[], cwd?: string): Promise<T> {
   return JSON.parse(await tools.cf(args, undefined, cwd)) as T;
@@ -216,6 +218,22 @@ async function restore(
   return replaced;
 }
 
+/** Every edit in the database, to compare two moments. */
+async function countEdits(
+  tools: Tools,
+  databaseId: string,
+  cwd?: string,
+): Promise<number> {
+  const [result] = await json<{ results: { edited: number }[] }[]>(
+    tools,
+    ["d1", "query", databaseId, "--sql", allEditsSql],
+    cwd,
+  );
+  const count = result?.results[0]?.edited;
+  if (count === undefined) throw new Error("D1 gave no count of edits.");
+  return count;
+}
+
 async function currentDeployments(
   tools: Tools,
   name: string,
@@ -320,6 +338,10 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   );
   // Keep additive migrations when restoring the previous content. The current
   // Worker still reads this schema until its rollback succeeds.
+  // Counted before the bookmark, never after: an edit between the two makes
+  // the data at the bookmark have more edits than this, and going back then
+  // keeps what it finds instead of undoing its restore over an edit.
+  const editsBefore = await countEdits(tools, dbId, configDir);
   const { bookmark } = await json<{ bookmark: string }>(
     tools,
     ["d1", "time-travel", "get-bookmark", dbId],
@@ -355,7 +377,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
         "deploy",
         ...(launch.replaceSettings ? ["--force"] : []),
         "--message",
-        `data-before:${bookmark} code:${commit.slice(0, 7)}`,
+        `data-before:${bookmark} code:${commit.slice(0, 7)} edits:${editsBefore}`,
       ],
       { WRANGLER_OUTPUT_FILE_PATH: report },
       configDir,
@@ -376,7 +398,14 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       throw error;
     }
     // The version online before still answers: give it back its data.
-    await restore(tools, dbId, bookmark, configDir);
+    try {
+      await restore(tools, dbId, bookmark, configDir);
+    } catch (failure) {
+      tools.say(
+        `The new version didn't go online. The database ${name} may still have the new content, because putting the earlier data back failed. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+      throw error;
+    }
     tools.say(
       `The new version didn't go online. The ${env} site is as it was.`,
     );
@@ -481,9 +510,9 @@ export async function goBack(
   }
   const when = (id: string) =>
     about(id)?.created_on.slice(0, 16).replace("T", " ") ?? id;
-  const bookmark = DATA_MARK.exec(
-    about(current)?.annotations?.["workers/message"] ?? "",
-  )?.[1];
+  const message = about(current)?.annotations?.["workers/message"] ?? "";
+  const bookmark = DATA_MARK.exec(message)?.[1];
+  const editsThen = EDITS_MARK.exec(message)?.[1];
   tools.say(
     [
       `This takes the ${env} site back in the Cloudflare account "${validated.name}".`,
@@ -511,20 +540,15 @@ export async function goBack(
       today = await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today);
       dataIsBack = true;
-      const edits = async () => {
-        const [result] = await json<{ results: { edited: number }[] }[]>(
-          tools,
-          ["d1", "query", id, "--sql", allEditsSql],
-        );
-        const count = result?.results[0]?.edited;
-        if (count === undefined) throw new Error("D1 gave no count of edits.");
-        return count;
-      };
-      // A failed count doesn't stop going back. It only matters for an undo.
-      const before = await edits().catch((failure: unknown) => failure);
+      // The launch counted the edits in the data that is back now. A count
+      // made here could already include an edit saved after the restore.
       savedSince = async () => {
-        if (typeof before !== "number") throw before;
-        return (await edits()) !== before;
+        if (editsThen === undefined) {
+          throw new Error(
+            "The newer version doesn't say how many edits the older data had.",
+          );
+        }
+        return (await countEdits(tools, id)) !== Number(editsThen);
       };
     } catch (error) {
       tools.say(
