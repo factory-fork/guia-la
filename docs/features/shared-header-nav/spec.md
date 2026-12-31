@@ -114,18 +114,25 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      again for that.
    - A window size change while the menu is open (resize, rotation) measures
      the button again, so a re-wrapped header never leaves a stale limit. The
-     menu stays open and the keyboard keeps its place.
-   - The menu keeps at least `MIN_HIT_TARGET` on screen. A real window can be
-     short enough that the 4 px gap plus one option does not fit below the
-     button: the menu then starts higher, giving up the gap rather than the
-     option. When even one option does not fit in the window, the excess is
-     clipped; nothing smaller would be usable. Web places the menu with CSS
-     below the trigger, so it follows the clamp by the same amount as a
-     margin: the margin is the 4 px gap off the clamp and shrinks (even below
-     zero) when the clamp moves the start up.
+     header can also lay out again while the window keeps its size (the
+     offline badge appears, the navigation wraps): `SiteHeader` keeps its own
+     height from `onLayout` and passes it to the menu, whose effect measures
+     the button again when it changes. The menu stays open and the keyboard
+     keeps its place.
+   - The menu keeps at least one option on screen: `MIN_HIT_TARGET` plus the
+     menu's two 1 px borders, because the borders leave less than a hit
+     target inside the outer menu. A real window can be short enough that the
+     4 px gap plus one option does not fit below the button: the menu then
+     starts higher, giving up the gap rather than the option. When even one
+     option does not fit in the window, the excess is clipped; nothing
+     smaller would be usable. Web places the menu with CSS below the trigger,
+     so it follows the clamp by the same amount as a margin: the margin is
+     the 4 px gap off the clamp and shrinks (even below zero) when the clamp
+     moves the start up.
    - Not checked on a device (only reasoned from source and the DOM tests):
-     on iOS and Android, resize with the menu open; check the 4 dp gap; scroll
-     to the last language.
+     on iOS and Android (also before Android 15), check the 4 dp gap with the
+     status bar visible, then resize in split screen with the menu open and
+     scroll to the last language.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

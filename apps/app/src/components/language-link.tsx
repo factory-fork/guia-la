@@ -35,6 +35,11 @@ import { serializeQueryParams, switchLocalePath } from "@/lib/locale-path";
 
 const NOOP_SUBSCRIBE = () => () => {};
 
+/** The menu's border, one on each side (its `borderWidth`). */
+const MENU_BORDER = 1;
+/** What one option needs from the outer menu: the option and both borders. */
+const LEAST_MENU_HEIGHT = MIN_HIT_TARGET + 2 * MENU_BORDER;
+
 /**
  * Set to `true` around `<Stack>` in `_layout.tsx` when `SiteHeader` is
  * mounted, so screen-level `<LanguageLink>` controls return `null` instead of
@@ -57,16 +62,19 @@ export const SharedHeaderContext = createContext(false);
 export function LanguageLink({
   locale,
   variant = "menu",
+  headerHeight = null,
 }: {
   locale: Locale;
   variant?: "menu" | "link";
+  /** The header's height; the menu measures again when it changes. */
+  headerHeight?: number | null;
 }) {
   const inSharedHeader = useContext(SharedHeaderContext);
   if (inSharedHeader) return null;
   if (variant === "link") {
     return <LanguagePickerLink locale={locale} />;
   }
-  return <LanguageMenu locale={locale} />;
+  return <LanguageMenu locale={locale} headerHeight={headerHeight} />;
 }
 
 function LanguagePickerLink({ locale }: { locale: Locale }) {
@@ -99,7 +107,13 @@ function LanguagePickerLink({ locale }: { locale: Locale }) {
   );
 }
 
-function LanguageMenu({ locale }: { locale: Locale }) {
+function LanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   // Progressive enhancement: emit a real `<a href="/">` anchor in static HTML
   // and during initial hydration so no-JS / pre-hydration visitors can always
   // reach the language picker.
@@ -112,9 +126,9 @@ function LanguageMenu({ locale }: { locale: Locale }) {
     return <LanguagePickerLink locale={locale} />;
   }
   if (Platform.OS === "web") {
-    return <WebLanguageMenu locale={locale} />;
+    return <WebLanguageMenu locale={locale} headerHeight={headerHeight} />;
   }
-  return <NativeLanguageMenu locale={locale} />;
+  return <NativeLanguageMenu locale={locale} headerHeight={headerHeight} />;
 }
 
 /** What measuring a host node needs; it has it on web and native. */
@@ -130,10 +144,12 @@ type MeasuredNode = {
  *
  * The button is not always on the header's first row: with large text the
  * navigation wraps, the button sits lower, and a menu placed by the one-row
- * estimate would hang below the window. Each time the menu opens, and again
- * when the window changes size, the button's bottom edge is measured and used
- * instead. Until it is measured (and in the static export) the estimate is
- * used, so the first render never changes (React hydration).
+ * estimate would hang below the window. Each time the menu opens, when the
+ * window changes size, and when the header itself lays out again (the offline
+ * badge appears, the navigation wraps) at the same window size, the button's
+ * bottom edge is measured and used instead. Until it is measured (and in the
+ * static export) the estimate is used, so the first render never changes
+ * (React hydration).
  *
  * A native `Modal` gets its own window, but it is edge-to-edge: Expo SDK 58
  * makes edge-to-edge mandatory on Android, and React Native 0.88.2 treats
@@ -144,7 +160,11 @@ type MeasuredNode = {
  * window changes; the button lives in the app window, so it need not be
  * measured again for that.
  */
-function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
+function useMenuFrame(
+  open: boolean,
+  triggerRef: RefObject<unknown>,
+  headerHeight: number | null,
+) {
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
@@ -152,12 +172,16 @@ function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
   const [frameHeight, setFrameHeight] = useState<number | null>(null);
   useEffect(() => {
     if (!open) return;
+    // The header can lay out again while the window keeps its size (the
+    // offline badge appears, the navigation wraps): its height is read so
+    // this effect measures the button again then. Only the change matters.
+    void headerHeight;
     const trigger = triggerRef.current as MeasuredNode | null;
     trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
       // No height: the button is not laid out, so there is nothing to use.
       if (measuredHeight > 0) setButtonBottom(y + measuredHeight);
     });
-  }, [open, triggerRef, height, width]);
+  }, [open, triggerRef, height, width, headerHeight]);
   const onFrameLayout = (event: LayoutChangeEvent) => {
     setFrameHeight(event.nativeEvent.layout.height);
   };
@@ -169,10 +193,11 @@ function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
     buttonBottom ??
     Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs;
   // Keep at least one option on screen: near the window's bottom the menu may
-  // give up the gap, never the option.
+  // give up the gap, never the option. The option sits inside the menu's two
+  // borders, so the least menu height counts them too.
   const top = Math.min(
     anchor + gap,
-    Math.max(0, room - bottomInset - MIN_HIT_TARGET),
+    Math.max(0, room - bottomInset - LEAST_MENU_HEIGHT),
   );
   return {
     top,
@@ -180,7 +205,7 @@ function useMenuFrame(open: boolean, triggerRef: RefObject<unknown>) {
     // moved up becomes a smaller (even negative) margin. Off the clamp it is
     // exactly the gap.
     marginTop: top - anchor,
-    maxHeight: Math.max(room - top - bottomInset, MIN_HIT_TARGET),
+    maxHeight: Math.max(room - top - bottomInset, LEAST_MENU_HEIGHT),
     onFrameLayout,
   };
 }
@@ -212,7 +237,7 @@ function LanguageOptions({
         {
           minWidth: 168,
           borderRadius: tokens.radius.md,
-          borderWidth: 1,
+          borderWidth: MENU_BORDER,
           borderColor: tokens.colors.border,
           backgroundColor: tokens.colors.surface,
         },
@@ -262,7 +287,13 @@ function LanguageOptions({
   );
 }
 
-function WebLanguageMenu({ locale }: { locale: Locale }) {
+function WebLanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   const pathname = usePathname();
   const { tokens } = useTheme();
   const t = createT(locale);
@@ -271,7 +302,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   const menuId = useId();
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
-  const { marginTop, maxHeight } = useMenuFrame(open, triggerRef);
+  const { marginTop, maxHeight } = useMenuFrame(open, triggerRef, headerHeight);
   // The focused option goes away with the menu: the keyboard keeps its place.
   const closeToTrigger = () => {
     setOpen(false);
@@ -359,7 +390,13 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   );
 }
 
-function NativeLanguageMenu({ locale }: { locale: Locale }) {
+function NativeLanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   const pathname = usePathname();
   const params =
     useGlobalSearchParams<Record<string, string | string[] | undefined>>();
@@ -370,7 +407,11 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
-  const { top, maxHeight, onFrameLayout } = useMenuFrame(open, triggerRef);
+  const { top, maxHeight, onFrameLayout } = useMenuFrame(
+    open,
+    triggerRef,
+    headerHeight,
+  );
   const search = open ? serializeQueryParams(pathname, params) : "";
   const close = () => setOpen(false);
 
