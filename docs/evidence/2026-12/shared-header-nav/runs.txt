@@ -504,3 +504,27 @@ AssertionError: expected '150px' to be '146px' // Object.is equality
 Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
  Test Files  3 passed (3)
       Tests  36 passed (36)
+
+## Follow-up: the browser case for a wrapped header (2026-12-31 UTC)
+
+First real run of the case, in CI at cb2111d1: red, before it reached the
+menu. 28 px text does not wrap the navigation at 768 px, so the setup was
+wrong, not the menu.
+
+  ✘  19 [chromium] apps/app/e2e/language-menu.spec.ts:29:1 the menu stays in the window when large text wraps the header (5.3s)
+    Expected: > 8
+    Received:   0
+
+Measured in Chromium at 768x320 (x, y, width, height):
+
+  text 28: navigation 115,4,577,44   button 700,4,52,44   menu 584,52,168,264
+  text 36: navigation 115,4,577,92   button 700,28,52,44  menu 584,76,168,240
+  text 44: navigation 115,4,577,108  button 700,36,52,44  menu 584,84,168,232
+
+The case now uses 44 px text and also checks that the menu starts below the
+button. Same application code, exported on a test computer:
+
+  ✓  1 [chromium] apps/app/e2e/language-menu.spec.ts:10:3 every language can be reached at 640x280 (920ms)
+  ✓  2 [chromium] apps/app/e2e/language-menu.spec.ts:10:3 every language can be reached at 320x256 (971ms)
+  ✓  3 [chromium] apps/app/e2e/language-menu.spec.ts:29:1 the menu stays in the window when large text wraps the header (931ms)
+  3 passed (4.1s)

@@ -37,7 +37,7 @@ test("the menu stays in the window when large text wraps the header", async ({
   await page.goto("/en/places?kind=stay");
   await page.addStyleTag({
     content:
-      '[data-testid="top-nav"] * { font-size: 28px !important; line-height: 36px !important; }',
+      '[data-testid="top-nav"] * { font-size: 44px !important; line-height: 52px !important; }',
   });
   const trigger = page.getByTestId("language-link");
   const nav = page.getByTestId("top-nav");
@@ -53,6 +53,10 @@ test("the menu stays in the window when large text wraps the header", async ({
   await trigger.click();
   const menu = page.getByTestId("language-menu");
   await expect(menu).toBeVisible();
+  // It starts below the button, wherever the wrapped header put it.
+  const button = (await trigger.boundingBox())!;
+  const top = (await menu.boundingBox())!.y;
+  expect(top).toBeGreaterThanOrEqual(button.y + button.height);
   // The cap lands after a measurement in a timer: poll, don't read once.
   await expect
     .poll(async () => {
