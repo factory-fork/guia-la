@@ -441,6 +441,30 @@ describe("PlacesMap", () => {
     expect(message?.textContent).toBe("widgets.places.whereIAmRefused");
   });
 
+  it("says nothing of the list's order in the list that replaces a lost map", async () => {
+    // That list keeps the dataset's order, also for a visitor far away.
+    await open({
+      drawing: <p>the drawn island</p>,
+      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 } }),
+    });
+    expect(text()).toContain("widgets.places.whereIAmOutside");
+    act(() => map().onMapBlank?.());
+    expect(text()).toContain("the drawn island");
+    expect(text()).not.toContain("widgets.places.whereIAmOutside");
+  });
+
+  it("clears the old answer while it looks again, so a new one is announced", async () => {
+    const position = { lat: -1.45, lng: -48.5 };
+    await open({ whereIAm: whereIAm({ position }) });
+    expect(text()).toContain("widgets.places.whereIAmOutside");
+    screen.rerender(
+      page({ whereIAm: whereIAm({ position, status: "locating" }) }),
+    );
+    expect(text()).not.toContain("widgets.places.whereIAmOutside");
+    screen.rerender(page({ whereIAm: whereIAm({ position }) }));
+    expect(text()).toContain("widgets.places.whereIAmOutside");
+  });
+
   it("has no button in the list a broken map falls back to", async () => {
     await open({ whereIAm: whereIAm() });
     act(() => map().onMapUnavailable?.());

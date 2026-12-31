@@ -872,3 +872,21 @@ Green, with the press reporting to its own page (the same files):
 
   Test Files  16 passed (16)
   Tests  187 passed (187)
+
+Round 7 in the real export and browser, at 1a5f1f5f on a test computer:
+
+  ✓  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (4.6s)
+  6 passed (11.1s)
+  mark from the map's middle after a press [0,-1], after a drag [-174,-113], after a second press [0,-1]
+
+## Round 8: what the message says (fourth review)
+
+Red:
+
+  AssertionError: expected 'Placeswidgets.places.mapDrawnwidgets.…' not to contain 'widgets.places.whereIAmOutside'
+  AssertionError: expected 'Placeswidgets.places.whereIAmLocating…' not to contain 'widgets.places.whereIAmOutside'
+  × clears the old answer while it looks again, so a new one is announced 53ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  × says nothing of the list's order in the list that replaces a lost map 359ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  2 failed | 187 passed (189)
