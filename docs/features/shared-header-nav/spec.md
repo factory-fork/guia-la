@@ -86,7 +86,8 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).
-   - On both, the open menu never reaches past the visible window: when it
+   - On both, the open menu never reaches past the window (browser zoom
+     shrinks it and the menu follows; pinch zoom pans over it instead). When it
      opens, the trigger's bottom edge is measured (`measureInWindow`) and the
      menu starts there on native (web anchors it to the trigger) with its
      height capped at the room below it, minus the bottom inset. The options
