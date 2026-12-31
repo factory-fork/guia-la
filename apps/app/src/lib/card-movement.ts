@@ -42,6 +42,8 @@ export type Drawn = {
   /** The type of the name: its size and the height of one of its lines. */
   nameSize: number;
   nameLine: number;
+  /** Its height with all its lines. */
+  nameHeight: number;
   summary: {
     height: number;
     /** Room above the summary; below zero it gives room back. */
@@ -113,11 +115,16 @@ export function textFrames(from: Drawn, to: Drawn): Keyframe[] {
   });
 }
 
-/** The name changes from the small type to the large one. */
+/**
+ * The name changes from the small type to the large one. A name can have two
+ * lines in one layout and one in the other: its box goes from one height to
+ * the other, so what is under it slides and does not jump a line.
+ */
 export function nameFrames(from: Drawn, to: Drawn): Keyframe[] {
   // A line height the browser does not give in px is not changed.
   const lines = from.nameLine > 0 && to.nameLine > 0;
-  const values = ({ nameSize, nameLine }: Drawn): Values => ({
+  const values = ({ nameSize, nameLine, nameHeight }: Drawn): Values => ({
+    height: px(nameHeight),
     fontSize: px(nameSize),
     ...(lines ? { lineHeight: px(nameLine) } : {}),
   });

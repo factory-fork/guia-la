@@ -143,6 +143,9 @@
   takes in the same frame. The photo box changes size with the picture cut to
   fill it, so it is never squashed. The link keeps the card's height, so the
   card stays clickable while it moves.
+- **A name that wraps:** a long name has two lines closed and one open. Its
+  box goes from one height to the other, so the badge and the summary under
+  it slide; the words themselves wrap again in one frame.
 - **To where:** to the layout React drew. When the movement ends the browser's
   animation is dropped and nothing else is left on the card.
 - **Sizes:** a card in movement reports no size to the hook. When it starts
@@ -155,11 +158,15 @@
   before the animation starts, because from then on the browser gives the
   size of the first frame. The page's height is read as if every moving
   card stood still. The settled sizes are whole and the rects are not, so
-  that sum can be half a pixel short for each moving card, three at most;
-  it is rounded up. So the choice never sees a size drawn halfway.
+  that sum can be half a pixel short for each moving card; it is rounded up.
+  So the choice never sees a size drawn halfway.
 - **Interrupted:** a new switch stops the movements of its two cards where
-  they are and starts again from there. A third card that is still closing
-  starts again with them, or the room of the three together would change. A
+  they are and starts again from there. The card to close is the large one on the
+  screen, also when two switches come before one drawing. Every card that is
+  still closing starts again with them, or the room of all together would
+  change. The end of an earlier movement, which the browser may report late,
+  ends nothing that came after it. A moving card that leaves the list stops
+  counting before the list reads the height of the page. A
   change at once ends every movement. So does the keyboard, before the
   page scrolls to the card, also when the focused card stays the featured
   one: the page then sees the card at the size it settles at. Another list
@@ -216,7 +223,10 @@ pixel wide goes on taking turns; the size a card settles at is the whole-px
 one the browser reports (the border of the third card is at 377 px, not
 377.4); another width during a movement asks for no movement and the list
 goes on taking turns; the keyboard focusing the card that is opening ends
-every movement before the page brings it into view; the summary of a closing
+every movement before the page brings it into view; two switches before one
+drawing close the card on the screen and leave the one between alone; a late
+end stops nothing; a moving card that leaves the list leaves no blank room;
+the summary of a closing
 card is hidden from assistive technology, and the link and the image of the
 card are the same nodes.
 

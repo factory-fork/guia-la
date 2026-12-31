@@ -77,6 +77,7 @@ function read(card: Node, text: Node, gap: number): Drawn | null {
       name.getBoundingClientRect().top - block.getBoundingClientRect().top,
     nameSize: lengthOf(name, "fontSize"),
     nameLine: lengthOf(name, "lineHeight"),
+    nameHeight: name.getBoundingClientRect().height,
     summary: summary
       ? {
           height: summary.getBoundingClientRect().height,
@@ -91,7 +92,10 @@ function read(card: Node, text: Node, gap: number): Drawn | null {
 function stopPlaying(playing: RefObject<Playing>) {
   const current = playing.current;
   playing.current = null;
-  for (const animation of current?.animations ?? []) animation.cancel();
+  for (const animation of current?.animations ?? []) {
+    animation.onfinish = null;
+    animation.cancel();
+  }
   current?.move.done();
 }
 
@@ -195,7 +199,11 @@ export function useCardMovement({
     }
     playing.current = { animations, move };
     for (const animation of animations) {
-      animation.onfinish = () => stopPlaying(playing);
+      animation.onfinish = () => {
+        // The browser can queue this before the next movement starts, once
+        // for each part. It ends its own movement only.
+        if (playing.current?.move === move) stopPlaying(playing);
+      };
     }
     move.settled(outer, settledWidth, settledHeight);
   }, [large, move, width, gap]);

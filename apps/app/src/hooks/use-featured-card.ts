@@ -162,8 +162,9 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       height += settles - node.getBoundingClientRect().height;
     }
     // The rects are fractions of a pixel and a settled size is whole px, so
-    // the sum can be half a pixel short for each moving card, three at most.
-    // Rounding it up gives back at most one pixel of that.
+    // the sum can be half a pixel short for each moving card: two at a slow
+    // switch, more when switches follow each other fast. Rounding it up gives
+    // back at most one pixel of that.
     return moving.current.size > 0 ? Math.ceil(height) : height;
   };
 
@@ -189,7 +190,6 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
 
   function feature(index: number, cause: Cause = "layout") {
     if (index === latest.current) return;
-    const was = latest.current;
     latest.current = index;
     const height = columnHeight();
     const { key: list, ids: shown, large } = drawn.current;
@@ -207,12 +207,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     // Every card starts from what is drawn now, halfway or not. A third card
     // that is still closing starts again with the two of this switch: on a
     // clock of its own the room of the three together would not stay the same.
-    // And two switches can come before one drawing: then the large card on the
-    // screen is not the one of the choice before, and it is the one to close.
+    // The card to close is the large one on the screen: two switches can come
+    // before one drawing, and the choice between them was never drawn.
     const cards = new Set([
       ...[...moving.current.keys()].map((id) => shown.indexOf(id)),
       large === undefined ? -1 : shown.indexOf(large),
-      was,
       index,
     ]);
     cards.delete(-1);
