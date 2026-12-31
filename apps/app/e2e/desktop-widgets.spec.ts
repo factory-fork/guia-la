@@ -320,6 +320,29 @@ test("moto-taxi: a grid at 768", async ({ page }) => {
   expect(b.width).toBeCloseTo(a.width, 0);
 });
 
+for (const width of [768, 1440]) {
+  test(`moto-taxi: drivers show without scrolling at ${width}`, async ({
+    page,
+  }) => {
+    await open(page, "mototaxi", width);
+    expect((await box(page, "local-service-condutor-a")).y).toBeLessThan(450);
+  });
+}
+
+test("a drawing with nothing under it has four round corners", async ({
+  page,
+}) => {
+  const corner = (el: Element) => getComputedStyle(el).borderBottomLeftRadius;
+  await open(page, "weather", 1440);
+  const sky = page.getByTestId("weather-sky").locator("..");
+  expect(await sky.evaluate(corner)).toBe("28px");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page, { tides: tideCurve });
+  await page.goto(PAGES.tides.path);
+  await expect(page.getByTestId("tide-bar").first()).toBeVisible(SLOW);
+  expect(await page.getByTestId("page-hero").evaluate(corner)).toBe("28px");
+});
+
 for (const name of NAMES) {
   test(`${name}: Tab goes the way the eye reads at 1440`, async ({ page }) => {
     await open(page, name, 1440);
