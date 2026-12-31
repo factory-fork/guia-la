@@ -139,6 +139,40 @@ test.describe("Android", () => {
     expect(await promptCalls(page)).toBe(0);
   });
 
+  test("an early event shows the popup when the second page is counted", async ({
+    page,
+  }) => {
+    await open(page);
+    await offerInstall(page, "accepted");
+    await expect(banner(page)).toHaveCount(0);
+
+    await goByBar(page, "places", "/en/places");
+
+    await expect(action(page)).toBeVisible();
+  });
+
+  test("after Not now, a reload and a new event do not bring the popup back", async ({
+    page,
+  }) => {
+    await open(page);
+    await goByBar(page, "places", "/en/places");
+    await offerInstall(page, "accepted");
+    await dismiss(page).click();
+    await expect(banner(page)).toHaveCount(0);
+
+    // Forget the pages, so that the app recording one again shows it is running.
+    await page.evaluate(() =>
+      localStorage.removeItem("guia-la:install-pages:cotijuba"),
+    );
+    await page.reload();
+    await recorded(page, "/en/places");
+    await goByBar(page, "today", "/en");
+    await offerInstall(page, "accepted");
+    await goByBar(page, "places", "/en/places");
+
+    await expect(banner(page)).toHaveCount(0);
+  });
+
   for (const outcome of ["accepted", "dismissed"] as const) {
     test(`Add asks the browser once and closes the popup (${outcome})`, async ({
       page,
