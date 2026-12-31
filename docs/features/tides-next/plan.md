@@ -4,7 +4,7 @@
   - `docs/features/tides-next/{intent.md,spec.md,plan.md}`
   - `apps/api/test/tides.test.ts` (red tests first)
   - `apps/api/test/tides-route.test.ts` (red tests first; the details query)
-  - `apps/app/src/data/api.test.ts` (red tests first: the reader asks with details=1, asks once more without it when refused or unanswered, and not after a 500)
+  - `apps/app/src/data/api.test.ts` (red tests first: the reader asks with details=1, asks once more without it when refused or when the request fails without a response, and not after a 500; what it opens on a stalled connection)
   - `tools/offline/offline.test.ts` (red tests first: separate entries, old-address fallback)
   - `packages/contracts/src/tides.test.ts` (new red test)
   - `packages/widgets/tides/src/fixtures.ts` (test fixture with `next_day_tide`)
@@ -12,6 +12,7 @@
   - `packages/widgets/tides/src/screen.test.tsx` (red tests first; existing band expectation updated for the station line)
   - `apps/api/src/tides.ts`, `apps/api/src/routes/v1/tides.ts`
   - `apps/app/src/data/api.ts`
+  - `apps/app/src/lib/offline-worker.ts`, `apps/app/src/lib/offline-worker.dom.test.ts` (red tests first)
   - `tools/offline/sw.js`
   - `packages/contracts/src/tides.ts`, `packages/contracts/openapi.json` (regenerated)
   - `packages/api-client/src/operations.gen.ts` (regenerated)
@@ -27,7 +28,7 @@
   6. Save the real red and green runs in `docs/evidence/2026-12/tides-next/runs.txt`, commit the change with it (second commit), and confirm the worktree is clean.
   7. Compatibility round (review): gate `next_day_tide` behind `details=1`, ask with it in `readTides`, keep the offline addresses apart with the old-address fallback, and prove the band drops at midnight. Regenerate the client, rerun the same files, and append the real red and green runs to the evidence.
   8. Rollback round: when the key is refused or there is no answer at all, `readTides` asks once more without it and returns that answer whole; a 500 is not asked again. Add the red tests first, then the change, and append the real red and green runs to the evidence.
-  9. Stalled connection round (owner's question on 2026-12-31, about a better caching strategy): `readTides` reads the browser's saved tides itself after 4.7 seconds, so it no longer depends on which offline worker is in charge. Red tests first.
+  9. Stalled connection round (owner's question on 2026-12-31, about a better caching strategy): `readTides` reads the browser's saved tides itself after 4.7 seconds, so it no longer depends on which offline worker is in charge. An expired saved answer is skipped. The read that saves answers for offline use (`offline-worker.ts`) leaves that look out (`saved: false`) and gives up after 10 seconds, so it never blocks a later try. Red tests first.
 - **Tests that prove it:**
   - `apps/api/test/tides.test.ts`: published table returns `nextDayTide` for the first point of the next local day with its turn; last covered day has none even when points exist for the next day.
   - `apps/api/test/tides-route.test.ts`: route serializes `next_day_tide` with destination local time, and omits it on the last covered day; without `details=1` the answer has no field and is exactly the detailed one minus it; `details=2` is a 400.
