@@ -42,7 +42,10 @@
         "minutes": "em {{minutes}} min",
         "now": "agora",
         "lastTide": "A última maré do dia foi às {{time}}.",
-        "tomorrow": "Primeira maré de amanhã"
+        "tomorrow": "Primeira maré de amanhã",
+        "nowRising": "Agora, enchendo",
+        "nowFalling": "Agora, vazando",
+        "nowOnly": "Agora"
       }
     }
   }

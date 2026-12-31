@@ -42,7 +42,10 @@
         "minutes": "dans {{minutes}} min",
         "now": "maintenant",
         "lastTide": "La dernière marée du jour était à {{time}}.",
-        "tomorrow": "Première marée de demain"
+        "tomorrow": "Première marée de demain",
+        "nowRising": "Maintenant, montante",
+        "nowFalling": "Maintenant, descendante",
+        "nowOnly": "Maintenant"
       }
     }
   }

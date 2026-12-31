@@ -9,7 +9,7 @@ import {
   Text,
   useTheme,
 } from "@guia-la/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   Linking,
   Platform,
@@ -19,6 +19,7 @@ import {
 } from "react-native";
 
 import {
+  formatClock,
   formatDay,
   formatHeight,
   formatInstant,
@@ -262,6 +263,59 @@ function Credit({ label, url }: { label: string; url: string }) {
 /** Digits of one width, so the times and heights line up. */
 const figures: TextStyle = { fontVariant: ["tabular-nums"] };
 
+/**
+ * Where now falls in the day's list: its time in the destination's zone and
+ * whether the water rises or falls, from the next turn. No height: a table of
+ * highs and lows does not say how high the water is in between.
+ */
+function NowLine({
+  view,
+  t,
+  locale,
+  now,
+}: {
+  view: TableView;
+  t: Translate;
+  locale?: string;
+  now: number;
+}) {
+  const { tokens } = useTheme();
+  const { colors, spacing } = tokens;
+  const ahead = view.tides.find((tide) => Date.parse(tide.at) > now);
+  const last = view.tides.at(-1);
+  const turn = ahead
+    ? ahead.turn
+    : (view.nextDayTide?.turn ??
+      (last?.turn === "high" ? "low" : last?.turn === "low" ? "high" : null));
+  const label = t(
+    turn === "high"
+      ? "widgets.tides.next.nowRising"
+      : turn === "low"
+        ? "widgets.tides.next.nowFalling"
+        : "widgets.tides.next.nowOnly",
+  );
+  return (
+    <View
+      role="listitem"
+      testID="tide-now"
+      style={{
+        gap: spacing.xs,
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.sm,
+        paddingBottom: spacing.xs,
+      }}
+    >
+      <View style={{ height: 1, backgroundColor: colors.primary }} />
+      <Text style={{ color: colors.textMuted, fontSize: 16, lineHeight: 22 }}>
+        <Text style={{ ...figures, fontWeight: "700" }}>
+          {formatClock(now, view.timezone, locale)}
+        </Text>{" "}
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function Table({
   view,
   t,
@@ -278,6 +332,11 @@ function Table({
   const muted = { color: colors.textMuted };
   const { station, publisher, url, license, license_url } = view.table;
   const next = now === null ? undefined : nextTide(view, now);
+  // The first tide still ahead of now: the now line goes right before it.
+  const aheadIndex =
+    now === null
+      ? -1
+      : view.tides.findIndex((tide) => Date.parse(tide.at) > now);
   return (
     <View style={{ gap: spacing.md }}>
       <Heading level={2}>
@@ -286,52 +345,59 @@ function Table({
         })}
       </Heading>
       <View role="list" style={{ gap: spacing.xs }}>
-        {view.tides.map((tide) => {
+        {view.tides.map((tide, index) => {
           const on = tide === next;
           const color = on ? colors.onHighlight : colors.text;
           return (
-            <View
-              key={tide.at}
-              role="listitem"
-              testID={on ? "next-tide-row" : undefined}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.lg,
-                minHeight: 52,
-                paddingHorizontal: spacing.lg,
-                borderRadius: radius.lg,
-                backgroundColor: on ? colors.next : "transparent",
-              }}
-            >
-              <Text
+            <Fragment key={tide.at}>
+              {now !== null && index === aheadIndex ? (
+                <NowLine view={view} t={t} locale={locale} now={now} />
+              ) : null}
+              <View
+                role="listitem"
+                testID={on ? "next-tide-row" : undefined}
                 style={{
-                  ...figures,
-                  color,
-                  fontSize: 24,
-                  lineHeight: 30,
-                  fontWeight: "700",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.lg,
+                  minHeight: 52,
+                  paddingHorizontal: spacing.lg,
+                  borderRadius: radius.lg,
+                  backgroundColor: on ? colors.next : "transparent",
                 }}
               >
-                {tide.localTime}
-              </Text>
-              <Text variant="label" style={{ flex: 1, color }}>
-                {tide.turn === null
-                  ? ""
-                  : t(
-                      tide.turn === "high"
-                        ? "widgets.tides.high"
-                        : "widgets.tides.low",
-                    )}
-              </Text>
-              <Text variant="label" style={{ ...figures, color }}>
-                {t("widgets.tides.height", {
-                  height: formatTableHeight(tide.heightM, locale),
-                })}
-              </Text>
-            </View>
+                <Text
+                  style={{
+                    ...figures,
+                    color,
+                    fontSize: 24,
+                    lineHeight: 30,
+                    fontWeight: "700",
+                  }}
+                >
+                  {tide.localTime}
+                </Text>
+                <Text variant="label" style={{ flex: 1, color }}>
+                  {tide.turn === null
+                    ? ""
+                    : t(
+                        tide.turn === "high"
+                          ? "widgets.tides.high"
+                          : "widgets.tides.low",
+                      )}
+                </Text>
+                <Text variant="label" style={{ ...figures, color }}>
+                  {t("widgets.tides.height", {
+                    height: formatTableHeight(tide.heightM, locale),
+                  })}
+                </Text>
+              </View>
+            </Fragment>
           );
         })}
+        {now !== null && aheadIndex === -1 ? (
+          <NowLine view={view} t={t} locale={locale} now={now} />
+        ) : null}
       </View>
       <View
         style={{

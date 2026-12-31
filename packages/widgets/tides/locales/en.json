@@ -42,7 +42,10 @@
         "minutes": "in {{minutes}} min",
         "now": "now",
         "lastTide": "The last tide of the day was at {{time}}.",
-        "tomorrow": "Tomorrow's first tide"
+        "tomorrow": "Tomorrow's first tide",
+        "nowRising": "Now, rising",
+        "nowFalling": "Now, falling",
+        "nowOnly": "Now"
       }
     }
   }

@@ -180,6 +180,23 @@ export function formatInstant(
   }).format(new Date(iso));
 }
 
+/**
+ * The clock time of an instant in the destination's zone, 24 hours like the
+ * table's own times (display only). h23 keeps midnight as 00:00, not 24:00.
+ */
+export function formatClock(
+  at: number,
+  timeZone: string,
+  locale?: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(at));
+}
+
 /** The day an instant falls on in the destination's zone (display only). */
 export function formatDay(
   iso: string,
