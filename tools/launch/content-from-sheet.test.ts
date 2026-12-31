@@ -1,8 +1,10 @@
 // What pnpm launch:content writes and says, on a small spreadsheet built here.
 // No run writes the real tools/launch/content/launch.json: each one that
-// writes a file names its own --out, outside the repository.
+// writes a file names its own --out, outside the repository. Each test has a
+// folder of its own there, so each passes alone.
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -12,12 +14,19 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { repoRoot } from "./worker-config";
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-sheet-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+/**
+ * Each run of the command is a Node process, and a test makes up to four. On
+ * a loaded machine that is past the 20 s default.
+ */
+vi.setConfig({ testTimeout: 120_000 });
+/** The path, under the scratch folder, of a file a test has the command write. */
+const out = (path: string) => join(scratch, path);
 
 /** A small zip archive of stored files. */
 function zip(files: [string, string][]): Buffer {
@@ -74,13 +83,16 @@ const letters = (headings: string) =>
       .map((heading, n) => [String.fromCharCode(65 + n), heading]),
   );
 
-/** A spreadsheet from its tabs: each is a list of rows, with its row 1 of headings. */
-function spreadsheet(tabs: Record<string, string[]>): Buffer {
+/**
+ * A spreadsheet from its tabs: each is a list of rows, with its row 1 of
+ * headings. `properties` are what <workbook> says of itself, before its tabs.
+ */
+function spreadsheet(tabs: Record<string, string[]>, properties = ""): Buffer {
   const names = Object.keys(tabs);
   return zip([
     [
       "xl/workbook.xml",
-      `<workbook><sheets>${names.map((name, n) => `<sheet name="${escape(name)}" sheetId="${n + 1}" r:id="rId${n + 1}"/>`).join("")}</sheets></workbook>`,
+      `<workbook>${properties}<sheets>${names.map((name, n) => `<sheet name="${escape(name)}" sheetId="${n + 1}" r:id="rId${n + 1}"/>`).join("")}</sheets></workbook>`,
     ],
     [
       "xl/_rels/workbook.xml.rels",
@@ -168,18 +180,30 @@ function run(args: string[], imports: string[] = []) {
   return { code: done.status, said: done.stdout + done.stderr };
 }
 
-const file = join(scratch, "planilha.xlsx");
-writeFileSync(
-  file,
-  spreadsheet({ Start: START_FULL, Places: places(), ...OTHER_TABS }),
-);
-const kept = () =>
-  readdirSync(join(scratch, "out")).filter((name) =>
-    /^launch-.*\.json$/.test(name),
+/** The owner's spreadsheet in the scratch folder. `whatsThere` changes its Ready place. */
+function planilha(whatsThere = "Bar e sombra"): string {
+  const path = join(scratch, "planilha.xlsx");
+  writeFileSync(
+    path,
+    spreadsheet({
+      Start: START_FULL,
+      Places: places({ I: whatsThere }),
+      ...OTHER_TABS,
+    }),
   );
+  return path;
+}
+
+/** A file the command wrote, by its path from the scratch folder, as JSON. */
+const written = (path: string) => JSON.parse(readFileSync(out(path), "utf8"));
+
+/** The files the command kept beside the launch.json of a folder of the scratch one. */
+const kept = (folder: string) =>
+  readdirSync(out(folder)).filter((name) => /^launch-.*\.json$/.test(name));
+
 describe("pnpm launch:content with an .xlsx file", () => {
   it("writes the content file, making its folder, and says what to run next", () => {
-    const { code, said } = run([file, "--out", "out/launch.json"]);
+    const { code, said } = run([planilha(), "--out", "out/launch.json"]);
     expect(code).toBe(0);
     expect(said).toContain(
       "Wrote out/launch.json: 1 place, 0 boats and 0 moto-taxis.",
@@ -190,28 +214,43 @@ describe("pnpm launch:content with an .xlsx file", () => {
     expect(said).toContain("Look at these:\n- nothing");
     expect(said).toContain("pnpm launch:local --content out/launch.json");
     expect(said).not.toContain("    at ");
-    const written = JSON.parse(
-      readFileSync(join(scratch, "out", "launch.json"), "utf8"),
-    );
-    expect(written).toMatchObject({
+    const file = written("out/launch.json");
+    expect(file).toMatchObject({
       destination: "cotijuba",
       contact: CONTACT,
     });
-    expect(written.places[0]).toMatchObject({
+    expect(file.places[0]).toMatchObject({
       slug: "praia-de-exemplo",
       offers: ["drinks", "shade"],
     });
   });
 
+  it.each([
+    ["com espaço", "'com espaço/launch.json'"],
+    ["d'agua", "'d'\\''agua/launch.json'"],
+    ["comum", "comum/launch.json"],
+  ])(
+    "quotes the path it suggests when a character of it needs it: %s",
+    (folder, path) => {
+      const { code, said } = run([
+        planilha(),
+        "--out",
+        `${folder}/launch.json`,
+      ]);
+      expect(code).toBe(0);
+      expect(said).toContain(`    pnpm launch:local --content ${path}\n`);
+    },
+  );
+
   it("keeps the file that was there when the new one differs, and says so", () => {
-    const out = join(scratch, "out", "launch.json");
-    expect(kept()).toEqual([]);
-    const first = readFileSync(out, "utf8");
+    const file = planilha();
+    expect(run([file, "--out", "kept/launch.json"]).code).toBe(0);
+    const first = readFileSync(out("kept/launch.json"), "utf8");
     // The same spreadsheet again: the file is already the same, so nothing is kept.
-    expect(run([file, "--out", "out/launch.json"]).said).not.toContain(
+    expect(run([file, "--out", "kept/launch.json"]).said).not.toContain(
       "is kept as",
     );
-    expect(kept()).toEqual([]);
+    expect(kept("kept")).toEqual([]);
 
     const other = join(scratch, "outra.xlsx");
     writeFileSync(
@@ -222,71 +261,153 @@ describe("pnpm launch:content with an .xlsx file", () => {
         ...OTHER_TABS,
       }),
     );
-    const { code, said } = run([other, "--out", "out/launch.json"]);
+    const { code, said } = run([other, "--out", "kept/launch.json"]);
     expect(code).toBe(0);
-    const [name] = kept();
+    const [name] = kept("kept");
     expect(name).toMatch(
       /^launch-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}[\d.-]*Z\.json$/,
     );
-    expect(said).toContain(`The file that was there is kept as out/${name}`);
-    expect(readFileSync(join(scratch, "out", name!), "utf8")).toBe(first);
-    expect(JSON.parse(readFileSync(out, "utf8")).places[0].offers).toEqual([
-      "shade",
-    ]);
+    expect(said).toContain(`The file that was there is kept as kept/${name}`);
+    expect(readFileSync(out(`kept/${name}`), "utf8")).toBe(first);
+    expect(written("kept/launch.json").places[0].offers).toEqual(["shade"]);
     // A third run writes the same again.
-    run([other, "--out", "out/launch.json"]);
-    expect(kept()).toEqual([name]);
+    run([other, "--out", "kept/launch.json"]);
+    expect(kept("kept")).toEqual([name]);
+  });
+
+  it("never replaces an earlier backup, also from two runs in one millisecond", () => {
+    // A stand-in for the clock: every run thinks it is the same millisecond.
+    const clock = join(scratch, "clock.mjs");
+    writeFileSync(
+      clock,
+      `const Real = Date;
+const at = new Real("2026-12-31T12:00:00.000Z").getTime();
+globalThis.Date = class extends Real {
+  constructor(...args) {
+    super(...(args.length > 0 ? args : [at]));
+  }
+  static now() {
+    return at;
+  }
+};`,
+    );
+    const runs = ["Bar e sombra", "Sombra", "Banheiro"].map((whatsThere) =>
+      run([planilha(whatsThere), "--out", "congelado/launch.json"], [clock]),
+    );
+    expect(runs.map((done) => done.code)).toEqual([0, 0, 0]);
+    // The second backup takes a number, because its time is already taken.
+    expect(runs[1]?.said).toContain(
+      "The file that was there is kept as congelado/launch-2026-12-31T12-00-00.000Z.json",
+    );
+    expect(runs[2]?.said).toContain(
+      "The file that was there is kept as congelado/launch-2026-12-31T12-00-00.000Z-2.json",
+    );
+    // Each of the three files holds what its own run wrote.
+    const offers = (name: string) =>
+      written(`congelado/${name}`).places[0].offers.join();
+    expect(readdirSync(out("congelado")).map(offers).sort()).toEqual([
+      "drinks,shade",
+      "shade",
+      "toilets",
+    ]);
   });
 
   it("refuses the file, one line for each problem, until they are fixed", () => {
-    const out = join(scratch, "out", "recusa.json");
-    const noSource = join(scratch, "sem-fonte.xlsx");
+    const reserved = join(scratch, "nome-reservado.xlsx");
     writeFileSync(
-      noSource,
+      reserved,
       spreadsheet({
         Start: START("", ""),
-        Places: places({ F: "" }),
+        // A place may not be called what the database calls the drivers.
+        Places: places({ A: "Moto-taxi" }),
         ...OTHER_TABS,
       }),
     );
-    const { code, said } = run([noSource, "--out", "out/recusa.json"]);
+    const { code, said } = run([reserved, "--out", "recusa/launch.json"]);
     expect(code).toBe(1);
     expect(said).toContain("A launch refuses this file until this is fixed:");
     expect(said).toMatch(/fixed:\n(- [^\n]+\n)+$/);
-    expect(said).toContain("\n- places.0.source: is blank\n");
+    expect(said).toContain(
+      '\n- places.0.slug: "moto-taxi" is the database\'s own name for the drivers\n',
+    );
     expect(said).toContain(
       "\n- fill in the name and the email on the Start tab\n",
     );
     expect(said).not.toContain("launch:local");
     // The file is written all the same: the record of what the spreadsheet holds.
-    expect(JSON.parse(readFileSync(out, "utf8"))).not.toHaveProperty("contact");
+    expect(written("recusa/launch.json")).not.toHaveProperty("contact");
+  });
+
+  it("leaves out a place without who confirmed it, and names the row", () => {
+    const file = join(scratch, "sem-fonte.xlsx");
+    writeFileSync(
+      file,
+      spreadsheet({
+        Start: START_FULL,
+        Places: places({ F: "" }),
+        ...OTHER_TABS,
+      }),
+    );
+    const { code, said } = run([file, "--out", "sem-fonte/launch.json"]);
+    expect(code).toBe(1);
+    expect(said).toContain(
+      'Left out:\n- Places row 4, Praia de exemplo: "Who confirmed it" is empty\n',
+    );
+    expect(said).toContain(
+      "Wrote sem-fonte/launch.json: 0 places, 0 boats and 0 moto-taxis.",
+    );
   });
 
   it("says one line, and no stack, when it can't read the spreadsheet", () => {
+    const file = out("ilegivel/x.json");
     const page = join(scratch, "pagina.html");
     writeFileSync(page, "<html>Sign in to see the file</html>");
-    const html = run([page, "--out", "out/x.json"]);
+    const html = run([page, "--out", "ilegivel/x.json"]);
     expect(html.code).toBe(1);
     expect(html.said.trim()).toBe(
       `${page} isn't an .xlsx file. In Google Sheets, use File > Download > Microsoft Excel (.xlsx).`,
     );
-    const missing = run([join(scratch, "nada.xlsx"), "--out", "out/x.json"]);
+    expect(existsSync(file)).toBe(false);
+    const missing = run([
+      join(scratch, "nada.xlsx"),
+      "--out",
+      "ilegivel/x.json",
+    ]);
     expect(missing.code).toBe(1);
     expect(missing.said.trim()).toBe(
       `there's no file at ${join(scratch, "nada.xlsx")}`,
     );
-    expect(readdirSync(scratch)).not.toContain("x.json");
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("says in one line when the spreadsheet counts its dates from 1904", () => {
+    const file = join(scratch, "1904.xlsx");
+    writeFileSync(
+      file,
+      spreadsheet(
+        { Start: START_FULL, Places: places(), ...OTHER_TABS },
+        '<workbookPr date1904="1"/>',
+      ),
+    );
+    const { code, said } = run([file, "--out", "1904/launch.json"]);
+    expect(code).toBe(1);
+    expect(said.trim()).toBe(
+      "this isn't a spreadsheet this command can read: its dates are counted from 1904. Save it with the 1900 date system",
+    );
+    expect(existsSync(out("1904/launch.json"))).toBe(false);
   });
 
   it("names a missing tab, and the use of the command, in one line", () => {
+    const file = out("sem-barcos/x.json");
     const noBoats = join(scratch, "sem-barcos.xlsx");
     writeFileSync(
       noBoats,
       spreadsheet({ Start: START_FULL, Places: places() }),
     );
-    const tab = run([noBoats, "--out", "out/x.json"]);
+    const tab = run([noBoats, "--out", "sem-barcos/x.json"]);
     expect(tab.code).toBe(1);
     expect(tab.said.trim()).toBe("the spreadsheet has no Boats tab");
+    expect(existsSync(file)).toBe(false);
 
     // No run of this file names no --out: the default is the owner's own
     // tools/launch/content/launch.json, which a test must never touch.
@@ -295,7 +416,7 @@ describe("pnpm launch:content with an .xlsx file", () => {
     expect(nothing.said.trim()).toBe(
       "Use: pnpm launch:content <spreadsheet link or .xlsx file> [--out <file>]",
     );
-    expect(readdirSync(scratch)).not.toContain("x.json");
+    expect(existsSync(file)).toBe(false);
   });
 });
 
@@ -305,7 +426,10 @@ describe("pnpm launch:content with a Google Sheets link", () => {
     "https://docs.google.com/spreadsheets/d/1PlanilhaDeExemplo0000000000/edit?gid=0#gid=0";
 
   /** Run the command with Google's answer replaced by a stand-in. */
-  function google(answer: { status?: number; body: string }) {
+  function google(
+    answer: { status?: number; body: string },
+    path = "google/launch.json",
+  ) {
     const standIn = join(scratch, "google.mjs");
     const body = Buffer.from(answer.body).toString("base64");
     writeFileSync(
@@ -315,18 +439,22 @@ describe("pnpm launch:content with a Google Sheets link", () => {
   return new Response(Buffer.from("${body}", "base64"), { status: ${answer.status ?? 200} });
 };`,
     );
-    return run([LINK, "--out", "out/da-google.json"], [standIn]);
+    return run([LINK, "--out", path], [standIn]);
   }
 
   it("downloads the sheet as .xlsx and writes the file", () => {
-    const { code, said } = google({ body: readFileSync(file) });
+    const { code, said } = google({ body: readFileSync(planilha()) });
     expect(code).toBe(0);
     expect(said).toContain(
       "fetched https://docs.google.com/spreadsheets/d/1PlanilhaDeExemplo0000000000/export?format=xlsx",
     );
     expect(said).toContain(
-      "Wrote out/da-google.json: 1 place, 0 boats and 0 moto-taxis.",
+      "Wrote google/launch.json: 1 place, 0 boats and 0 moto-taxis.",
     );
+    expect(written("google/launch.json").places[0].offers).toEqual([
+      "drinks",
+      "shade",
+    ]);
   });
 
   it("says when Google sends a sign-in page or refuses instead", () => {
@@ -342,27 +470,30 @@ describe("pnpm launch:content with a Google Sheets link", () => {
         refusal,
       ]);
     };
-    // A refusal changes nothing: the file the good answer wrote is still there.
-    const written = readFileSync(
-      join(scratch, "out", "da-google.json"),
-      "utf8",
-    );
+    // A good answer writes the file that the refusals must leave as it is.
+    expect(google({ body: readFileSync(planilha()) }).code).toBe(0);
+    const good = readFileSync(out("google/launch.json"), "utf8");
     refused({ body: "<html>Sign in</html>" });
+    expect(readFileSync(out("google/launch.json"), "utf8")).toBe(good);
     refused({ status: 403, body: "no" });
-    expect(readFileSync(join(scratch, "out", "da-google.json"), "utf8")).toBe(
-      written,
-    );
+    expect(readFileSync(out("google/launch.json"), "utf8")).toBe(good);
+    // Where no file is yet, a refusal makes none.
+    expect(
+      google({ body: "<html>Sign in</html>" }, "google/nada/launch.json").code,
+    ).toBe(1);
+    expect(existsSync(out("google/nada/launch.json"))).toBe(false);
   });
 
   it("says when the link isn't a Google Sheets link", () => {
     const { code, said } = run([
       "https://example.org/planilha",
       "--out",
-      "out/x.json",
+      "nao-e-link/x.json",
     ]);
     expect(code).toBe(1);
     expect(said.trim()).toBe(
       '"https://example.org/planilha" isn\'t a Google Sheets link. Copy it from the address bar, or download it as .xlsx and give that file.',
     );
+    expect(existsSync(out("nao-e-link/x.json"))).toBe(false);
   });
 });

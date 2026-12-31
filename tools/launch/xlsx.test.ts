@@ -46,14 +46,21 @@ function zip(
 
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
-/** An .xlsx file from its tabs: the first is deflated, as Google Sheets sends it. */
-function workbook(sheets: [string, string][], shared?: string): Buffer {
+/**
+ * An .xlsx file from its tabs: the first is deflated, as Google Sheets sends
+ * it. `properties` are what <workbook> says of itself, before its tabs.
+ */
+function workbook(
+  sheets: [string, string][],
+  shared?: string,
+  properties = "",
+): Buffer {
   const file = (n: number) => `worksheets/sheet${n + 1}.xml`;
   return zip([
     { name: "[Content_Types].xml", text: "<Types/>" },
     {
       name: "xl/workbook.xml",
-      text: `<workbook xmlns="x" xmlns:r="y"><sheets>${sheets
+      text: `<workbook xmlns="x" xmlns:r="y">${properties}<sheets>${sheets
         .map(
           ([name], n) =>
             `<sheet name="${name}" sheetId="${n + 1}" r:id="rId${n + 1}"/>`,
@@ -148,4 +155,47 @@ describe("readWorkbook", () => {
     );
     expect(tabs.get("Moto-taxi")?.get(1)).toEqual({ C: "1" });
   });
+
+  it("counts a self-closing <si/> as one empty string, so the ones after it keep their numbers", () => {
+    const sheet =
+      '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row></sheetData></worksheet>';
+    const tabs = readWorkbook(
+      workbook(
+        [["Moto-taxi", sheet]],
+        "<sst><si><t>Nome</t></si><si/><si><t>Telefone</t></si></sst>",
+      ),
+    );
+    // The empty one is B1, and not there.
+    expect(tabs.get("Moto-taxi")?.get(1)).toEqual({ A: "Nome", C: "Telefone" });
+  });
+
+  const START =
+    '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Olá</t></is></c></row></sheetData></worksheet>';
+
+  it.each(["1", "true", "on"])(
+    'refuses a workbook whose dates are counted from 1904 (date1904="%s")',
+    (value) => {
+      const file = workbook(
+        [["Start", START]],
+        undefined,
+        `<workbookPr date1904="${value}"/>`,
+      );
+      expect(() => readWorkbook(file)).toThrow(
+        "Save it with the 1900 date system",
+      );
+    },
+  );
+
+  it.each(["0", "false", "off", undefined])(
+    'reads a workbook whose dates are counted from 1900 (date1904="%s")',
+    (value) => {
+      const properties =
+        value === undefined ? "" : `<workbookPr date1904="${value}"/>`;
+      expect(
+        readWorkbook(workbook([["Start", START]], undefined, properties))
+          .get("Start")
+          ?.get(1),
+      ).toEqual({ A: "Olá" });
+    },
+  );
 });
