@@ -47,6 +47,8 @@ export interface Tools {
 
 /** The owner said no, or something needs the owner first. */
 export class Stopped extends Error {}
+/** What is online isn't what the owner was asked about any more. */
+class Changed extends Stopped {}
 
 interface Deployment {
   id: string;
@@ -273,11 +275,13 @@ async function refuseChange(
   tools: Tools,
   env: OnlineEnv,
   asked: string | undefined,
+  /** What this command did so far. */
+  sofar = "This command changed neither its version nor its content.",
 ): Promise<void> {
   const [now] = await currentDeployments(tools, nameFor(env));
   if (now?.id !== asked) {
-    throw new Stopped(
-      `What is online on the ${env} site changed while this command was waiting${(now?.versions.length ?? 0) > 1 ? ", and there is a traffic split now" : ""}. This command changed neither its version nor its content. Run it again to see what is online now.`,
+    throw new Changed(
+      `What is online on the ${env} site changed while this command was waiting${(now?.versions.length ?? 0) > 1 ? ", and there is a traffic split now" : ""}. ${sofar} Run it again to see what is online now.`,
     );
   }
 }
@@ -425,9 +429,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     );
     tools.say("Loaded the content.");
     // Without --force, cf itself cancels the deploy, and changes no traffic,
-    // when a split starts after the check at the top of this function: nobody
-    // can answer its prompt here. --force gives that up, so look again.
-    if (launch.replaceSettings) await refuseSplit();
+    // when a split starts after this look: nobody can answer its prompt here.
+    // Another full version, or a split with --force, it would replace.
+    await refuseChange(tools, env, asked, "The new version isn't online.");
     await tools.cf(
       [
         "deploy",
@@ -443,36 +447,37 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     // The earlier data belongs under the earlier version only, so it goes back
     // only when that version is still online, and no version that wasn't there
     // before the launch.
-    let unsure = "";
-    let isOnline = false;
-    try {
-      const [now] = await currentDeployments(tools, name);
-      isOnline = now?.annotations?.["workers/message"] === message;
-      const online = now?.versions.map((v) => v.version_id) ?? [];
-      if (online.some((id) => !before?.has(id))) {
-        unsure = "A version that wasn't there before this launch is online.";
-      } else if (!onlineBefore.every((id) => online.includes(id))) {
-        unsure = "The version from before this launch isn't online any more.";
+    const keepsNewData = async (): Promise<boolean> => {
+      let unsure = "";
+      let isOnline = false;
+      try {
+        const [now] = await currentDeployments(tools, name);
+        isOnline = now?.annotations?.["workers/message"] === message;
+        const online = now?.versions.map((v) => v.version_id) ?? [];
+        if (online.some((id) => !before?.has(id))) {
+          unsure = "A version that wasn't there before this launch is online.";
+        } else if (!onlineBefore.every((id) => online.includes(id))) {
+          unsure = "The version from before this launch isn't online any more.";
+        }
+      } catch (failure) {
+        unsure = failure instanceof Error ? failure.message : String(failure);
       }
-    } catch (failure) {
-      unsure = failure instanceof Error ? failure.message : String(failure);
-    }
-    if (isOnline) {
-      tools.say(
-        `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again to finish it.${
-          before?.size
-            ? ` To return to the version from before, go back first, with: pnpm launch:back ${env}\nAfter another launch, going back only reaches this version. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.`
-            : ""
-        }`,
-      );
-      throw error;
-    }
-    if (unsure) {
-      tools.say(
-        `This command can't tell which version of the ${env} site is online, so it didn't put the earlier data back: the database ${name} may have the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${unsure}`,
-      );
-      throw error;
-    }
+      if (isOnline) {
+        tools.say(
+          `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again to finish it.${
+            before?.size
+              ? ` To return to the version from before, go back first, with: pnpm launch:back ${env}\nAfter another launch, going back only reaches this version.`
+              : ""
+          } The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.`,
+        );
+      } else if (unsure) {
+        tools.say(
+          `Another version of the ${env} site may be online, so this command didn't put the earlier data back: the database ${name} may have the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${unsure}`,
+        );
+      }
+      return isOnline || unsure !== "";
+    };
+    if (await keepsNewData()) throw error;
     // Putting the data back would undo work saved since the check above.
     const kept = await edited().then(
       (yes) =>
@@ -487,6 +492,8 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       );
       throw error;
     }
+    // Looking for edits took a moment, so look once more.
+    if (await keepsNewData()) throw error;
     // The version online before still answers: give it back its data.
     try {
       await restore(tools, dbId, bookmark, configDir);
@@ -616,7 +623,17 @@ export async function goBack(
   if (!(await tools.confirm("Go back?"))) {
     throw new Stopped("Stopped. Nothing changed on Cloudflare.");
   }
-  await refuseChange(tools, env, currentDeployment?.id);
+  // Said when what is online isn't what it was at the question, or can't be read.
+  const changed = async (): Promise<string> => {
+    try {
+      const [now] = await currentDeployments(tools, name);
+      return now?.id === currentDeployment?.id
+        ? ""
+        : "what is online changed while this command ran.";
+    } catch (failure) {
+      return `this command couldn't check whether what is online changed while it ran.\n${failure instanceof Error ? failure.message : String(failure)}\n`;
+    }
+  };
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;
@@ -627,6 +644,7 @@ export async function goBack(
     try {
       const ids = await databaseIds(tools, [name]);
       const id = ids.get(name) ?? "";
+      await refuseChange(tools, env, currentDeployment?.id);
       // This restore's own way back, so it includes whatever was saved up to it.
       today = await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today);
@@ -642,14 +660,24 @@ export async function goBack(
         return (await countEdits(tools, id)) !== Number(editsThen);
       };
     } catch (error) {
+      if (error instanceof Changed) throw error;
       tools.say(
         `The data didn't go back: ${error instanceof Error ? error.message : String(error)}\nCloudflare keeps it for 7 days on the free plan. If this version is newer than that, say no and run the same command again.`,
       );
       if (!(await tools.confirm("Bring back only the version?"))) {
         throw new Stopped("Stopped. Nothing changed on Cloudflare.");
       }
-      await refuseChange(tools, env, currentDeployment?.id);
     }
+  }
+  if (dataIsBack) {
+    const why = await changed();
+    if (why) {
+      throw new Stopped(
+        `This command didn't change which version of the ${env} site is online, because ${why} But the site now has the older data. The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan. Open the site to see which version is online before you run a command again.`,
+      );
+    }
+  } else {
+    await refuseChange(tools, env, currentDeployment?.id);
   }
   try {
     await tools.cf([
@@ -684,18 +712,10 @@ export async function goBack(
         );
       }
       // The newer data belongs under the newer version only.
-      const changed =
-        undo &&
-        (await currentDeployments(tools, name).then(
-          ([now]) =>
-            now?.id !== currentDeployment?.id &&
-            "what is online changed while this command ran.",
-          (failure: unknown) =>
-            `this command couldn't check whether what is online changed while it ran.\n${failure instanceof Error ? failure.message : String(failure)}\n`,
-        ));
-      if (changed) {
+      const why = undo ? await changed() : "";
+      if (why) {
         throw new Stopped(
-          `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so this command didn't bring it back. But the ${env} site now has the older data, and this command left it there, because ${changed} The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan. Open the site to see which version is online before you run a command again.`,
+          `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so this command didn't bring it back. But the ${env} site now has the older data, and this command left it there, because ${why} The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan. Open the site to see which version is online before you run a command again.`,
         );
       }
       try {
