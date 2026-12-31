@@ -839,3 +839,31 @@ Green (the files above, nearby.test.ts and places-shared-search.dom.test.tsx):
 
   Test Files  15 passed (15)
   Tests  177 passed (177)
+
+## Round 7: a press belongs to the page that made it (third review)
+
+Both reviewers found the same cause from two sides: a count shared by every
+map page can't tell whose press was answered, and the app keeps an earlier
+map page mounted under the open one. The press now reports to its own page
+and the shared count is gone, so the tests that fed the count feed the press
+instead. A refusal that comes after the map fell back to the list was not
+shown either.
+
+Red (packages/widgets/places, packages/map, where-i-am.test.ts,
+nearby.test.ts, places-shared-search.dom.test.tsx):
+
+  × asks for no move when the press was on another map page 82ms
+  × asks for one move for each press on this page that finds the visitor 172ms
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected undefined to be 'widgets.places.whereIAmRefused' // Object.is equality
+  × doesn't repeat an old move when the map is tried again 101ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+  × keeps the move of a press made before the map was there 195ms
+  × still says what became of a press after the map fell back to the list 244ms
+  × tells the page that asked whether its own press found the visitor 140ms
+  Test Files  2 failed | 14 passed (16)
+  Tests  6 failed | 181 passed (187)
+  TypeError: You must provide a Promise to expect() when using .resolves, not 'undefined'.
+
+The new nearby.test.ts case (equally far places keep their order) passes
+already; it protects what the code does.

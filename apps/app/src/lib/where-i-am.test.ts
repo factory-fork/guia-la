@@ -4,22 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // A non-literal specifier keeps the red test compiling before the module
 // exists; it still fails when the import is resolved at run time.
 const store = (await import("./where-i-am" as string)) as {
-  askWhereYouAre: () => void;
+  askWhereYouAre: () => Promise<boolean>;
   canAskWhereYouAre: () => boolean;
   getWhereIAm: () => {
     status: string;
     position?: { lat: number; lng: number };
   };
-  getWhereIAmAnswers: () => number;
   resetWhereIAm: () => void;
 };
-const {
-  askWhereYouAre,
-  canAskWhereYouAre,
-  getWhereIAm,
-  getWhereIAmAnswers,
-  resetWhereIAm,
-} = store;
+const { askWhereYouAre, canAskWhereYouAre, getWhereIAm, resetWhereIAm } = store;
 
 /**
  * Failure class served: the site asks for the visitor's location too early,
@@ -74,7 +67,7 @@ describe("where I am", () => {
   });
 
   it("asks once per press, with the agreed options, and never watches", () => {
-    askWhereYouAre();
+    void askWhereYouAre();
     expect(asked).toHaveLength(1);
     expect(asked[0]?.options).toEqual({
       enableHighAccuracy: true,
@@ -82,14 +75,14 @@ describe("where I am", () => {
       maximumAge: 60_000,
     });
     // Waiting: a second press changes nothing.
-    askWhereYouAre();
+    void askWhereYouAre();
     expect(asked).toHaveLength(1);
     expect(watch).not.toHaveBeenCalled();
   });
 
   it("keeps the position in memory only", () => {
     const address = location.href;
-    askWhereYouAre();
+    void askWhereYouAre();
     asked[0]!.success(found(-1.25, -48.55));
     expect(getWhereIAm()).toEqual({
       status: "idle",
@@ -102,35 +95,34 @@ describe("where I am", () => {
   });
 
   it("tells a refusal from a position it couldn't find", () => {
-    askWhereYouAre();
+    void askWhereYouAre();
     asked[0]!.failure(failed(1));
     expect(getWhereIAm().status).toBe("refused");
-    askWhereYouAre();
+    void askWhereYouAre();
     asked[1]!.failure(failed(3));
     expect(getWhereIAm().status).toBe("unavailable");
   });
 
-  it("counts each successful answer, even the same place twice", () => {
-    askWhereYouAre();
+  it("tells the page that asked whether its own press found the visitor", async () => {
+    const first = askWhereYouAre();
+    // A press while waiting is not a request, so it finds nobody.
+    await expect(askWhereYouAre()).resolves.toBe(false);
     asked[0]!.success(found(-1.25, -48.55));
-    expect(getWhereIAmAnswers()).toBe(1);
+    await expect(first).resolves.toBe(true);
     // The browser may answer from its cache: the place did not change, but
     // this is still a new answer to a new press.
-    askWhereYouAre();
+    const second = askWhereYouAre();
     asked[1]!.success(found(-1.25, -48.55));
-    expect(getWhereIAmAnswers()).toBe(2);
-    // A failure is no answer.
-    askWhereYouAre();
+    await expect(second).resolves.toBe(true);
+    const third = askWhereYouAre();
     asked[2]!.failure(failed(3));
-    expect(getWhereIAmAnswers()).toBe(2);
-    resetWhereIAm();
-    expect(getWhereIAmAnswers()).toBe(0);
+    await expect(third).resolves.toBe(false);
   });
 
   it("can ask again after a failure", () => {
-    askWhereYouAre();
+    void askWhereYouAre();
     asked[0]!.failure(failed(3));
-    askWhereYouAre();
+    void askWhereYouAre();
     expect(asked).toHaveLength(2);
     asked[1]!.success(found(-1.26, -48.54));
     expect(getWhereIAm().position).toEqual({ lat: -1.26, lng: -48.54 });
@@ -142,7 +134,7 @@ describe("where I am", () => {
     vi.stubGlobal("navigator", {});
     try {
       expect(canAskWhereYouAre()).toBe(false);
-      askWhereYouAre();
+      void askWhereYouAre();
       expect(asked).toHaveLength(0);
       expect(getWhereIAm().status).toBe("unavailable");
     } finally {

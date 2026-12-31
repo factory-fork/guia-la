@@ -30,9 +30,8 @@ type Where = {
   canLocate: boolean;
   status: "idle" | "locating" | "refused" | "unavailable";
   position?: { lat: number; lng: number };
-  /** How many successful answers the store has given. */
-  answers?: number;
-  locate: () => void;
+  /** Resolves to whether this press found the visitor. */
+  locate: () => Promise<boolean>;
 };
 
 const places = [
@@ -93,10 +92,25 @@ const press = (name: string) =>
       .click(),
   );
 
+/** A press whose answer the test gives when it likes. */
+function pressable() {
+  const waiting: ((found: boolean) => void)[] = [];
+  return {
+    locate: vi.fn(
+      () => new Promise<boolean>((resolve) => waiting.push(resolve)),
+    ),
+    answer: (found: boolean) =>
+      act(async () => {
+        waiting.shift()!(found);
+        await Promise.resolve();
+      }),
+  };
+}
+
 const whereIAm = (more: Partial<Where> = {}): Where => ({
   canLocate: true,
   status: "idle",
-  locate: vi.fn(),
+  locate: vi.fn(() => Promise.resolve(false)),
   ...more,
 });
 
@@ -248,21 +262,26 @@ describe("PlacesMap", () => {
     // Coming back from a place's page: the position is already known, so the
     // map opens on the place and the visitor is only a mark.
     const position = { lat: -1.25, lng: -48.55 };
-    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    await open({ whereIAm: whereIAm({ position }) });
     expect(map().visitor).toEqual(position);
     expect(map().move).toBe(0);
   });
 
-  it("asks for one move for each answer after a press on this page", async () => {
+  it("asks for one move for each press on this page that finds the visitor", async () => {
     const position = { lat: -1.25, lng: -48.55 };
-    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    const { locate, answer } = pressable();
+    await open({ whereIAm: whereIAm({ position, locate }) });
     press("widgets.places.whereIAm");
-    screen.rerender(page({ whereIAm: whereIAm({ position, answers: 4 }) }));
+    expect(map().move).toBe(0);
+    await answer(true);
     expect(map().move).toBe(1);
     // The same place twice is still a new answer, and a new move.
-    screen.rerender(
-      page({ whereIAm: whereIAm({ position: { ...position }, answers: 5 }) }),
-    );
+    press("widgets.places.whereIAm");
+    await answer(true);
+    expect(map().move).toBe(2);
+    // Not found: the map stays where it is.
+    press("widgets.places.whereIAm");
+    await answer(false);
     expect(map().move).toBe(2);
   });
 
@@ -270,18 +289,52 @@ describe("PlacesMap", () => {
     // Pressed, left the map before the answer, and opened it again.
     const position = { lat: -1.25, lng: -48.55 };
     await open({ whereIAm: whereIAm({ status: "locating" }) });
-    screen.rerender(page({ whereIAm: whereIAm({ position, answers: 1 }) }));
+    screen.rerender(page({ whereIAm: whereIAm({ position }) }));
     expect(map().visitor).toEqual(position);
     expect(map().move).toBe(0);
+  });
+
+  it("asks for no move when the press was on another map page", async () => {
+    // The app keeps an earlier map page mounted under the open one.
+    const position = { lat: -1.25, lng: -48.55 };
+    const first = pressable();
+    await open({ whereIAm: whereIAm({ position, locate: first.locate }) });
+    press("widgets.places.whereIAm");
+    await first.answer(true);
+    expect(map().move).toBe(1);
+    const second = pressable();
+    const other = renderWithTheme(
+      page({ whereIAm: whereIAm({ position, locate: second.locate }) }),
+    );
+    try {
+      act(() =>
+        other.container
+          .querySelector<HTMLElement>('[aria-label="widgets.places.whereIAm"]')!
+          .click(),
+      );
+      await second.answer(true);
+      // The store tells every page about the new position.
+      screen.rerender(
+        page({
+          whereIAm: whereIAm({
+            position: { ...position },
+            locate: first.locate,
+          }),
+        }),
+      );
+      expect(map().move).toBe(1);
+    } finally {
+      other.unmount();
+    }
   });
 
   it("doesn't repeat an old move when the map is tried again", async () => {
     const drawing = <p>the drawn island</p>;
     const position = { lat: -1.25, lng: -48.55 };
-    await open({ drawing, whereIAm: whereIAm() });
+    const { locate, answer } = pressable();
+    await open({ drawing, whereIAm: whereIAm({ position, locate }) });
     press("widgets.places.whereIAm");
-    const answered = whereIAm({ position, answers: 1 });
-    screen.rerender(page({ drawing, whereIAm: answered }));
+    await answer(true);
     expect(map().move).toBe(1);
     act(() => map().onMapBlank?.());
     view.props = undefined;
@@ -294,9 +347,7 @@ describe("PlacesMap", () => {
     expect(map().move).toBe(0);
     // A new press still moves it.
     press("widgets.places.whereIAm");
-    screen.rerender(
-      page({ drawing, whereIAm: whereIAm({ position, answers: 2 }) }),
-    );
+    await answer(true);
     expect(map().move).toBe(1);
   });
 
@@ -311,35 +362,29 @@ describe("PlacesMap", () => {
       await act(async () => {});
       expect(view.props).toBeDefined();
     });
-    screen.rerender(
-      page({ drawing, whereIAm: whereIAm({ position, answers: 1 }) }),
-    );
+    screen.rerender(page({ drawing, whereIAm: whereIAm({ position }) }));
     expect(map().visitor).toEqual(position);
     expect(map().move).toBe(0);
   });
 
   it("keeps the move of a press made before the map was there", async () => {
-    screen = renderWithTheme(page({ whereIAm: whereIAm() }));
+    const position = { lat: -1.25, lng: -48.55 };
+    const { locate, answer } = pressable();
+    screen = renderWithTheme(page({ whereIAm: whereIAm({ locate }) }));
     // The button is up before the map's code has loaded.
     press("widgets.places.whereIAm");
-    screen.rerender(
-      page({
-        whereIAm: whereIAm({
-          position: { lat: -1.25, lng: -48.55 },
-          answers: 1,
-        }),
-      }),
-    );
+    screen.rerender(page({ whereIAm: whereIAm({ position, locate }) }));
+    await answer(true);
     await loaded();
     expect(map().move).toBe(1);
   });
 
   it("asks for no move when only the language of the mark changes", async () => {
     const position = { lat: -1.25, lng: -48.55 };
-    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    await open({ whereIAm: whereIAm({ position }) });
     screen.rerender(
       page({
-        whereIAm: whereIAm({ position, answers: 3 }),
+        whereIAm: whereIAm({ position }),
         t: (key) =>
           key === "widgets.places.youAreHere" ? "Você está aqui" : key,
       }),
@@ -350,7 +395,7 @@ describe("PlacesMap", () => {
 
   it("says the visitor is outside this map, and places no mark", async () => {
     await open({
-      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 }, answers: 2 }),
+      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 } }),
     });
     expect(map().visitor).toBeUndefined();
     expect(map().move).toBe(0);
@@ -379,6 +424,21 @@ describe("PlacesMap", () => {
     expect(
       screen.container.querySelector('[aria-label="widgets.places.whereIAm"]'),
     ).toBeNull();
+  });
+
+  it("still says what became of a press after the map fell back to the list", async () => {
+    const drawing = <p>the drawn island</p>;
+    await open({ drawing, whereIAm: whereIAm() });
+    press("widgets.places.whereIAm");
+    act(() => map().onMapBlank?.());
+    expect(text()).toContain("the drawn island");
+    screen.rerender(
+      page({ drawing, whereIAm: whereIAm({ status: "refused" }) }),
+    );
+    const message = screen.container.querySelector(
+      '[data-testid="where-i-am-message"]',
+    );
+    expect(message?.textContent).toBe("widgets.places.whereIAmRefused");
   });
 
   it("has no button in the list a broken map falls back to", async () => {

@@ -16,7 +16,7 @@ import type { PlacesWidget } from "@/widget-hosts/places";
 // A non-literal specifier keeps the red test compiling before the module
 // exists; it still fails when the import is resolved at run time.
 const whereStore = (await import("@/lib/where-i-am" as string)) as {
-  askWhereYouAre: () => void;
+  askWhereYouAre: () => Promise<boolean>;
   resetWhereIAm: () => void;
 };
 
@@ -409,7 +409,7 @@ describe("PlacesList shared URL search", () => {
     const last = places.at(-1)!;
     act(() => {
       answerWhereYouAre(last.location);
-      whereStore.askWhereYouAre();
+      void whereStore.askWhereYouAre();
     });
     const handle = renderWithTheme(<PlacesList />);
     try {

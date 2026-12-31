@@ -54,4 +54,17 @@ describe("nearestFirst", () => {
     // The caller's list is not reordered in place.
     expect(places.map(({ id }) => id)).toEqual(["far", "next", "near"]);
   });
+
+  it("keeps the list's own order between places equally far", () => {
+    const places = [
+      at("east", -1.25, -48.54),
+      at("near", -1.251, -48.55),
+      at("west", -1.25, -48.56),
+    ];
+    expect(nearestFirst(here.location, places).map(({ id }) => id)).toEqual([
+      "near",
+      "east",
+      "west",
+    ]);
+  });
 });
