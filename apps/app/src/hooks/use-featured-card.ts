@@ -207,8 +207,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     // Every card starts from what is drawn now, halfway or not. A third card
     // that is still closing starts again with the two of this switch: on a
     // clock of its own the room of the three together would not stay the same.
+    // And two switches can come before one drawing: then the large card on the
+    // screen is not the one of the choice before, and it is the one to close.
     const cards = new Set([
       ...[...moving.current.keys()].map((id) => shown.indexOf(id)),
+      large === undefined ? -1 : shown.indexOf(large),
       was,
       index,
     ]);

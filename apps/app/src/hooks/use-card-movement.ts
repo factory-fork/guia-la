@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { ViewInstance } from "react-native";
 
 import {
@@ -200,7 +200,9 @@ export function useCardMovement({
     move.settled(outer, settledWidth, settledHeight);
   }, [large, move, width, gap]);
 
-  useEffect(() => () => stopPlaying(playing), [playing]);
+  // Before the layout effects of the list, which reads the height of the page
+  // when its cards change: a card that is gone must not count as moving.
+  useLayoutEffect(() => () => stopPlaying(playing), [playing]);
 
   return { card, text };
 }
