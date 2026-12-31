@@ -790,3 +790,22 @@ Exit code: 0
  Test Files  5 passed (5)
       Tests  200 passed (200)
    Duration  51.58s (tests 61%, import 19%, transform 10%, environment 8%, worker 1%)
+
+## 12. A tide read that never answers doesn't block later tries (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks again on a later screen when the tides never answer 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Duration  7.71s (environment 42%, transform 27%, tests 15%, worker 7%, setup 6%, import 3%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  2 passed (2)
+      Tests  73 passed (73)
+   Duration  3.10s (environment 45%, tests 24%, import 21%, transform 7%, worker 2%, setup 1%)

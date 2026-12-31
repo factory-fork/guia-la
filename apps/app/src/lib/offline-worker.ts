@@ -194,6 +194,21 @@ function keepShownPhotos(): void {
 
 const asked = new Set<Locale>();
 
+/** Longer than a screen waits: a slow answer may still arrive and be kept. */
+const KEEP_MS = 10_000;
+
+/**
+ * A read that never ends counts as failed, so that a later screen asks again.
+ * The previous worker waits without end for an address it hasn't saved.
+ */
+function inTime<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("no answer in time")), KEEP_MS);
+  });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Boats, tides and services come from the API, not with the pages. Asking for
  * them once lets the worker keep the answers for a screen that the visitor
@@ -207,7 +222,7 @@ async function keepAnswers(locale: Locale): Promise<void> {
   if (!api.hasApi()) return;
   const answers = await Promise.allSettled([
     api.readBoatSchedules(),
-    api.readTides({ saved: false }),
+    inTime(api.readTides({ saved: false })),
     api.listLocalServices(locale),
   ]);
   // Without a signal just now: the next screen tries again.
