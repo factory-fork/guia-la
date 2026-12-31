@@ -352,6 +352,18 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   // content loaded again, as after going back, needs a file of its own.
   writeFileSync(sql, `-- Loaded ${tools.now().toISOString()}\n` + rows);
 
+  const stopIfChanged = async () => {
+    try {
+      await refuseChange(tools, env, asked);
+    } catch (error) {
+      tools.say(
+        `Nothing was loaded: this command left the ${env} site as it was.`,
+      );
+      throw error;
+    }
+  };
+  await stopIfChanged();
+
   // Both databases from the start, so the live one is ready to be loaded.
   const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
   const dbId = ids.get(name) ?? "";
@@ -400,15 +412,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
     );
   }
-  // After the bookmark, so that it holds the data of the version asked about.
-  try {
-    await refuseChange(tools, env, asked);
-  } catch (error) {
-    tools.say(
-      `Nothing was loaded: this command left the ${env} site as it was.`,
-    );
-    throw error;
-  }
+  // Again after the bookmark, so that it holds the data of the version asked
+  // about.
+  await stopIfChanged();
   const report = join(root, "deploy.ndjson");
   const message = `data-before:${bookmark} code:${commit.slice(0, 7)} edits:${editsBefore}`;
   try {
@@ -642,6 +648,7 @@ export async function goBack(
       if (!(await tools.confirm("Bring back only the version?"))) {
         throw new Stopped("Stopped. Nothing changed on Cloudflare.");
       }
+      await refuseChange(tools, env, currentDeployment?.id);
     }
   }
   try {
@@ -674,6 +681,21 @@ export async function goBack(
       if (kept) {
         throw new Stopped(
           `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so the ${env} site stays on the newer one. But it now has the older data, because ${kept} The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan.\n\nIf that version works with today's secrets, run the same command again with --with-todays-secrets. That puts the older data back once more, without work saved since.`,
+        );
+      }
+      // The newer data belongs under the newer version only.
+      const changed =
+        undo &&
+        (await currentDeployments(tools, name).then(
+          ([now]) =>
+            now?.id !== currentDeployment?.id &&
+            "what is online changed while this command ran.",
+          (failure: unknown) =>
+            `this command couldn't check whether what is online changed while it ran.\n${failure instanceof Error ? failure.message : String(failure)}\n`,
+        ));
+      if (changed) {
+        throw new Stopped(
+          `${error instanceof Error ? error.message : String(error)}\n\nA Worker secret changed since that version was online, so this command didn't bring it back. But the ${env} site now has the older data, and this command left it there, because ${changed} The newer version's own data is at the Time Travel bookmark ${today} for 7 days on the free plan. Open the site to see which version is online before you run a command again.`,
         );
       }
       try {

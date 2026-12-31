@@ -665,7 +665,7 @@ describe("putting a version online and going back", () => {
     expect(online()).not.toBe(first);
     expect(places(test)).toBe(fewer.places.length);
 
-    // A split that starts after the first look at the deployments stays.
+    // A split that starts between the question and the first change stays.
     const script = cloudflare.scripts.get(test)!;
     const split = {
       id: "split",
