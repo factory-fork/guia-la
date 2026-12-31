@@ -26,6 +26,7 @@
       "whereIAmLocating": "Procurando você…",
       "whereIAmRefused": "A localização está desligada para este site. Você ainda pode usar o mapa.",
       "whereIAmNotFound": "Não consegui descobrir onde você está. Tente de novo.",
+      "whereIAmFound": "Sua posição está marcada no mapa.",
       "whereIAmOutside": "Você está fora deste mapa. Os lugares continuam listados do mais perto para o mais longe.",
       "youAreHere": "Você está aqui"
     }

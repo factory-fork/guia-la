@@ -44,7 +44,9 @@
   - `widgets.places.whereIAmRefused` after a refusal;
   - `widgets.places.whereIAmNotFound` after a timeout or unavailable position;
   - `widgets.places.whereIAmOutside` when a position is known but lies outside
-    the map's `bounds`.
+    the map's `bounds`;
+  - `widgets.places.whereIAmFound` when it lies inside, so a screen reader
+    hears that the press worked.
 - **Mark:** when the position is inside `bounds`, the widget passes
   `visitor={position}` and `visitorLabel={t("widgets.places.youAreHere")}` to
   `MapView`. Outside `bounds` it passes no visitor, so no mark is placed and
@@ -65,8 +67,8 @@
     way back.
 - **When the map gives up:** the list that takes its place has no button, but
   it shows a refusal or a failure, because the answer to a press may come
-  later. It leaves out the message about being outside the map, which speaks of
-  the places list's order.
+  later. It leaves out the messages about being on the map or outside it: it has
+  no mark, and keeps its own order.
 - **Pressing again** clears the message until the new answer, so a screen
   reader announces the same answer twice.
 

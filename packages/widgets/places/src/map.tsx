@@ -155,8 +155,12 @@ export function PlacesMap({
       ? t("widgets.places.whereIAmRefused")
       : whereIAm?.status === "unavailable"
         ? t("widgets.places.whereIAmNotFound")
-        : outside && !gaveUp && whereIAm?.status !== "locating"
-          ? t("widgets.places.whereIAmOutside")
+        : whereIAm?.position && !gaveUp && whereIAm.status !== "locating"
+          ? t(
+              outside
+                ? "widgets.places.whereIAmOutside"
+                : "widgets.places.whereIAmFound",
+            )
           : "";
 
   // Under the button, and in the list that takes a lost map's place: the

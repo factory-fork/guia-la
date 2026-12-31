@@ -26,6 +26,7 @@
       "whereIAmLocating": "Finding you…",
       "whereIAmRefused": "Location is turned off for this site. You can still use the map.",
       "whereIAmNotFound": "I couldn't find where you are. Try again.",
+      "whereIAmFound": "Your position is marked on the map.",
       "whereIAmOutside": "You are outside this map. The places are still listed from the nearest.",
       "youAreHere": "You are here"
     }

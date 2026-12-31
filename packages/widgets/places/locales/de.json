@@ -26,6 +26,7 @@
       "whereIAmLocating": "Ich suche dich…",
       "whereIAmRefused": "Der Standort ist für diese Seite ausgeschaltet. Du kannst die Karte trotzdem nutzen.",
       "whereIAmNotFound": "Ich konnte nicht finden, wo du bist. Versuche es noch einmal.",
+      "whereIAmFound": "Dein Standort ist auf der Karte markiert.",
       "whereIAmOutside": "Du bist außerhalb dieser Karte. Die Orte stehen trotzdem vom nächsten zum entferntesten.",
       "youAreHere": "Du bist hier"
     }
