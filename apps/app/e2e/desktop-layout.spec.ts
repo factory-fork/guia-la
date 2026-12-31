@@ -239,8 +239,9 @@ test("from 768 px a place's picture is round on all four corners", async ({
     await open(page, PLACE, width);
     const radii = await page
       .getByTestId("place-cover")
+      // The picture is after the back button's own icon.
       .locator("img")
-      .first()
+      .last()
       .evaluate((img) => {
         const style = getComputedStyle(img);
         return [
