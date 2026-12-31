@@ -69,6 +69,7 @@ export function MapView(props: MapViewProps) {
     selectedId,
     visitor,
     visitorLabel,
+    move,
     ...data
   } = props;
   const parsed = mapViewPropsSchema.parse(data);
@@ -98,6 +99,10 @@ export function MapView(props: MapViewProps) {
   const visitorMarker = useRef<Marker | null>(null);
   const visitorElement = useRef<HTMLElement | null>(null);
   const removeVisitor = useRef(() => {});
+  // The last move asked for and done. It outlives a rebuilt map, so an old
+  // request is never replayed on the new one.
+  const moved = useRef(0);
+  const askedMove = move ?? 0;
 
   useEffect(() => {
     const element = container.current;
@@ -225,8 +230,9 @@ export function MapView(props: MapViewProps) {
     }
   }, [selectedId, key, pinsKey]);
 
-  // The visitor's mark and the move to it are their own effect: the position
-  // never joins `key`, so the map is not built again when it changes.
+  // The visitor's mark is its own effect: the position and its name never join
+  // `key`, so the map is not built again when they change. A known position is
+  // only marked, never moved to; a new label moves nothing either.
   useEffect(() => {
     const map = drawn.current;
     if (!map) return;
@@ -247,9 +253,6 @@ export function MapView(props: MapViewProps) {
     }
     element.setAttribute("aria-label", visitorLabel ?? "");
     visitorMarker.current?.setLngLat([visitor.lng, visitor.lat]);
-    const center: [number, number] = [visitor.lng, visitor.lat];
-    if (prefersReducedMotion()) map.jumpTo({ center });
-    else map.easeTo({ center, duration: 600 });
     removeVisitor.current = () => {
       visitorMarker.current?.remove();
       visitorMarker.current = null;
@@ -257,6 +260,20 @@ export function MapView(props: MapViewProps) {
       removeVisitor.current = () => {};
     };
   }, [key, visitor?.lat, visitor?.lng, visitorLabel]);
+
+  // The move is a separate effect, driven by a number that goes up: one move
+  // for each press, also when the browser answers with the same place. With no
+  // visitor to mark (outside the bounds) there is nowhere to move to.
+  useEffect(() => {
+    const map = drawn.current;
+    if (!map) return;
+    if (askedMove <= moved.current) return;
+    moved.current = askedMove;
+    if (!visitor) return;
+    const center: [number, number] = [visitor.lng, visitor.lat];
+    if (prefersReducedMotion()) map.jumpTo({ center });
+    else map.easeTo({ center, duration: 600 });
+  }, [askedMove, visitor?.lat, visitor?.lng]);
 
   if (parsed.mode !== "interactive") return null;
   return createElement(

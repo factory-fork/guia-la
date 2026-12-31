@@ -7,7 +7,13 @@ import {
   type MapViewProps,
 } from "@guia-la/map";
 import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
 import { loadMap } from "./load-map";
@@ -35,6 +41,8 @@ export interface WhereIAm {
   canLocate: boolean;
   status: "idle" | "locating" | "refused" | "unavailable";
   position?: LatLng;
+  /** How many successful answers the store has given. */
+  answers?: number;
   locate: () => void;
 }
 
@@ -142,6 +150,12 @@ export function PlacesMap({
   // marked, and the map does not move there.
   const outside =
     whereIAm?.position !== undefined && !within(bounds, whereIAm.position);
+  // Only a press made on this page moves the map: a position known when it
+  // opens (or found on another page) is a mark. Each answer after the count
+  // it opened with is one move, even when the coordinates did not change.
+  const answers = whereIAm?.answers ?? 0;
+  const openedWith = useRef(answers);
+  const moves = Math.max(0, answers - openedWith.current);
   const whereMessage =
     whereIAm?.status === "refused"
       ? t("widgets.places.whereIAmRefused")
@@ -301,6 +315,7 @@ export function PlacesMap({
               selectedId={selected}
               visitor={outside ? undefined : whereIAm?.position}
               visitorLabel={t("widgets.places.youAreHere")}
+              move={moves}
               onMarkerPress={setSelected}
               onTilesUnavailable={() => setTilesDown(true)}
               onMapDrawn={() => {

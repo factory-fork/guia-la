@@ -4,6 +4,7 @@ import {
   askWhereYouAre,
   canAskWhereYouAre,
   getWhereIAm,
+  getWhereIAmAnswers,
   subscribeWhereIAm,
   type WhereIAmState,
 } from "@/lib/where-i-am";
@@ -11,6 +12,8 @@ import {
 export interface WhereIAm extends WhereIAmState {
   /** Only true on a device that can ask, after the page is open. */
   canLocate: boolean;
+  /** How many successful answers so far: one per press, even the same place. */
+  answers: number;
   locate: () => void;
 }
 
@@ -34,5 +37,10 @@ export function useWhereIAm(): WhereIAm {
     canAskWhereYouAre,
     neverOnTheServer,
   );
-  return { ...state, canLocate, locate: askWhereYouAre };
+  return {
+    ...state,
+    canLocate,
+    answers: getWhereIAmAnswers(),
+    locate: askWhereYouAre,
+  };
 }

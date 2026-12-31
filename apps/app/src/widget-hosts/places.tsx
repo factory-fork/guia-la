@@ -63,6 +63,7 @@ export interface PlacesWidget {
         canLocate: boolean;
         status: "idle" | "locating" | "refused" | "unavailable";
         position?: { lat: number; lng: number };
+        answers: number;
         locate: () => void;
       };
     }

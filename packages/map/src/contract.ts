@@ -134,6 +134,12 @@ export type MapViewProps = MapViewData & {
   visitor?: LatLng;
   /** The visitor mark's accessible name, in the visitor's language. */
   visitorLabel?: string;
+  /**
+   * How many moves to the visitor have been asked for. Each increase moves the
+   * map once, also when the coordinates did not change; it never redraws the
+   * map (it is not one of the drawing props).
+   */
+  move?: number;
   /** Called once when the style or tiles fail to load; the pins still work. */
   onTilesUnavailable?: () => void;
   /** Called once when the first of the map itself is there, not only pins. */

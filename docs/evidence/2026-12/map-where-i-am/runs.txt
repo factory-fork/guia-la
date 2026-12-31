@@ -663,3 +663,72 @@ TypeError: getWhereIAmAnswers is not a function
    Start at  22:15:41
    Duration  2.38s (environment 43%, import 26%, tests 24%, transform 5%, setup 1%, worker 1%)
 
+
+## GREEN (round 2)
+
+$ VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/map/src/map.web.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/lib/where-i-am.test.ts
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225
+
+
+ Test Files  3 passed (3)
+      Tests  63 passed (63)
+   Start at  22:23:54
+   Duration  8.65s (environment 35%, tests 27%, import 24%, transform 13%, worker 1%, setup 1%)
+
+
+## TYPECHECK (round 2)
+
+$ pnpm typecheck
+
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck$ tsc --noEmit
+tools/d1-parity typecheck$ tsc --noEmit
+packages/core typecheck: Done
+packages/contracts typecheck$ tsc --noEmit
+packages/map typecheck$ tsc --noEmit
+packages/fixtures typecheck$ tsc --noEmit
+packages/fixtures typecheck: Done
+packages/ui typecheck$ tsc --noEmit
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/api-client typecheck$ tsc --noEmit
+tools/d1-parity typecheck: Done
+packages/ui typecheck: Done
+packages/testing typecheck$ tsc --noEmit
+apps/storybook typecheck$ tsc --noEmit
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/db typecheck$ tsc --noEmit
+packages/widget-sdk typecheck$ tsc --noEmit
+packages/widget-sdk typecheck: Done
+packages/widgets/local-services typecheck$ tsc --noEmit
+packages/widgets/places typecheck$ tsc --noEmit
+packages/widgets/guides typecheck$ tsc --noEmit
+packages/widgets/guides typecheck: Done
+packages/widgets/tides typecheck$ tsc --noEmit
+packages/db typecheck: Done
+packages/widgets/trails typecheck$ tsc --noEmit
+packages/widgets/places typecheck: Done
+packages/widgets/transport typecheck$ tsc --noEmit
+packages/widgets/local-services typecheck: Done
+apps/api typecheck$ tsc --noEmit
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/app typecheck$ (test -f src/generated/registry.ts || pnpm --dir ../.. compose --profile cotijuba-web) && tsc --noEmit
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+## LINT (round 2)
+
+$ pnpm exec eslint <changed TypeScript files>
+
+(no output; exit 0)
+
+## Note
+
+- The red commit's rebuild test filtered markers by map only; the green run corrected it to visitor markers on that map (2 pins + 1 mark), without changing what it asserts.
+- Not run here: the full suite (memory), and the e2e case (needs the exported site and a browser).

@@ -375,7 +375,10 @@ describe("web MapView", () => {
     });
     expect(maps).toHaveLength(2);
     expect(maps[1]!.moves).toEqual([]);
-    const marked = markers.filter(({ map }) => map === maps[1]);
+    const marked = markers.filter(
+      ({ map, element }) =>
+        map === maps[1] && element.dataset.visitor === "true",
+    );
     expect(marked).toHaveLength(1);
     expect(marked[0]!.element.dataset.visitor).toBe("true");
     expect(marked[0]!.lngLat).toEqual([-48.56, -1.25]);

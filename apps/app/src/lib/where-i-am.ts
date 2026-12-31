@@ -14,6 +14,9 @@ export interface WhereIAmState {
 const PERMISSION_DENIED = 1;
 
 let state: WhereIAmState = { status: "idle" };
+// Every successful answer, even the same place twice: the browser may answer
+// a new press from its cache, and that press still means "show me where I am".
+let answers = 0;
 const listeners = new Set<() => void>();
 
 function set(next: WhereIAmState): void {
@@ -32,8 +35,17 @@ export function getWhereIAm(): WhereIAmState {
   return state;
 }
 
+/**
+ * How many successful answers the store has given. The position alone cannot
+ * tell a new press from an old one when the coordinates are the same.
+ */
+export function getWhereIAmAnswers(): number {
+  return answers;
+}
+
 /** Back to "I don't know": a reload, or the next test. */
 export function resetWhereIAm(): void {
+  answers = 0;
   set({ status: "idle" });
 }
 
@@ -54,11 +66,13 @@ export function askWhereYouAre(): void {
   }
   set({ position: state.position, status: "locating" });
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) =>
+    ({ coords }) => {
+      answers += 1;
       set({
         status: "idle",
         position: { lat: coords.latitude, lng: coords.longitude },
-      }),
+      });
+    },
     (error) =>
       set({
         // A failed press never loses a position already known.
