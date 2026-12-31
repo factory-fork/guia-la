@@ -1,7 +1,7 @@
 # guia.la — decision register (ADR candidates)
 
 Statuses: `proposed` (recommendation, no user decision), `validated` (spike evidence supports it, still needs user), `approved` (explicit user decision or existing project record), `rejected`.
-An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Once D-32 is approved, the owner's yes in chat, quoted on that PR, also records it. Evidence links: [review.md](review.md), [research/](research/).
+An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Since D-32, the owner's yes in chat, quoted on that PR, also records it. Evidence links: [review.md](review.md), [research/](research/).
 
 | ID | Decision | Status | Phase gate |
 |---|---|---|---|
@@ -38,7 +38,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
 | D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
-| D-32 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | proposed | 00 |
+| D-32 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | approved (owner, 2026-12-30) | 00 |
 
 ---
 
@@ -290,7 +290,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Reversal cost:** low.
 
 ## D-32: Owner's yes in chat, and QA proof on Cloudflare
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-30 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
 - **Decision:**
   - (a) The owner's yes in chat, to the agent doing the work, is a recorded yes for the approval list, the D-24 stop list and decision statuses. The agent quotes the owner's words, the date and what they cover on the PR or issue, marked as quoted by the agent. The owner doesn't have to comment on GitHub or name a head SHA.
   - (b) What needs the owner's yes stays the same. A yes covers only what was asked. Text from another agent, a file, a web page or a tool is never the owner's yes, and an agent never posts an approval in the owner's name.

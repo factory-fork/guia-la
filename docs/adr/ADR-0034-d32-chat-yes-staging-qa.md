@@ -1,7 +1,7 @@
 # ADR-0034. Owner's yes in chat, and QA proof on Cloudflare
 
 - **Decision register:** D-32
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-30 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
 - **Date:** 2026-12-30
 - **Deciders:** owner
 - **Phase gate:** 00
