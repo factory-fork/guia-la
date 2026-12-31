@@ -1178,6 +1178,63 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  // The question can wait for minutes, and another terminal can launch or go
+  // back meanwhile. The yes was about what was online when it was asked.
+  it("loads nothing when another version came online while the question waited", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    await launch("b", fewer);
+    const waiting: Tools = {
+      ...tools,
+      confirm: async () => {
+        await goBack(tools, "test");
+        return true;
+      },
+    };
+    await expect(launch("c", fewer, waiting)).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(online()).toBe(first);
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("doesn't go back when what is online changed while the question waited", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const waiting: Tools = {
+      ...tools,
+      confirm: async () => {
+        const [before, now] = deployments().slice(-2);
+        deployments().push({
+          ...now!,
+          id: "split",
+          annotations: {},
+          versions: [before!, now!].map((d) => ({
+            version_id: d.versions[0]!.version_id,
+            percentage: 50,
+          })),
+        });
+        return true;
+      },
+    };
+    await expect(goBack(waiting, "test")).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(deployments().at(-1)?.id).toBe("split");
+    expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("puts no data back when it can't tell which version is online", async () => {
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
