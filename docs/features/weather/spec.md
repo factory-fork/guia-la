@@ -2,12 +2,14 @@
 
 - **Intent:** [intent.md](intent.md)
 - **Requirements:**
-  1. **Source decision (D-32, proposed).** Open-Meteo is the weather source
+  1. **Source decision (D-32, approved).** Open-Meteo is the weather source
      while the guide has no ads and no subscriptions. The free API is for
      non-commercial use; sites with ads or subscriptions are commercial use.
      If the guide adds either, MET Norway is the fallback, after its terms and
-     attribution are checked. D-32 stays `proposed` and needs owner approval;
-     no provider is activated before that.
+     attribution are checked. D-32 is approved (owner, 2026-12-30). The launch
+     configuration enables Open-Meteo for the test and live sites; a site asks
+     for and shows live weather only after it is launched and the first hourly
+     run stores a forecast.
   2. **Licence and credit.** Open-Meteo API data are CC BY 4.0. Both places
      show a visible link to Open-Meteo beside the weather, link the CC BY 4.0
      licence, and say that the guide rounds the numbers. Underlying model
@@ -133,11 +135,12 @@
 - **Flags:** Applies SPEC.md §8 (upstream calls server-side; explicit error and
   freshness semantics; freshness fields), §9 (server-side timezone math in
   `America/Belem`, never the device clock) and §10/§10a (offline and six
-  locales). D-32 is `proposed`, not approved; it does not change D-08, D-10,
-  D-13 or D-30. The route is an app page rather than a widget package, which
-  avoids package and lockfile changes. Replacing the tides widget's weather
-  card matches the owner's brief for #228; the old "unavailable only" weather
-  disposition is superseded once D-32 is approved and the feature lands.
+  locales). D-32 is approved (owner, 2026-12-30); it does not change D-08,
+  D-10, D-13 or D-30. The route is an app page rather than a widget package,
+  which avoids package and lockfile changes. Replacing the tides widget's
+  weather card matches the owner's brief for #228; the old "unavailable only"
+  weather disposition is superseded now that D-32 is approved and the feature
+  lands.
 
 - **Checked facts not to overstate:** the 2026-12-28 point probe at -1.26,
   -48.56 answered from grid point -1.3005, -48.4834, about 9.6 km away, so the

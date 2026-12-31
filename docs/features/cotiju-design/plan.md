@@ -8,8 +8,9 @@
   4. Moto-taxi as individual drivers (#229), under the rule for naming a person
      (D-31).
   5. Weather (#228): see [the weather plan](../weather/plan.md) and
-     [spec](../weather/spec.md); the source is Open-Meteo under D-32,
-     `proposed`, pending owner approval.
+     [spec](../weather/spec.md); the source is Open-Meteo under D-32, approved
+     (owner, 2026-12-30). The launch configuration enables it; live weather
+     appears after the next launch and first hourly forecast.
 - **Files of the first:** `packages/ui/src/{tokens,theme}`,
   `apps/app/src/app/[locale]/index.tsx`, `apps/app/src/app/_layout.tsx`,
   `apps/app/src/components/{bottom-bar,drawn-map,next-boats,river-strip}.tsx`,

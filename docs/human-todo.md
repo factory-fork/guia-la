@@ -95,10 +95,11 @@ Later, each waits on something above:
 
 - [ ] **17. S6 phone test** of the offline map (Phase 08), after a build slot is
       free.
-- [ ] **18. Weather card:** approve D-32 (Open-Meteo, `proposed`, in
-      [the decision register](../planning/decisions.md)) and accept the weather
-      card disposition at Phase 08 acceptance; not decided while D-32 stays
-      proposed.
+- [x] **18. Weather card:** D-32 (Open-Meteo) approved by the owner on
+      2026-12-30 ([the decision register](../planning/decisions.md)), and the
+      weather card disposition accepted: the weather feature's home card and
+      `/<locale>/weather` page replace the tides page's old unavailable-only
+      card. (done 2026-12-30; this does not settle broader Phase 08 acceptance)
 - [ ] **19. Release-candidate phone checks,** including one real `tel:` call to
       a test number you approve (Phase 08).
 - [ ] **20. Cost data** (07-12, items 3 and 13): decide whether to store cost

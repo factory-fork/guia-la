@@ -1,10 +1,11 @@
 # Plan: weather for Cotijuba
 
 - **Files that change:**
-  - **Docs (this task):** `planning/decisions.md` (D-32),
+  - **Docs:** `planning/decisions.md` (D-32 approved),
     `docs/adr/ADR-0034-d32-weather-source.md`, `docs/adr/README.md`,
     `docs/spikes/08-upstream-providers.md`, `docs/human-todo.md` (item 18
-    points to D-32, not ticked), this feature folder, and the links from
+    ticked with the weather card disposition), `docs/runbooks/launch.md`, this
+    feature folder, and the links from
     `docs/features/cotiju-design/{spec,plan}.md`.
   - **Contracts and client:** new `packages/contracts/src/weather.ts` (schema
     and params), export from `packages/contracts/src/index.ts`, operation in
@@ -55,18 +56,21 @@
      each scheduled run's CPU against the 10 ms free-plan limit and report the
      number. Then add the weather-only trigger in `worker-config.ts` and wire
      the scheduled entry.
-     As built, after a review (2026-12-30), so that requirement 1 holds too
-     (no provider is activated before D-32 is approved): the cron and the
-     setting the Worker entry checks come from one approval-controlled line,
-     `weatherActivation` in `tools/launch/activation.ts`, which is `off`
-     while D-32 is `proposed` (a test ties the two together).
+     As built, after a review (2026-12-30): the cron and the setting the
+     Worker entry checks come from one approval-controlled line,
+     `weatherActivation` in `tools/launch/activation.ts`. It was `off` while
+     D-32 was `proposed` (a test ties the two together). D-32 is approved
+     (owner, 2026-12-30) and the line is now `WEATHER_JOB`, which enables the
+     weather cron and names the job in the launch configuration. Enabling the
+     configuration does not deploy or show weather: a site asks for a forecast
+     only after the owner's next launch, and shows it after the first
+     successful hourly run.
      - With the weather off, a test or live launch sets no cron (an empty
        list, which takes away a cron an earlier launch left), names no job in
-       `SCHEDULED_JOBS`, and says `Weather: off` in its list before the owner
-       decides.
-     - With the weather on, the test and live sites get the weather cron and
-       `SCHEDULED_JOBS: "open-meteo"`, and the launch's list names Open-Meteo.
-       The local site never gets either.
+       `SCHEDULED_JOBS`, and says `Weather: off` in its list.
+     - With the weather on (the current setting), the test and live sites get
+       the weather cron and `SCHEDULED_JOBS: "open-meteo"`, and the launch's
+       list names Open-Meteo. The local site never gets either.
      - At the entry each job runs only where the var holds its own value.
        Anything else, the other job's value included, is refused before the
        database is touched, so a weather cron that outlived the weather being
@@ -179,9 +183,10 @@
     and none shows that the route or the cron fits on Cloudflare.
   - The fresh start is the open risk: a job that runs once an hour may start
     fresh nearly every time. Only a deployment gives the real figure. After the
-    first hours of the test site, read the CPU time of the cron runs under
-    **Metrics**, and look for "Exceeded CPU limit", before the live site is
-    launched.
+    first hours of the test site, inspect the actual CPU time of the hourly
+    scheduled invocation under **Metrics** against the free 10 ms limit, not
+    elapsed time or merely the absence of failures, and hold the live launch
+    until the test site is verified within budget.
 
 - **Four next days just after midnight:** the page lists today and the next 5
   days, but between 00:00 in Belem and the run at 00:17 it has only 4 next
