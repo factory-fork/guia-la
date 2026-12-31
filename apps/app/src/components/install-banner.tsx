@@ -54,6 +54,20 @@ function readMode(destinationId: string, pathname: string): InstallMode {
 }
 
 /**
+ * Closing the popup removes its buttons. If one of them holds the focus, hand
+ * it to the current page's link, in the bottom bar or in the header. Called
+ * from the two buttons only, so a popup that goes away by itself leaves the
+ * focus where it is.
+ */
+function handFocusToCurrentLink(): void {
+  const banner = '[data-testid="install-banner"]';
+  if (!document.activeElement?.closest(banner)) return;
+  document
+    .querySelector<HTMLElement>('[data-testid^="bar-"][aria-current="page"]')
+    ?.focus();
+}
+
+/**
  * Compact home-screen install offer (issue #233, web only). Appears above
  * the bottom bar after light engagement, permanently hides when refused or
  * dismissed, and shows step-by-step instructions on iOS Safari.
@@ -88,10 +102,12 @@ export function InstallBanner() {
     t("common.appName");
 
   const handleInstall = () => {
+    handFocusToCurrentLink();
     void triggerNativeInstall(destinationId);
   };
 
   const handleDismiss = () => {
+    handFocusToCurrentLink();
     dismissInstallPrompt(destinationId);
   };
 
