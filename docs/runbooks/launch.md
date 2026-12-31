@@ -23,9 +23,9 @@ Open the address on your phone. Then look at **Workers & Pages > guia-la-test > 
 
 ### Weather
 
-The weather is off until you approve D-32 (Open-Meteo, `proposed` in `planning/decisions.md`). Until then every launch shows `Weather: off` in its list: the site gets no schedule, nothing asks for a forecast, and the site shows no weather.
+The weather is off until you approve D-32 (Open-Meteo, `proposed` in `planning/decisions.md`). Until then every launch shows `Weather: off` in its list: the launch adds no schedule, nothing asks for a forecast, and the site shows no weather.
 
-To turn it on, record your approval in `planning/decisions.md` first. Then set `weatherActivation` in `tools/launch/activation.ts` to `open-meteo` and launch. From then on every launch shows `Weather: on` and names Open-Meteo in its list, so read it before you type `yes`. To turn it off again, set the line back to `off`, launch, and then delete the cron by hand (below): a launch can't.
+To turn it on, record your approval in `planning/decisions.md` first. Then set `weatherActivation` in `tools/launch/activation.ts` to `open-meteo` and launch. From then on every launch shows `Weather: on` and names Open-Meteo in its list, so read it before you type `yes`. To turn it off again, set the line back to `off`, launch, and then delete the cron by hand (below) on each site that had the weather on: a launch can't. This step is required, not tidying up: until the cron is gone, `launch:back` to a version with the weather on starts the hourly requests again.
 
 When it is on, the test site and the live site each ask Open-Meteo for the forecast once an hour, at 17 minutes past. Weather appears after the first of those runs, so wait up to an hour before you look for it. Launching again keeps the forecast that is already stored. `pnpm launch:local` has no schedule, so it never asks and it has no weather.
 

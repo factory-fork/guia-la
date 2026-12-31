@@ -74,6 +74,9 @@ export const tools: Tools = {
         ...env,
         CLOUDFLARE_API_BASE_URL: `${cloudflare.url}/client/v4`,
         CLOUDFLARE_API_TOKEN: "rehearsal",
+        // Each command starts cf again. Reusing its compiled code takes about a
+        // fifth off these tests, and changes nothing that cf does.
+        NODE_COMPILE_CACHE: join(tmpdir(), "guia-la-cf-compile-cache"),
         // The stand-in is on this computer.
         NO_PROXY: "127.0.0.1",
         no_proxy: "127.0.0.1",

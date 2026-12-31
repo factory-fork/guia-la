@@ -47,8 +47,6 @@ export interface Tools {
 
 /** The owner said no, or something needs the owner first. */
 export class Stopped extends Error {}
-/** What is online isn't what the owner was asked about any more. */
-class Changed extends Stopped {}
 
 interface Deployment {
   id: string;
@@ -171,6 +169,8 @@ async function databaseIds(
 async function databases(
   tools: Tools,
   names: string[],
+  /** Runs right before each one is created, and stops it by throwing. */
+  look: () => Promise<void>,
 ): Promise<Map<string, string>> {
   const list = async () =>
     new Map(
@@ -181,6 +181,7 @@ async function databases(
   let found = await list();
   const missing = names.filter((name) => !found.has(name));
   for (const name of missing) {
+    await look();
     // enam: the region closest to Belém that D1 offers.
     await tools.cf([
       "d1",
@@ -280,7 +281,7 @@ async function refuseChange(
 ): Promise<void> {
   const [now] = await currentDeployments(tools, nameFor(env));
   if (now?.id !== asked) {
-    throw new Changed(
+    throw new Stopped(
       `What is online on the ${env} site changed while this command was waiting${(now?.versions.length ?? 0) > 1 ? ", and there is a traffic split now" : ""}. ${sofar} Run it again to see what is online now.`,
     );
   }
@@ -366,10 +367,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       throw error;
     }
   };
-  await stopIfChanged();
-
   // Both databases from the start, so the live one is ready to be loaded.
-  const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
+  const ids = await databases(
+    tools,
+    [nameFor("test"), nameFor("live")],
+    stopIfChanged,
+  );
   const dbId = ids.get(name) ?? "";
   const settings: WorkerSettings = {
     env,
@@ -379,6 +382,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     domain,
   };
   const configDir = writeCfConfig(settings, join(root, "cf"));
+  await stopIfChanged();
 
   await tools.cf(
     [
@@ -641,10 +645,11 @@ export async function goBack(
   let savedSince: (() => Promise<boolean>) | undefined;
   let today = "";
   if (bookmark !== undefined) {
+    // Outside the try: when one of these fails, no restore was tried, so
+    // there is nothing to ask about bringing back the version alone.
+    const id = (await databaseIds(tools, [name])).get(name) ?? "";
+    await refuseChange(tools, env, currentDeployment?.id);
     try {
-      const ids = await databaseIds(tools, [name]);
-      const id = ids.get(name) ?? "";
-      await refuseChange(tools, env, currentDeployment?.id);
       // This restore's own way back, so it includes whatever was saved up to it.
       today = await restore(tools, id, bookmark);
       undo = () => restore(tools, id, today);
@@ -660,7 +665,6 @@ export async function goBack(
         return (await countEdits(tools, id)) !== Number(editsThen);
       };
     } catch (error) {
-      if (error instanceof Changed) throw error;
       tools.say(
         `The data didn't go back: ${error instanceof Error ? error.message : String(error)}\nCloudflare keeps it for 7 days on the free plan. If this version is newer than that, say no and run the same command again.`,
       );
