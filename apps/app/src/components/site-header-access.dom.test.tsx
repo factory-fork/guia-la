@@ -239,7 +239,7 @@ describe("header access", () => {
     await flushMeasurement();
     const menu = byId("language-menu")!;
     // The menu starts at 146, 34 px above the button's 180 px bottom; the
-    // margin gives those 30 px back.
+    // margin gives those 34 px back.
     expect(menu.style.marginTop).toBe("-34px");
     // 200 (window) - 146 (menu top) - 4 (smallest bottom inset).
     expect(menu.style.maxHeight).toBe("50px");
@@ -293,7 +293,7 @@ describe("header access", () => {
     await flushMeasurement();
     const menu = byId("language-menu")!;
     // 200 (window) - 4 (smallest bottom inset) - 44 (one option) - 2 (the
-    // menu's two borders).
+    // menu's two borders) - 4 (the list's top padding).
     expect(menu.style.top).toBe("146px");
     expect(menu.style.maxHeight).toBe("50px");
   });
