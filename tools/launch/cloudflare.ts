@@ -5,12 +5,25 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckedContent } from "../../packages/contracts/src/checked-content.ts";
+import type { WeatherActivation } from "./activation.ts";
 import { contentSql, editedSql } from "./content-sql.ts";
 import { prepareSite } from "./site.ts";
-import { buildRoot, nameFor, type LaunchEnv } from "./worker-config.ts";
+import {
+  buildRoot,
+  nameFor,
+  weatherFor,
+  type LaunchEnv,
+} from "./worker-config.ts";
 import { writeConfig, type RunWrangler } from "./wrangler.ts";
 
 export type OnlineEnv = Exclude<LaunchEnv, "local">;
+
+/** What a launch says of the weather, one line for each activation. */
+const WEATHER_LINE: Record<WeatherActivation, string> = {
+  off: "  Weather:  off. Nothing asks for a forecast.",
+  "open-meteo":
+    "  Weather:  on. The site asks Open-Meteo for the forecast every hour.",
+};
 
 export interface Tools {
   wrangler: RunWrangler;
@@ -128,6 +141,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       `  Version:  ${commit}`,
       `  Content:  ${content.sample ? "made-up samples" : "checked"}: ${content.places.length} places, ${content.boats.length} boat timetables, ${content.services.length} moto-taxi drivers with their phone numbers`,
       `  Replaces: every place, boat timetable and moto-taxi driver in the database ${name}`,
+      // The same setting as the cron this launch sends, so the owner reads
+      // here that a provider is activated before saying yes (activation.ts).
+      WEATHER_LINE[weatherFor(env)],
       ...(domain === undefined
         ? []
         : [

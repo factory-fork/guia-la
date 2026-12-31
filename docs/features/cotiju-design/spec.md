@@ -91,7 +91,9 @@ moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats
 
 - The tide is not a curve (requirement 4).
 - The tides page shows today's table only.
-- The weather card waits for a source (#228).
+- Weather (#228) follows its own [weather spec](../weather/spec.md) and
+  [weather plan](../weather/plan.md): the source is Open-Meteo under D-32,
+  `proposed`, and the weather page is `/<locale>/weather`.
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
 

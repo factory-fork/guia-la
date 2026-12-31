@@ -15,7 +15,17 @@ import stay from "../../assets/art/kind-stay.svg";
 import trail from "../../assets/art/kind-trail.svg";
 import moto from "../../assets/art/vehicle-moto.svg";
 import motorrete from "../../assets/art/vehicle-motorrete.svg";
+import cloud from "../../assets/art/weather-cloud.svg";
+import fog from "../../assets/art/weather-fog.svg";
+import moon from "../../assets/art/weather-moon.svg";
+import moonCloud from "../../assets/art/weather-moon-cloud.svg";
+import rain from "../../assets/art/weather-rain.svg";
+import sky from "../../assets/art/weather-sky.svg";
+import sun from "../../assets/art/weather-sun.svg";
+import sunCloud from "../../assets/art/weather-sun-cloud.svg";
+import thunder from "../../assets/art/weather-thunder.svg";
 import type { DestinationKey } from "@/config/env";
+import type { WeatherPicture } from "@/lib/weather";
 
 /** What a drawing is to the image component: a bundled file. */
 export type Drawing = ImageSource | number | string;
@@ -87,3 +97,23 @@ export const KIND_DRAWINGS: Record<CategoryId, Drawing> = {
 
 /** What a driver drives. */
 export const VEHICLE_DRAWINGS: Record<Vehicle, Drawing> = { moto, motorrete };
+
+/** The weather, by day and by night. */
+export const WEATHER_DRAWINGS: Record<WeatherPicture, Drawing> = {
+  sun,
+  "sun-cloud": sunCloud,
+  cloud,
+  fog,
+  rain,
+  thunder,
+  moon,
+  "moon-cloud": moonCloud,
+};
+
+/**
+ * The sky at the top of the weather page: day fading to the hills of the
+ * island, with their palms. It stretches with the page's header, so it holds
+ * nothing that has to stay round: the sun and the clouds are the drawings
+ * above, laid over it.
+ */
+export const WEATHER_SKY: Drawing = sky;

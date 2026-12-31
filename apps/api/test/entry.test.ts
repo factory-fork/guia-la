@@ -3,7 +3,12 @@ import { seedDestination } from "@guia-la/db/test-support";
 import { describe, expect, it } from "vitest";
 
 import worker, { dispatchScheduled } from "../src/index";
-import { TIDE_INGEST_CRON } from "../src/ingest/cron";
+import {
+  TIDE_INGEST_CRON,
+  TIDE_JOB,
+  WEATHER_CRON,
+  WEATHER_JOB,
+} from "../src/ingest/cron";
 import { testBindings } from "./helpers.test-helper";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
@@ -56,7 +61,11 @@ describe("worker scheduled entry", () => {
     const { stand, repo } = await testBindings();
     const d = await seedCotijuba(stand);
     stand.resetInvocation();
-    await worker.scheduled(event(TIDE_INGEST_CRON), { DB: stand });
+    // The tide job's own value: the entry refuses the cron without it.
+    await worker.scheduled(event(TIDE_INGEST_CRON), {
+      DB: stand,
+      SCHEDULED_JOBS: TIDE_JOB,
+    });
     const scoped = repo.forDestination(d);
     expect(await scoped.tideFetchStatus.bySource("fixture")).toMatchObject({
       status: "ok",
@@ -66,9 +75,14 @@ describe("worker scheduled entry", () => {
     );
   });
 
-  it("rejects cleanly without env.DB", async () => {
+  it.each([
+    [TIDE_INGEST_CRON, TIDE_JOB],
+    [WEATHER_CRON, WEATHER_JOB],
+  ])("rejects cleanly without env.DB, cron %s", async (cron, job) => {
+    // Each job's own value, so the entry lets the event through to the
+    // binding that isn't there.
     const error = await worker
-      .scheduled(event(TIDE_INGEST_CRON), {} as never)
+      .scheduled(event(cron), { SCHEDULED_JOBS: job } as never)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).not.toMatch(/binding/i);

@@ -32,8 +32,7 @@
       },
       "weather": {
         "title": "Tiempo",
-        "unavailable": "El tiempo aún no está disponible",
-        "noSource": "No hay ninguna fuente meteorológica aprobada conectada, así que no se muestran condiciones."
+        "link": "Ver el tiempo"
       },
       "next": {
         "rising": "Subiendo hasta las",

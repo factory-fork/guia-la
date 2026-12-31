@@ -10,6 +10,7 @@
 // time or the destination's zone.
 import { describe, expect, it } from "vitest";
 
+import { createApp } from "../../apps/api/src/app.ts";
 import {
   nextDepartures,
   parseSchedule,
@@ -24,15 +25,20 @@ import {
 import type { Provenance } from "../../apps/api/src/boat-schedules.ts";
 import { parseSeries, resolveTideDay } from "../../apps/api/src/tides.ts";
 import { SLUG_PATTERN } from "../../packages/core/src/index.ts";
+import { createRepositoryContext } from "../../packages/db/src/index.ts";
+import { applyMigrations } from "../../packages/db/src/migrate.ts";
+import { weatherPayloadSchema } from "../../packages/db/src/validators.ts";
 import {
   belemDateKey,
   belemInstant,
   BELEM_TIME_ZONE,
 } from "../../packages/testing/src/belem.ts";
+import { createTestD1 } from "../../packages/testing/src/d1.ts";
 import {
   LABEL,
   SYNTHETIC_ROUTES,
   SYNTHETIC_SOURCE,
+  seedSynthetic,
   syntheticRows,
 } from "./synthetic-seed.ts";
 
@@ -195,6 +201,53 @@ describe("syntheticRows: the tide series covers the local day of the start", () 
       times.filter((t, i) => i === 0 || t > (times[i - 1] ?? 0)).length,
     );
   });
+});
+
+describe("the synthetic forecast", () => {
+  /** What GET /weather answers from the written seed, at `now`. */
+  async function weatherAt(start: Date, now = start) {
+    const db = createTestD1();
+    await applyMigrations(db);
+    await seedSynthetic(db, start);
+    db.resetInvocation();
+    const app = createApp({
+      repo: createRepositoryContext({ DB: db }),
+      now: () => now,
+    });
+    const res = await app.request("/v1/destinations/cotijuba/weather");
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { data: Record<string, unknown> }).data;
+  }
+
+  it.each(STARTS)(
+    "starts at $local: one good forecast, in the stored shape",
+    ({ at: start }) => {
+      const rows = syntheticRows(start).weatherForecasts;
+      expect(rows).toHaveLength(1);
+      const [row] = rows;
+      expect(weatherPayloadSchema.safeParse(row?.payload).success).toBe(true);
+      expect(row?.status).toBe("ok");
+      expect(row?.fetchedAt?.getTime()).toBeLessThanOrEqual(start.getTime());
+      // No real provider is named, and the made-up one is labelled.
+      expect(row?.source.startsWith(LABEL)).toBe(true);
+    },
+  );
+
+  it.each(STARTS)(
+    "starts at $local: the API answers it whole, labelled, for two hours",
+    async ({ at: start }) => {
+      for (const now of [start, new Date(start.getTime() + 2 * 3_600_000)]) {
+        const data = await weatherAt(start, now);
+        expect(data).toMatchObject({
+          data_available: true,
+          local_date: key(now),
+          source: { name: expect.stringMatching(new RegExp("^" + LABEL)) },
+        });
+        expect(data.hours).toHaveLength(25);
+        expect(data.days).toHaveLength(6);
+      }
+    },
+  );
 });
 
 describe("syntheticRows: nothing reads as real", () => {

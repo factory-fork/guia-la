@@ -31,9 +31,17 @@ const t = (key: string, params?: Record<string, string>) => {
   );
 };
 
+const weather = { href: "/en/weather", onOpen: () => undefined };
+
 const panel = (view: TidesView) => ({
   render: () => (
-    <TidesPanel view={view} t={t} locale="en-US" onRetry={() => undefined} />
+    <TidesPanel
+      view={view}
+      t={t}
+      locale="en-US"
+      onRetry={() => undefined}
+      weather={weather}
+    />
   ),
 });
 
@@ -74,7 +82,11 @@ export const SeriesInvalid = panel(
 export const ErrorWithRetry = panel(
   toTidesView(networkFailure, new Date("2027-01-14T15:00:00Z")),
 );
-/** Weather has no approved source in v1: the card says so and carries no value. */
+/**
+ * The card that links to the weather page. The export keeps its first name on
+ * purpose: the story id names the reference picture, so the approved new
+ * picture replaces the old one and leaves no orphan behind.
+ */
 export const WeatherUnavailable = {
-  render: () => <WeatherCard t={t} />,
+  render: () => <WeatherCard t={t} weather={weather} />,
 };

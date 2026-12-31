@@ -108,6 +108,37 @@ export async function seedAB(db: D1Like): Promise<Record<Tag, DestinationId>> {
         failureReason: "seed-" + t,
       },
     ]);
+    // One forecast, fetched at NOW; its latest attempt (NOW + 1 min) failed,
+    // so the row holds a last good payload AND a tenant-tagged failure.
+    await seedRows(db, d, "weatherForecasts", [
+      {
+        source: "prov",
+        fetchedAt: new Date(NOW),
+        payload: {
+          hours: [NOW, NOW + 3_600_000].map((at) => ({
+            at,
+            temp_c: 30,
+            feels_c: 36,
+            humidity: 70,
+            wind_kmh: 14,
+            wind_deg: 90,
+            code: 2,
+            rain_chance: 10,
+            uv: 6,
+          })),
+          days: [
+            {
+              date: "2026-12-06",
+              sunrise: Date.UTC(2026, 11, 6, 8, 58),
+              sunset: Date.UTC(2026, 11, 6, 21, 15),
+            },
+          ],
+        },
+        lastAttemptAt: new Date(NOW + 60_000),
+        status: "failed",
+        failureReason: "seed-" + t,
+      },
+    ]);
     await seedRows(db, d, "localServices", [
       {
         id: i.service,

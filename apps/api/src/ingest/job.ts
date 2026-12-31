@@ -19,6 +19,7 @@ import {
   MAX_ATTEMPTS,
   RUN_BUDGET_MS,
 } from "./budget";
+import { raceDeadline } from "./deadline";
 import { validateSeries } from "./provider";
 import type { ProviderFailure, TideProvider, TideWindow } from "./provider";
 
@@ -86,39 +87,24 @@ type Attempt =
   | { kind: "failure"; reason: "provider_error" | "timeout" | "no_data" };
 
 /** One provider call, raced against the attempt deadline. Never throws. */
-async function attemptOnce(
+function attemptOnce(
   provider: TideProvider,
   stationId: string,
   window: TideWindow,
   deps: IngestDeps,
   timeoutMs: number,
 ): Promise<Attempt> {
-  const request = new AbortController();
-  const deadline = new AbortController();
-  // The call sits inside the chain: a non-async adapter that throws before
-  // returning a promise is a provider_error like a rejected one.
-  const fetched = Promise.resolve()
-    .then(() => provider.fetchSeries(stationId, window, request.signal))
-    .then((r): Attempt =>
-      r.ok
+  return raceDeadline<Attempt>(
+    async (signal) => {
+      const r = await provider.fetchSeries(stationId, window, signal);
+      return r.ok
         ? { kind: "series", series: r.series }
-        : { kind: "failure", reason: r.reason },
-    )
-    // The provider's message is never stored: only a fixed reason code.
-    .catch((): Attempt => ({ kind: "failure", reason: "provider_error" }));
-  const timedOut = deps
-    .timeout(timeoutMs, deadline.signal)
-    .then((): Attempt => {
-      request.abort();
-      return { kind: "failure", reason: "timeout" };
-    });
-  try {
-    return await Promise.race([fetched, timedOut]);
-  } finally {
-    // Settled either way: clear the deadline's timer. The request itself is
-    // aborted only by the timeout branch above.
-    deadline.abort();
-  }
+        : { kind: "failure", reason: r.reason };
+    },
+    (reason) => ({ kind: "failure", reason }),
+    deps,
+    timeoutMs,
+  );
 }
 
 /** One station's bounded fetch/validate/write loop. */

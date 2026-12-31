@@ -20,8 +20,16 @@
 // And one more (07-14): in the entry file, a fixed read of the plan bindings,
 // env.CF_PLAN or env.RATE_LIMITER, is allowed. The Worker entry reads them
 // once per invocation and hands the plan and the binding's value to
-// createApp; no other binding joins the list, a write to either member is
-// still rejected, and a computed key or an alias of env is still rejected.
+// createApp; a write to either member is still rejected, and a computed key
+// or an alias of env is still rejected.
+//
+// And one more (issue #228; approval list item 7, because one more name
+// loosens this gate, which only the owner may allow): in the entry file, a
+// fixed read of env.SCHEDULED_JOBS is allowed the same way. The Worker entry
+// reads it once per cron event to refuse the API's made-up tide job on a
+// launched site. A write to the member, a computed key or an alias of env is
+// still rejected. ENTRY_BINDINGS is the whole list: one more name loosens
+// this gate, and that needs the owner.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { locateImporter } from "./workspace-root.mjs";
@@ -30,8 +38,9 @@ const ENTRY = "apps/api/src/index.ts";
 const FACTORY = "createRepositoryContext";
 const ACCESS_READER = "readAccessConfig";
 const ACCESS_READER_FILE = "apps/api/src/auth/access-config";
-// The only env members the entry may read directly, outside the two factories.
-const ENTRY_BINDINGS = new Set(["CF_PLAN", "RATE_LIMITER"]);
+// The only env members the entry may read directly, outside the two factories:
+// the plan bindings (07-14) and the scheduled-jobs var (issue #228).
+const ENTRY_BINDINGS = new Set(["CF_PLAN", "RATE_LIMITER", "SCHEDULED_JOBS"]);
 const HANDLERS = new Set(["fetch", "scheduled", "queue", "email", "tail"]);
 const SENSITIVE = new Set([
   "c",
@@ -441,7 +450,7 @@ const rule = {
     /**
      * Is this expression written to? Assignment (and its compound and
      * destructuring forms), update, delete and a for-in/of head all write;
-     * the entry's plan-binding exception allows reads only.
+     * the entry's exception for its allowed bindings is for reads only.
      */
     const writtenTo = (node) => {
       let child = node;
@@ -522,8 +531,8 @@ const rule = {
           isAccessReader(p.callee)
         )
           return;
-        // The plan bindings (07-14): a fixed member read only, never a
-        // computed key, an alias of env, or a write to the member.
+        // The allowed bindings (07-14, issue #228): a fixed member read only,
+        // never a computed key, an alias of env, or a write to the member.
         if (
           p.type === "MemberExpression" &&
           p.object === n &&

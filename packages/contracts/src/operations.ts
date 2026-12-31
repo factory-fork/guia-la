@@ -69,6 +69,11 @@ import {
   localServiceResponseSchema,
 } from "./local-service";
 import { tideParamsSchema, tideQuerySchema, tideResponseSchema } from "./tides";
+import {
+  weatherParamsSchema,
+  weatherQuerySchema,
+  weatherResponseSchema,
+} from "./weather";
 import { whoamiQuerySchema, whoamiResponseSchema } from "./whoami";
 
 /** The security scheme names a caller must satisfy. */
@@ -162,6 +167,15 @@ export const OPERATIONS = {
     params: tideParamsSchema,
     query: tideQuerySchema,
     response: tideResponseSchema,
+    errors: [400, 404, 500],
+  },
+  // Issue #228: the stored forecast, while it is at most 3 hours old.
+  getWeather: {
+    method: "GET",
+    path: "/v1/destinations/:slug/weather",
+    params: weatherParamsSchema,
+    query: weatherQuerySchema,
+    response: weatherResponseSchema,
     errors: [400, 404, 500],
   },
   // 08-5: the editorially verified local services (moto-taxis first).

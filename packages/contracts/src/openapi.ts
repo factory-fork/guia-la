@@ -4,7 +4,8 @@
 // schemas registered under ids; `:name` path params become `{name}`.
 import { z } from "zod";
 
-import packageJson from "../package.json";
+import packageJson from "../package.json" with { type: "json" };
+
 import {
   adminPlaceContentSchema,
   adminPlaceCreateBodySchema,
@@ -79,6 +80,13 @@ import { OPERATIONS } from "./operations";
 import type { Operation } from "./operations";
 import { tideTableSchema } from "./tide-tables";
 import { tideDataSchema, tidePointSchema, tideResponseSchema } from "./tides";
+import {
+  weatherDataSchema,
+  weatherDaySchema,
+  weatherHourSchema,
+  weatherResponseSchema,
+  weatherSourceSchema,
+} from "./weather";
 import { whoamiDataSchema, whoamiResponseSchema } from "./whoami";
 
 export interface OpenApiDocument {
@@ -126,6 +134,12 @@ const COMPONENTS: { id: string; schema: z.ZodType }[] = [
   { id: "TideTable", schema: tideTableSchema },
   { id: "TideData", schema: tideDataSchema },
   { id: "TideResponse", schema: tideResponseSchema },
+  // Issue #228: the weather forecast.
+  { id: "WeatherSource", schema: weatherSourceSchema },
+  { id: "WeatherHour", schema: weatherHourSchema },
+  { id: "WeatherDay", schema: weatherDaySchema },
+  { id: "WeatherData", schema: weatherDataSchema },
+  { id: "WeatherResponse", schema: weatherResponseSchema },
   // 08-5: the local services directory.
   { id: "ServiceContact", schema: serviceContactSchema },
   { id: "LocalServiceData", schema: localServiceDataSchema },

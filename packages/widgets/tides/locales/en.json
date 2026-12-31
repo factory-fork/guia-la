@@ -32,8 +32,7 @@
       },
       "weather": {
         "title": "Weather",
-        "unavailable": "Weather is not available yet",
-        "noSource": "No approved weather source is connected, so no conditions are shown."
+        "link": "See the weather"
       },
       "next": {
         "rising": "Rising until",

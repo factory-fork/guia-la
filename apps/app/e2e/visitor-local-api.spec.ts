@@ -28,6 +28,7 @@ interface WidgetCopy {
   noContact: string;
   noFallback: string;
   unavailable: { no_series: string };
+  weather: { link: string };
 }
 
 /** A catalog of the app or of a widget; the copy is never retyped here. */
@@ -46,6 +47,7 @@ function appCopy(locale: Words) {
   return readJson(`../src/i18n/locales/${locale}.json`) as {
     common: { back: string; backToList: string };
     home: { boatsLoading: string; boatsError: string };
+    weather: { see: string; source: string; nextDays: string };
   };
 }
 
@@ -160,6 +162,40 @@ for (const locale of ["en", "pt-BR"] as const) {
     await backToPlaces(page, locale);
 
     expect(errors).toEqual([]);
+  });
+}
+
+for (const locale of ["en", "pt-BR"] as const) {
+  test(`weather in ${locale}: on the home page, on its own page and from the tides`, async ({
+    page,
+  }, info) => {
+    const words = appCopy(locale).weather;
+    const credit = words.source.replace(
+      "{{source}}",
+      "Synthetic weather provider",
+    );
+    await page.goto(`/${locale}`);
+    await expect(page.getByTestId("weather-pill")).toContainText(/^\d+°$/);
+    const card = page.getByTestId("weather-card");
+    await expect(card).toContainText(credit);
+    await picture(page, info, "home-weather");
+    await card.getByText(words.see).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/weather$`));
+    const own = page.getByTestId("weather");
+    await expect(own.getByTestId("weather-tiles")).toBeVisible();
+    await expect(
+      own.getByRole("heading", { name: words.nextDays }),
+    ).toBeVisible();
+    await expect(own).toContainText(credit);
+    await picture(page, info, "weather");
+
+    await page.goto(`/${locale}/widgets/tides`);
+    await expect(page.getByTestId("tide-bar").first()).toBeVisible();
+    await page
+      .getByRole("link", { name: widgetCopy("tides", locale).weather.link })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/weather$`));
+    await expect(page.getByTestId("weather-tiles")).toBeVisible();
   });
 }
 

@@ -12,6 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { int, orm, str } from "./d1";
 import type { D1Like, Orm } from "./d1";
@@ -24,7 +25,12 @@ import { mediaWrites } from "./media-writes";
 import { placeWrites } from "./place-writes";
 import { serviceWrites } from "./service-writes";
 import * as s from "./schema";
-import { tidePointsSchema } from "./validators";
+import {
+  InvalidForecastError,
+  tidePointsSchema,
+  weatherPayloadSchema,
+} from "./validators";
+import type { WeatherPayload } from "./validators";
 
 export type { D1Like };
 
@@ -346,6 +352,40 @@ export interface Repository {
     }): Promise<void>;
   };
   /**
+   * The last good forecast of the destination (issue #228): one row in
+   * weather_forecasts, keyed by destination_id alone.
+   */
+  weather: {
+    /** The destination's row, or null before its first attempt. */
+    get(): Promise<Row<typeof s.weatherForecasts> | null>;
+    /**
+     * Upsert the forecast of one successful fetch. "superseded": a newer fetch
+     * is already stored (or this fetch was stored at this same instant);
+     * nothing changed.
+     */
+    store(input: {
+      source: string;
+      /** Freezes the run: orders the forecast and is the time of its attempt. */
+      fetchedAt: number;
+      /**
+       * Checked here against weatherPayloadSchema, the one gate before the
+       * database: anything else throws InvalidForecastError, stores nothing.
+       */
+      payload: unknown;
+      /**
+       * Asked once the shape is right, so that nobody has to check it twice:
+       * may this forecast replace the stored one? A no is refused the same way.
+       */
+      usable?: (payload: WeatherPayload) => boolean;
+    }): Promise<"stored" | "superseded">;
+    /** One failed attempt. Never touches payload or fetched_at. */
+    recordFailure(input: {
+      source: string;
+      attemptAt: number;
+      reason: string;
+    }): Promise<void>;
+  };
+  /**
    * The public reads (list, bySlug, byId) null a contact unless the person
    * consented, an editor published it and the service is published. The
    * editor reads and writes below see the stored row.
@@ -484,6 +524,7 @@ export function forDestination(
   const boat = s.boatSchedules;
   const tide = s.tideObservations;
   const fetch = s.tideFetchStatus;
+  const weather = s.weatherForecasts;
   const mine = (t: { destinationId: Parameters<typeof eq>[0] }) =>
     eq(t.destinationId, owner);
   const places = slugged(o, s.places, owner);
@@ -852,6 +893,111 @@ export function forDestination(
             setWhere: and(
               eq(fetch.destinationId, owner),
               sql`excluded.last_attempt_at > ${fetch.lastAttemptAt}`,
+            ),
+          });
+      },
+    },
+    // The weather store (issue #228). The row holds two things with an order
+    // of their own: the last good forecast (source, fetched_at, payload) and
+    // the latest attempt (last_attempt_at, status, failure_reason). Each is
+    // ordered against its own kind, and every guard is in the write itself,
+    // never in a read the write would have to trust.
+    weather: {
+      get: () => first(o.select().from(weather).where(mine(weather)).limit(1)),
+      async store(input) {
+        const source = str(sourceOf(input.source), "source");
+        const fetchedAt = int(input.fetchedAt, "fetchedAt", 1, 8.64e15);
+        const parsed = weatherPayloadSchema.safeParse(input.payload);
+        if (!parsed.success) throw new InvalidForecastError("invalid payload");
+        if (input.usable?.(parsed.data) === false) {
+          throw new InvalidForecastError("unusable payload");
+        }
+        // The stored forecast is older than this one, or there is none yet: a
+        // failure can open the row before any success, and the first success
+        // must not be refused for not being newer than NULL.
+        const newerForecast = sql`(${weather.fetchedAt} is null or excluded.fetched_at > ${weather.fetchedAt})`;
+        // An attempt never rewinds. On a tie the success wins over a failure.
+        const newerAttempt = sql`excluded.last_attempt_at >= ${weather.lastAttemptAt}`;
+        // An attempt column keeps its stored value unless its guard holds.
+        const attempt = (proposed: SQL, stored: SQLiteColumn) =>
+          sql`case when ${newerAttempt} then ${proposed} else ${stored} end`;
+        const upsert = o
+          .insert(weather)
+          .values({
+            destinationId: owner,
+            source,
+            fetchedAt: new Date(fetchedAt),
+            payload: parsed.data,
+            lastAttemptAt: new Date(fetchedAt),
+            status: "ok",
+            failureReason: null,
+          })
+          .onConflictDoUpdate({
+            target: [weather.destinationId],
+            // The forecast columns take the proposed values outright: the
+            // WHERE has already settled that this fetch replaces the stored
+            // one, so no expression here depends on the order the columns
+            // are assigned in. The attempt columns carry their own guard; it
+            // reads the same answer before or after last_attempt_at is set
+            // (N >= max(N, A) is N >= A).
+            set: {
+              source: sql`excluded.source`,
+              fetchedAt: sql`excluded.fetched_at`,
+              payload: sql`excluded.payload`,
+              lastAttemptAt: attempt(
+                sql`excluded.last_attempt_at`,
+                weather.lastAttemptAt,
+              ),
+              status: attempt(sql`${"ok"}`, weather.status),
+              failureReason: attempt(sql`NULL`, weather.failureReason),
+            },
+            // Never another destination's row, never an older or an equal
+            // fetch. The attempt's guard is left out on purpose: last_attempt_at
+            // is never before fetched_at (a CHECK), so a fetch at or after the
+            // last attempt is a newer fetch too and passes this gate already.
+            // A late success (fetched after the stored forecast, before the
+            // last attempt) replaces the forecast and leaves the attempt's
+            // failure in place. An older or equal fetch changes no byte, so
+            // the statement returns a row only when the forecast was stored.
+            setWhere: and(eq(weather.destinationId, owner), newerForecast),
+          })
+          .returning({ destinationId: weather.destinationId });
+        // One statement, through batch() because of its RETURNING: the cost
+        // meter refuses a write that reads back outside a batch.
+        const [[written]] = await o.batch([upsert]);
+        return written === undefined ? "superseded" : "stored";
+      },
+      async recordFailure(input) {
+        const source = str(sourceOf(input.source), "source");
+        const attemptAt = int(input.attemptAt, "attemptAt", 1, 8.64e15);
+        const reason = str(input.reason, "reason", 200);
+        await o
+          .insert(weather)
+          .values({
+            destinationId: owner,
+            source,
+            fetchedAt: null,
+            payload: null,
+            lastAttemptAt: new Date(attemptAt),
+            status: "failed",
+            failureReason: reason,
+          })
+          .onConflictDoUpdate({
+            target: [weather.destinationId],
+            // The last good forecast stays, and source with it: it names where
+            // that forecast came from, not where the latest attempt went. Only
+            // the row a failure opens before any success carries the failing
+            // attempt's source.
+            set: {
+              lastAttemptAt: sql`excluded.last_attempt_at`,
+              status: sql`${"failed"}`,
+              failureReason: sql`excluded.failure_reason`,
+            },
+            // Monotonic: an older failure never rewinds a newer attempt, and
+            // one at the same instant is a replay, not a newer attempt.
+            setWhere: and(
+              eq(weather.destinationId, owner),
+              sql`excluded.last_attempt_at > ${weather.lastAttemptAt}`,
             ),
           });
       },

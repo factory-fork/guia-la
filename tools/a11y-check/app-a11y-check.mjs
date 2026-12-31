@@ -26,7 +26,7 @@
 //      or the first chromium-* build it finds under ~/.cache/ms-playwright;
 //   3. plans the pages (app-a11y-rules.mjs): / (index.html), every
 //      /<locale>/places/, one /<locale>/places/<slug> per locale (the first
-//      exported slug in sort order) and every /<locale>/privacy; every planned file must exist or
+//      exported slug in sort order) and every /<locale>/weather and /<locale>/privacy; every planned file must exist or
 //      the gate fails before launching a browser;
 //   4. loads each page once and runs axe with wcag2a/wcag2aa/wcag21a/wcag21aa
 //      — one axe run per page, no second pass;
