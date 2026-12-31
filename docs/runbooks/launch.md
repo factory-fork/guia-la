@@ -33,7 +33,7 @@ A run that got no forecast from Open-Meteo still counts as successful there: the
 
 With `weatherActivation` set to `JOBS_OFF`, every launch shows `Weather: off. Nothing asks for a forecast.` and names no job; its empty cron list removes any cron an earlier launch left.
 
-**To turn the weather off again:** set `weatherActivation` in `tools/launch/activation.ts` to `JOBS_OFF` and relaunch each affected site; a version rollback alone does not remove the cron.
+**To turn the weather off again:** set `weatherActivation` in `tools/launch/activation.ts` to `JOBS_OFF`, commit that change (the live launch refuses a clone with uncommitted changes), and relaunch each affected site with its usual command: `pnpm launch:test`, and `pnpm launch:live --content <file>` with `--domain cotiju.app` if the domain is connected; a version rollback alone does not remove the cron.
 
 The weather is the only thing that runs on a schedule. The API also has a job that loads made-up tides, for development on a programmer's own computer. The launch never sets its cron, and a setting on each site (`SCHEDULED_JOBS`) names the one job the site may start: the weather when it is on, and no job when it is off. No launch ever names the tide job. So don't add a cron by hand, and don't change that setting by hand.
 
