@@ -28,11 +28,11 @@ The owner decides in chat, and then has to repeat the decision as a GitHub comme
 
 (c) A change that a visitor can see or use needs QA proof before it merges: tried on Cloudflare at the PR's head, on the PR's web preview or on the staging site, with screenshots or a recording on the PR.
 
-(d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it, and go back on it, without asking each time. This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
+(d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it without asking each time, and undoes that by deploying `main` again. This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
 
 ## Evidence
 
-The staging site from D-30 answered on 2026-12-30: its English home page and `/v1/destinations/cotijuba` both returned HTTP 200. Each PR already gets a web preview of the static site.
+The staging site from D-30 answered on 2026-12-30: its English home page and `/v1/destinations/cotijuba` both returned HTTP 200. PRs from this repository get a web preview of the static site while previews are on; PRs from forks and Dependabot don't.
 
 ## Consequences
 

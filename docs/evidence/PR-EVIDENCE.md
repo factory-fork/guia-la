@@ -86,14 +86,16 @@ A change that a visitor can see or use is tried on Cloudflare before it merges
    you checked that, a screenshot for each state, and a recording when the
    change is about movement or steps. Don't commit these files to the PR's
    branch: that moves the head that you tried.
-4. Say what you could not try there, and why.
+4. Say what you could not try there, and why. That doesn't replace the proof: a
+   changed flow without it, such as one that exists only in the phone apps,
+   waits for the owner's yes.
 
 Any push makes the proof old: do it again at the new head. Staging holds one
 version at a time and only made-up content. Say on the PR when you take it, and
 put `main` back when you finish. The
 [approval list](../security/APPROVAL-LIST.md#standing-exceptions) says when to
 ask the owner before you deploy there, for example for a branch with a new
-database migration.
+database migration or a PR from a fork.
 
 A PR with nothing a visitor can see writes `QA: not needed` and why.
 

@@ -1,6 +1,6 @@
 # Putting cotiju.app online
 
-Only the owner runs these commands, because they change the owner's Cloudflare account (approval list items 1, 6 and 11). For QA, an agent may also run `launch:test` and `launch:back test` with the made-up content, within the limits of the staging exception in the [approval list](../security/APPROVAL-LIST.md#standing-exceptions) (D-32). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
+Only the owner runs these commands, because they change the owner's Cloudflare account (approval list items 1, 6 and 11). For QA, an agent may also run `launch:test` with the made-up content, within the limits of the staging exception in the [approval list](../security/APPROVAL-LIST.md#standing-exceptions) (D-32). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
 
 ## Before the first time
 
@@ -17,7 +17,7 @@ The second command opens Cloudflare's sign-in in your browser.
 
 It creates two empty databases, `guia-la-test` and `guia-la-live`, fills the first with made-up places, boats and moto-taxis, puts the test site online and checks it. It ends with the address, which looks like `https://guia-la-test.<your name>.workers.dev`. Search engines are told not to list it, but anyone with the address can open it.
 
-Run it again any time. It replaces the test site with the version in your clone.
+You can run it again any time; an agent first checks the limits above. It replaces the test site with the version in your clone.
 
 Open the address on your phone. Then look at **Workers & Pages > guia-la-test > Metrics** in Cloudflare: the free plan allows 10 ms of CPU time per request, and errors named "exceeded CPU" mean that it isn't enough.
 

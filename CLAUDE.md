@@ -86,7 +86,8 @@ The authoring agent never approves its own PR.
 The full cycle below is for hard PRs only: production code paths, security,
 money, concurrency, data handling, or wide/risky diffs. Do not spend codex or
 Sakana reviews on setup, docs, config, or scaffolding PRs — self-review
-those, log the skip with `goal log`, and merge with
+those, log the skip with `goal log`, add the QA proof when a visitor can see or
+use the change (D-32, AGENTS.md), and merge with
 `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`.
 For a hard PR, merge only after the review cycle under D-24 or with owner
 authorization. Two limits apply:
