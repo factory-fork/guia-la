@@ -214,4 +214,4 @@ The hourly cron isn't part of a version, so going back keeps it. A version from 
 
 ## Rehearsed without an account
 
-`tools/launch/cloudflare.test.ts` runs the same commands with the real `cf` CLI against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.
+`tools/launch/cloudflare*.test.ts` run the same commands with the real `cf` CLI against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.
