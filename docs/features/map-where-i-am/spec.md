@@ -97,7 +97,7 @@
 - `apps/app/src/lib/nearby.ts` gains `nearestFirst(position, places)`, built on
   the same `apart` maths as `nearby`; there is no second formula.
 - `apps/app/src/app/[locale]/places/index.tsx` orders its shown places with it
-  only when a position is known, and shows `places.nearestFirst` in a polite
+  only when a position is known, and adds `places.nearestFirst` to the count's own polite
   region. Without a position the order is exactly as today.
 
 ## 5. Privacy page

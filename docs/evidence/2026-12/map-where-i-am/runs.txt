@@ -923,3 +923,8 @@ Red (places-shared-search and places-journey):
   AssertionError: expected '10 places' to contain 'Nearest first, from where you are.'
   Test Files  1 failed | 1 passed (2)
   Tests  1 failed | 27 passed (28)
+
+Green:
+
+  Test Files  2 passed (2)
+  Tests  28 passed (28)

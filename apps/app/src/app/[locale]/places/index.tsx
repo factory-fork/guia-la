@@ -228,16 +228,10 @@ function Places({
             {shown.length === 0
               ? emptyText
               : t("places.count", { count: shown.length })}
+            {where.position && shown.length > 0
+              ? ` · ${t("places.nearestFirst")}`
+              : ""}
           </Text>
-          {where.position && shown.length > 0 ? (
-            <Text
-              variant="bodySmall"
-              accessibilityLiveRegion="polite"
-              style={{ color: colors.textMuted }}
-            >
-              {t("places.nearestFirst")}
-            </Text>
-          ) : null}
           {shown.length === 0 ? (
             <Button
               variant="secondary"
