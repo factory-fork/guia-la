@@ -872,6 +872,61 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("keeps the new data when the new version went online before the launch failed", async () => {
+    const live = "guia-la-live";
+    const all = sample({ sample: false });
+    const fewer = sample({ sample: false, places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(live)?.deployments.at(-1)?.versions[0]?.version_id;
+    const put = (content: CheckedContent, commit: string, domain?: string) =>
+      putOnline(tools, { env: "live", content, commit, domain });
+    await put(all, "a");
+    const first = online();
+
+    // cf connects the domain last, when the new version has all the traffic.
+    cloudflare.refuseDomains = true;
+    await expect(put(fewer, "b", "example.org")).rejects.toThrow(
+      "Domain refused for a test",
+    );
+    cloudflare.refuseDomains = false;
+    expect(online()).not.toBe(first);
+    expect(places(live)).toBe(fewer.places.length);
+    expect(said.at(-1)).toContain("is online");
+    expect(said.at(-1)).not.toContain("as it was");
+
+    // Going back still knows the version and the data from before.
+    await goBack(tools, "live");
+    expect(online()).toBe(first);
+    expect(places(live)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("puts no data back when it can't tell which version is online", async () => {
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    let failed = false;
+    const failing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") {
+          failed = true;
+          throw new Error("Cloudflare is away");
+        }
+        if (failed && args[1] === "deployments") throw new Error("no list");
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(launch("b", fewer, failing)).rejects.toThrow(
+      "Cloudflare is away",
+    );
+    expect(places("guia-la-test")).toBe(fewer.places.length);
+    expect(said.at(-1)).toContain("no list");
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("undoes nothing when it can't tell whether someone saved work since", async () => {
     const all = sample();
     await launch("a", all);

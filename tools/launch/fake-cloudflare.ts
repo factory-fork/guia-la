@@ -45,6 +45,8 @@ export interface FakeCloudflare {
   refuseRestores: boolean;
   /** While true, a version that exists can't go back online. */
   refuseRollbacks: boolean;
+  /** Fail connecting a domain, which cf does after the version is online. */
+  refuseDomains: boolean;
   /** A Worker secret changed since the older versions, so Cloudflare takes them back only with `force`. */
   secretsChanged: boolean;
   /** What Cloudflare says last changed the Worker: "cf", "api" or "dash". */
@@ -481,6 +483,9 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         if (action === "subdomain")
           return answer({ enabled: true, previews_enabled: false });
         if (action === "domains/records" || action === "domains/changeset") {
+          if (method === "PUT" && fake.refuseDomains) {
+            return missing(10021, "Domain refused for a test.");
+          }
           if (method === "PUT")
             script.domains = (
               body() as { origins: { hostname: string }[] }
@@ -513,6 +518,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
     refuseVersions: false,
     refuseRestores: false,
     refuseRollbacks: false,
+    refuseDomains: false,
     secretsChanged: false,
     lastDeployedFrom: "cf",
     databases,
