@@ -98,7 +98,7 @@ put `main` back when you finish. The
 ask the owner before you deploy there, for example for a branch with a new
 database migration or a PR from a fork.
 
-A PR with nothing a visitor can see writes `QA proof: not needed` and why.
+A PR that changes nothing a visitor can see or use writes `QA proof: not needed` and why.
 
 ## Where artifacts live
 
