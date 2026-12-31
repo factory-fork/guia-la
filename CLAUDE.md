@@ -103,7 +103,7 @@ authorization. Two limits apply:
 
 If a hard PR does not trigger the Sakana review (step 2), stop unless D-24 applies:
 the owner merges it or authorizes the merge on the PR or in chat, quoted on
-the PR (D-32). Under
+the PR (D-32); that yes doesn't replace the QA proof. Under
 D-24, an agent merges a qualifying PR after the review
 cycle and records it per REVIEW.md. A senior deadlock follows D-29(c).
 Every hard PR goes through, in order:
