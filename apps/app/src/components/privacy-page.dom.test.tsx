@@ -70,6 +70,9 @@ describe("privacy page", () => {
     expect(words).toContain("never receive or save it");
     // Moving to the visitor loads that part of the map from OpenFreeMap.
     expect(words).toContain("OpenFreeMap sees that as well");
+    // Not on every press: a refusal, or a visitor who is far away, moves nothing.
+    expect(words).toContain("When the map moves to where you are");
+    expect(words).not.toContain("When you press the button to go");
     expect(words).toContain("December 30, 2026");
   });
 
