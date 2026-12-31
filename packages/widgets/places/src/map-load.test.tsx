@@ -15,11 +15,13 @@ vi.mock("./load-map", () => ({
     signal.code === "slow"
       ? new Promise(() => {})
       : signal.code === "here"
-        ? Promise.resolve(() => "the street map")
+        ? Promise.resolve(
+            ({ move }: { move?: number }) => `the street map, ${move} moves`,
+          )
         : Promise.reject(new Error("the signal dropped")),
 }));
 
-const open = (drawing?: ReactNode) =>
+const open = (drawing?: ReactNode, locate?: () => Promise<boolean>) =>
   renderWithTheme(
     <PlacesMap
       center={{ lat: -1.25, lng: -48.55 }}
@@ -35,6 +37,14 @@ const open = (drawing?: ReactNode) =>
       t={(key) => key}
       onOpenPlace={vi.fn()}
       drawing={drawing}
+      whereIAm={
+        locate && {
+          canLocate: true,
+          status: "idle",
+          position: { lat: -1.25, lng: -48.55 },
+          locate,
+        }
+      }
     />,
   );
 
@@ -77,5 +87,28 @@ it("stops waiting for code that never comes", async () => {
   expect(container.textContent).not.toContain("the drawn island");
   act(() => vi.advanceTimersByTime(8_000));
   expect(container.textContent).toContain("the drawn island");
+  unmount();
+});
+
+it("moves for a press that was answered before any map came", async () => {
+  vi.useFakeTimers();
+  signal.code = "slow";
+  const tap = (name: string) =>
+    act(async () =>
+      container
+        .querySelector<HTMLElement>(`[aria-label="widgets.places.${name}"]`)!
+        .click(),
+    );
+  const { container, unmount } = open(<p>the drawn island</p>, () =>
+    Promise.resolve(true),
+  );
+  await tap("whereIAm");
+  // There is no mark to speak of yet.
+  expect(container.textContent).not.toContain("whereIAmFound");
+  act(() => vi.advanceTimersByTime(8_000));
+  expect(container.textContent).toContain("the drawn island");
+  signal.code = "here";
+  await tap("mapRetry");
+  expect(container.textContent).toContain("the street map, 1 moves");
   unmount();
 });
