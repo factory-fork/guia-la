@@ -8,5 +8,5 @@ export {
   type TideLoader,
 } from "./use-tides";
 export { toTidesView, type TidesView } from "./view";
-export { WeatherCard } from "./weather-card";
+export { WeatherCard, type WeatherLink } from "./weather-card";
 export const __GUIA_WIDGET_TIDES__ = true;

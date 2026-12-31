@@ -7,7 +7,9 @@
      the drawn map as the still map for when tiles can't load (D-30 e, f).
   4. Moto-taxi as individual drivers (#229), under the rule for naming a person
      (D-31).
-  5. Weather (#228), once the owner picks a source.
+  5. Weather (#228): see [the weather plan](../weather/plan.md) and
+     [spec](../weather/spec.md); the source is Open-Meteo under D-32,
+     `proposed`, pending owner approval.
 - **Files of the first:** `packages/ui/src/{tokens,theme}`,
   `apps/app/src/app/[locale]/index.tsx`, `apps/app/src/app/_layout.tsx`,
   `apps/app/src/components/{bottom-bar,drawn-map,next-boats,river-strip}.tsx`,

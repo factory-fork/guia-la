@@ -1,7 +1,7 @@
 # guia.la — decision register (ADR candidates)
 
 Statuses: `proposed` (recommendation, no user decision), `validated` (spike evidence supports it, still needs user), `approved` (explicit user decision or existing project record), `rejected`.
-An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Since D-32, the owner's yes in chat, quoted on that PR, also records it. Evidence links: [review.md](review.md), [research/](research/).
+An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Since D-33, the owner's yes in chat, quoted on that PR, also records it. Evidence links: [review.md](review.md), [research/](research/).
 
 | ID | Decision | Status | Phase gate |
 |---|---|---|---|
@@ -38,7 +38,8 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-29 | Review without OhMyBug: a read-only Sakana review replaces the lite hunt, the bughunter plugin is disabled, and a 3-round senior deadlock may add a third senior | approved (owner, 2026-12-25) | 00 |
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
 | D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
-| D-32 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | approved (owner, 2026-12-30) | 00 |
+| D-32 | Weather source: Open-Meteo while the guide has no ads and no subscriptions; MET Norway is the fallback if that changes | proposed | 09/10 |
+| D-33 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | approved (owner, 2026-12-30) | 00 |
 
 ---
 
@@ -289,7 +290,17 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Not covered:** any other person's contact details, photos of recognizable people, use in advertising, and going live, which still needs the owner.
 - **Reversal cost:** low.
 
-## D-32: Owner's yes in chat, and QA proof on Cloudflare
+## D-32: Open-Meteo as the weather source
+- **Status:** proposed
+- **Decision:**
+  - (a) Open-Meteo is the weather source for Cotijuba while the guide has no ads and no subscriptions. If the guide adds ads or subscriptions, the free Open-Meteo API becomes commercial use, and MET Norway is the fallback. MET Norway's terms and attribution must be checked before it is used.
+  - (b) Licence: Open-Meteo API data are CC BY 4.0. The guide must credit Open-Meteo with a link next to the weather data, link the licence, and say what it changed (the numbers are rounded). Underlying model licences are separate: today the default answer at -1.26, -48.56 equals `ecmwf_ifs` for every hour and variable except UV, which equals `gfs_seamless`; it differs from `ukmo_seamless`. That means ECMWF (CC BY) and NOAA today; UK Met Office data is CC BY-SA if it enters the mix.
+  - (c) Cost and limits: US$0 on the free tier, for non-commercial use only. Limits are 600 calls/minute, 5,000/hour, 10,000/day and 300,000/month, applied by IP address and application. Other Cloudflare customers may share the IP, so 429 answers are normal: the run ends, the last good forecast stays, and the next hourly run asks again. Only a timeout, a network error or a server error is retried in the same run, within the same small bound as tides. More than 10 variables or more than 2 weeks of data counts as more than one call (for example, 15 variables over 2 weeks is 1.5 calls). The guide asks for at most 10 variables and at most 7 days at one fixed point, which is one counted call: hourly refresh is 24 calls/day and 96/day if every retry runs. Paid plans exist; their price was not shown on the pricing page read on 2026-12-28, and any paid plan or move off free tiers needs the owner (D-08).
+  - (d) Owner approval is still needed. This entry stays `proposed`; no provider is activated and no live weather is shown until the owner approves it.
+- **Spec:** [weather feature](../docs/features/weather/spec.md); [provider worksheet update](../docs/spikes/08-upstream-providers.md#update-2026-12-28-open-meteo)
+- **Reversal cost:** low; the source sits behind an adapter and the pages read the API, not the provider.
+
+## D-33: Owner's yes in chat, and QA proof on Cloudflare
 - **Status:** approved — owner, 2026-12-30 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
 - **Decision:**
   - (a) The owner's yes in chat, to the agent doing the work, is a recorded yes for the approval list, the D-24 stop list and decision statuses. The agent quotes the owner's words, the date and what they cover on the PR or issue, marked as quoted by the agent. The owner doesn't have to comment on GitHub or name a head SHA. The one exception is a change to the secret-scan rules, where a CI check looks for the owner's own comment.

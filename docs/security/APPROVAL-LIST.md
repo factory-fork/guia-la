@@ -2,7 +2,7 @@
 
 > Phase 00 deliverable (PR 00-7). An agent never runs the actions below alone.
 > Ask the owner first. Wait for a recorded yes before you act.
-> [What counts as a recorded yes](#what-counts-as-a-recorded-yes) (D-32) is
+> [What counts as a recorded yes](#what-counts-as-a-recorded-yes) (D-33) is
 > below the list.
 
 ## Always ask first
@@ -25,7 +25,7 @@
 
 - Docs/setup non-hard PRs merge per AGENTS.md. Never on a hard PR, except under D-24 (auto-merge).
 - **Auto-merge (D-24)**: a PR that meets the auto-merge conditions in AGENTS.md may be merged by an agent. This standing yes covers item 9 on those PRs, after the hard PR review cycle where applicable. It never covers items 1-8 or 10-13, weakening any check or test, or edits to this file. The D-24 stop list also requires owner approval for dependency changes (except as D-25 item (b) allows), policy edits and decision status changes.
-- **Staging (D-32):** an agent may run `pnpm launch:test` for QA without asking each time. This standing yes covers item 11 for the `guia-la-test` Worker and its database only, with the made-up content the command ships, on the free plan, and with the sign-in already on the machine. It never covers `--content`, `launch:back`, the live site, a domain, or creating or changing a credential. Ask first when:
+- **Staging (D-33):** an agent may run `pnpm launch:test` for QA without asking each time. This standing yes covers item 11 for the `guia-la-test` Worker and its database only, with the made-up content the command ships, on the free plan, and with the sign-in already on the machine. It never covers `--content`, `launch:back`, the live site, a domain, or creating or changing a credential. Ask first when:
   - the `guia-la-test` Worker, or the `guia-la-test` or `guia-la-live` database, doesn't exist, because the command would create it;
   - staging holds content that the command didn't ship, because deploying replaces it;
   - the branch adds, changes or removes a file in `packages/db/drizzle/`: then the owner runs the deploy, because remote migrations are human-only (D-27) and deploying `main` again doesn't undo one. Migrations already on `main` may run on staging;
@@ -37,7 +37,7 @@
 
 ## What counts as a recorded yes
 
-Any of these (D-32):
+Any of these (D-33):
 
 - the owner's yes in chat to the agent doing the work. The agent quotes the
   owner's words, the date and what they cover on the PR or issue, marked as

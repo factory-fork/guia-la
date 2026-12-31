@@ -1,12 +1,12 @@
-# ADR-0034. Owner's yes in chat, and QA proof on Cloudflare
+# ADR-0035. Owner's yes in chat, and QA proof on Cloudflare
 
-- **Decision register:** D-32
+- **Decision register:** D-33
 - **Status:** approved — owner, 2026-12-30 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
 - **Date:** 2026-12-30
 - **Deciders:** owner
 - **Phase gate:** 00
 - **Reversal cost:** low
-- **Related:** [decision register, D-32](../../planning/decisions.md); [ADR-0022](ADR-0022-d20-governance-records.md); [ADR-0026](ADR-0026-d24-auto-merge.md); [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md); [approval list](../security/APPROVAL-LIST.md)
+- **Related:** [decision register, D-33](../../planning/decisions.md); [ADR-0022](ADR-0022-d20-governance-records.md); [ADR-0026](ADR-0026-d24-auto-merge.md); [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md); [approval list](../security/APPROVAL-LIST.md)
 
 ## Context
 

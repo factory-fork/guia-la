@@ -73,7 +73,7 @@ next-unblocked: "PR 01-2 entity matrix"
 ## QA proof
 
 A change that a visitor can see or use is tried on Cloudflare before it merges
-(D-32). A local run or a green CI check doesn't replace this.
+(D-33). A local run or a green CI check doesn't replace this.
 
 1. Open the change at the PR's head. Use the PR's web preview for layout and
    text. Use the staging site (`pnpm launch:test`, see

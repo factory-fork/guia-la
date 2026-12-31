@@ -164,7 +164,7 @@ once, record it, and proceed.
 - **Non-hard PR**: docs, setup, config, scaffolding. Self-review; merge with
   `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`.
   Never on a hard PR, except under D-24 (auto-merge).
-- **QA proof (D-32)**: any PR, hard or not, that changes what a visitor can see
+- **QA proof (D-33)**: any PR, hard or not, that changes what a visitor can see
   or use needs it before merge, per
   [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
 - **Governance files** (`AGENTS.md`, `CLAUDE.md`, `SPEC.md`, `REVIEW.md`,
@@ -182,12 +182,12 @@ once, record it, and proceed.
   - A behaviour change has a test committed red first, with red and green runs
     quoted, per TDD above.
   - A change that a visitor can see or use has QA proof from Cloudflare at that
-    head (D-32), per [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
+    head (D-33), per [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
   - A hard PR runs the PR review cycle first: codex review, and the D-29
     Sakana review when its triggers fire.
   - Post the merge record as a PR comment per REVIEW.md. Never post an approval
     or an “Owner approval” comment on the owner's behalf. Quoting the owner's
-    yes from chat, marked as quoted by the agent, is not that (D-32).
+    yes from chat, marked as quoted by the agent, is not that (D-33).
   - **Stop list:** approval-list actions 1-6, 8, 10, 11 and 13; removing,
     skipping or weakening any check, gate, hook, required job, review step or
     test (items 7 and 12), including in `scripts/check.sh`,
@@ -241,7 +241,7 @@ is off, the issue is open to everyone.
 
 - Platform spec, non-goals and vocabulary: [SPEC.md](SPEC.md).
 - Actions that always need a human: [docs/security/APPROVAL-LIST.md](docs/security/APPROVAL-LIST.md). Stop and ask before any of them.
-- Autonomy defaults: without asking, an agent may read anything in scope, edit files in its task worktree, run local builds and tests, open PRs, and merge PRs per the review tiers above. Approval-list actions need a recorded owner yes, or a standing exception in that list. The owner's yes in chat counts when the agent quotes it on the PR or issue (D-32); so does an owner comment or approval on GitHub, or an entry in `planning/decisions.md`.
+- Autonomy defaults: without asking, an agent may read anything in scope, edit files in its task worktree, run local builds and tests, open PRs, and merge PRs per the review tiers above. Approval-list actions need a recorded owner yes, or a standing exception in that list. The owner's yes in chat counts when the agent quotes it on the PR or issue (D-33); so does an owner comment or approval on GitHub, or an entry in `planning/decisions.md`.
 - Decisions: [planning/decisions.md](planning/decisions.md) is the register; [docs/adr/](docs/adr/) mirrors it. Copy statuses verbatim; never upgrade one.
 - Evidence: every PR fills [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) per [docs/evidence/PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md). Never write "passed", "works" or "verified" unless a run exists; quote its output, with secrets and personal data redacted.
 - Handoffs: [docs/evidence/HANDOFF-STATE.md](docs/evidence/HANDOFF-STATE.md). Terms: [docs/glossary.md](docs/glossary.md).

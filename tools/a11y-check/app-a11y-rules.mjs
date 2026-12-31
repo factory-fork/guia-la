@@ -5,7 +5,7 @@ export const EXPECTED_LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
  * The exported pages the app gate scans: the root locale picker, every
  * locale's home page and places list, one detail page per locale (the first exported slug in
  * sort order, so the choice does not depend on directory order) and its
- * privacy page.
+ * weather and privacy pages.
  * `detailSlugsFor(locale)` returns that locale's exported detail slugs.
  * `path` is the public URL a reviewer sees (static hosting serves an
  * extensionless route from its `.html` file); `file` is the exported file
@@ -38,6 +38,12 @@ export function planAppPages(locales, detailSlugsFor) {
       kind: "detail",
       path: `/${locale}/places/${slug}`,
       file: `${locale}/places/${slug}.html`,
+    });
+    pages.push({
+      locale,
+      kind: "weather",
+      path: `/${locale}/weather`,
+      file: `${locale}/weather.html`,
     });
     pages.push({
       locale,

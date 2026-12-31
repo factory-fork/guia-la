@@ -12,6 +12,7 @@ import { staticKeySource } from "../src/auth/jwks";
 import type { CfPlan } from "../src/plan";
 import { accessConfig, accessKeys } from "./auth/keys.test-helper";
 import { testBindings } from "./helpers.test-helper";
+import { forecast } from "./weather.test-helper";
 
 /**
  * The editors world() seeds through @guia-la/db/test-support: one editor per
@@ -68,6 +69,10 @@ export interface WorldOptions {
   now?: () => Date;
   /** Seed a covering series and a fetch status per destination (default true). */
   tides?: boolean;
+  /** Seed a fresh forecast per destination (default true). */
+  weather?: boolean;
+  /** Called after each forecast read, to model slow reads. */
+  onWeatherRead?: () => void;
   /** Called after each boat-schedule page is read, to model slow reads. */
   onBoatRead?: () => void;
   /** The Cloudflare plan the app runs under (default free, 07-14). */
@@ -302,6 +307,25 @@ export async function world(opts: WorldOptions = {}) {
       ]);
     }
   }
+  if (opts.weather !== false) {
+    // Fetched 43 minutes before FIXED_NOW. A is at 31.5 °C all day, B at 11.5.
+    const fetchedAt = new Date("2026-12-06T11:17:00Z");
+    for (const [d, temp_c] of [
+      [a, 31.5],
+      [b, 11.5],
+    ] as const) {
+      await seedRows(stand, d, "weatherForecasts", [
+        {
+          source: "open-meteo",
+          fetchedAt,
+          payload: forecast("2026-12-06", () => ({ temp_c })),
+          lastAttemptAt: fetchedAt,
+          status: "ok",
+          failureReason: null,
+        },
+      ]);
+    }
+  }
   // Name "" passes the database but fails the destination contract.
   await seedDestination(stand, {
     id: "d-v",
@@ -320,8 +344,9 @@ export async function world(opts: WorldOptions = {}) {
   }
   const ring = await accessKeys();
   const hook = opts.onBoatRead;
+  const weatherHook = opts.onWeatherRead;
   const reading: typeof repo =
-    hook === undefined
+    hook === undefined && weatherHook === undefined
       ? repo
       : {
           ...repo,
@@ -333,8 +358,16 @@ export async function world(opts: WorldOptions = {}) {
                 ...r.boatSchedules,
                 list: async (o) => {
                   const rows = await r.boatSchedules.list(o);
-                  hook();
+                  hook?.();
                   return rows;
+                },
+              },
+              weather: {
+                ...r.weather,
+                get: async () => {
+                  const row = await r.weather.get();
+                  weatherHook?.();
+                  return row;
                 },
               },
             };

@@ -11,7 +11,7 @@ Read `docs/features/<slug>/spec.md` and `plan.md` first when they exist.
    personal data in logs or analytics, anything on
    [docs/security/APPROVAL-LIST.md](docs/security/APPROVAL-LIST.md) done
    without a recorded owner yes (the owner's yes in chat, quoted on the PR,
-   counts: D-32).
+   counts: D-33).
 3. **Compliance** — the diff matches `spec.md` and `plan.md`; decisions in
    [planning/decisions.md](planning/decisions.md) are respected (i18n D-14,
    guardrails and TDD D-15, free tiers D-08); no hardcoded user-facing string.

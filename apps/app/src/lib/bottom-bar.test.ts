@@ -19,6 +19,8 @@ describe("the bottom bar's place in the guide", () => {
     ["/en", "today"],
     ["/en/", "today"],
     ["/en/widgets/tides", "today"],
+    ["/en/weather", "today"],
+    ["/pt-BR/weather", "today"],
     ["/en/places", "places"],
     ["/en/places/praia-da-ponta-norte", "places"],
     ["/en/widgets/places", "places"],

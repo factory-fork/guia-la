@@ -49,7 +49,7 @@ export async function checkSite(
     "/",
     // Phones with the old cotiju.app depend on it (tools/offline/sw.js).
     "/sw.js",
-    ...UI_LOCALES.map((l) => `/${l}/privacy`),
+    ...UI_LOCALES.flatMap((l) => [`/${l}/privacy`, `/${l}/weather`]),
     `/${locale}`,
     `/${locale}/places`,
     ...content.places.map(({ slug }) => `/${locale}/places/${slug}`),
@@ -76,6 +76,9 @@ export async function checkSite(
     [`${api}/boats/next`, null],
     [`${api}/boats/schedules`, null],
     [`${api}/tides`, null],
+    // With the weather off, and before the first hourly fetch when it is on,
+    // the honest answer is "unavailable", a 200.
+    [`${api}/weather`, null],
   ];
   for (const [path, slugs] of routes) {
     const answers = [];
