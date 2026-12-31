@@ -10,14 +10,14 @@
      - no tide is left and no next-day turn is known: the opposite of the last tide (after a high the water falls, after a low it rises);
      - the turn is not known (null): `widgets.tides.next.nowOnly`, with the time and never a guess.
   3. At the exact minute of a tide, that tide is not ahead: the item follows it and its direction comes from the following turn.
-  4. When `now` is null there is no item at all.
+  4. When `now` is null, or falls on another day than the table's in the destination's zone (a wrong clock), there is no item at all.
   5. The item looks unlike a tide row and quieter than the highlighted next row: a thin rule in a theme color with the text under it, no filled background, muted text. It uses theme tokens only, keeps WCAG AA contrast in both color schemes, and wraps for a long German label on a 320 px phone with large text.
   6. A screen reader reads it as one list item, in order, with the time and the direction.
   7. New keys `widgets.tides.next.nowRising`, `nowFalling` and `nowOnly` exist in `en`, `pt-BR`, `es`, `fr`, `nl` and `de`, declared in the widget manifest.
   8. The curve view, the next-tide band and their behavior are unchanged.
   9. No timer is added: the item follows the `now` prop the host already ticks.
 - **Design:**
-  - `packages/widgets/tides/src/view.ts`: `formatClock(at, timeZone, locale)` formats an instant as `HH:mm` with `hourCycle: "h23"` in the destination's zone.
+  - `packages/widgets/tides/src/view.ts`: `formatClock(at, timeZone, locale)` formats an instant as `HH:mm` with `hourCycle: "h23"` in the destination's zone; `localDateOf(at, timeZone)` gives its day, to compare with the table's.
   - `packages/widgets/tides/src/tides-panel.tsx`: `Table` finds the first tide after `now` and inserts a `NowLine` there or at the end; `NowLine` reads the direction from that tide, `nextDayTide` or the last tide and renders the rule, the time and the label.
   - `packages/widgets/tides/src/manifest.ts` and `locales/*.json`: the three keys.
 - **i18n:** `nowRising` / `nowFalling` / `nowOnly` in six locales, using the words each language already uses for rising and falling (e.g. pt-BR "Agora, enchendo" / "Agora, vazando" / "Agora").

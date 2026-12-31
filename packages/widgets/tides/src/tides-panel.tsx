@@ -25,6 +25,7 @@ import {
   formatInstant,
   formatLocalDate,
   formatTableHeight,
+  localDateOf,
   type TidesView,
 } from "./view";
 import { WeatherCard, type WeatherLink } from "./weather-card";
@@ -307,7 +308,9 @@ function NowLine({
     >
       <View style={{ height: 1, backgroundColor: colors.primary }} />
       <Text style={{ color: colors.textMuted, fontSize: 16, lineHeight: 22 }}>
-        <Text style={{ ...figures, fontWeight: "700" }}>
+        <Text
+          style={{ ...figures, color: colors.textMuted, fontWeight: "700" }}
+        >
           {formatClock(now, view.timezone, locale)}
         </Text>{" "}
         {label}
@@ -332,11 +335,16 @@ function Table({
   const muted = { color: colors.textMuted };
   const { station, publisher, url, license, license_url } = view.table;
   const next = now === null ? undefined : nextTide(view, now);
+  // Only in the table of the day that now falls on: a clock can be wrong.
+  const nowHere =
+    now !== null && localDateOf(now, view.timezone) === view.localDate
+      ? now
+      : null;
   // The first tide still ahead of now: the now line goes right before it.
   const aheadIndex =
-    now === null
+    nowHere === null
       ? -1
-      : view.tides.findIndex((tide) => Date.parse(tide.at) > now);
+      : view.tides.findIndex((tide) => Date.parse(tide.at) > nowHere);
   return (
     <View style={{ gap: spacing.md }}>
       <Heading level={2}>
@@ -350,8 +358,8 @@ function Table({
           const color = on ? colors.onHighlight : colors.text;
           return (
             <Fragment key={tide.at}>
-              {now !== null && index === aheadIndex ? (
-                <NowLine view={view} t={t} locale={locale} now={now} />
+              {nowHere !== null && index === aheadIndex ? (
+                <NowLine view={view} t={t} locale={locale} now={nowHere} />
               ) : null}
               <View
                 role="listitem"
@@ -395,8 +403,8 @@ function Table({
             </Fragment>
           );
         })}
-        {now !== null && aheadIndex === -1 ? (
-          <NowLine view={view} t={t} locale={locale} now={now} />
+        {nowHere !== null && aheadIndex === -1 ? (
+          <NowLine view={view} t={t} locale={locale} now={nowHere} />
         ) : null}
       </View>
       <View

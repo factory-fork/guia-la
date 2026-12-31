@@ -197,6 +197,19 @@ export function formatClock(
   }).format(new Date(at));
 }
 
+/** The calendar day (YYYY-MM-DD) an instant falls on in a zone, to compare. */
+export function localDateOf(at: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(at));
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 /** The day an instant falls on in the destination's zone (display only). */
 export function formatDay(
   iso: string,
