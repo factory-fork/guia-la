@@ -208,7 +208,7 @@
       },
       "map": {
         "title": "De kaart",
-        "body": "De kaart komt van OpenFreeMap. Als je de kaart opent, ziet OpenFreeMap je IP-adres en welk deel van de kaart je laadt. Als je op de knop drukt om naar je positie te gaan, wordt dat deel van de kaart ook geladen, dus ziet OpenFreeMap dat ook."
+        "body": "De kaart komt van OpenFreeMap. Als je de kaart opent, ziet OpenFreeMap je IP-adres en welk deel van de kaart je laadt. Als de kaart naar je positie gaat, wordt dat deel ook geladen, dus ziet OpenFreeMap dat ook."
       },
       "phone": {
         "title": "Wat op je telefoon blijft",

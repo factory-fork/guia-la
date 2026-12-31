@@ -208,7 +208,7 @@
       },
       "map": {
         "title": "El mapa",
-        "body": "El mapa viene de OpenFreeMap. Cuando lo abres, OpenFreeMap ve tu dirección IP y qué parte del mapa cargas. Cuando pulsas el botón para ir a donde estás, también se carga esa parte del mapa, así que OpenFreeMap también la ve."
+        "body": "El mapa viene de OpenFreeMap. Cuando lo abres, OpenFreeMap ve tu dirección IP y qué parte del mapa cargas. Cuando el mapa se mueve a donde estás, también se carga esa parte, así que OpenFreeMap también la ve."
       },
       "phone": {
         "title": "Lo que queda en tu teléfono",

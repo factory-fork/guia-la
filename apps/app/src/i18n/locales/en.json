@@ -208,7 +208,7 @@
       },
       "map": {
         "title": "The map",
-        "body": "The map comes from OpenFreeMap. When you open it, OpenFreeMap sees your IP address and which part of the map you load. When you press the button to go to where you are, the map loads that part too, so OpenFreeMap sees that as well."
+        "body": "The map comes from OpenFreeMap. When you open it, OpenFreeMap sees your IP address and which part of the map you load. When the map moves to where you are, it loads that part too, so OpenFreeMap sees that as well."
       },
       "phone": {
         "title": "What stays on your phone",

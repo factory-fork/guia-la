@@ -93,6 +93,18 @@ Each has its failing test committed first; `runs.txt` quotes the runs.
   not tell which page a press was made on. `askWhereYouAre` resolves to
   whether that press found the visitor, and `PlacesMap` counts its own
   presses. The list that replaces a lost map shows the message too.
+- **Rounds 8 to 11 (reviews):** the distance is the haversine one; "Nearest
+  first" sits in the list's own live line; a successful press says so
+  (`whereIAmFound`).
+- **Rounds 12 to 14 (reviews and CI):** a press can be answered while no map is
+  shown, because the map is still loading or has just been lost. That move
+  waits for the next map. So `PlacesMap` keeps in `made` how many moves the
+  shown map received, and takes only those off its count when that map goes
+  away: the next map repeats none and misses none. The browser test measures
+  the map each time, because the message under the button makes it shorter.
+- **Round 15 (review):** the privacy text ties the loaded area to the map's
+  move, not to the press: a refusal, or a visitor far from the island, moves
+  nothing.
 
 ## Files that change
 
@@ -100,7 +112,7 @@ Each has its failing test committed first; `runs.txt` quotes the runs.
 - `docs/features/cotiju-design/spec.md`
 - `docs/evidence/2026-12/map-where-i-am/runs.txt`
 - `packages/map/src/{contract.ts,map.web.tsx,map.web.test.tsx}`
-- `packages/widgets/places/src/{map.tsx,map.test.tsx}`
+- `packages/widgets/places/src/{map.tsx,map.test.tsx,map-load.test.tsx,index.ts}`
 - `packages/widgets/places/locales/{en,pt-BR,es,fr,nl,de}.json`
 - `apps/app/src/lib/{where-i-am.ts,where-i-am.test.ts,nearby.ts,nearby.test.ts}`
 - `apps/app/src/hooks/use-where-i-am.ts`
@@ -108,7 +120,7 @@ Each has its failing test committed first; `runs.txt` quotes the runs.
 - `apps/app/src/app/[locale]/places/index.tsx`
 - `apps/app/src/app/[locale]/privacy.tsx`
 - `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json`
-- `apps/app/src/components/{places-shared-search.dom.test.tsx,privacy-page.dom.test.tsx}`
+- `apps/app/src/components/{places-shared-search.dom.test.tsx,privacy-page.dom.test.tsx,favorites.dom.test.tsx}`
 - `apps/app/e2e/map.spec.ts`
 
 ## Risks

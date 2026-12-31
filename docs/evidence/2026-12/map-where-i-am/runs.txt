@@ -1004,3 +1004,20 @@ Green:
 
   Test Files  16 passed (16)
   Tests  196 passed (196)
+
+## Round 15: the privacy text follows the map's move, not the press (review)
+
+Red (privacy-page.dom.test.tsx):
+
+  × asks where you are only on the map button, and says what happens to it 43ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  AssertionError: expected 'Privacy and correctionsReport a mista…' to contain 'When the map moves to where you are'
+  Test Files  1 failed (1)
+  Tests  1 failed | 9 passed (10)
+  Duration  3.93s (import 44%, environment 24%, transform 18%, tests 14%)
+
+Green:
+
+  Test Files  1 passed (1)
+  Tests  10 passed (10)
+  Duration  12.22s (import 42%, environment 32%, transform 14%, tests 11%, setup 1%)
