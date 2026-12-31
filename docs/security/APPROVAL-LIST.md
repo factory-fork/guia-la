@@ -36,8 +36,10 @@
 - **Staging (D-32):** an agent may run `pnpm launch:test` for QA without asking each time. This standing yes covers item 11 for the `guia-la-test` Worker and its database only, with the made-up content the command ships, on the free plan, and with the sign-in already on the machine. It never covers `--content`, `launch:back`, the live site, a domain, or creating or changing a credential. Ask first when:
   - the `guia-la-test` Worker, or the `guia-la-test` or `guia-la-live` database, doesn't exist, because the command would create it;
   - staging holds content that the command didn't ship, because deploying replaces it;
-  - the branch adds a database migration that isn't on `main`;
-  - the PR comes from a fork or from Dependabot, or the branch changes `tools/launch/`, the launch scripts in `package.json` or the pinned Wrangler. The command runs the branch's own code with the owner's sign-in, so these limits hold only while that code is the one on `main`.
+  - the branch adds or changes a file in `packages/db/drizzle/`;
+  - the PR comes from a fork or from Dependabot, or the branch changes `tools/launch/`, any `package.json`, the lockfile or another dependency file.
+
+  The command runs the branch's code, its build included, on the machine with the owner's sign-in. So deploy only a head whose whole diff against `main` a D-24 senior reviewer has read, and whose review found nothing that reads credentials or the environment, or that reaches Cloudflare outside `tools/launch/`. Name that review on the PR.
 
   To undo a deploy, run `pnpm launch:test` from `main`.
 - The OhMyBug hunt was removed by D-29 (owner, 2026-12-18); its Sakana replacement needs no approval.

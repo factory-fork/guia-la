@@ -3,8 +3,8 @@
 Last reconciled with GitHub: 2026-12-22.
 
 Items only the owner can do. Agents add rows here and keep working; they do not
-wait. Check a row off when done and note the date. Approvals must be a comment
-or review from the owner on the PR, or an entry in `planning/decisions.md`.
+wait. Check a row off when done and note the date. The
+[approval list](security/APPROVAL-LIST.md) says what counts as the owner's yes.
 
 ## Open now, in order
 
@@ -71,7 +71,8 @@ Accounts and spending:
 
 - [ ] **9. Cloudflare staging** (items 2, 5 and 11): D1, R2 (needs a payment
       method on the account), an Access application with an 8 h session, the
-      deploy token and the first deploy. Unblocks: media, console, rebuild hook
+      deploy token and the first deploy. This isn't the test site
+      `guia-la-test`, which is already online (D-30, D-32). Unblocks: media, console, rebuild hook
       and remote backups in Phase 07, and all Phase 09 staging work. This is the
       largest blocker. Steps are under Phase 07 below.
 - [ ] **10. Check the guia.la domain.**

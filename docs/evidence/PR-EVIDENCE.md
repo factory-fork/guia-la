@@ -88,7 +88,8 @@ A change that a visitor can see or use is tried on Cloudflare before it merges
    branch: that moves the head that you tried.
 4. Say what you could not try there, and why. That doesn't replace the proof: a
    changed flow without it, such as one that exists only in the phone apps,
-   waits for the owner's yes.
+   isn't merged unless the owner
+   approves an exception for that PR.
 
 Any push makes the proof old: do it again at the new head. Staging holds one
 version at a time and only made-up content. Say on the PR when you take it, and
