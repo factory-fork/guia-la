@@ -108,7 +108,11 @@ export async function readServerTime(): Promise<number> {
   // The screens drop an answer that comes this late, or after a sleep: it says
   // what time it was, not what time it is.
   const late = Math.max(Math.abs(date - asked), steady - began);
-  if (late < API_READ_DEADLINE_MS) serverTime = { time, date, steady };
+  // Every answer is a little old when it arrives, so of two the one that puts
+  // the present later is closer: an older answer may come after a newer one.
+  if (late < API_READ_DEADLINE_MS && time >= (countedTime() ?? time)) {
+    serverTime = { time, date, steady };
+  }
   return time;
 }
 
@@ -116,16 +120,15 @@ export async function readServerTime(): Promise<number> {
 let serverTime: { time: number; date: number; steady: number } | null = null;
 
 /**
- * The present instant by the API's clock, or by the phone's while that is
- * unknown. The two counts part when the phone sleeps or its clock is changed:
- * the API's time is then unknown again, as in hooks/use-server-clock.ts.
+ * The present instant by the API's clock, or null while that is unknown. The
+ * phone's two counts part when it sleeps or its clock is changed: the API's
+ * time is then unknown again, as in hooks/use-server-clock.ts.
  */
-function presentTime(): number {
-  const date = Date.now();
-  if (serverTime === null) return date;
+function countedTime(): number | null {
+  if (serverTime === null) return null;
   const gone = performance.now() - serverTime.steady;
-  const parted = Math.abs(date - serverTime.date - gone) > 5_000;
-  return parted ? date : serverTime.time + gone;
+  const parted = Math.abs(Date.now() - serverTime.date - gone) > 5_000;
+  return parted ? null : serverTime.time + gone;
 }
 
 /**
@@ -275,7 +278,7 @@ async function savedTides(): Promise<ApiResult<TideData> | null> {
     client.getTides(params, { details: "1" }),
     client.getTides(params, {}),
   ]);
-  const now = presentTime();
+  const now = countedTime() ?? Date.now();
   let newest: Extract<ApiResult<TideData>, { ok: true }> | null = null;
   for (const result of found) {
     if (!result.ok) continue;

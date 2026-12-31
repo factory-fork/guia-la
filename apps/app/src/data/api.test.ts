@@ -762,6 +762,36 @@ describe("tide reader", () => {
         expect(await settled(4_900)).toBeUndefined();
       });
 
+      it("keeps the newer time when an older answer comes after it", async () => {
+        const said = (generated_at: string) =>
+          Response.json({
+            data: {
+              commit: "0123456",
+              builtAt: "2026-12-23T11:00:00.000Z",
+              migrationHash: "synthetic",
+            },
+            meta: { ...META, generated_at },
+          });
+        const after = (ms: number, generated_at: string) => () =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => resolve(said(generated_at)), ms);
+          });
+        fetchMock.mockReset();
+        fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+        fetchMock
+          .mockImplementationOnce(after(4_000, "2026-12-24T02:59:52.000Z"))
+          .mockImplementationOnce(after(1_000, "2026-12-24T02:59:55.000Z"));
+        vi.setSystemTime("2026-12-24T02:59:52.000Z");
+        const first = readServerTime();
+        await vi.advanceTimersByTimeAsync(2_000);
+        const second = readServerTime();
+        await vi.advanceTimersByTimeAsync(2_000);
+        await Promise.all([first, second]);
+
+        // 4.7 seconds later it is past midnight by the newer time only.
+        expect(await settled(4_900)).toBeUndefined();
+      });
+
       it("doesn't count on that time after the phone slept", async () => {
         vi.setSystemTime(META.generated_at);
         await readServerTime();
