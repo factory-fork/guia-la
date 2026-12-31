@@ -131,6 +131,9 @@ once, record it, and proceed.
 - **Non-hard PR**: docs, setup, config, scaffolding. Self-review; merge with
   `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`.
   Never on a hard PR, except under D-24 (auto-merge).
+- **QA proof (D-32)**: any PR, hard or not, that changes what a visitor can see
+  or use needs it before merge, per
+  [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
 - **Governance files** (`AGENTS.md`, `CLAUDE.md`, `SPEC.md`, `REVIEW.md`,
   `docs/security/`, `planning/decisions.md`, `docs/adr/`, `.github/workflows/`,
   `.claude/`): a recorded owner approval before merge, except under D-24; stop-list files still need it.

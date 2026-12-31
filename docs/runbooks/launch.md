@@ -1,6 +1,6 @@
 # Putting cotiju.app online
 
-Only the owner runs these commands, except that an agent may run `launch:test` and `launch:back test` with the made-up content for QA (D-32): they change the owner's Cloudflare account (approval list items 1, 6 and 11). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
+Only the owner runs these commands, because they change the owner's Cloudflare account (approval list items 1, 6 and 11). For QA, an agent may also run `launch:test` and `launch:back test` with the made-up content, within the limits of the staging exception in the [approval list](../security/APPROVAL-LIST.md#standing-exceptions) (D-32). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
 
 ## Before the first time
 

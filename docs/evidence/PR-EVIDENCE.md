@@ -78,25 +78,28 @@ A change that a visitor can see or use is tried on Cloudflare before it merges
 1. Open the change at the PR's head. Use the PR's web preview for layout and
    text. Use the staging site (`pnpm launch:test`, see
    [launch.md](../runbooks/launch.md)) when the change needs the API, the
-   database, the offline copy or a browser permission.
+   database, the offline copy or a browser permission, or when the PR has no
+   web preview or an old one.
 2. Go through each changed flow once on a phone-sized screen and once on a
    desktop-sized one, including what happens when it fails or is refused.
-3. Put this under **Artifacts**: the address, the head SHA it served and how
+3. Put this in a PR comment, linked under **Artifacts**: the address, the head SHA it served and how
    you checked that, a screenshot for each state, and a recording when the
-   change is about movement or steps.
+   change is about movement or steps. Don't commit these files to the PR's
+   branch: that moves the head that you tried.
 4. Say what you could not try there, and why.
 
-A push that changes what visitors get makes the proof old: do it again.
-Staging holds one version at a time and only made-up content. Say on the PR
-when you take it, and put `main` back when you finish. A branch with a new
-database migration goes there only after it merges, so its proof before the
-merge comes from `pnpm launch:local`; say so on the PR.
+Any push makes the proof old: do it again at the new head. Staging holds one
+version at a time and only made-up content. Say on the PR when you take it, and
+put `main` back when you finish. The
+[approval list](../security/APPROVAL-LIST.md#standing-exceptions) says when to
+ask the owner before you deploy there, for example for a branch with a new
+database migration.
 
 A PR with nothing a visitor can see writes `QA: not needed` and why.
 
 ## Where artifacts live
 
-Put durable artifacts under `docs/evidence/YYYY-MM/<pr-slug>/` (for example
+Put durable artifacts, except QA proof, under `docs/evidence/YYYY-MM/<pr-slug>/` (for example
 `docs/evidence/2026-12/pr-06-evidence-rules/`). Commit them with the PR.
 Link them from the `artifacts` list. Do not describe an artifact without
 linking it.

@@ -37,7 +37,7 @@ Senior A <model id> VERDICT: MERGE @<head sha>: <link> | Senior B <model id> VER
 Senior C sakana VERDICT: MERGE @<head sha>: <link> (D-29 deadlock rule only; write the dissenting senior's real verdict, NEEDS-CHANGES, in its own entry above); dissent filed as <links>
 CI <run id and url> success against current main @<head sha> | Threads: 0 unresolved
 QA proof @<head sha>: <link>, or "not needed": <why>
-Stop list: none touched, or: <item>, owner's yes in chat on <date>, quoted by the agent: "<words>"
+Stop list: none touched, or: <item>, owner's yes recorded before the merge: <link to the quote, comment or decision>
 ```
 
 The record never says "verified", "works" or "passed" without a linked run,
