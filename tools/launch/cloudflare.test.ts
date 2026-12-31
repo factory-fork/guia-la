@@ -1238,6 +1238,129 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("changes no database when another version came online while the question waited", async () => {
+    await launch("a", sample());
+    await launch("b", sample());
+    let asked = false;
+    const writes: string[] = [];
+    const waiting: Tools = {
+      ...tools,
+      confirm: async () => {
+        await goBack(tools, "test");
+        return (asked = true);
+      },
+      cf: async (args, env, cwd) => {
+        if (asked && /migrations|create|--sql:file/.test(args.join(" "))) {
+          writes.push(args.join(" "));
+        }
+        return tools.cf(args, env, cwd);
+      },
+    };
+    await expect(launch("c", sample(), waiting)).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(writes).toEqual([]);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("doesn't bring back the version alone when what is online changed during that question", async () => {
+    const test = "guia-la-test";
+    await launch("a", sample());
+    await launch("b", sample());
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    cloudflare.refuseRestores = true;
+    let questions = 0;
+    const waiting: Tools = {
+      ...tools,
+      confirm: async () => {
+        if (++questions === 2) {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+        }
+        return true;
+      },
+    };
+    await expect(goBack(waiting, "test")).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(questions).toBe(2);
+    expect(deployments().at(-1)?.id).toBe("other");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("undoes no restore under a version that came online during a refused return", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const first = deployments().at(-1)!;
+    await launch("b", fewer);
+    cloudflare.secretsChanged = true;
+    // Someone else brings the older version back just after the refusal.
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        try {
+          return await tools.cf(args, env, cwd);
+        } catch (error) {
+          if (args[1] === "deployments" && args[2] === "create") {
+            deployments().push({ ...first, id: "other-return" });
+          }
+          throw error;
+        }
+      },
+    };
+    await expect(goBack(overtaken, "test")).rejects.toThrow(
+      /what is online changed[\s\S]*bookmark [0-9a-f-]+/,
+    );
+    expect(deployments().at(-1)?.id).toBe("other-return");
+    expect(places(test)).toBe(all.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("never replaces a split that starts while the content loads, also with --replace-settings", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const script = cloudflare.scripts.get(test)!;
+    const racing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("--sql:file")) {
+          script.deployments.push({
+            ...script.deployments.at(-1)!,
+            id: "split",
+            annotations: {},
+            versions: script.versions.slice(0, 2).map((v) => ({
+              version_id: v.id,
+              percentage: 50,
+            })),
+          });
+        }
+        return out;
+      },
+    };
+    await expect(
+      putOnline(racing, {
+        env: "test",
+        content: all,
+        commit: "c",
+        replaceSettings: true,
+      }),
+    ).rejects.toThrow("traffic split");
+    expect(script.deployments.at(-1)?.id).toBe("split");
+    expect(script.versions).toHaveLength(2);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("doesn't go back when what is online changed while the question waited", async () => {
     const test = "guia-la-test";
     const all = sample();
