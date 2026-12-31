@@ -654,3 +654,70 @@ describe("photos", () => {
     ]);
   });
 });
+
+describe("values that are easy to misread", () => {
+  it("never repeats a number pasted into a driver's Status or Vehicle", () => {
+    const number = "+55 00 00000-0003";
+    const { left } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ Status: number }),
+        driver({ Vehicle: number }),
+      ),
+    });
+    expect(left).toHaveLength(2);
+    expect(left.join()).not.toMatch(/0{3,}/);
+  });
+
+  it.each([
+    ["R$ 1.200,50", 1200.5],
+    ["R$ 12.50", 12.5],
+    ["R$ 1.2.3", undefined],
+  ])('reads the price "%s" as %s', (text, amount) => {
+    expect(drivers({ "Starting price": text })?.priceFrom).toBe(amount);
+  });
+
+  it("reads no hours from a clock without its minutes", () => {
+    expect(drivers({ "Days and hours": "Seg, 7: às 19h" })).not.toHaveProperty(
+      "hours",
+    );
+  });
+
+  it("leaves out a boat with an exception outside its dates", () => {
+    const { file, left } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Exceptions: "25 Dec 2027: no boats" }),
+      ),
+    });
+    expect(file.boats).toEqual([]);
+    expect(left.join()).toContain("is outside 2026-12-01 to 2027-03-31");
+  });
+
+  it("keeps the departures in the example of an exception with its year", () => {
+    const { left } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({
+          Exceptions: "25 Dec: 08:00, 10:00",
+          "Valid until": "2027-12-31",
+        }),
+      ),
+    });
+    expect(left.join()).toContain('as "25 Dec 2027: 08:00, 10:00"');
+  });
+
+  it("names a row whose date is a number too large, and goes on", () => {
+    const { file, left } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "Checked on": "999999999" }),
+        place({ Name: "Outra praia de exemplo" }),
+      ),
+    });
+    expect(file.places).toHaveLength(1);
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: "Checked on" isn\'t a date',
+    ]);
+  });
+});

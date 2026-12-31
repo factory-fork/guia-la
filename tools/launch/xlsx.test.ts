@@ -139,4 +139,13 @@ describe("readWorkbook", () => {
       "isn't a zip archive",
     );
   });
+
+  it("reads a shared string without its number as empty, not as the first one", () => {
+    const sheet =
+      '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v/></c><c r="B1" t="s"><v></v></c><c r="C1" t="s"><v>0</v></c></row></sheetData></worksheet>';
+    const tabs = readWorkbook(
+      workbook([["Moto-taxi", sheet]], "<sst><si><t>1</t></si></sst>"),
+    );
+    expect(tabs.get("Moto-taxi")?.get(1)).toEqual({ C: "1" });
+  });
 });
