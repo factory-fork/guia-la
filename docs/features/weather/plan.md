@@ -4,8 +4,8 @@
   - **Docs:** `planning/decisions.md` (D-32 approved),
     `docs/adr/ADR-0034-d32-weather-source.md`, `docs/adr/README.md`,
     `docs/spikes/08-upstream-providers.md`, `docs/human-todo.md` (item 18
-    ticked with the weather card disposition), `docs/runbooks/launch.md`, this
-    feature folder, and the links from
+    ticked; no separate weather card acceptance is needed),
+    `docs/runbooks/launch.md`, this feature folder, and the links from
     `docs/features/cotiju-design/{spec,plan}.md`.
   - **Contracts and client:** new `packages/contracts/src/weather.ts` (schema
     and params), export from `packages/contracts/src/index.ts`, operation in
@@ -182,11 +182,13 @@
     cron; how loaded its computer was is not recorded. All are upper bounds,
     and none shows that the route or the cron fits on Cloudflare.
   - The fresh start is the open risk: a job that runs once an hour may start
-    fresh nearly every time. Only a deployment gives the real figure. After the
-    first hours of the test site, inspect the actual CPU time of the hourly
-    scheduled invocation under **Metrics** against the free 10 ms limit, not
-    elapsed time or merely the absence of failures, and hold the live launch
-    until the test site is verified within budget.
+    fresh nearly every time. Only a deployment gives the real figure. The
+    **Metrics** CPU time panel mixes visits and cron runs (P50/P90/P99 over all
+    invocations, no filter by trigger), so after several quiet hours with no
+    visits to the test site, confirm **Invocations by type** shows only Cron
+    Triggers and read the CPU time P50/P90/P99 against the free 10 ms limit, not
+    elapsed time or merely the absence of failures. Hold the live launch until
+    several hourly runs are verified within budget.
 
 - **Four next days just after midnight:** the page lists today and the next 5
   days, but between 00:00 in Belem and the run at 00:17 it has only 4 next

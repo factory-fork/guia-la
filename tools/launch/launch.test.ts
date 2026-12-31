@@ -498,8 +498,9 @@ describe("the scheduled work of a launch", () => {
     );
     const row =
       register.split("\n").find((line) => line.startsWith("| D-32 |")) ?? "";
-    // The third cell of the row: `proposed` today, `approved (owner, the
-    // day)` once the owner decides. A row that can't be read approves nothing.
+    // The third cell of the row: `approved (owner, 2026-12-30)` now; anything
+    // else, or a row that can't be read, approves nothing, and the switch must
+    // then be off.
     const status = row.split("|")[3]?.trim() ?? "";
     if (status.startsWith("approved")) return;
     expect(committed).toBe(OFF);
