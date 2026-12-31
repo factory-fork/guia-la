@@ -4,6 +4,13 @@
 // name, the database, the domain and the schedule are all that differ. The
 // schedule is the hourly weather cron, and only on the test and the live site
 // and only while the owner has the weather on (activation.ts).
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { JOBS_OFF, WEATHER_CRON } from "../../apps/api/src/ingest/cron.ts";
@@ -56,10 +63,9 @@ export function workerConfig(settings: WorkerSettings) {
     // ever names the tide job (TIDE_JOB there), whose provider makes tides up.
     // So even if the tide cron arrived, the API would refuse it.
     vars: { SCHEDULED_JOBS: weather },
-    // An empty list goes with every deploy too: Wrangler sends it as "remove
-    // all", which takes away a cron that an earlier launch left. A weather
-    // cron that outlives the weather being on anyway, because going back to
-    // an earlier version keeps the cron, is refused by the API
+    // An empty list takes no cron away online: cf 1.4.0 drops it. The weather
+    // cron of an earlier launch stays until someone deletes it (runbook), and
+    // the API refuses it while SCHEDULED_JOBS names no job
     // (apps/api/src/index.ts).
     triggers: { crons: weather === JOBS_OFF ? [] : [WEATHER_CRON] },
     define: { __BUILD_INFO__: JSON.stringify(build) },
@@ -83,4 +89,93 @@ export function workerConfig(settings: WorkerSettings) {
       ? {}
       : { routes: [{ pattern: domain, custom_domain: true }] }),
   };
+}
+
+/** The `cloudflare.config.ts` that `cf` reads (plain object: no local `cf` import needed). */
+export function cfConfig(settings: WorkerSettings) {
+  const base = workerConfig(settings);
+  const db = base.d1_databases[0] ?? {
+    binding: "DB",
+    database_name: nameFor(settings.env),
+    database_id: settings.databaseId,
+  };
+  return {
+    worker: {
+      name: base.name,
+      entrypoint: base.main,
+      compatibilityDate: base.compatibility_date,
+      workersDev: base.workers_dev,
+      previewUrls: base.preview_urls,
+      observability: base.observability,
+      assets: {
+        htmlHandling: base.assets.html_handling,
+        notFoundHandling: base.assets.not_found_handling,
+        runWorkerFirst: base.assets.run_worker_first,
+      },
+      env: {
+        DB: { type: "d1", name: db.database_name, id: db.database_id },
+        SCHEDULED_JOBS: { type: "text", value: base.vars.SCHEDULED_JOBS },
+      },
+      triggers: base.triggers.crons.map((schedule) => ({
+        type: "scheduled",
+        schedule,
+      })),
+      ...(settings.domain === undefined ? {} : { domains: [settings.domain] }),
+    },
+  };
+}
+
+/** Build settings for the Wrangler bundler that `cf` delegates to. */
+export function wranglerBuildConfig(settings: WorkerSettings) {
+  const base = workerConfig(settings);
+  return {
+    define: base.define,
+    assetsDirectory: base.assets.directory,
+  };
+}
+
+/**
+ * Write the config and package files `cf` needs into `dir`, and return `dir`.
+ * `cf` finds the installed Cloudflare build tool through `package.json` and
+ * `node_modules`; the Worker build itself is delegated to that tool.
+ */
+export function writeCfConfig(settings: WorkerSettings, dir: string): string {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "cloudflare.config.ts"),
+    `export default ${JSON.stringify(cfConfig(settings), null, 2)};\n`,
+  );
+  writeFileSync(
+    join(dir, "wrangler.config.ts"),
+    [
+      'import { defineWranglerConfig } from "wrangler/experimental-config";',
+      "",
+      `export default defineWranglerConfig(${JSON.stringify(wranglerBuildConfig(settings), null, 2)});`,
+      "",
+    ].join("\n"),
+  );
+  const wranglerDir = join(repoRoot, "tools/web-preview/node_modules/wrangler");
+  const version = (
+    JSON.parse(readFileSync(join(wranglerDir, "package.json"), "utf8")) as {
+      version: string;
+    }
+  ).version;
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify(
+      {
+        name: `guia-la-launch-${settings.env}`,
+        private: true,
+        type: "module",
+        dependencies: { wrangler: version },
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  const link = join(dir, "node_modules");
+  if (!existsSync(link)) {
+    symlinkSync(join(repoRoot, "tools/web-preview/node_modules"), link, "dir");
+  }
+  return dir;
 }

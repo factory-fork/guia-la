@@ -61,7 +61,8 @@
      `weatherActivation` in `tools/launch/activation.ts`, which is `off`
      while D-32 is `proposed` (a test ties the two together).
      - With the weather off, a test or live launch sets no cron (an empty
-       list, which takes away a cron an earlier launch left), names no job in
+       list; since the launch uses `cf`, a cron an earlier launch left stays
+       and is refused, see `docs/features/cf-launch/spec.md`), names no job in
        `SCHEDULED_JOBS`, and says `Weather: off` in its list before the owner
        decides.
      - With the weather on, the test and live sites get the weather cron and

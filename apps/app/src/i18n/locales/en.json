@@ -147,6 +147,7 @@
     "onMap": "See on the map",
     "directions": "Open in maps app",
     "nearby": "Nearby",
+    "nearestFirst": "Nearest first, from where you are.",
     "photoOf": "{{n}} of {{total}}",
     "photoOpen": "Open larger photo: {{alt}}",
     "photoDialog": "Photo viewer",
@@ -199,7 +200,7 @@
       },
       "notDone": {
         "title": "What this site doesn't do",
-        "body": "It has no accounts, no ads and no visitor statistics. It sets no cookies and never asks where you are."
+        "body": "It has no accounts, no ads and no visitor statistics. It sets no cookies. It asks where you are only when you press the button on the map: the position stays on your phone, and we never receive or save it."
       },
       "host": {
         "title": "Who delivers the site",
@@ -207,7 +208,7 @@
       },
       "map": {
         "title": "The map",
-        "body": "The map comes from OpenFreeMap. When you open it, OpenFreeMap sees your IP address and which part of the map you load."
+        "body": "The map comes from OpenFreeMap. When you open it, OpenFreeMap sees your IP address and which part of the map you load. When the map moves to where you are, it loads that part too, so OpenFreeMap sees that as well."
       },
       "phone": {
         "title": "What stays on your phone",

@@ -15,7 +15,14 @@ const catalog = JSON.parse(
 ) as {
   widgets: {
     places: Record<
-      "mapTitle" | "mapDrawn" | "mapRetry" | "mapUnavailable" | "open",
+      | "mapTitle"
+      | "mapDrawn"
+      | "mapRetry"
+      | "mapUnavailable"
+      | "open"
+      | "whereIAm"
+      | "whereIAmFound"
+      | "youAreHere",
       string
     >;
   };
@@ -127,6 +134,54 @@ test("a shared map link opens cleanly and leads back to its place", async ({
   await back.click();
   await expect(page).toHaveURL(new RegExp(`/en/places/${slug}$`));
   expect(errors).toEqual([]);
+});
+
+test("the visitor's position is marked on the map and the map moves to it", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -1.25, longitude: -48.56 });
+  await page.route(TILES, (route) => route.fulfill({ json: SEA }));
+  await page.goto("/en/widgets/places");
+  const button = page.getByRole("button", { name: copy.whereIAm });
+  await expect(button).toBeVisible();
+  // Closer, and away from the visitor: at first the whole island is in view.
+  const canvas = page.locator("canvas.maplibregl-canvas");
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  for (let step = 0; step < 3; step += 1) {
+    await canvas.dblclick({
+      position: { x: box.width * 0.8, y: box.height * 0.3 },
+    });
+    await page.waitForTimeout(600);
+  }
+  const mark = page.getByLabel(copy.youAreHere);
+  // The mark's distance from the middle of the map, in pixels. The message
+  // above the map makes it a little shorter, so the map is measured each time.
+  const distance = async () => {
+    const at = (await mark.boundingBox())!;
+    const now = (await canvas.boundingBox())!;
+    return Math.hypot(
+      at.x + at.width / 2 - now.x - now.width / 2,
+      at.y + at.height / 2 - now.y - now.height / 2,
+    );
+  };
+  await button.click();
+  await expect(mark).toBeAttached();
+  await expect(page.getByText(copy.whereIAmFound)).toBeVisible();
+  await expect.poll(distance).toBeLessThan(5);
+
+  // The visitor looks elsewhere, stays where they are and presses again.
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  await expect.poll(distance).toBeGreaterThan(50);
+  await button.click();
+  await expect.poll(distance).toBeLessThan(5);
 });
 
 test("a browser that cannot draw a map gets the list", async ({ page }) => {

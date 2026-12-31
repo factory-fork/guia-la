@@ -1,4 +1,5 @@
 import { Link, usePathname, type Href } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,6 +32,11 @@ export function SiteHeader() {
   const online = useOnline();
   const isWide = useIsWideScreen();
   const locale = barLocale(pathname);
+  // The header can lay out again while the window keeps its size (the offline
+  // badge appears, the navigation wraps); the language menu measures its
+  // button again whenever this changes. `null` until the first layout keeps
+  // the static export and the first render unchanged.
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
 
   if (locale === null) return null;
 
@@ -47,13 +53,17 @@ export function SiteHeader() {
     <View
       role="banner"
       testID="site-header"
+      onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
       style={{
         position: "relative",
         zIndex: 20,
         backgroundColor: tokens.colors.bar,
         paddingTop: Math.max(insets.top, tokens.spacing.xs),
         paddingBottom: tokens.spacing.xs,
-        paddingHorizontal: tokens.spacing.lg,
+        // A phone on its side puts a notch on one side: keep the header's
+        // content clear of it, never closer than the base spacing.
+        paddingLeft: Math.max(insets.left, tokens.spacing.lg),
+        paddingRight: Math.max(insets.right, tokens.spacing.lg),
       }}
     >
       <View
@@ -175,7 +185,11 @@ export function SiteHeader() {
           </View>
         ) : null}
 
-        <LanguageLink locale={locale} variant="menu" />
+        <LanguageLink
+          locale={locale}
+          variant="menu"
+          headerHeight={headerHeight}
+        />
       </View>
     </View>
   );

@@ -1,18 +1,18 @@
 // TEST-ONLY. A stand-in for the parts of Cloudflare's API that the launch
-// commands reach through the real Wrangler, on this computer. Databases are
+// commands reach through the real cf CLI, on this computer. Databases are
 // real SQLite, so migrations and content are really applied and rolled back.
 // It shows that the commands, their flags and their order work; only the test
 // site can show that Cloudflare itself accepts them.
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 interface Database {
   uuid: string;
   name: string;
   db: DatabaseSync;
   /** Every state the database can go back to, by bookmark. */
-  bookmarks: Map<string, Uint8Array>;
+  bookmarks: Map<string, string>;
 }
 interface Version {
   id: string;
@@ -35,6 +35,8 @@ interface Script {
   domains: string[];
   /** The cron triggers last sent for the script. */
   crons: string[];
+  /** The plain-text settings of the newest version. */
+  vars: Record<string, string>;
 }
 
 export interface FakeCloudflare {
@@ -47,8 +49,16 @@ export interface FakeCloudflare {
   refuseRestores: boolean;
   /** While true, a version that exists can't go back online. */
   refuseRollbacks: boolean;
+  /** Fail connecting a domain, which cf does after the version is online. */
+  refuseDomains: boolean;
+  /** A Worker secret changed since the older versions, so Cloudflare takes them back only with `force`. */
+  secretsChanged: boolean;
+  /** What Cloudflare says last changed the Worker: "cf", "api" or "dash". */
+  lastDeployedFrom: string;
   /** Requests this stand-in doesn't know; a test expects none. */
   unknown: string[];
+  /** Every request that changed something on an account, as `METHOD /accounts/<id>/…`, oldest first. */
+  writes: string[];
   accounts: { id: string; name: string }[];
   close(): Promise<void>;
 }
@@ -72,9 +82,89 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
 
   const byId = (id: string) =>
     [...databases.values()].find((d) => d.uuid === id || d.name === id);
+  // Node's DatabaseSync.serialize() isn't available on every supported Node
+  // build, so keep bookmarks as a complete SQL snapshot of the real database.
+  const snapshot = (db: DatabaseSync): string => {
+    const schema = db
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid",
+      )
+      .all() as { type: string; name: string; sql: string }[];
+    const hasSequence =
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'",
+        )
+        .get() !== undefined;
+    const sequences = hasSequence
+      ? (db.prepare("SELECT name, seq FROM sqlite_sequence").all() as {
+          name: string;
+          seq: number;
+        }[])
+      : [];
+    return JSON.stringify({
+      schema: schema.map(({ type, name, sql }) => ({ type, name, sql })),
+      tables: schema
+        .filter((s) => s.type === "table")
+        .map(({ name }) => ({
+          name,
+          rows: db.prepare(`SELECT * FROM "${name}"`).all(),
+        })),
+      sequences,
+    });
+  };
+  const fromSnapshot = (state: string): DatabaseSync => {
+    const db = new DatabaseSync(":memory:");
+    const {
+      schema,
+      tables,
+      sequences = [],
+    } = JSON.parse(state) as {
+      schema: { type: string; name: string; sql: string }[];
+      tables: { name: string; rows: Record<string, unknown>[] }[];
+      sequences?: { name: string; seq: number }[];
+    };
+    // The snapshot is a consistent whole. Restore it with foreign key checks
+    // off, then turn them back on: table creation order need not match every
+    // foreign key, and unique indexes are recreated after the rows.
+    db.exec("PRAGMA foreign_keys = OFF");
+    for (const item of schema) {
+      if (item.type === "table" || item.type === "view") db.exec(item.sql);
+    }
+    for (const table of tables) {
+      const columns = Object.keys(table.rows[0] ?? {});
+      if (columns.length === 0) continue;
+      const insert = db.prepare(
+        `INSERT INTO "${table.name}" (${columns
+          .map((c) => `"${c}"`)
+          .join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+      );
+      for (const row of table.rows) {
+        insert.run(...columns.map((c) => (row[c] ?? null) as SQLInputValue));
+      }
+    }
+    if (sequences.length > 0) {
+      const updateSeq = db.prepare(
+        "UPDATE sqlite_sequence SET seq = ? WHERE name = ?",
+      );
+      const insertSeq = db.prepare(
+        "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)",
+      );
+      for (const { name, seq } of sequences) {
+        if (updateSeq.run(seq, name).changes === 0) {
+          insertSeq.run(name, seq);
+        }
+      }
+    }
+    for (const item of schema) {
+      if (item.type === "index" || item.type === "trigger") db.exec(item.sql);
+    }
+    db.exec("PRAGMA foreign_keys = ON");
+    return db;
+  };
   const bookmark = (database: Database) => {
     const id = `${String(database.bookmarks.size).padStart(8, "0")}-00000000-00004c6d-${randomUUID().replaceAll("-", "")}`;
-    database.bookmarks.set(id, database.db.serialize());
+    database.bookmarks.set(id, snapshot(database.db));
     return id;
   };
   const query = (database: Database, sql: string) => {
@@ -98,6 +188,10 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
       const path = url.pathname.replace("/client/v4", "");
       const method = request.method ?? "GET";
       const raw = await bodyOf(request);
+      // Kept with the account it went to: the stand-in serves every account
+      // from the same tables, so the path is the only place they differ.
+      if (method !== "GET" && path.startsWith("/accounts/"))
+        fake.writes.push(`${method} ${path}${url.search}`);
       const body = () => JSON.parse(raw.toString("utf8") || "{}");
       const answer = (
         result: unknown,
@@ -175,7 +269,8 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
           const state = database.bookmarks.get(target);
           if (state === undefined) return missing(7500, "no such bookmark");
           const previous = bookmark(database);
-          database.db.deserialize(state);
+          database.db.close();
+          database.db = fromSnapshot(state);
           return answer({
             bookmark: target,
             previous_bookmark: previous,
@@ -259,7 +354,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             id: randomUUID(),
             created_on: now(),
             author_email: "owner@example.org",
-            source: "wrangler",
+            source: "cf",
             strategy: "percentage",
             annotations,
             versions: [{ version_id: versionId, percentage: 100 }],
@@ -272,21 +367,28 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             );
           const metadata = JSON.parse(form?.[1] ?? "{}") as {
             annotations?: Record<string, string>;
+            bindings?: { type: string; name: string; text?: string }[];
           };
           const target = script ?? {
             versions: [],
             deployments: [],
             domains: [],
             crons: [],
+            vars: {},
           };
           scripts.set(name, target);
+          target.vars = Object.fromEntries(
+            (metadata.bindings ?? [])
+              .filter((b) => b.type === "plain_text")
+              .map((b) => [b.name, b.text ?? ""]),
+          );
           const version: Version = {
             id: randomUUID(),
             number: target.versions.length + 1,
             metadata: {
               created_on: now(),
               author_email: "owner@example.org",
-              source: "wrangler",
+              source: "cf",
             },
             annotations: metadata.annotations ?? {},
             resources: { script: {}, script_runtime: {}, bindings: [] },
@@ -315,7 +417,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             entry_point: "index.js",
           });
         }
-        if (path.includes("/workers/workers/")) {
+        if (path.includes("/workers/workers/") && action === "subdomain") {
           return answer({
             subdomain: { enabled: true, previews_enabled: false },
           });
@@ -325,16 +427,43 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             return answer(create());
           return missing(10007, "This Worker does not exist on your account.");
         }
+        if (path.includes("/workers/workers/") && action === "versions") {
+          return answer({
+            items: [...script.versions].reverse().map((v) => ({
+              id: v.id,
+              created_on: v.metadata.created_on,
+              annotations: v.annotations,
+              number: v.number,
+              source: v.metadata.source,
+            })),
+          });
+        }
+        if (action === "" && path.includes("/workers/workers/"))
+          return answer({
+            subdomain: {
+              enabled: true,
+              previews_enabled: false,
+              url: `https://${name}.rehearsal.workers.dev`,
+            },
+          });
         if (action === "")
           return answer({
             default_environment: {
               environment: "production",
-              script: { tag: "tag", last_deployed_from: "wrangler" },
+              script: { tag: "tag", last_deployed_from: fake.lastDeployedFrom },
             },
           });
         if (action === "versions" && method === "POST") return answer(create());
         if (action === "versions")
-          return answer({ items: [...script.versions].reverse() });
+          return answer(
+            [...script.versions].reverse().map((v) => ({
+              id: v.id,
+              created_on: v.metadata.created_on,
+              annotations: v.annotations,
+              number: v.number,
+              source: v.metadata.source,
+            })),
+          );
         if (action.startsWith("versions/")) {
           return answer(
             script.versions.find((v) => action === `versions/${v.id}`),
@@ -343,6 +472,12 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         if (action === "deployments" && method === "POST") {
           if (fake.refuseRollbacks) {
             return missing(10021, "Refused for a test.");
+          }
+          if (fake.secretsChanged && url.searchParams.get("force") !== "true") {
+            return missing(
+              10220,
+              "The following secrets have changed: EXAMPLE_SECRET",
+            );
           }
           const sent = body() as {
             versions: { version_id: string }[];
@@ -365,6 +500,9 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
           return answer({ schedules: script.crons.map((cron) => ({ cron })) });
         }
         if (action === "domains/records" || action === "domains/changeset") {
+          if (method === "PUT" && fake.refuseDomains) {
+            return missing(10021, "Domain refused for a test.");
+          }
           if (method === "PUT")
             script.domains = (
               body() as { origins: { hostname: string }[] }
@@ -397,9 +535,13 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
     refuseVersions: false,
     refuseRestores: false,
     refuseRollbacks: false,
+    refuseDomains: false,
+    secretsChanged: false,
+    lastDeployedFrom: "cf",
     databases,
     scripts,
     unknown,
+    writes: [],
     accounts,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

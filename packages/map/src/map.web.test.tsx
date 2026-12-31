@@ -17,10 +17,21 @@ class FakeMap {
   sources: Array<[string, unknown]> = [];
   layers: unknown[] = [];
   styles: unknown[] = [];
+  /** Every request to move the map, in order. */
+  moves: Array<{
+    kind: "easeTo" | "jumpTo";
+    options: Record<string, unknown>;
+  }> = [];
   removed = false;
   constructor(options: Record<string, unknown>) {
     this.options = options;
     maps.push(this);
+  }
+  easeTo(options: Record<string, unknown>) {
+    this.moves.push({ kind: "easeTo", options });
+  }
+  jumpTo(options: Record<string, unknown>) {
+    this.moves.push({ kind: "jumpTo", options });
   }
   on(event: string, handler: Handler) {
     this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
@@ -61,6 +72,8 @@ class FakeMarker {
     return this;
   }
   addTo(map: FakeMap) {
+    // MapLibre places the marker right here, so one without a position throws.
+    if (!this.lngLat) throw new Error("addTo before setLngLat");
     this.map = map;
     return this;
   }
@@ -235,6 +248,170 @@ describe("web MapView", () => {
       vai.id,
     ]);
     expect(shown[0]!.element.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("marks where the visitor is, apart from the pins, and moves there", () => {
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+      move: 1,
+    });
+    expect(maps).toHaveLength(1);
+    const visitor = markers.at(-1)!;
+    expect(visitor.element.dataset.visitor).toBe("true");
+    // A different shape, not only a different color.
+    expect(visitor.element.tagName).not.toBe("BUTTON");
+    expect(visitor.element.className).not.toContain("guia-la-pin");
+    expect(visitor.element.getAttribute("role")).toBe("img");
+    expect(visitor.element.getAttribute("aria-label")).toBe("You are here");
+    expect(visitor.lngLat).toEqual([-48.56, -1.25]);
+    expect(maps[0]!.moves).toEqual([
+      { kind: "easeTo", options: { center: [-48.56, -1.25], duration: 600 } },
+    ]);
+  });
+
+  it("moves to a new visitor without drawing the map again", () => {
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+      move: 1,
+    });
+    render({
+      ...base,
+      visitor: { lat: -1.26, lng: -48.55 },
+      visitorLabel: "You are here",
+      move: 2,
+    });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.removed).toBe(false);
+    expect(maps[0]!.moves.map(({ kind }) => kind)).toEqual([
+      "easeTo",
+      "easeTo",
+    ]);
+    expect(maps[0]!.moves.at(-1)?.options.center).toEqual([-48.55, -1.26]);
+    // One visitor mark, not one per move.
+    expect(
+      markers.filter(({ element }) => element.dataset.visitor === "true"),
+    ).toHaveLength(1);
+  });
+
+  it("jumps to the visitor when motion is reduced", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+    }));
+    try {
+      render({
+        ...base,
+        visitor: { lat: -1.25, lng: -48.56 },
+        visitorLabel: "You are here",
+        move: 1,
+      });
+      expect(maps[0]!.moves).toEqual([
+        { kind: "jumpTo", options: { center: [-48.56, -1.25] } },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("marks a visitor it already knows without moving to it", () => {
+    // Opened on a place's page: the map starts there and the visitor is only
+    // a mark. No press was made here, so nothing moves.
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+    });
+    expect(maps).toHaveLength(1);
+    const visitor = markers.at(-1)!;
+    expect(visitor.element.dataset.visitor).toBe("true");
+    expect(visitor.lngLat).toEqual([-48.56, -1.25]);
+    expect(maps[0]!.moves).toEqual([]);
+  });
+
+  it("moves once for each request, even to the same place", () => {
+    const visitor = { lat: -1.25, lng: -48.56 };
+    render({ ...base, visitor, visitorLabel: "You are here", move: 1 });
+    // A second press may get the same coordinates from the browser's cache.
+    render({
+      ...base,
+      visitor: { ...visitor },
+      visitorLabel: "You are here",
+      move: 2,
+    });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.moves).toEqual([
+      { kind: "easeTo", options: { center: [-48.56, -1.25], duration: 600 } },
+      { kind: "easeTo", options: { center: [-48.56, -1.25], duration: 600 } },
+    ]);
+  });
+
+  it("moves on its first render when the press came before it", () => {
+    // The map's code was still loading at the press: the first render already
+    // carries the request.
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+      move: 1,
+    });
+    expect(maps[0]!.moves).toEqual([
+      { kind: "easeTo", options: { center: [-48.56, -1.25], duration: 600 } },
+    ]);
+  });
+
+  it("keeps its mark and repeats no old move when it is built again", () => {
+    const visitor = { lat: -1.25, lng: -48.56 };
+    render({ ...base, visitor, visitorLabel: "You are here", move: 1 });
+    expect(maps[0]!.moves).toHaveLength(1);
+    // A new center changes the serialized drawing props: a new map.
+    render({
+      ...base,
+      center: { lat: -1.3, lng: -48.57 },
+      visitor,
+      visitorLabel: "You are here",
+      move: 1,
+    });
+    expect(maps).toHaveLength(2);
+    expect(maps[1]!.moves).toEqual([]);
+    const marked = markers.filter(
+      ({ map, element }) =>
+        map === maps[1] && element.dataset.visitor === "true",
+    );
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.element.dataset.visitor).toBe("true");
+    expect(marked[0]!.lngLat).toEqual([-48.56, -1.25]);
+  });
+
+  it("never moves for a new label alone", () => {
+    const visitor = { lat: -1.25, lng: -48.56 };
+    render({
+      ...base,
+      visitor,
+      visitorLabel: "You are here",
+      move: 1,
+    });
+    render({
+      ...base,
+      visitor,
+      visitorLabel: "Você está aqui",
+      move: 1,
+    });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.moves).toHaveLength(1);
+    const mark = markers
+      .filter(({ element }) => element.dataset.visitor === "true")
+      .at(-1)!;
+    expect(mark.element.getAttribute("aria-label")).toBe("Você está aqui");
+  });
+
+  it("moves nothing when there is no visitor to mark", () => {
+    // Outside the map's bounds the widget passes no visitor: no mark, no move.
+    render({ ...base, move: 1 });
+    expect(maps[0]!.moves).toEqual([]);
   });
 
   it("keeps the visitor inside the area", () => {

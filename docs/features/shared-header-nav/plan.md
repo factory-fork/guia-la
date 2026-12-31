@@ -7,17 +7,17 @@ New files:
 - `apps/app/src/lib/locale-path.test.ts` — unit tests for `switchLocalePath`.
 - `apps/app/src/hooks/use-online.ts` — SSR-safe connectivity hook reusing `@/lib/net`.
 - `apps/app/src/hooks/use-wide-screen.ts` — SSR-safe breakpoint hook (`WIDE_BREAKPOINT = 768`).
-- `apps/app/src/components/site-header.tsx` — shared top header with destination name, offline badge, wide-screen nav, and language switcher.
+- `apps/app/src/components/site-header.tsx` — shared top header with destination name, offline badge, wide-screen nav, language switcher, side padding that follows the left/right safe-area insets, and its own height kept from `onLayout` for the language menu.
 - `apps/app/src/components/site-header.dom.test.tsx` — DOM + SSR tests for `SiteHeader`, `BottomBar` responsiveness, `LanguageLink` menu, and `SharedHeaderContext` deduplication.
 - `apps/app/src/lib/locale-path-query.test.ts` — unit tests for `serializeQueryParams`.
 - `apps/app/src/components/site-header-review-fixes.dom.test.tsx` — regression tests for PR #262 review findings (no-JS anchor, native `Modal`, native query params, and `PageArea` safe-area insets).
-- `apps/app/src/components/site-header-access.dom.test.tsx` — focus returns to the trigger after a choice, VoiceOver's escape closes the native menu, wide navigation wraps for large text.
-- `apps/app/e2e/language-menu.spec.ts` — every language can be reached by scrolling the menu at 640x280 and 320x256.
+- `apps/app/src/components/site-header-access.dom.test.tsx` — focus returns to the trigger after a choice, VoiceOver's escape closes the native menu, wide navigation wraps for large text, the menu follows a wrapped header's button on web and native, the native Modal gets the edge-to-edge window props and follows a later `onLayout`, the web menu follows the clamp, is measured again after a window size change and after the header lays out again at the same window size, keeps one option plus the menu's borders and top padding on a short window, and the header keeps its side safe areas.
+- `apps/app/e2e/language-menu.spec.ts` — every language can be reached by scrolling the menu at 640x280 and 320x256, and the menu stays in the window under a wrapped header (proven wrapped, at a height where the one-row estimate would overflow).
 - `docs/features/shared-header-nav/{intent.md,spec.md,plan.md}`.
 - `docs/evidence/2026-12/shared-header-nav/runs.txt`.
 
 Modified files:
-- `apps/app/src/components/language-link.tsx` — add `SharedHeaderContext`, no-JS `<Link href="/">` fallback before hydration, web disclosure popover with `Escape`/outside dismiss, native `Modal` overlay with backdrop/back-button dismiss and `useGlobalSearchParams()` filter preservation, and `variant="link"` fallback for standalone renders outside `_layout.tsx`.
+- `apps/app/src/components/language-link.tsx` — add `SharedHeaderContext`, no-JS `<Link href="/">` fallback before hydration, web disclosure popover with `Escape`/outside dismiss, native `Modal` overlay with backdrop/back-button dismiss and `useGlobalSearchParams()` filter preservation, `variant="link"` fallback for standalone renders outside `_layout.tsx`, and a menu frame that measures the trigger's bottom edge on open, again on a window size change and again when the header's height changes at the same window size, follows the native Modal's `onLayout` height in the shared edge-to-edge window, follows the clamp on web through the menu's margin, and keeps one option plus the menu's two borders and top padding on screen (falling back to the one-row estimate before it is measured).
 - `apps/app/src/components/bottom-bar.tsx` — hide on wide screens (`>= 768px`) using `useIsWideScreen()`.
 - `apps/app/src/components/page-area.tsx` — zero top inset only when `SharedHeaderContext` is active on localized routes; preserve bottom inset on wide viewports (`>= 768px`) where `BottomBar` is hidden.
 - `apps/app/src/app/_layout.tsx` — render `<SiteHeader />` and wrap the `<Stack>` in `<SharedHeaderContext.Provider value={true}>`.
