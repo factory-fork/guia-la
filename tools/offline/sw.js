@@ -379,7 +379,9 @@ async function data(url) {
     (boatRoute ||
       saved.headers.get("Content-Type")?.includes("application/json"))
   ) {
-    return Response.json(JSON.parse(await saved.text(), noPrice));
+    return Response.json(JSON.parse(await saved.text(), noPrice), {
+      headers: boatRoute ? { "X-Guia-Saved-Route": "1" } : {},
+    });
   }
   return response;
 }

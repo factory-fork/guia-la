@@ -72,7 +72,7 @@ function dataOf<T>(result: ApiResult<T>): T {
   return answered(result).data;
 }
 
-function answered<T>(result: ApiResult<T>) {
+function answered<T, Extra extends object>(result: ApiResult<T, Extra>) {
   if (result.ok) return result;
   const { code, message, requestId } = result.error;
   throw new Error(
@@ -168,7 +168,8 @@ export async function readBoatRoute(
     const { data } = answered(await client.getBoatRoute(params, {}));
     return { ...data, fareDeadline: 0 };
   }
-  const { data, meta } = answered(result);
+  const { data, meta, saved } = answered(result);
+  if (saved) return { ...data, fareDeadline: 0 };
   if (!data.data_available || !data.schedules.some((s) => s.fares)) return data;
   return timeFares(data, meta, start);
 }

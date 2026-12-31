@@ -7,6 +7,12 @@ import { renderWithTheme } from "@guia-la/testing/render";
 
 import { useBoatRead } from "./use-boat-read";
 
+vi.mock("expo-router", () => ({ useIsFocused: () => true }));
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  Platform: { OS: "web" },
+}));
+
 /**
  * Without a connection the offline worker answers with the saved timetable,
  * and that one has no prices. The page can't tell it from a live answer

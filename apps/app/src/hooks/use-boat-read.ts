@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type {
   BoatData,
   BoatProvenanceData,
   BoatRouteData,
 } from "@guia-la/contracts";
-import { subscribeOnline } from "@/lib/net";
 import { useApiRead, type ApiReadReader } from "./use-api-read";
-import { useMoreBoats } from "./use-more-boats";
+import { usePriceRecovery } from "./use-price-recovery";
 
 type Boats = BoatData | BoatProvenanceData | BoatRouteData;
 
@@ -45,43 +44,47 @@ export function useBoatRead<T extends Boats & { fareDeadline?: number }>(
   read: ApiReadReader<T> | null,
 ) {
   const result = useApiRead(input, read);
-  const { state, refresh } = result;
+  const { state } = result;
   const deadline =
     state.status === "loaded" ? state.data.fareDeadline : undefined;
   // Subscribe to the deadline, not every clock tick. React also checks the
   // boolean snapshot before committing a render delayed past the deadline.
+  // Prices go at the deadline whether or not the page may read again.
   const subscribe = useCallback(
     (notify: () => void) => {
-      if (deadline === undefined) return () => {};
-      const remaining = deadline - performance.now();
-      const timer = setTimeout(
-        () => {
-          notify();
-          refresh();
-        },
-        deadline === 0 ? 15_000 : Math.max(0, Math.ceil(remaining)),
-      );
+      // Zero is a saved timetable: it never had a price to take away.
+      if (deadline === undefined || deadline === 0) return () => {};
+      let timer: ReturnType<typeof setTimeout>;
+      const check = () => {
+        const remaining = deadline - performance.now();
+        if (remaining > 0) {
+          timer = setTimeout(check, Math.ceil(remaining));
+          return;
+        }
+        notify();
+      };
+      check();
       return () => clearTimeout(timer);
     },
-    [deadline, refresh],
+    [deadline],
   );
   const stale = useSyncExternalStore(
     subscribe,
     () => deadline !== undefined && deadline <= performance.now(),
     () => false,
   );
-  useMoreBoats(stale, refresh);
-  // Without a connection the offline worker answers with the saved timetable,
-  // which has no prices and looks like a live answer. Read again on the return.
-  useEffect(
-    () =>
-      subscribeOnline((online) => {
-        if (online) refresh();
-      }),
-    [refresh],
+  const refresh = usePriceRecovery(
+    input,
+    stale,
+    stale && deadline !== 0,
+    result.refresh,
   );
   if (state.status === "loaded" && stale) {
-    return { ...result, state: { ...state, data: withoutPrices(state.data) } };
+    return {
+      ...result,
+      refresh,
+      state: { ...state, data: withoutPrices(state.data) },
+    };
   }
-  return result;
+  return { ...result, refresh };
 }
