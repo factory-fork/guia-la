@@ -746,3 +746,14 @@ Exit code: 0
  Test Files  4 passed (4)
       Tests  138 passed (138)
    Duration  14.98s (transform 32%, tests 31%, import 27%, environment 9%)
+
+### Browser run (Chromium, Pixel 7 profile, on the NUC, 2026-12-31)
+The export and the local API of a4790549, with the 2027 tide table moved back a
+year, behind a small proxy that serves the previous worker
+(tools/offline/fixtures/previous-sw.js) and never answers a tides request once
+the connection "stalls". Only the plain tides address is saved, and the
+browser's own HTTP cache has expired. The page is read 7 seconds after opening.
+- The page can't read the saved answers (as before this change): "Could not load tides", "Try again".
+- With this change: "Rising until 12:53", "Tides for Dec 31, 2026", the whole table.
+In both cases the page asked the network once: /v1/destinations/cotijuba/tides?details=1
+A first run is not counted: the HTTP cache still held the answer, so no request left the browser.
