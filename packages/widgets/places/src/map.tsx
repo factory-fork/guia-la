@@ -145,11 +145,12 @@ export function PlacesMap({
   const outside =
     whereIAm?.position !== undefined && !within(bounds, whereIAm.position);
   // Only a press made on this page moves the map: a position known when it
-  // opens (or found on another page) is a mark. Each answer after the count
-  // it opened with is one move, even when the coordinates did not change.
+  // opens, or the late answer to a press on an earlier visit, is a mark. Each
+  // answer after the first press here is one move, even when the coordinates
+  // did not change.
   const answers = whereIAm?.answers ?? 0;
-  const [openedWith] = useState(answers);
-  const moves = Math.max(0, answers - openedWith);
+  const [countFrom, setCountFrom] = useState<number>();
+  const moves = countFrom === undefined ? 0 : answers - countFrom;
   const whereMessage =
     whereIAm?.status === "refused"
       ? t("widgets.places.whereIAmRefused")
@@ -207,6 +208,8 @@ export function PlacesMap({
                 setBlank(false);
                 setLost(false);
                 setAttempt((n) => n + 1);
+                // The new map starts with no move to repeat.
+                setCountFrom(answers);
               }}
             />
           )}
@@ -248,7 +251,10 @@ export function PlacesMap({
                 : "widgets.places.whereIAm",
             )}
             loading={whereIAm.status === "locating"}
-            onPress={whereIAm.locate}
+            onPress={() => {
+              setCountFrom((from) => from ?? answers);
+              whereIAm.locate();
+            }}
           />
           <Text
             testID="where-i-am-message"

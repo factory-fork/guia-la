@@ -41,7 +41,7 @@ const DEFAULT_PIN_SVG = `<svg viewBox="0 0 32 44" aria-hidden="true"><path class
 // teardrop place pins (not only a different color).
 const VISITOR = "guia-la-visitor";
 const VISITOR_CSS = `
-.${VISITOR}{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--guia-visitor,#1f5eff);border:3px solid #fff;box-shadow:0 0 0 3px var(--guia-visitor,#1f5eff),0 1px 4px rgb(0 0 0/.5)}
+.${VISITOR}{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--guia-visitor,#1f5eff);border:3px solid #fff;box-shadow:0 0 0 3px var(--guia-visitor,#1f5eff),0 1px 4px rgb(0 0 0/.5);pointer-events:none}
 .${VISITOR}::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 `;
 

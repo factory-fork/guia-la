@@ -26,7 +26,7 @@
   from `idle`.
 - **Hook:** `apps/app/src/hooks/use-where-i-am.ts` subscribes with
   `useSyncExternalStore` and returns `{ canLocate, status, position, locate }`.
-  `canLocate` starts `false` and is set in an effect, so the static export and
+  `canLocate` is `false` in a server snapshot, so the static export and
   the first client render match; on native it stays false.
 
 ## 2. The button and its messages (places widget)
@@ -50,10 +50,11 @@
   `visitor={position}` and `visitorLabel={t("widgets.places.youAreHere")}` to
   `MapView`. Outside `bounds` it passes no visitor, so no mark is placed and
   the map does not move.
-- **Move, not just mark:** the widget remembers the answer count when it
-  opens and passes `move` (the answers since then) beside `visitor`. So a
-  press on another page, or a position already known when this page opens,
-  asks for no move here. Each increase of `move` is one move, also when the
+- **Move, not just mark:** the widget remembers the answer count at the first
+  press made on this page and passes `move` (the answers since then) beside
+  `visitor`. So a press on another page or on an earlier visit, or a position
+  already known when this page opens, asks for no move here. Trying the street
+  map again starts the count over, so the new map repeats no old move. Each increase of `move` is one move, also when the
   coordinates did not change. A press made while the map's code is still
   loading is part of that count, so the map moves once it is there.
 
@@ -74,7 +75,8 @@
     `map.jumpTo({ center })` when
     `matchMedia("(prefers-reduced-motion: reduce)")` matches. The same
     coordinates twice still move. With no visitor to mark (outside `bounds`)
-    it moves nothing.
+    it moves nothing. The map never leaves its `bounds`, so near their edge
+    the mark is in view but not in the middle.
 - A visitor already known when the map is built is marked, never moved to. A
   map built again (its `key` changes) keeps its mark and does not repeat an
   old move. The map instance is not rebuilt by a move.

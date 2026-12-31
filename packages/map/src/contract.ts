@@ -129,7 +129,8 @@ export type MapViewProps = MapViewData & {
   selectedId?: string;
   /**
    * Where the visitor is, marked apart from the place pins. Changing it moves
-   * the map but never redraws it (it is not one of the drawing props).
+   * the mark, not the map (see `move`), and never redraws it (it is not one of
+   * the drawing props).
    */
   visitor?: LatLng;
   /** The visitor mark's accessible name, in the visitor's language. */
