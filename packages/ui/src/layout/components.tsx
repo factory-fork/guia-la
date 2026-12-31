@@ -1,21 +1,159 @@
-import { View, type ViewProps } from "react-native";
+import { View, type ViewProps, type ViewStyle } from "react-native";
 
-/** Stubs: the layout components come next. */
-export function PageColumn(props: ViewProps & { width?: "content" | "text" }) {
-  return <View {...props} />;
+import { LAYOUT } from "./layout";
+
+/**
+ * Views that layoutCss arranges on wide screens. On a phone, and in the native
+ * apps, each is an ordinary View. The order of the children is the reading
+ * order of the phone at every width.
+ */
+
+/** react-native-web turns dataSet into data- attributes; native ignores it. */
+const data = (set: Record<string, string>) => ({ dataSet: set }) as object;
+
+/** A custom property for the stylesheet, which React Native's types lack. */
+const variable = (name: string, value: number | string) =>
+  ({ [name]: value }) as unknown as ViewStyle;
+
+/**
+ * A page's column: a phone's width, then as wide as the content gets, or with
+ * `width="text"` as wide as running text gets.
+ */
+export function PageColumn({
+  width = "content",
+  style,
+  ...props
+}: ViewProps & { width?: "content" | "text" }) {
+  return (
+    <View
+      {...props}
+      {...data({ layout: width === "text" ? "text" : "page" })}
+      style={[
+        { width: "100%", maxWidth: LAYOUT.phone, alignSelf: "center" },
+        style,
+      ]}
+    />
+  );
 }
-export function Columns(props: ViewProps & { from?: "medium" | "wide" }) {
-  return <View {...props} />;
+
+/** Its Column and FitColumn children go side by side from `from`. */
+export function Columns({
+  from = "medium",
+  ...props
+}: ViewProps & { from?: "medium" | "wide" }) {
+  return <View {...props} {...data({ layout: `columns-${from}` })} />;
 }
-export function Column(props: ViewProps & { sticky?: boolean }) {
-  return <View {...props} />;
+
+/**
+ * One of an equal share. A `sticky` one stays in view while its neighbor
+ * scrolls, when the window is wide and tall enough.
+ */
+export function Column({
+  sticky = false,
+  text = false,
+  ...props
+}: ViewProps & { sticky?: boolean; text?: boolean }) {
+  return (
+    <View
+      {...props}
+      {...data({
+        layout: "column",
+        ...(sticky ? { sticky: "true" } : {}),
+        ...(text ? { textColumn: "true" } : {}),
+      })}
+    />
+  );
 }
-export function FitColumn(props: ViewProps & { ratio: number }) {
-  return <View {...props} />;
+
+/**
+ * A column no wider than lets a drawing of this width over height fit in the
+ * window's height.
+ */
+export function FitColumn({
+  ratio,
+  style,
+  ...props
+}: ViewProps & { ratio: number }) {
+  return (
+    <View
+      {...props}
+      {...data({ layout: "fit" })}
+      style={[variable("--fit-ratio", ratio), style]}
+    />
+  );
 }
-export function WrapGrid(props: ViewProps) {
-  return <View {...props} />;
+
+/**
+ * From `medium`, as many columns of at least `min` pixels as fit. On a phone
+ * its own style lays it out. Wrap rows made for the phone in GridRow, and an
+ * empty filler in PhoneOnly.
+ */
+export function WrapGrid({
+  min = 220,
+  style,
+  ...props
+}: ViewProps & { min?: number }) {
+  return (
+    <View
+      {...props}
+      {...data({ layout: "grid" })}
+      style={[variable("--grid-min", `${min}px`), style]}
+    />
+  );
 }
-export function WrapStrip(props: ViewProps) {
-  return <View {...props} />;
+
+export function GridRow(props: ViewProps) {
+  return <View {...props} {...data({ layout: "grid-row" })} />;
 }
+
+export function PhoneOnly(props: ViewProps) {
+  return <View {...props} {...data({ layout: "phone-only" })} />;
+}
+
+/**
+ * Around one horizontal ScrollView of cards: a sideways strip on a phone, a
+ * grid from `medium`. A card's picture must be its first child.
+ */
+export function WrapStrip({
+  min = 240,
+  style,
+  ...props
+}: ViewProps & { min?: number }) {
+  return (
+    <View
+      {...props}
+      {...data({ layout: "strip" })}
+      style={[variable("--grid-min", `${min}px`), style]}
+    />
+  );
+}
+
+/**
+ * From `medium`, its children go side by side while each gets `min` pixels,
+ * and one under the other otherwise.
+ */
+export function WrapRow({
+  min = 280,
+  style,
+  ...props
+}: ViewProps & { min?: number }) {
+  return (
+    <View
+      {...props}
+      {...data({ layout: "row" })}
+      style={[variable("--item-min", `${min}px`), style]}
+    />
+  );
+}
+
+/** Spread on a view that stands off the window's edges from `medium`. */
+export const inset = data({ inset: "true" });
+
+/** Spread on a Pressable: what a mouse sees when it is over it. */
+export const hoverFeedback = (kind: "card" | "link") => data({ hover: kind });
+
+/** Spread on a dark band: its focus rings take a color that shows on it. */
+export const onBarRing = data({ ring: "bar" });
+
+/** Spread on a view of running text: it keeps the lines easy to read. */
+export const textWidth = data({ text: "true" });
