@@ -4,15 +4,20 @@ import { logPageOnFailure } from "./support";
 
 /**
  * The places list and its map on wide screens (issue #286). Failure classes
- * served: a "wide" list that is still one column, cards that look different
- * from one another, a page that moves as it scrolls, a page that jumps when
- * its JavaScript starts, chips scrolling sideways, lines too long to read, and
- * a phone that looks or sounds different from before.
+ * served: a list stretched across a wide window, a map that does not follow
+ * the list or does not fit the window, a page that jumps when its JavaScript
+ * starts, chips scrolling sideways, lines too long to read, and a phone that
+ * looks different from before.
  */
 const LIST = "/en/places";
 const MAP = "/en/widgets/places";
 const WIDE = [768, 1024, 1440];
 const HEIGHT = 900;
+/** The windows a computer's page has to fit. */
+const LOW = [
+  { width: 1280, height: 800 },
+  { width: 1024, height: 600 },
+];
 
 test.afterEach(logPageOnFailure);
 
@@ -27,36 +32,46 @@ async function open(page: Page, path: string, width: number, height = HEIGHT) {
 
 const list = (page: Page) => page.getByTestId("places-list");
 
-/** Every card: its box, its photo's, the size of its name and its summary. */
+/** The box of every card, from the top of the list. */
 const cards = (page: Page) =>
-  list(page).evaluate((root) => {
-    const round = (value: number) => Math.round(value);
-    return Array.from(
+  list(page).evaluate((root) =>
+    Array.from(
       root.querySelectorAll<HTMLElement>(
         'a[data-testid^="place-"][href*="/places/"]',
       ),
       (link) => {
-        const card = link.parentElement!.getBoundingClientRect();
-        const photo = link.querySelector("img")!.getBoundingClientRect();
-        const name = link.querySelector('[role="heading"]')!;
-        const nameBox = name.getBoundingClientRect();
+        const box = link.parentElement!.getBoundingClientRect();
         return {
-          x: round(card.x),
-          y: round(card.y + root.scrollTop),
-          width: round(card.width),
-          height: round(card.height),
-          photo: {
-            top: round(photo.y - card.y),
-            left: round(photo.x - card.x),
-            width: round(photo.width),
-            height: round(photo.height),
-          },
-          nameBelow: nameBox.y >= photo.y + photo.height,
-          nameSize: getComputedStyle(name).fontSize,
-          text: link.innerText,
+          x: Math.round(box.x),
+          y: Math.round(box.y + root.scrollTop),
+          width: Math.round(box.width),
+          height: Math.round(box.height),
         };
       },
+    ),
+  );
+
+/** The slug of the featured card: the one whose name is a level 2 heading. */
+const featured = (page: Page) =>
+  list(page).evaluate((root) =>
+    root
+      .querySelector('a[data-testid^="place-"]:has([aria-level="2"])')!
+      .getAttribute("data-testid")!
+      .replace("place-", ""),
+  );
+
+/** The slugs of the pins drawn larger than the smallest. */
+const litPins = (page: Page) =>
+  page.getByTestId("still-map").evaluate((map) => {
+    const pins = Array.from(
+      map.querySelectorAll('[data-testid^="dot-"]'),
+      (dot) => ({
+        slug: dot.getAttribute("data-testid")!.replace("dot-", ""),
+        width: dot.firstElementChild!.getBoundingClientRect().width,
+      }),
     );
+    const plain = Math.min(...pins.map(({ width }) => width));
+    return pins.filter(({ width }) => width > plain).map(({ slug }) => slug);
   });
 
 const sideways = (page: Page) =>
@@ -67,23 +82,24 @@ const sideways = (page: Page) =>
   );
 
 for (const width of WIDE) {
-  test(`the list is a grid of cards laid out alike at ${width} px`, async ({
+  test(`the list is one column of a text's width at ${width} px`, async ({
     page,
   }) => {
     await open(page, LIST, width);
     const all = await cards(page);
     expect(all.length).toBeGreaterThan(5);
-    const columns = new Set(all.map(({ x }) => x));
-    expect(columns.size).toBeGreaterThanOrEqual(2);
-    for (const card of all) {
-      expect(card.photo.top).toBe(0);
-      expect(card.photo.left).toBe(0);
-      expect(card.photo.width).toBe(card.width);
-      expect(card.photo.height).toBe(Math.round((card.width * 3) / 4));
-      expect(card.nameBelow).toBe(true);
-      expect(card.nameSize).toBe(all[0]!.nameSize);
-      // Name, kind and summary are three lines at the least.
-      expect(card.text.split("\n").filter(Boolean).length).toBeGreaterThan(2);
+    // One under the other.
+    for (let i = 1; i < all.length; i += 1) {
+      expect(all[i]!.y).toBeGreaterThanOrEqual(
+        all[i - 1]!.y + all[i - 1]!.height,
+      );
+    }
+    for (const card of all) expect(card.width).toBeLessThanOrEqual(640);
+    expect(all[0]!.width).toBeGreaterThan(560);
+    if (width < 1024) {
+      expect(Math.abs(all[0]!.x + all[0]!.width / 2 - width / 2)).toBeLessThan(
+        2,
+      );
     }
     expect(await sideways(page)).toBe(0);
   });
@@ -113,22 +129,6 @@ for (const width of WIDE) {
   });
 }
 
-test("on a wide screen scrolling and pointing change no card", async ({
-  page,
-}) => {
-  await open(page, LIST, 1440);
-  const before = await cards(page);
-  expect(new Set(before.map(({ x }) => x)).size).toBeGreaterThanOrEqual(2);
-  const box = (await list(page).boundingBox())!;
-  await page.mouse.move(box.x + 100, box.y + 600);
-  for (let turn = 0; turn < 6; turn += 1) await page.mouse.wheel(0, 300);
-  await expect
-    .poll(() => list(page).evaluate((root) => root.scrollTop))
-    .toBeGreaterThan(300);
-  await page.waitForTimeout(600);
-  expect(await cards(page)).toEqual(before);
-});
-
 for (const width of [1024, 1440]) {
   test(`the drawn map stays beside the list at ${width} px`, async ({
     page,
@@ -154,21 +154,59 @@ for (const width of [1024, 1440]) {
       "border-top-left-radius",
       "28px",
     );
-    const stuck = (await map.boundingBox())!;
-    expect(stuck.y).toBeGreaterThanOrEqual(0);
-    expect(stuck.y + stuck.height).toBeLessThanOrEqual(HEIGHT);
   });
 }
 
-test("pointing at a card lights its dot on the map", async ({ page }) => {
+for (const { width, height } of LOW) {
+  test(`the map and the featured card fit a ${width} by ${height} window`, async ({
+    page,
+  }) => {
+    await open(page, LIST, width, height);
+    await list(page).evaluate((root) => void (root.scrollTop = 900));
+    const map = page.getByTestId("still-map");
+    await expect
+      .poll(async () => {
+        const box = (await map.boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= height;
+      })
+      .toBe(true);
+    const card = page.locator('a[data-testid^="place-"]:has([aria-level="2"])');
+    expect((await card.boundingBox())!.height).toBeLessThan(height - 52);
+  });
+}
+
+test("the map lights the featured place as the list scrolls", async ({
+  page,
+}) => {
   await open(page, LIST, 1440);
-  const dot = page.getByTestId("dot-praia-do-vento-leste");
-  await expect(dot).toHaveAttribute("href", "/en/places/praia-do-vento-leste");
-  const size = async () => (await dot.locator("> div").boundingBox())!.width;
-  const plain = await size();
-  await page.getByTestId("place-praia-do-vento-leste").hover();
-  await expect.poll(size).toBeGreaterThan(plain);
+  const first = await featured(page);
+  await expect.poll(() => litPins(page)).toEqual([first]);
+  const box = (await list(page).boundingBox())!;
+  await page.mouse.move(box.x + 300, box.y + 600);
+  for (let turn = 0; turn < 8; turn += 1) await page.mouse.wheel(0, 200);
+  await expect.poll(() => featured(page)).not.toBe(first);
+  await expect
+    .poll(async () => (await litPins(page)).join())
+    .toBe(await featured(page));
+  const pin = page.getByTestId(`dot-${await featured(page)}`);
+  await expect(pin).toHaveAttribute("href", /\/en\/places\//);
 });
+
+for (const [motion, duration] of [
+  ["no-preference", "0.2s"],
+  ["reduce", "0s"],
+] as const) {
+  test(`a pin changes with motion set to ${motion} in ${duration}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, LIST, 1440);
+    await expect(page.locator('[data-testid^="dot-"] > div').first()).toHaveCSS(
+      "transition-duration",
+      duration,
+    );
+  });
+}
 
 test("below 1024 px there is no map beside the list", async ({ page }) => {
   for (const width of [390, 768]) {
@@ -192,34 +230,24 @@ test("the exported page is already right before its code runs", async ({
   try {
     const still = await context.newPage();
     await still.goto(LIST);
-    const exported = await cards(still);
-    expect(exported).toEqual(run);
-    // Cards side by side: fewer rows than cards.
-    expect(new Set(exported.map(({ y }) => y)).size).toBeLessThan(
-      exported.length,
-    );
+    expect(await cards(still)).toEqual(run);
+    await expect(still.getByTestId("still-map")).toBeVisible();
+    expect(run[0]!.width).toBeLessThanOrEqual(640);
   } finally {
     await context.close();
   }
 });
 
-test("on a phone the list is as it was, to see and to hear", async ({
-  page,
-}) => {
+test("on a phone the list is as it was", async ({ page }) => {
   await open(page, LIST, 390, 844);
   await expect(page.getByTestId("place-praia-do-vento-leste")).toBeVisible();
   const all = await cards(page);
   // Boxes read from the build before this change.
   expect(all[0]).toMatchObject({ x: 16, width: 358, height: 434 });
-  expect(all[0]!.photo.height).toBe(260);
   expect(all[1]).toMatchObject({ x: 24, width: 342, height: 117 });
-  const compact = page.getByTestId("place-praia-do-vento-leste");
-  // Its summary is in the page for wide screens, and nothing to a phone.
-  const summary = compact.locator('[data-card="summary"]');
-  await expect(summary).toHaveCount(1);
-  await expect(summary).toBeHidden();
-  const said = await compact.ariaSnapshot();
-  expect(said).not.toContain((await summary.textContent())!.slice(0, 30));
+  // A compact card holds no summary.
+  await expect(page.getByTestId("summary-praia-do-vento-leste")).toHaveCount(0);
+  await expect(page.getByTestId("still-map")).toBeHidden();
 });
 
 test("a list with nothing to show reads well on a wide screen", async ({
@@ -233,6 +261,21 @@ test("a list with nothing to show reads well on a wide screen", async ({
   const save = (await page.getByTestId("save-offline").boundingBox())!;
   expect(save.width).toBeLessThanOrEqual(640);
   expect(await sideways(page)).toBe(0);
+});
+
+test("a street map that fails puts its drawing beside the list", async ({
+  page,
+}) => {
+  await open(page, MAP, 1440);
+  const failed = page.getByTestId("places-map-list");
+  await expect(failed).toBeVisible({ timeout: 20_000 });
+  const drawing = (await failed.getByTestId("still-map").boundingBox())!;
+  const first = (await failed
+    .getByRole("heading", { level: 2 })
+    .first()
+    .boundingBox())!;
+  expect(drawing.x).toBeGreaterThan(first.x + 300);
+  expect(Math.abs(drawing.y - first.y)).toBeLessThan(40);
 });
 
 test("the map page keeps to the page's width", async ({ page }) => {
