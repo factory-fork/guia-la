@@ -53,9 +53,10 @@ import { sampleContent } from "./sample-content";
 import { headersFile, prepareSite } from "./site";
 import { repoRoot, workerConfig, type LaunchEnv } from "./worker-config";
 
-// The weather is off in the repository (tools/launch/activation.ts) until the
-// owner approves D-32. The tests that need it on switch it here and put it
-// back afterwards; every other test sees the committed setting, off.
+// The test fixtures default the weather off, whatever the repository's
+// committed setting is (tools/launch/activation.ts). The tests that need it
+// on switch it here and put it back afterwards; a test that needs the
+// committed setting reads it with vi.importActual.
 const activation = vi.hoisted(() => ({
   weather: "off" as WeatherActivation,
 }));
@@ -507,6 +508,7 @@ describe("the scheduled work of a launch", () => {
   it.each(ONLINE)(
     "%s: with the weather off, a launch sends no cron and names no job",
     (env) => {
+      weatherIs(OFF);
       const { crons, vars } = launched(env);
       // The empty list goes with every deploy: Wrangler sends it as "remove
       // all", which takes away a cron that an earlier launch left.
@@ -519,6 +521,22 @@ describe("the scheduled work of a launch", () => {
     "%s: with the weather on, the only scheduled work is the hourly weather",
     (env) => {
       weatherIs(ON);
+      const { crons, vars } = launched(env);
+      expect(WEATHER_CRON).toBe("17 * * * *");
+      expect(crons).toEqual([WEATHER_CRON]);
+      expect(crons).not.toContain(TIDE_INGEST_CRON);
+      expect(vars.SCHEDULED_JOBS).toBe(WEATHER_JOB);
+    },
+  );
+
+  it.each(ONLINE)(
+    "%s: the committed activation sends the hourly weather cron and names its job",
+    async (env) => {
+      const { weatherActivation: committed } =
+        await vi.importActual<typeof import("./activation.ts")>(
+          "./activation.ts",
+        );
+      weatherIs(committed);
       const { crons, vars } = launched(env);
       expect(WEATHER_CRON).toBe("17 * * * *");
       expect(crons).toEqual([WEATHER_CRON]);
