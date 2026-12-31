@@ -55,16 +55,19 @@ function readMode(destinationId: string, pathname: string): InstallMode {
 
 /**
  * Closing the popup removes its buttons. If one of them holds the focus, hand
- * it to the current page's link, in the bottom bar or in the header. Called
+ * it to the current page's link, in the bottom bar or in the header, or to the
+ * first link there on a page without one, such as the privacy page. Called
  * from the two buttons only, so a popup that goes away by itself leaves the
  * focus where it is.
  */
 function handFocusToCurrentLink(): void {
   const banner = '[data-testid="install-banner"]';
   if (!document.activeElement?.closest(banner)) return;
-  document
-    .querySelector<HTMLElement>('[data-testid^="bar-"][aria-current="page"]')
-    ?.focus();
+  const link =
+    document.querySelector<HTMLElement>(
+      '[data-testid^="bar-"][aria-current="page"]',
+    ) ?? document.querySelector<HTMLElement>('[data-testid^="bar-"]');
+  link?.focus();
 }
 
 /**

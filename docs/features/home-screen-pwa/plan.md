@@ -61,7 +61,8 @@ The built app runs React Compiler, which the unit tests do not.
   reads it again after each notification. `getInstallPromptVersion` and its
   counter are gone.
 - "Add" and "Not now" remove the popup. If the focus was inside it, it moves to
-  the current page's link in the bottom bar, or in the header on a wide screen,
+  the current page's link in the bottom bar, or in the header on a wide screen
+  (the first link there on a page without one, such as the privacy page),
   before the popup goes and without delaying `prompt()`. A popup that closes by
   itself does not move the focus.
 - `apps/app/e2e/install-banner.spec.ts` covers both against the built site.
