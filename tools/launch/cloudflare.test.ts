@@ -1132,6 +1132,52 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("puts no data back under an older version that launch:back brought back meanwhile", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    await launch("b", fewer);
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") throw new Error("Cloudflare is away");
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("--sql:file")) await goBack(tools, "test");
+        return out;
+      },
+    };
+    await expect(launch("c", fewer, overtaken)).rejects.toThrow(
+      "Cloudflare is away",
+    );
+    expect(online()).toBe(first);
+    expect(places(test)).toBe(all.places.length);
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("names the bookmark of the earlier data when a launch went online but didn't finish", async () => {
+    const put = (commit: string, domain?: string) =>
+      putOnline(tools, {
+        env: "live",
+        content: sample({ sample: false }),
+        commit,
+        domain,
+      });
+    await put("a");
+    cloudflare.refuseDomains = true;
+    await expect(put("b", "example.org")).rejects.toThrow(
+      "Domain refused for a test",
+    );
+    expect(said.at(-1)).toContain("is online");
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("puts no data back when it can't tell which version is online", async () => {
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
