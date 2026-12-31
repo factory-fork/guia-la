@@ -41,10 +41,13 @@ Any of these (D-33):
 
 - the owner's yes in chat to the agent doing the work. The agent quotes the
   owner's words, the date and what they cover on the PR or issue, marked as
-  quoted by the agent. For a decision status, the quote goes on the PR that adds
-  or changes it, before that PR merges;
+  quoted by the agent;
 - an owner comment or approval on the GitHub PR or issue;
 - an entry in [planning/decisions.md](../../planning/decisions.md).
+
+A decision status is stricter: the owner's comment naming the head SHA, or the
+owner's quoted yes in chat, goes on the PR that adds or changes the status,
+before that PR merges.
 
 The exception is a change that `scripts/ci/gitleaks-pr-guard.sh` guards: anything
 under `scripts/ci/`, a `.gitleaksignore`, `.gitleaks.toml` or `.gitattributes`
