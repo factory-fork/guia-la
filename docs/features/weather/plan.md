@@ -66,7 +66,8 @@
      only after the owner's next launch, and shows it after the first
      successful hourly run.
      - With the weather off, a test or live launch sets no cron (an empty
-       list, which takes away a cron an earlier launch left), names no job in
+       list; since the launch uses `cf`, a cron an earlier launch left stays
+       and is refused, see `docs/features/cf-launch/spec.md`), names no job in
        `SCHEDULED_JOBS`, and says `Weather: off` in its list.
      - With the weather on (the current setting), the test and live sites get
        the weather cron and `SCHEDULED_JOBS: "open-meteo"`, and the launch's
