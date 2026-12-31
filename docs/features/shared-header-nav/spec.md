@@ -121,8 +121,8 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      the button again when it changes. The menu stays open and the keyboard
      keeps its place.
    - The menu keeps at least one option on screen: `MIN_HIT_TARGET` plus the
-     menu's two 1 px borders, because the borders leave less than a hit
-     target inside the outer menu. A real window can be short enough that the
+     menu's two 1 px borders and the list's top padding, because these leave
+     less than a hit target inside the outer menu. A real window can be short enough that the
      4 px gap plus one option does not fit below the button: the menu then
      starts higher, giving up the gap rather than the option. When even one
      option does not fit in the window, the excess is clipped; nothing

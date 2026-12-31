@@ -499,3 +499,8 @@ AssertionError: expected '-30px' to be '-34px' // Object.is equality
 AssertionError: expected '150px' to be '146px' // Object.is equality
  Test Files  1 failed | 2 passed (3)
       Tests  2 failed | 34 passed (36)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+ Test Files  3 passed (3)
+      Tests  36 passed (36)

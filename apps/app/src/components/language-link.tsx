@@ -37,9 +37,6 @@ const NOOP_SUBSCRIBE = () => () => {};
 
 /** The menu's border, one on each side (its `borderWidth`). */
 const MENU_BORDER = 1;
-/** What one option needs from the outer menu: the option and both borders. */
-const LEAST_MENU_HEIGHT = MIN_HIT_TARGET + 2 * MENU_BORDER;
-
 /**
  * Set to `true` around `<Stack>` in `_layout.tsx` when `SiteHeader` is
  * mounted, so screen-level `<LanguageLink>` controls return `null` instead of
@@ -168,6 +165,9 @@ function useMenuFrame(
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
+  // What the first option needs from the outer menu: itself, both borders and
+  // the list's padding above it.
+  const leastHeight = MIN_HIT_TARGET + 2 * MENU_BORDER + spacing.xs;
   const [buttonBottom, setButtonBottom] = useState<number | null>(null);
   const [frameHeight, setFrameHeight] = useState<number | null>(null);
   useEffect(() => {
@@ -193,11 +193,10 @@ function useMenuFrame(
     buttonBottom ??
     Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs;
   // Keep at least one option on screen: near the window's bottom the menu may
-  // give up the gap, never the option. The option sits inside the menu's two
-  // borders, so the least menu height counts them too.
+  // give up the gap, never the option.
   const top = Math.min(
     anchor + gap,
-    Math.max(0, room - bottomInset - LEAST_MENU_HEIGHT),
+    Math.max(0, room - bottomInset - leastHeight),
   );
   return {
     top,
@@ -205,7 +204,7 @@ function useMenuFrame(
     // moved up becomes a smaller (even negative) margin. Off the clamp it is
     // exactly the gap.
     marginTop: top - anchor,
-    maxHeight: Math.max(room - top - bottomInset, LEAST_MENU_HEIGHT),
+    maxHeight: Math.max(room - top - bottomInset, leastHeight),
     onFrameLayout,
   };
 }
