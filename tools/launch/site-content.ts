@@ -117,6 +117,45 @@ const CAMERA_DATA = [
   "Raw profile type",
 ];
 
+/** What is wrong with a photo, and what to do about it. */
+export interface PhotoProblem {
+  /** Said of the file: "isn't a .jpg image". */
+  wrong: string;
+  /** What to do, in a few words; "" when the wrong says enough. */
+  fix: string;
+}
+
+/**
+ * Why the site can't take a photo, which the owner's spreadsheet and the site
+ * build ask alike: it isn't the image its name says it is, it still holds
+ * camera data (which can say where and when it was taken), or it is too
+ * heavy for a weak signal. `file` names the photo: its ending says what kind
+ * of image it must be. Undefined when the site takes it.
+ */
+export function photoProblem(
+  file: string,
+  bytes: Buffer,
+): PhotoProblem | undefined {
+  const kind = extname(file).toLowerCase();
+  if (!IMAGE_START[kind]?.test(bytes.toString("latin1", 0, 16))) {
+    return { wrong: `isn't a ${kind} image`, fix: "" };
+  }
+  if (CAMERA_DATA.some((mark) => bytes.includes(mark))) {
+    return {
+      wrong:
+        "still holds camera data, which can say where and when it was taken",
+      fix: "save a copy without it",
+    };
+  }
+  if (bytes.length > MAX_PHOTO_BYTES) {
+    return {
+      wrong: `has ${Math.ceil(bytes.length / 1000)} KB`,
+      fix: `save a smaller copy, up to ${MAX_PHOTO_BYTES / 1000} KB`,
+    };
+  }
+  return undefined;
+}
+
 /** Put the photos the places name into the export, at /photos/. */
 export function copyPhotos(
   content: CheckedContent,
@@ -127,22 +166,140 @@ export function copyPhotos(
     const from = join(photosDir, file);
     if (!existsSync(from)) throw new Error(`the photo ${from} is missing`);
     const bytes = readFileSync(from);
-    const kind = extname(file).toLowerCase();
-    if (!IMAGE_START[kind]?.test(bytes.toString("latin1", 0, 16))) {
-      throw new Error(`the photo ${from} isn't a ${kind} image`);
-    }
-    if (CAMERA_DATA.some((mark) => bytes.includes(mark))) {
-      throw new Error(
-        `the photo ${from} still holds camera data, which can say where and when it was taken: save a copy without it`,
-      );
-    }
-    if (bytes.length > MAX_PHOTO_BYTES) {
-      throw new Error(
-        `the photo ${from} has ${Math.ceil(bytes.length / 1000)} KB: save a smaller copy, up to ${MAX_PHOTO_BYTES / 1000} KB`,
-      );
+    const problem = photoProblem(file, bytes);
+    if (problem) {
+      const said = [problem.wrong, problem.fix].filter(Boolean).join(": ");
+      throw new Error(`the photo ${from} ${said}`);
     }
     cpSync(from, join(exportDir, "photos", file));
   }
+}
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** The size as read, or undefined when a side is missing or zero: a browser could show nothing of it. */
+function sized(
+  width: number | undefined,
+  height: number | undefined,
+): Size | undefined {
+  return width !== undefined && height !== undefined && width > 0 && height > 0
+    ? { width, height }
+    : undefined;
+}
+
+/** An unsigned number of `length` bytes, the big end first ("be") or the little end first ("le"); undefined when the file ends first. */
+function unsigned(
+  bytes: Buffer,
+  at: number,
+  length: number,
+  end: "be" | "le",
+): number | undefined {
+  if (at + length > bytes.length) return undefined;
+  return end === "be"
+    ? bytes.readUIntBE(at, length)
+    : bytes.readUIntLE(at, length);
+}
+
+/** The four letters at `at`, or fewer when the file ends first. */
+const four = (bytes: Buffer, at: number) =>
+  bytes.toString("latin1", at, at + 4);
+
+/** Whether a marker opens a JPEG's frame, which says its size: C0 to CF, other than a Huffman table (C4), an extension (C8) and a table of conditions (CC). */
+const FRAME = (marker: number) =>
+  marker >= 0xc0 &&
+  marker <= 0xcf &&
+  marker !== 0xc4 &&
+  marker !== 0xc8 &&
+  marker !== 0xcc;
+
+/** A JPEG's size, from the frame header that comes before its image data. */
+function jpegSize(bytes: Buffer): Size | undefined {
+  // Past the image's start, each part is its marker and then how long it is.
+  let at = 2;
+  while (at + 4 <= bytes.length) {
+    // Fill bytes (FF) may stand before a marker, which starts with one too.
+    if (bytes[at] !== 0xff) return undefined;
+    while (bytes[at] === 0xff) at++;
+    const marker = bytes[at];
+    // A marker is one byte, and then its length is two.
+    if (marker === undefined || at + 3 > bytes.length) return undefined;
+    at++;
+    // The start of the image, a pause and a restart stand alone: they have no length.
+    if (
+      marker === 0xd8 ||
+      marker === 0x01 ||
+      (marker >= 0xd0 && marker <= 0xd7)
+    ) {
+      continue;
+    }
+    // The image's data or its end follows: the frame should have come before.
+    if (marker === 0xda || marker === 0xd9) return undefined;
+    const length = unsigned(bytes, at, 2, "be");
+    // A length counts its own two bytes.
+    if (length === undefined || length < 2) return undefined;
+    if (FRAME(marker)) {
+      // The frame holds its length, the sample precision, the height and the width.
+      return sized(
+        unsigned(bytes, at + 5, 2, "be"),
+        unsigned(bytes, at + 3, 2, "be"),
+      );
+    }
+    at += length;
+  }
+  return undefined;
+}
+
+/** A PNG's size, from the header that is its first part. */
+function pngSize(bytes: Buffer): Size | undefined {
+  // The part holds 13 bytes and is called IHDR: the width, then the height.
+  if (four(bytes, 12) !== "IHDR" || unsigned(bytes, 8, 4, "be") !== 13) {
+    return undefined;
+  }
+  return sized(unsigned(bytes, 16, 4, "be"), unsigned(bytes, 20, 4, "be"));
+}
+
+/** A WebP's size, from the first of its parts. */
+function webpSize(bytes: Buffer): Size | undefined {
+  // Past "RIFF", the size and "WEBP": four letters, the size, and what it holds.
+  const type = four(bytes, 12);
+  if (type === "VP8 ") {
+    // Three bytes that tag the frame and its start code, then 14 bits for each side.
+    const width = unsigned(bytes, 26, 2, "le");
+    const height = unsigned(bytes, 28, 2, "le");
+    if (width === undefined || height === undefined) return undefined;
+    return sized(width & 0x3fff, height & 0x3fff);
+  }
+  if (type === "VP8L") {
+    // A signature byte, then 14 bits of width and 14 of height, each written as one less.
+    const bits = unsigned(bytes, 21, 4, "le");
+    if (bits === undefined || bytes[20] !== 0x2f) return undefined;
+    return sized((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+  }
+  if (type === "VP8X") {
+    // Four bytes of flags, then each side in 3 bytes, written as one less.
+    const width = unsigned(bytes, 24, 3, "le");
+    const height = unsigned(bytes, 27, 3, "le");
+    if (width === undefined || height === undefined) return undefined;
+    return sized(width + 1, height + 1);
+  }
+  return undefined;
+}
+
+/**
+ * The width and height a photo's file says of itself, read from its first
+ * bytes: a JPEG's frame header, a PNG's IHDR, or the first part of a WebP
+ * (VP8, VP8L or VP8X). No library reads the picture. Undefined when the
+ * file is cut short, isn't such an image, says no size, or says zero.
+ */
+export function imageSize(bytes: Buffer): Size | undefined {
+  const start = bytes.toString("latin1", 0, 16);
+  if (JPEG.test(start)) return jpegSize(bytes);
+  if (IMAGE_START[".png"]?.test(start)) return pngSize(bytes);
+  if (IMAGE_START[".webp"]?.test(start)) return webpSize(bytes);
+  return undefined;
 }
 
 /** Refuse a site with a fixture anywhere in its pages or its code. */

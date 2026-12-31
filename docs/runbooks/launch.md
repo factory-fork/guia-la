@@ -44,7 +44,7 @@ To write that file from the spreadsheet, give a link that anyone can open, or a 
     pnpm launch:content 'https://docs.google.com/spreadsheets/d/ID/edit'
     pnpm launch:content planilha.xlsx --out tools/launch/content/launch.json
 
-It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It adds no photo: it lists each one for you to add by hand. The new file holds only what comes from the spreadsheet: it has no photo, tip or translation that you added by hand, so copy those over from the file it kept. A row with data but no name is left out, and it is in the list only when its Status is `Ready`.
+It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It loads the photos of the Photos tab too, from the folder `photos` beside the file it writes. The new file holds only what comes from the spreadsheet, so a translation that you added to the old file by hand isn't in it: copy that over from the file it kept. A row with data but no name is left out, and it is in the list only when its Status is `Ready`.
 
 `25 Dec: 08:00, 10:00` in a boat's `Exceptions` column adds those times to the usual ones, which still run that day; the command says so under "Look at these". To replace the usual times, write both: `25 Dec: no boats; 25 Dec: 08:00, 10:00`.
 
@@ -78,7 +78,7 @@ The spreadsheet isn't the record: the file is. Keep a backup of each file you la
       },
       "photos": [
         {
-          "file": "praia-de-exemplo.jpg",
+          "file": "praia-de-exemplo-1.jpg",
           "width": 1600,
           "height": 1200,
           "alt": { "pt-BR": "O que a foto mostra" },
@@ -104,9 +104,9 @@ The spreadsheet isn't the record: the file is. Keep a backup of each file you la
 - `content` needs `pt-BR`. A missing language shows the Portuguese text with a label.
 - `offers`, `howToGetThere` and `tips` are optional. Leave out any field you have not checked; the site hides empty sections.
   - `offers` takes unique ids from this fixed list: `food`, `drinks`, `toilets`, `shower`, `shade`, `parking`, `stay`, `wheelchair`, `card`, `pix`. Each id has its name in all six languages.
-  - `howToGetThere` and `tips` hold text per language. When either field is used, it needs `pt-BR`; a missing language falls back to Portuguese with the "showing original" label.
+  - `howToGetThere` and `tips` hold text per language. When either field is used, it needs `pt-BR`; a missing language falls back to Portuguese with the "showing original" label. The spreadsheet fills them in from its "How to get there" and "Tips" columns.
 - Visitors see `source`, `license`, `checkedAt` and each photo's `credit`. They don't see `permissionOn`, the day the photo's author agreed in writing. The spreadsheet's "Who confirmed it" column becomes `source`, which visitors see, so write a role or a business there, not a person's name or number.
-- Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken, and one heavier than 500 KB, because visitors open it on a weak signal.
+- Photos go in a folder named `photos` beside the file, at most two for each place. A photo may not still hold camera data, because that can say where it was taken, and may not be heavier than 500 KB, because visitors open it on a weak signal. A launch refuses such a photo; `pnpm launch:content` leaves it out and says why. To make a smaller copy without camera data, open the photo in an image editor and save it again as a JPEG about 1600 pixels wide, leaving out the option that keeps a photo's details (a screenshot of the photo has no camera data either). `pnpm launch:content` reads each photo from that folder and copies it there again under a name of its own, such as `praia-de-exemplo-1.jpg`.
 - `services` holds the moto-taxi drivers, one entry each. They are people, not stands (D-31), so an entry has no position. It needs `slug`, `name`, `vehicle` (`moto` or `motorrete`), `phone` and `consent`: `consentedAt` (the day of the yes), `recordedBy` (a role, not a name) and `scope`. `whatsapp`, `hours`, `area`, `priceFrom` (in reais) and `payments` (`cash`, `pix`, `card`) are for what the driver told you; leave out the rest. The consent stays in your file: it never goes to the site or its database. If a driver wants to leave, remove the whole entry and launch the live site again, and the test site too if it ever held the entry. Untick "Said yes" for them in the spreadsheet too, or the next conversion puts them back. Look at the new file before a launch. Don't use `launch:back` after that, because an earlier version would bring them back.
 - `boats` and `services` can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
 
@@ -114,7 +114,7 @@ Before you add someone's text or photo, get their permission in writing (D-11). 
 
 > Autorizo o guía.la a publicar [o texto / as fotos] que fiz de [lugar] no site, nos aplicativos e na cópia salva no celular do visitante, com o crédito "[nome]". O guía.la pode ajustar o tamanho, corrigir e traduzir. Os direitos continuam sendo meus, e posso pedir a retirada quando quiser.
 
-Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
+Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item. Take the text or photo out of the spreadsheet too, or set its row back from `Ready`: otherwise the next conversion puts it back. A photo that `pnpm launch:content` copied into the `photos` folder stays there as a file. The new content file no longer names it, so the site doesn't get it; delete that copy if you want it off the computer too.
 
 Before you add a driver, ask them (D-31), for example: "Posso colocar seu nome e telefone no guia cotiju.app?" A simple yes is enough, spoken or by message. Note the day in the content file. If a driver wants to leave, remove the entry and launch the live site again, and the test site too if it ever held the entry. Untick "Said yes" for them in the spreadsheet too, or the next conversion puts them back. Look at the new file before a launch.
 
@@ -128,7 +128,52 @@ Look at the site with your content on your own computer first, at `http://127.0.
 
 `pnpm launch:test --content <file>` puts the same on the test site, where anyone with the address can read it.
 
+### Columns to add to the spreadsheet
+
+Every tab works as it is. When you need more, add a column with exactly the heading below, wherever you like on the tab. An empty cell is skipped. A cell that can't be read is left out with a note under "Look at these", and never guessed.
+
+Places:
+
+| Heading | Example | What the file gets |
+| --- | --- | --- |
+| `Tips` | `Leve água e protetor solar.` | `tips` |
+
+Boats:
+
+| Heading | Example | What the file gets |
+| --- | --- | --- |
+| `Weekday price` | `R$ 14,00` | `fares.rates.weekday`, in centavos (1400) |
+| `Saturday price` | `15` | `fares.rates.saturday` |
+| `Sunday price` | `14,50` | `fares.rates.sunday` |
+| `Holiday price` | `20` | `fares.rates.holiday` |
+| `Holidays` | `25 Dec 2026; 1 Jan` | `fares.holidayDates` |
+| `All holidays listed` | `1` | `fares.holidayCoverage` |
+| `Boat kind` | `rápido` | `kind` (here `fast`) |
+| `Crossing minutes` | `45` | `crossingMinutes` |
+| `How to pay` | `Dinheiro e Pix` | `payments` |
+
+- Write one amount in each price cell: `R$ 14,00`, `14,00`, `14` or a number such as 14.5. Two amounts, words or zero are left out with a note, and the boat stays. With no price there is no `fares`. The fares take `source` from "Who confirmed it", `checkedAt` from "Checked on" and `validUntil` from "Valid until".
+- Separate the days of `Holidays` with `;`, `,` or a new line. Write each as `25 Dec`, `25 Dec 2026`, `2026-12-25`, or in a date cell. A day without its year takes the year that falls inside the timetable. If one can't be read, they are all left out with a note.
+- Tick `All holidays listed` with `1` only when `Holidays` holds every holiday from "Valid from" to "Valid until". The site prices every sailing only with a holiday in `Holidays` and that tick. Until then it shows the price list, with a price only on the days listed as holidays, and the command says so.
+- `Boat kind` is `regular` or `fast` (`normal` and `rápido` work too). `Crossing minutes` is a whole number above zero. `How to pay` is read as it is for a driver.
+
+Photos:
+
+| Heading | Example | What the file gets |
+| --- | --- | --- |
+| `File name` | `praia.jpg` | the photo, copied as `praia-de-exemplo-1.jpg` |
+| `What it shows` | `A praia vista do trapiche` | `alt` |
+| `Author's credit` | `Fotógrafa de exemplo` | `credit` |
+| `License` | `CC BY 4.0` | `license` |
+| `Page link` | `https://example.org/foto` | `sourceUrl` |
+
+- Put each photo's file in the folder `photos` beside the content file (`tools/launch/content/photos/` unless you name another file) and write only its file name in `File name`. It must be a JPEG, PNG or WebP; its width and height are read from the file.
+- "What it shows" and "Author's credit" are needed, and visitors read them. `License` may stay empty, which means `Direitos reservados`. `Page link` may stay empty too; a link that isn't http or https is left out with a note.
+- The first photo of a place is copied as `<place slug>-1`, the second as `-2`, and a place shows two at most. The command never replaces or removes a file in that folder, so when you change a photo's file its copy takes the next number.
+
 ### Boat details
+
+The spreadsheet fills these in from the boat's extra columns under [Columns to add to the spreadsheet](#columns-to-add-to-the-spreadsheet). The rest of this section is about the file itself.
 
 On each boat you may add `kind` (`regular` or `fast`), `crossingMinutes` (a positive whole number), and `payments` (a list of distinct values from `cash`, `pix`, `card`). Leave out anything unconfirmed.
 

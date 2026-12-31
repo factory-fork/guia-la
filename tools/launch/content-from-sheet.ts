@@ -10,6 +10,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -17,6 +18,7 @@ import { parseArgs } from "node:util";
 
 import { parseCheckedContent } from "../../packages/contracts/src/checked-content.ts";
 import { contentFromSheet } from "./sheet-content.ts";
+import type { PhotoReader } from "./sheet-content.ts";
 import { readWorkbook } from "./xlsx.ts";
 import type { Workbook } from "./xlsx.ts";
 
@@ -83,6 +85,12 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** How many photos the content holds. */
+function photosIn(content: unknown): number {
+  const { places } = content as { places: { photos?: unknown[] }[] };
+  return places.reduce((n, { photos }) => n + (photos?.length ?? 0), 0);
+}
+
 /** A list under its title, each line after a dash, or "nothing" when there's none. */
 function say(title: string, lines: string[]): void {
   console.log(`\n${title}:`);
@@ -124,8 +132,20 @@ async function main(args: string[]): Promise<void> {
   const out = values.out
     ? resolve(where, values.out)
     : join(import.meta.dirname, "content", "launch.json");
-  const { content, left, notes } = contentFromSheet(
+  // The owner's photos are beside the content file, in a folder named photos.
+  // Only a file the Photos tab names is read, and only a file is a photo.
+  const photosDir = join(dirname(out), "photos");
+  const readPhoto: PhotoReader = (name) => {
+    const path = join(photosDir, name);
+    return statSync(path, { throwIfNoEntry: false })?.isFile()
+      ? readFileSync(path)
+      : undefined;
+  };
+  const { content, left, notes, copies } = contentFromSheet(
     read(await load(source, where)),
+    // Today, in Belém.
+    undefined,
+    readPhoto,
   );
   const text = JSON.stringify(content, null, 2) + "\n";
 
@@ -150,6 +170,20 @@ async function main(args: string[]): Promise<void> {
     console.log(`\nThe file that was there is kept as ${shown(kept, where)}`);
   }
   writeFileSync(out, text);
+  // Now that the content file names them, each photo is copied, never moved,
+  // and never over a file that is there.
+  for (const { from, file } of copies) {
+    const target = join(photosDir, file);
+    try {
+      copyFileSync(join(photosDir, from), target, constants.COPYFILE_EXCL);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      // No such file was there when the spreadsheet was read, so it isn't this photo.
+      throw new Stopped(
+        `${shown(target, where)} was written while this command ran. Run the command again`,
+      );
+    }
+  }
 
   const file = content as {
     places: unknown[];
@@ -158,7 +192,9 @@ async function main(args: string[]): Promise<void> {
   };
   console.log(
     `\nWrote ${shown(out, where)}: ${count(file.places.length, "place", "places")}, ` +
-      `${count(file.boats.length, "boat", "boats")} and ${count(file.services.length, "moto-taxi", "moto-taxis")}.`,
+      `${count(file.boats.length, "boat", "boats")}, ` +
+      `${count(file.services.length, "moto-taxi", "moto-taxis")} and ` +
+      `${count(photosIn(content), "photo", "photos")}.`,
   );
   say("Left out", left);
   say("Look at these", notes);

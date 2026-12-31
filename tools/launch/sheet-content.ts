@@ -4,16 +4,22 @@
 import {
   CATEGORY_IDS,
   isBlank,
+  MAX_PLACE_PHOTOS,
   PLACE_OFFERS,
   WEEKDAYS,
 } from "../../packages/core/src/index.ts";
 import type { PlaceOffer, Weekday } from "../../packages/core/src/index.ts";
+import {
+  boatDetailsSchema,
+  faresSchema,
+} from "../../packages/contracts/src/boat-details.ts";
 import { checkedPlaceSchema } from "../../packages/contracts/src/checked-content.ts";
 import {
   driverAreaSchema,
   driverPriceSchema,
   servicePhoneSchema,
 } from "../../packages/contracts/src/local-service.ts";
+import { imageSize, photoProblem } from "./site-content.ts";
 import type { Workbook } from "./xlsx.ts";
 
 export interface FromSheet {
@@ -22,7 +28,19 @@ export interface FromSheet {
   left: string[];
   /** What is in the content but needs a look. */
   notes: string[];
+  /**
+   * Each photo the content names, to copy into the folder `photos` beside the
+   * content file: the owner's file, and the name it takes there.
+   */
+  copies: { from: string; file: string }[];
 }
+
+/**
+ * The folder `photos` beside the content file, as the owner's command reads
+ * it: the bytes of the photo with this file name, or undefined when no file
+ * has it. The spreadsheet alone names what is read; nothing else is looked at.
+ */
+export type PhotoReader = (name: string) => Buffer | undefined;
 
 /** Two headings are the same when they differ only in case or in the kind of apostrophe. */
 const key = (text: string) => text.trim().toLowerCase().replaceAll("’", "'");
@@ -83,13 +101,26 @@ function todayInBelem(): string {
 /** What an expression captured, or "" when it captured nothing. */
 const group = (match: RegExpMatchArray | null, n: number) => match?.[n] ?? "";
 
+const pad = (number: number) => String(number).padStart(2, "0");
+
+/** A time of day as a sheet stores it in a number cell, a part of a day: 0.2916666666666667 is 07:00. */
+function partOfDay(text: string): string | undefined {
+  if (!/^0?\.\d+$/.test(text)) return undefined;
+  const minutes = Math.round(Number(text) * 24 * 60);
+  // A whole day is no time of day.
+  return minutes < 24 * 60
+    ? `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+    : undefined;
+}
+
 /** "7:00" as "07:00". */
 function time(text: string): string | undefined {
   const match = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
-  if (!match || Number(group(match, 1)) > 23 || Number(group(match, 2)) > 59) {
+  if (!match) return partOfDay(text.trim());
+  if (Number(group(match, 1)) > 23 || Number(group(match, 2)) > 59) {
     return undefined;
   }
-  return `${group(match, 1).padStart(2, "0")}:${group(match, 2)}`;
+  return `${pad(Number(group(match, 1)))}:${group(match, 2)}`;
 }
 
 /** A clock as a driver says it: "7h", "18h30" or "08:00", as "07:00". */
@@ -134,8 +165,18 @@ interface Tab {
   rows: [number, Record<string, string>][];
 }
 
-/** A tab whose columns are found by the text of their heading, not by their letter. */
-function tab(workbook: Workbook, name: string, headings: string[]): Tab {
+/**
+ * A tab whose columns are found by the text of their heading, not by their
+ * letter. Each heading of `headings` must be there. The owner adds the ones
+ * in `later` when they're needed: a tab without them works as before, and a
+ * cell of one that is there is read like any other.
+ */
+function tab(
+  workbook: Workbook,
+  name: string,
+  headings: string[],
+  later: string[] = [],
+): Tab {
   const sheet = workbook.get(name);
   if (!sheet) throw new Error(`the spreadsheet has no ${name} tab`);
   const columns = new Map(
@@ -151,7 +192,12 @@ function tab(workbook: Workbook, name: string, headings: string[]): Tab {
   }
   return {
     name,
-    headings,
+    // Of a column added later, this command reads what is there: an error in
+    // it keeps its row out, like in any other column it reads.
+    headings: [
+      ...headings,
+      ...later.filter((heading) => columns.has(key(heading))),
+    ],
     column: (heading) => columns.get(key(heading)) ?? "",
     rows: [...sheet].filter(([number]) => number >= 2),
   };
@@ -414,6 +460,24 @@ const CLOSED = wholeWord([
 const isWebLink = (text: string) =>
   checkedPlaceSchema.shape.sourceUrl.safeParse(text).success;
 
+/** A place of the content as this command writes it, while its photos are added. */
+type Place = Record<string, unknown> & {
+  slug: string;
+  photos?: Record<string, unknown>[];
+};
+
+/**
+ * What a cell such as "How to get there" or "Tips" says, as visitors read
+ * it; undefined when the cell is empty or not checked yet. What is used may
+ * hold a number: the note says so.
+ */
+function prose({ get, note }: Ready, heading: string): string | undefined {
+  const text = get(heading).trim();
+  if (unconfirmed(text)) note(uncheckedNote(heading));
+  else if (shown(text) !== text) note(numberNote(heading));
+  return text !== "" && !unconfirmed(text) ? text : undefined;
+}
+
 const PLACE_HEADINGS = [
   "Name",
   "Status",
@@ -431,9 +495,10 @@ const PLACE_HEADINGS = [
 function places(
   tab: Tab,
   out: Lists,
-  names: Set<string>,
+  /** Each place kept, by its name: the Photos tab names a place by it. */
+  kept: Map<string, Place>,
   today: string,
-): Record<string, unknown>[] {
+): Place[] {
   // The slug of each place, by the row that keeps it.
   const taken = new Map<string, number>();
   return ready(tab, "Name", out).flatMap((row) => {
@@ -483,22 +548,17 @@ function places(
       );
     }
     taken.set(slug, number);
-    names.add(name);
 
     // What visitors read is used even when it holds a number: the note says so.
     noteNumbers(row, ["Name", "Description"]);
-    const how = get("How to get there").trim();
+    const how = prose(row, "How to get there");
+    const tips = prose(row, "Tips");
     const there = get("What's there").trim();
     const denied = DENIES.test(plain(there)) || CLOSED.test(plain(there));
     const offered =
       there !== "" && !unconfirmed(there, "What's there") && !denied
         ? offers(there)
         : [];
-    if (how !== "" && unconfirmed(how)) {
-      note(uncheckedNote("How to get there"));
-    } else if (shown(how) !== how) {
-      note(numberNote("How to get there"));
-    }
     if (there !== "" && unconfirmed(there, "What's there")) {
       note(uncheckedNote("What's there"));
     } else if (denied) {
@@ -519,28 +579,27 @@ function places(
     if (ASKS_TO_CONFIRM.test(plain(get("Notes")))) {
       note("its Notes still ask to confirm something");
     }
-    return [
-      {
-        slug,
-        category: type,
-        location: where,
-        content: {
-          "pt-BR": {
-            name,
-            summary: description,
-            machineTranslated: false,
-          },
+    const place: Place = {
+      slug,
+      category: type,
+      location: where,
+      content: {
+        "pt-BR": {
+          name,
+          summary: description,
+          machineTranslated: false,
         },
-        ...(offered.length > 0 ? { offers: offered } : {}),
-        ...(how !== "" && !unconfirmed(how)
-          ? { howToGetThere: { "pt-BR": how } }
-          : {}),
-        source: who,
-        sourceUrl: link,
-        checkedAt,
-        license: licence(link),
       },
-    ];
+      ...(offered.length > 0 ? { offers: offered } : {}),
+      ...(how !== undefined ? { howToGetThere: { "pt-BR": how } } : {}),
+      ...(tips !== undefined ? { tips: { "pt-BR": tips } } : {}),
+      source: who,
+      sourceUrl: link,
+      checkedAt,
+      license: licence(link),
+    };
+    kept.set(name, place);
+    return [place];
   });
 }
 
@@ -568,8 +627,6 @@ const MONTHS = new Map<string, number>(
   ].flatMap((names, month) => names.map((name) => [name, month + 1] as const)),
 );
 
-const pad = (number: number) => String(number).padStart(2, "0");
-
 /** YYYY-MM-DD when that day is on the calendar. */
 function dayIn(year: number, month: number, day: number): string | undefined {
   const text = `${year}-${pad(month)}-${pad(day)}`;
@@ -582,6 +639,49 @@ type Exception =
 
 /** An exception, and the entry of the Exceptions cell it was read from. */
 type Reading = { exception: Exception; written: string };
+
+/** What keeps a written day from being one day of the calendar. */
+type NoDay =
+  { why: "calendar" } | { why: "outside" } | { why: "two years"; last: string };
+
+/**
+ * The one day an entry means by "25 Dec" or "25 Dec 2026", as `match` holds
+ * it (the day, the month and, when it's written, the year) and `month` names
+ * it. A day without its year takes the one year that falls from `from` to
+ * `until`; when two fall there, `last` is the later year.
+ */
+function dayOf(
+  match: RegExpMatchArray,
+  month: number,
+  from: string,
+  until: string,
+): { date: string } | NoDay {
+  const day = Number(group(match, 1));
+  const year = group(match, 3);
+  // With its year written, a day is one day of the calendar, inside the dates or not.
+  if (year !== "") {
+    const date = dayIn(Number(year), month, day);
+    if (!date) return { why: "calendar" };
+    return from <= date && date <= until ? { date } : { why: "outside" };
+  }
+  const inside: string[] = [];
+  for (
+    let at = Number(from.slice(0, 4));
+    at <= Number(until.slice(0, 4));
+    at++
+  ) {
+    const candidate = dayIn(at, month, day);
+    if (candidate !== undefined && candidate >= from && candidate <= until) {
+      inside.push(candidate);
+    }
+  }
+  if (inside.length === 0) return { why: "outside" };
+  const [only, ...others] = inside;
+  if (others.length > 0) {
+    return { why: "two years", last: others.at(-1)?.slice(0, 4) ?? "" };
+  }
+  return only ? { date: only } : { why: "outside" };
+}
 
 /**
  * A boat's exceptions, one per line or after a semicolon: "25 Dec: no boats"
@@ -623,55 +723,28 @@ function exceptions(
     ) {
       return unreadable();
     }
-    const day = Number(group(match, 1));
     // The day and month as written, for when the owner has to add the year.
     const dayAndMonth = written.replace(
       /^(\d{1,2}\s+[^\s:]+)(?:\s+\d{4})?\s*:[\s\S]*$/,
       "$1",
     );
-    let date: string | undefined;
-    if (group(match, 3) !== "") {
-      date = dayIn(Number(group(match, 3)), month, day);
-      if (!date) {
+    const day = dayOf(match, month, from, until);
+    if ("why" in day) {
+      if (day.why === "calendar") {
         return problem(
           `its exception "${written}" isn't a day of the calendar`,
         );
       }
-      if (date < from || date > until) {
+      if (day.why === "outside") {
         return problem(
           `its exception "${written}" is outside ${from} to ${until}`,
         );
       }
-    } else {
-      const inside: string[] = [];
-      for (
-        let year = Number(from.slice(0, 4));
-        year <= Number(until.slice(0, 4));
-        year++
-      ) {
-        const candidate = dayIn(year, month, day);
-        if (
-          candidate !== undefined &&
-          candidate >= from &&
-          candidate <= until
-        ) {
-          inside.push(candidate);
-        }
-      }
-      if (inside.length === 0) {
-        return problem(
-          `its exception "${written}" is outside ${from} to ${until}`,
-        );
-      }
-      if (inside.length > 1) {
-        return problem(
-          `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${inside.at(-1)?.slice(0, 4)}: ${rest}"`,
-        );
-      }
-      const [only] = inside;
-      if (!only) return unreadable();
-      date = only;
+      return problem(
+        `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${day.last}: ${rest}"`,
+      );
     }
+    const { date } = day;
     list.push({
       written,
       exception:
@@ -681,6 +754,110 @@ function exceptions(
     });
   }
   return { list };
+}
+
+/** A day and its month as an entry of the Holidays cell writes them, with the year when it's written. */
+const DAY = /^(\d{1,2}) ([a-z]+)(?: (\d{4}))?$/;
+
+/**
+ * A boat's holidays, sorted and once each: one per entry after a semicolon,
+ * a comma or a line break, written "25 Dec", "25 Dec 2026", 2026-12-25, or
+ * as the number of a date cell. A day without its year takes the one year
+ * that falls from `from` to `until`, as an exception's does. One entry that
+ * can't be read leaves them all out, and `problem` names it.
+ */
+function holidays(
+  text: string,
+  from: string,
+  until: string,
+): { list: string[]; problem?: string } {
+  const list: string[] = [];
+  // With a day missing, no sailing could be told from a holiday.
+  const problem = (why: string) => ({ list: [] as string[], problem: why });
+  const entries = text
+    .split(/[;,\n]/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  for (const written of entries) {
+    const match = DAY.exec(plain(written));
+    const month = match ? MONTHS.get(group(match, 2)) : undefined;
+    if (match && month !== undefined) {
+      // It reads as a day, so it holds no phone number: it is named as written.
+      const day = dayOf(match, month, from, until);
+      if ("why" in day) {
+        return problem(
+          day.why === "calendar"
+            ? `its holiday "${written}" isn't a day of the calendar`
+            : day.why === "outside"
+              ? `its holiday "${written}" is outside ${from} to ${until}`
+              : `its holiday "${written}" is in two years from ${from} to ${until}. Write the year, as "${written} ${day.last}"`,
+        );
+      }
+      list.push(day.date);
+      continue;
+    }
+    // The number of a date cell is a whole day, like a day with its year.
+    const cell = date(written);
+    if (cell) {
+      // A date cell of these years has five digits, so a longer one may be someone's number.
+      if (cell < from || cell > until) {
+        return problem(
+          `its holiday "${shown(written)}" is outside ${from} to ${until}`,
+        );
+      }
+      list.push(cell);
+      continue;
+    }
+    return problem(
+      /^\d{4}-\d{2}-\d{2}$/.test(written)
+        ? `its holiday "${written}" isn't a day of the calendar`
+        : `its holiday "${shown(written)}" can't be read. Write "25 Dec", "25 Dec 2026" or 2026-12-25`,
+    );
+  }
+  return { list: [...new Set(list)].sort() };
+}
+
+/** A boat's four prices: the heading of each, and what the file calls it. */
+const FARES = [
+  ["Weekday price", "weekday"],
+  ["Saturday price", "saturday"],
+  ["Sunday price", "sunday"],
+  ["Holiday price", "holiday"],
+] as const;
+
+/**
+ * One fare in centavos, as its cell writes it: "R$ 14,00", "14,00", "14" or
+ * the 14.5 of a number cell. Anything else, such as a second amount, a word
+ * or zero, reads as undefined: a price is never guessed. The digits are
+ * counted by hand, so no cent is lost the way a float can lose one.
+ */
+function fare(text: string): number | undefined {
+  const match = /^(?:r\$\s*)?(\d{1,7})(?:[.,](\d{1,2}))?$/i.exec(text.trim());
+  if (!match) return undefined;
+  const centavos =
+    Number(group(match, 1)) * 100 + Number(group(match, 2).padEnd(2, "0"));
+  return centavos > 0 ? centavos : undefined;
+}
+
+/** What a "Boat kind" cell may say, and the kind the file writes: a normal boat is a regular one, and a rápida a fast one. */
+const KINDS = [
+  ["regular", "regular"],
+  ["normal", "regular"],
+  ["fast", "fast"],
+  ["rapido", "fast"],
+  ["rapida", "fast"],
+] as const;
+const boatKind = (text: string): "regular" | "fast" | undefined =>
+  KINDS.find(([word]) => word === plain(text.trim()))?.[1];
+
+/** A crossing time in whole minutes, as the site takes it; undefined for anything else. */
+function crossing(text: string): number | undefined {
+  const minutes = /^\d+$/.test(text.trim()) ? Number(text.trim()) : undefined;
+  // The contract says how many minutes the site takes.
+  return minutes !== undefined &&
+    boatDetailsSchema.shape.crossingMinutes.safeParse(minutes).success
+    ? minutes
+    : undefined;
 }
 
 /** The weekday of a day of the calendar, which is the same in every clock. */
@@ -712,6 +889,16 @@ const BOAT_HEADINGS = [
   "Who confirmed it",
   "Page or map link",
   "Checked on",
+];
+
+/** What a boat's row may add later, in the order the runbook lists them. */
+const LATER_BOAT_HEADINGS = [
+  ...FARES.map(([heading]) => heading),
+  "Holidays",
+  "All holidays listed",
+  "Boat kind",
+  "Crossing minutes",
+  "How to pay",
 ];
 
 const NO_PAGE = "https://cotiju.app/";
@@ -840,6 +1027,7 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
     }
     if (link === "")
       note(`its page or map link is empty, so the file says ${NO_PAGE}`);
+    const more = extras(row, { who, checkedAt, validFrom, validUntil });
     return [
       {
         slug,
@@ -849,6 +1037,7 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
         days,
         departures: [...new Set(times)].sort(),
         exceptions: list.map(({ exception }) => exception),
+        ...more,
         validFrom,
         validUntil,
         source: who,
@@ -858,6 +1047,98 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       },
     ];
   });
+}
+
+/**
+ * What the owner adds to a boat's row later: its kind, its crossing time,
+ * how to pay, and its prices with the holidays they need. What can't be read
+ * is left out with a note: the boat stays.
+ */
+function extras(
+  row: Ready,
+  boat: {
+    who: string;
+    checkedAt: string;
+    validFrom: string;
+    validUntil: string;
+  },
+): Record<string, unknown> {
+  const { get, note } = row;
+  const { who, checkedAt, validFrom, validUntil } = boat;
+  const details: Record<string, unknown> = {};
+
+  const written = get("Boat kind").trim();
+  const kind = unconfirmed(written) ? undefined : boatKind(written);
+  if (unconfirmed(written)) note(uncheckedNote("Boat kind"));
+  else if (written !== "" && !kind) {
+    note(`"Boat kind" is left out: "${shown(written)}" isn't regular or fast`);
+  }
+  if (kind) details.kind = kind;
+
+  const minutes = crossing(get("Crossing minutes"));
+  if (get("Crossing minutes").trim() !== "" && minutes === undefined) {
+    note(
+      '"Crossing minutes" is left out: it isn\'t a whole number of minutes above zero. Write it like 45',
+    );
+  }
+  if (minutes !== undefined) details.crossingMinutes = minutes;
+
+  const paid = paidWith(row);
+  if (paid.length > 0) details.payments = paid;
+
+  const listed = get("All holidays listed").trim();
+  if (listed !== "" && listed !== "0" && listed !== "1") {
+    note(
+      `"All holidays listed" says "${shown(listed)}": tick it with 1 or leave it empty`,
+    );
+  }
+  // Only the prices that are filled in go in: the site shows no price that isn't.
+  const rates: Record<string, number> = {};
+  for (const [heading, name] of FARES) {
+    const price = get(heading).trim();
+    const amount = unconfirmed(price) ? undefined : fare(price);
+    if (unconfirmed(price)) note(uncheckedNote(heading));
+    else if (price !== "" && amount === undefined) {
+      note(
+        `"${heading}" is left out: it isn't one amount above zero. Write it like "R$ 14,00", "14,00" or 14.5`,
+      );
+    } else if (amount !== undefined) rates[name] = amount;
+  }
+  if (Object.keys(rates).length > 0) {
+    // The contract refuses a fare that runs out before the day it was checked.
+    if (validUntil < checkedAt) {
+      note(
+        `its prices are left out: its Valid until (${validUntil}) is before its Checked on (${checkedAt})`,
+      );
+      return details;
+    }
+    const fares: Record<string, unknown> = {
+      rates,
+      source: who,
+      checkedAt,
+      validUntil,
+    };
+    const { list, problem } = holidays(get("Holidays"), validFrom, validUntil);
+    if (problem) note(problem);
+    else if (list.length > 0) {
+      fares.holidayDates = list;
+      // The tick says every holiday is listed, which is what lets the site price the other days.
+      if (listed === "1")
+        fares.holidayCoverage = { from: validFrom, until: validUntil };
+    }
+    if (!fares.holidayCoverage) {
+      note(
+        'the site shows its price list, but no price on each sailing, until "Holidays" is filled in and "All holidays listed" is ticked',
+      );
+    }
+    // The contract has the last word on what a launch takes.
+    if (faresSchema.safeParse(fares).success) details.fares = fares;
+    else
+      note(
+        "its prices are left out: the site can't take them as they're written",
+      );
+  }
+  return details;
 }
 
 /** A weekday as a driver writes it: "seg", "sabado" or "sexta-feira". */
@@ -961,6 +1242,29 @@ function payments(text: string): string[] {
   return PAYMENT_WORDS.filter(([word]) => word.test(said)).map(
     ([, payment]) => payment,
   );
+}
+
+/**
+ * What the "How to pay" of a driver or of a boat names, with the note that
+ * says how it was read, or why it has no payments. Both are read the same.
+ */
+function paidWith({ get, note }: Ready): string[] {
+  const howToPay = get("How to pay").trim();
+  const denied = DENIES.test(plain(howToPay));
+  const paid =
+    denied || unconfirmed(howToPay, "How to pay") ? [] : payments(howToPay);
+  if (unconfirmed(howToPay, "How to pay")) {
+    note(uncheckedNote("How to pay"));
+  } else if (howToPay !== "" && paid.length === 0) {
+    note(
+      denied
+        ? '"How to pay" says what there isn\'t, so it has no payments. Write only what there is'
+        : '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
+    );
+  } else if (paid.length > 0) {
+    note(readAs("How to pay", paid));
+  }
+  return paid;
 }
 
 /**
@@ -1101,21 +1405,7 @@ function services(
       // The site shows one amount: the lowest of those after "R$".
       note(`"Starting price" is read as ${inReais(from)}`);
     }
-    const howToPay = get("How to pay").trim();
-    const denied = DENIES.test(plain(howToPay));
-    const paid =
-      denied || unconfirmed(howToPay, "How to pay") ? [] : payments(howToPay);
-    if (unconfirmed(howToPay, "How to pay")) {
-      note(uncheckedNote("How to pay"));
-    } else if (howToPay !== "" && paid.length === 0) {
-      note(
-        denied
-          ? '"How to pay" says what there isn\'t, so it has no payments. Write only what there is'
-          : '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
-      );
-    } else if (paid.length > 0) {
-      note(readAs("How to pay", paid));
-    }
+    const paid = paidWith(row);
     return [
       {
         slug,
@@ -1147,44 +1437,200 @@ const PHOTO_HEADINGS = [
   "No recognizable person",
   "Permission on",
 ];
-const BY_HAND =
-  "photos aren't loaded by this command yet: add it to the file by hand (docs/runbooks/launch.md)";
+/** What a photo needs of its row, which the owner adds later. */
+const LATER_PHOTO_HEADINGS = [
+  "File name",
+  "What it shows",
+  "Author's credit",
+  "License",
+  "Page link",
+];
+const RESERVED = "Direitos reservados";
+/** The name of a file the site shows: a JPEG, a PNG or a WebP, by how its name ends. */
+const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
 
 /**
- * No photo is loaded yet. Each Ready one says so when a visitor could see it,
- * and says what keeps it out otherwise. A photo shows no recognizable person,
- * has the day its author agreed in writing, and names a place in the content.
+ * Why a photo's "What it shows" or "Author's credit" can't be shown, or ""
+ * when it can. Visitors read both, so each keeps the rules of "Who confirmed it".
  */
-function photoRows(
-  tab: Tab,
-  places: string[],
-  lists: Lists,
-  today: string,
-): void {
-  for (const { get, name, left: out } of ready(tab, "Place", lists)) {
-    const permissionOn = date(get("Permission on"));
-    if (get("No recognizable person").trim() !== "1") {
-      out('"No recognizable person" isn\'t ticked, so the photo stays out');
-    } else if (!permissionOn) {
-      out('"Permission on" isn\'t a date, so the photo stays out');
-    } else if (permissionOn > today) {
-      out(
-        `${afterToday("Permission on", permissionOn, today)}, so the photo stays out`,
-      );
-    } else if (!places.includes(name)) {
-      out("no place in the file has this name");
-    } else {
-      out(BY_HAND);
+function textProblem(heading: string, text: string): string {
+  if (isBlank(text)) return `"${heading}" is empty, so the photo stays out`;
+  if (unconfirmed(text)) return uncheckedCell(heading, "its", "photo");
+  return shown(text) !== text
+    ? `"${heading}" holds a number, so the photo stays out`
+    : "";
+}
+
+/**
+ * The name a photo takes in the folder photos: <place slug>-1.jpg, then -2,
+ * and so on. A file with another content is never replaced, so a name that
+ * is taken moves on to the next number. One that holds this same photo, from
+ * an earlier run, stays. `taken` holds the names given in this run, whose
+ * copies are made only once the whole spreadsheet is read; a name is added
+ * when it's given here.
+ */
+function cleanName(
+  slug: string,
+  extension: string,
+  bytes: Buffer,
+  read: PhotoReader,
+  taken: Set<string>,
+): { file: string; copy: boolean } {
+  for (let n = 1; ; n++) {
+    const file = `${slug}-${n}.${extension}`;
+    const there = read(file);
+    if (there !== undefined && there.equals(bytes))
+      return { file, copy: false };
+    if (there === undefined && !taken.has(file)) {
+      taken.add(file);
+      return { file, copy: true };
     }
   }
 }
+
 /**
- * The spreadsheet as the content file, with what was left out and what to
- * look at. `today` is the day it is read, in Belém.
+ * The Ready photos a visitor could see, each loaded from the owner's file in
+ * the photos folder, through `read`. The photo must be an image the site
+ * shows, with no camera data, no heavier than the site takes, and with a
+ * size in its first bytes. What can't be used is left out, named with how to
+ * fix it. A photo shows no recognizable person, has the day its author agreed
+ * in writing, and names a place in the content. `copies` gets each one that
+ * still has to be copied under its clean name.
+ */
+function photoRows(
+  tab: Tab,
+  kept: Map<string, Place>,
+  lists: Lists,
+  today: string,
+  read: PhotoReader,
+  copies: FromSheet["copies"],
+): void {
+  // The clean names given in this run: their copies come only once the whole spreadsheet is read.
+  const taken = new Set<string>();
+  for (const row of ready(tab, "Place", lists)) {
+    const { get, name, left: out, note } = row;
+    const permissionOn = date(get("Permission on"));
+    if (get("No recognizable person").trim() !== "1") {
+      out('"No recognizable person" isn\'t ticked, so the photo stays out');
+      continue;
+    }
+    if (!permissionOn) {
+      out('"Permission on" isn\'t a date, so the photo stays out');
+      continue;
+    }
+    if (permissionOn > today) {
+      out(
+        `${afterToday("Permission on", permissionOn, today)}, so the photo stays out`,
+      );
+      continue;
+    }
+    const place = kept.get(name);
+    if (!place) {
+      out("no place in the file has this name");
+      continue;
+    }
+    if ((place.photos?.length ?? 0) >= MAX_PLACE_PHOTOS) {
+      out(
+        `this place already has ${MAX_PLACE_PHOTOS} photos, the most the site shows, so the photo stays out`,
+      );
+      continue;
+    }
+    const shows = get("What it shows").trim();
+    const credit = get("Author's credit").trim();
+    const texts: [string, string][] = [
+      ["What it shows", shows],
+      ["Author's credit", credit],
+    ];
+    const unsaid = texts
+      .map(([heading, text]) => textProblem(heading, text))
+      .find((why) => why !== "");
+    if (unsaid !== undefined) {
+      out(unsaid);
+      continue;
+    }
+    const fileName = get("File name").trim();
+    if (fileName === "") {
+      out(
+        'its "File name" is empty, so the photo stays out. Write there the name of the photo\'s file, which goes in the folder photos beside the content file',
+      );
+      continue;
+    }
+    // A name that could lead out of the folder is refused: nothing is read for it.
+    if (/[/\\]|\.\./.test(fileName)) {
+      out(
+        `its "File name" "${shown(fileName)}" isn't a plain file name, so the photo stays out. Write only the file's name`,
+      );
+      continue;
+    }
+    const image = IMAGE.exec(fileName);
+    if (!image) {
+      out(
+        `its "File name" "${shown(fileName)}" isn't a JPEG, PNG or WebP, so the photo stays out. Save the photo as one of those`,
+      );
+      continue;
+    }
+    // The clean name's ending is in lower case, whatever the owner wrote.
+    const extension = group(image, 1).toLowerCase();
+    const bytes = read(fileName);
+    if (!bytes) {
+      out(
+        `there's no file named "${shown(fileName)}" in the folder photos beside the content file, so the photo stays out. Put it there`,
+      );
+      continue;
+    }
+    const problem = photoProblem(fileName, bytes);
+    if (problem) {
+      // The site build makes the same check; these words say how to fix the file.
+      const fix =
+        problem.fix ||
+        "save it again as that kind of image, or give the file the name of what it is";
+      out(
+        `its file "${shown(fileName)}" ${problem.wrong}, so the photo stays out. ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`,
+      );
+      continue;
+    }
+    const size = imageSize(bytes);
+    if (!size) {
+      out(
+        `its file "${shown(fileName)}" has no width and height that can be read, so the photo stays out. Save it again as a JPEG, PNG or WebP`,
+      );
+      continue;
+    }
+    const link = get("Page link").trim();
+    if (link !== "" && !isWebLink(link)) {
+      note(
+        `its "Page link" "${shown(link)}" isn't an http or https link, so the photo has no link in the file`,
+      );
+    }
+    const { file, copy } = cleanName(place.slug, extension, bytes, read, taken);
+    place.photos = [
+      ...(place.photos ?? []),
+      {
+        file,
+        width: size.width,
+        height: size.height,
+        alt: { "pt-BR": shows },
+        credit,
+        license: get("License").trim() || RESERVED,
+        // A link that isn't one is left out: the photo then has none.
+        ...(link !== "" && isWebLink(link) ? { sourceUrl: link } : {}),
+        checkedAt: permissionOn,
+        permissionOn,
+      },
+    ];
+    if (copy) copies.push({ from: fileName, file });
+  }
+}
+/**
+ * The spreadsheet as the content file, with what was left out, what to look
+ * at, and the photos to copy. `today` is the day it is read, in Belém.
+ * `readPhoto` reads the owner's photos folder beside the content file; this
+ * function reads nothing itself, and without it no photo is loaded.
  */
 export function contentFromSheet(
   workbook: Workbook,
   today = todayInBelem(),
+  readPhoto: PhotoReader = () => undefined,
 ): FromSheet {
   const start = workbook.get("Start");
   if (!start) throw new Error("the spreadsheet has no Start tab");
@@ -1213,24 +1659,31 @@ export function contentFromSheet(
   const boatOut: Lists = { left: [], notes: [] };
   const serviceOut: Lists = { left: [], notes: [] };
   const photoOut: Lists = { left: [], notes: [] };
-  const names = new Set<string>();
+  const kept = new Map<string, Place>();
   const placeList = places(
-    tab(workbook, "Places", PLACE_HEADINGS),
+    tab(workbook, "Places", PLACE_HEADINGS, ["Tips"]),
     placeOut,
-    names,
+    kept,
     today,
   );
-  const boatList = boats(tab(workbook, "Boats", BOAT_HEADINGS), boatOut, today);
+  const boatList = boats(
+    tab(workbook, "Boats", BOAT_HEADINGS, LATER_BOAT_HEADINGS),
+    boatOut,
+    today,
+  );
   const serviceList = services(
     tab(workbook, "Moto-taxi", SERVICE_HEADINGS),
     serviceOut,
     today,
   );
+  const copies: FromSheet["copies"] = [];
   photoRows(
-    tab(workbook, "Photos", PHOTO_HEADINGS),
-    [...names],
+    tab(workbook, "Photos", PHOTO_HEADINGS, LATER_PHOTO_HEADINGS),
+    kept,
     photoOut,
     today,
+    readPhoto,
+    copies,
   );
 
   return {
@@ -1247,6 +1700,12 @@ export function contentFromSheet(
       ...lines(serviceOut),
       ...lines(photoOut),
     ],
-    notes: [...placeOut.notes, ...boatOut.notes, ...serviceOut.notes],
+    notes: [
+      ...placeOut.notes,
+      ...boatOut.notes,
+      ...serviceOut.notes,
+      ...photoOut.notes,
+    ],
+    copies,
   };
 }
