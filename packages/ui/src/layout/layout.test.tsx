@@ -84,6 +84,19 @@ describe("layoutCss", () => {
     expect(css).toContain("prefers-color-scheme: dark");
   });
 
+  it("names no app view: it styles its own marks only", () => {
+    expect(css).not.toContain("data-testid");
+  });
+
+  it("draws an inside ring within the view's own edges", () => {
+    const rule =
+      /\[data-ring="inside"\]:focus-visible\s*\{[^}]*outline-offset:\s*(-\d+)px/.exec(
+        css,
+      );
+    // The ring is 3 px wide, so this far in it cannot stick out.
+    expect(Number(rule?.[1])).toBeLessThanOrEqual(-3);
+  });
+
   it("gives hover feedback only to a pointer that can hover", () => {
     expect(css).toContain("@media (hover: hover)");
   });
