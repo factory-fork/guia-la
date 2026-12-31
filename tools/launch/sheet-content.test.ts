@@ -1385,6 +1385,12 @@ describe("moto-taxis", () => {
     const one = read(sheet("A partir de R$ 10,50"));
     expect(one.file.services[0]).toMatchObject({ priceFrom: 10.5 });
     expect(one.notes).toEqual([]);
+    // An amount without R$ isn't read, so the one that is read is named.
+    const mixed = read(sheet("Mala R$ 5, corrida 20 reais"));
+    expect(mixed.file.services[0]).toMatchObject({ priceFrom: 5 });
+    expect(mixed.notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "Starting price" is read as R$ 5',
+    ]);
   });
 
   it.each([
@@ -1637,6 +1643,73 @@ describe("values that are easy to misread", () => {
       `Boats row 4, Belém (exemplo): "Operator${will}`,
     ]);
     expect(notes.join()).not.toContain(number);
+  });
+
+  it.each([
+    "https://wa.me/5591000000001",
+    "https://api.whatsapp.com/send?phone=5591000000001",
+    "https://www.whatsapp.com/send?phone=5591000000001",
+  ])("says that the WhatsApp link %s shows a number", (link) => {
+    const { file, notes } = read({
+      Places: table(PLACE_HEADINGS, place({ "Page or map link": link })),
+      Boats: table(BOAT_HEADINGS, boat({ "Page or map link": link })),
+    });
+    expect(file.places[0]?.sourceUrl).toBe(link);
+    expect(file.boats[0]?.sourceUrl).toBe(link);
+    const will =
+      '"Page or map link" holds a number that visitors will see, so check that its owner agreed';
+    expect(notes).toEqual([
+      `Places row 4, Praia de exemplo: ${will}`,
+      `Boats row 4, Belém (exemplo): ${will}`,
+    ]);
+  });
+
+  it("says nothing of the long numbers in a map link", () => {
+    const { notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({
+          "Page or map link": "https://example.org/@-1.240000,-48.550000",
+        }),
+      ),
+    });
+    expect(notes).toEqual([]);
+  });
+
+  it("says that a place's Name, or a boat's From or To, shows a number", () => {
+    const number = "91 00000-0001";
+    const { notes } = read({
+      Places: table(PLACE_HEADINGS, place({ Name: `Bar ${number}` })),
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ From: `Trapiche ${number}`, To: `Porto ${number}` }),
+      ),
+    });
+    const will =
+      '" holds a number that visitors will see, so check that its owner agreed';
+    expect(notes).toEqual([
+      `Places row 4, a number: "Name${will}`,
+      `Boats row 4, a number: "From${will}`,
+      `Boats row 4, a number: "To${will}`,
+    ]);
+  });
+
+  it('reads a cell that holds only "?" as not checked yet', () => {
+    const { file, left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ Description: "?" }),
+        place({ "How to get there": " ?? " }),
+      ),
+    });
+    expect(file.places).toHaveLength(1);
+    expect(file.places[0]).not.toHaveProperty("howToGetThere");
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: its "Description" isn\'t checked yet, so the place stays out',
+    ]);
+    expect(notes).toEqual([
+      'Places row 5, Praia de exemplo: "How to get there" is left out: it is not checked yet',
+    ]);
   });
 
   it.each([
