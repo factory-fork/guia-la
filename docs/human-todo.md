@@ -3,8 +3,8 @@
 Last reconciled with GitHub: 2026-12-22.
 
 Items only the owner can do. Agents add rows here and keep working; they do not
-wait. Check a row off when done and note the date. Approvals must be a comment
-or review from the owner on the PR, or an entry in `planning/decisions.md`.
+wait. Check a row off when done and note the date. The
+[approval list](security/APPROVAL-LIST.md) says what counts as the owner's yes.
 
 ## Open now, in order
 
@@ -27,10 +27,10 @@ Most urgent, it holds finished work:
 
 Quick decisions, each a comment or a click:
 
-- [ ] **1. Merge [#134](https://github.com/luandro/guia-la/pull/134) (D-29).**
+- [x] **1. Merge [#134](https://github.com/luandro/guia-la/pull/134) (D-29).**
       It replaces the OhMyBug review step with a Sakana review and lets a third
       senior settle a deadlock. It edits stop-list files, so an agent cannot
-      merge it. Comment your approval naming the head SHA, then merge.
+      merge it. (merged 2026-12-25, aff29b9d)
       Unblocks: agents stop needing `SKIP_BUGHUNT=1`.
 - [ ] **2. Make the Fast gate a required check.** GitHub, Settings, Branches,
       `main`, required status checks: add "Fast gate". Today only "Secret scan
@@ -71,7 +71,8 @@ Accounts and spending:
 
 - [ ] **9. Cloudflare staging** (items 2, 5 and 11): D1, R2 (needs a payment
       method on the account), an Access application with an 8 h session, the
-      deploy token and the first deploy. Unblocks: media, console, rebuild hook
+      deploy token and the first deploy. This isn't the test site
+      `guia-la-test`, which is already online (D-30, D-33). Unblocks: media, console, rebuild hook
       and remote backups in Phase 07, and all Phase 09 staging work. This is the
       largest blocker. Steps are under Phase 07 below.
 - [ ] **10. Check the guia.la domain.**

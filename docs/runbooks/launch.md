@@ -1,6 +1,6 @@
 # Putting cotiju.app online
 
-Only the owner runs these commands: they change the owner's Cloudflare account (approval list items 1, 6 and 11). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
+Only the owner runs these commands, because they change the owner's Cloudflare account (approval list items 1, 6 and 11). For QA, an agent may also run `launch:test` with the made-up content, within the limits of the staging exception in the [approval list](../security/APPROVAL-LIST.md#standing-exceptions) (D-33). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
 
 ## Before the first time
 
@@ -17,7 +17,7 @@ The second command binds this clone to your named `cf` profile (default `luandro
 
 It creates two empty databases, `guia-la-test` and `guia-la-live`, fills the first with made-up places, boats and moto-taxis, puts the test site online and checks it. It ends with the address, which looks like `https://guia-la-test.<your name>.workers.dev`. Search engines are told not to list it, but anyone with the address can open it.
 
-Run it again any time. It replaces the test site with the version in your clone.
+You can run it again any time; an agent first checks the limits above. It replaces the test site with the version in your clone.
 
 Open the address on your phone. Then look at **Workers & Pages > guia-la-test > Metrics** in Cloudflare: the free plan allows 10 ms of CPU time per request, and errors named "exceeded CPU" mean that it isn't enough.
 
@@ -197,6 +197,8 @@ The hourly cron isn't part of a version, so going back keeps it. A version rollb
 
 ## If something fails
 
+An agent doing QA uses this table only within the [staging limits](../security/APPROVAL-LIST.md#standing-exceptions). It runs `pnpm launch:test` without options, and checks those limits again before each new run. It never runs `launch:back` or changes anything in the Cloudflare dashboard: to undo its deploy, it runs `pnpm launch:test` from `main`. When a row asks for anything else, or the branch touches a migration, it stops and the owner handles it.
+
 | What you see | What to do |
 |---|---|
 | "You're not signed in to Cloudflare" | `pnpm launch:login` |
@@ -211,7 +213,7 @@ The hourly cron isn't part of a version, so going back keeps it. A version rollb
 | "is online with the new content, but the launch didn't finish" | The new version answers visitors, but a later step failed, usually connecting the domain. Read the error under it, then run the same command again to finish it. To return to the version from before, go back first, with `pnpm launch:back live` (or `test`): after another launch, going back only reaches the unfinished version |
 | "changed while this command was waiting" | Someone launched, went back or split the traffic while the command waited for your answer. If that happened after the content was loaded or the data went back, the message says which data the site has now and names the bookmark of the other. Otherwise nothing changed. Run it again and read what is online now before you type `yes` |
 | "Another version … may be online" | Cloudflare didn't answer, or what is online changed during the launch. The database may have the new content, and the message names the bookmark of the earlier data. Open the site to see which version is online, then run the command again. Keep that bookmark: if the old version is still online, a later `launch:back` doesn't bring the earlier data back |
-| "The new version didn't go online" | The site is as it was, unless the message says that the earlier data wasn't put back: then the database has the new content, and the message names the bookmark of the earlier data. Read the error under it, then run the command again |
+| "The new version didn't go online" | The site is as it was, unless the message says that the earlier data wasn't put back: then the database has the new content, and the message names the bookmark of the earlier data. New migrations may already be applied either way. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |
 
 ## Rehearsed without an account
