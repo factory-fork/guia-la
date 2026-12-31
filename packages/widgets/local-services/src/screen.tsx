@@ -11,6 +11,7 @@ import {
   Columns,
   EmptyState,
   ErrorState,
+  FitColumn,
   Heading,
   hoverFeedback,
   inset,
@@ -395,14 +396,15 @@ export function LocalServicesScreen({
   const panel = useId();
   // The page's one h1 is the host's, when it brings its own top.
   const headingLevel = header === undefined ? 1 : 2;
-  // One column on a phone. On a computer the title stands left of what
-  // follows it; the order stays the phone's.
+  // One column on a phone. From a tablet the title stands left of what
+  // follows it, its drawing small enough to leave the drivers in view; the
+  // order stays the phone's.
   const top = (beside: ReactNode) =>
     header === undefined ? (
       beside
     ) : (
-      <Columns from="wide" {...inset}>
-        <Column>{header}</Column>
+      <Columns {...inset}>
+        <FitColumn ratio={0.55}>{header}</FitColumn>
         <Column>{beside}</Column>
       </Columns>
     );

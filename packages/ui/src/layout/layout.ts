@@ -100,7 +100,8 @@ html ${mark("column")}[data-sticky="true"] { position: sticky; top: 16px; max-wi
     // and a column with no neighbor keeps a readable width.
     from(
       LAYOUT.medium,
-      `html [data-rounded="true"], html ${mark("page")} [data-testid="page-hero"] { border-radius: 28px 28px 0 0; overflow: hidden; }`,
+      `html ${mark("page")} [data-testid="page-hero"] { border-radius: 28px 28px 0 0; overflow: hidden; }
+html [data-rounded="true"], html ${mark("page")} [data-testid="page-hero"]:only-child { border-radius: 28px; overflow: hidden; }`,
     ),
     from(
       LAYOUT.wide,
