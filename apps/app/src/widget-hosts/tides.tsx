@@ -5,7 +5,7 @@ import { ScrollView, View } from "react-native";
 import type { ApiResult } from "@guia-la/api-client";
 import type { Locale } from "@guia-la/core";
 import type { TideData } from "@guia-la/contracts";
-import { useTheme } from "@guia-la/ui";
+import { Column, Columns, inset, PageColumn, useTheme } from "@guia-la/ui";
 
 import { PageHero } from "@/components/page-hero";
 import { Screen } from "@/components/screen";
@@ -67,9 +67,6 @@ export interface TidesHostProps extends SectionProps {
   widget: TidesWidget;
 }
 
-/** As wide as the page gets: on a computer it is the same column. */
-const COLUMN = 480;
-
 /**
  * The tides host (spec mvp-cotijuba 7): the screen behind the tides widget's
  * route. Unlike the other hosts it hands the read over: the widget's screen
@@ -111,7 +108,7 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
   );
   return (
     <ScrollView>
-      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
+      <PageColumn>
         {hasApi() ? (
           // The loader is this module's reader, so its identity never changes
           // and a re-render never restarts the read. A new day does: the
@@ -130,17 +127,19 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
           // Without a loader the screen shows the state it is given. A build
           // with no API has nothing that trying again could change (spec
           // mvp-cotijuba 3), so it gets no loader and its error has no retry.
-          <>
-            {header}
-            <View
-              style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}
-            >
-              <widget.TidesScreen t={t} state="error" header={header} />
-              <widget.WeatherCard t={t} weather={weather} />
-            </View>
-          </>
+          <Columns from="wide" {...inset}>
+            <Column>{header}</Column>
+            <Column>
+              <View
+                style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}
+              >
+                <widget.TidesScreen t={t} state="error" header={header} />
+                <widget.WeatherCard t={t} weather={weather} />
+              </View>
+            </Column>
+          </Columns>
         )}
-      </View>
+      </PageColumn>
     </ScrollView>
   );
 }

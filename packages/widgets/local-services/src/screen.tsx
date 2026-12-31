@@ -7,16 +7,23 @@ import {
 } from "@guia-la/contracts";
 import {
   Chip,
+  Column,
+  Columns,
   EmptyState,
   ErrorState,
   Heading,
+  hoverFeedback,
+  inset,
   MIN_HIT_TARGET,
   OfflineBanner,
+  PageColumn,
   Skeleton,
   TabPanel,
   Tabs,
   Text,
+  textWidth,
   useTheme,
+  WrapGrid,
 } from "@guia-la/ui";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
@@ -168,6 +175,7 @@ function Action({
       aria-label={`${label}: ${name}`}
       onPress={onPress}
       testID={testID}
+      {...hoverFeedback("card")}
       style={{
         flexGrow: 1,
         flexBasis: 130,
@@ -387,22 +395,32 @@ export function LocalServicesScreen({
   const panel = useId();
   // The page's one h1 is the host's, when it brings its own top.
   const headingLevel = header === undefined ? 1 : 2;
-  const column = { width: "100%", maxWidth: 480, alignSelf: "center" } as const;
+  // One column on a phone. On a computer the title stands left of what
+  // follows it; the order stays the phone's.
+  const top = (beside: ReactNode) =>
+    header === undefined ? (
+      beside
+    ) : (
+      <Columns from="wide" {...inset}>
+        <Column>{header}</Column>
+        <Column>{beside}</Column>
+      </Columns>
+    );
   const page = (body: ReactNode) =>
     header === undefined ? (
       body
     ) : (
       <ScrollView>
-        <View style={column}>
-          {header}
-          <View style={{ padding: spacing.lg }}>{body}</View>
-        </View>
+        <PageColumn>
+          {top(<View style={{ padding: spacing.lg }}>{body}</View>)}
+        </PageColumn>
       </ScrollView>
     );
   const join = joinHref ? (
     <Pressable
       role="link"
       testID="local-services-join"
+      {...hoverFeedback("link")}
       onPress={() => openQuietly(onCall, joinHref)}
       style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
     >
@@ -461,42 +479,75 @@ export function LocalServicesScreen({
         bright={index % 2 === 0}
       />
     ));
+  const choose = (
+    <>
+      {header === undefined ? (
+        <Heading level={1}>{t(key("title"))}</Heading>
+      ) : null}
+      {kinds.length > 1 ? (
+        <View {...textWidth}>
+          <Tabs
+            short
+            label={t(key("filter"))}
+            items={(["all", ...kinds] as const).map((id) => ({
+              id,
+              label: t(key(id)),
+            }))}
+            selected={open}
+            onSelect={setVehicle}
+            panel={panel}
+          />
+        </View>
+      ) : null}
+      <Text {...textWidth}>{t(key("intro"))}</Text>
+    </>
+  );
+  // As many drivers side by side as fit, all equally wide.
+  const grid = (
+    <WrapGrid min={300} style={{ gap: spacing.md }}>
+      {cards}
+    </WrapGrid>
+  );
   return (
     // A long directory scrolls on native; a plain View would clip it.
     <ScrollView testID="local-services-directory">
-      <View style={column}>
-        {header}
-        <View style={{ gap: spacing.md, padding: spacing.lg }}>
-          {header === undefined ? (
-            <Heading level={1}>{t(key("title"))}</Heading>
-          ) : null}
-          {kinds.length > 1 ? (
-            <Tabs
-              short
-              label={t(key("filter"))}
-              items={(["all", ...kinds] as const).map((id) => ({
-                id,
-                label: t(key(id)),
-              }))}
-              selected={open}
-              onSelect={setVehicle}
-              panel={panel}
-            />
-          ) : null}
-          <Text>{t(key("intro"))}</Text>
+      <PageColumn>
+        {top(
+          <View
+            style={{
+              gap: spacing.md,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.lg,
+            }}
+          >
+            {choose}
+          </View>,
+        )}
+        <View
+          style={{
+            gap: spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.lg,
+          }}
+        >
           {kinds.length > 1 ? (
             <TabPanel id={panel} selected={open}>
-              <View style={{ gap: spacing.md }}>{cards}</View>
+              {grid}
             </TabPanel>
           ) : (
-            cards
+            grid
           )}
           {join}
-          <Text variant="caption" style={{ color: colors.textMuted }}>
+          <Text
+            variant="caption"
+            {...textWidth}
+            style={{ color: colors.textMuted }}
+          >
             {t(key("joinNote"))}
           </Text>
         </View>
-      </View>
+      </PageColumn>
     </ScrollView>
   );
 }

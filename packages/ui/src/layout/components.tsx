@@ -157,3 +157,6 @@ export const onBarRing = data({ ring: "bar" });
 
 /** Spread on a view of running text: it keeps the lines easy to read. */
 export const textWidth = data({ text: "true" });
+
+/** Spread on a drawing that gets round corners beside a column, from `medium`. */
+export const roundedWide = data({ rounded: "true" });

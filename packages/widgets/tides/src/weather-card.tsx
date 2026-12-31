@@ -1,4 +1,11 @@
-import { Card, Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  Card,
+  Heading,
+  hoverFeedback,
+  MIN_HIT_TARGET,
+  Text,
+  useTheme,
+} from "@guia-la/ui";
 import { Platform, Pressable } from "react-native";
 
 import type { Translate } from "./tides-panel";
@@ -38,6 +45,7 @@ export function WeatherCard({
       <Pressable
         role="link"
         {...target}
+        {...hoverFeedback("link")}
         style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
       >
         <Text

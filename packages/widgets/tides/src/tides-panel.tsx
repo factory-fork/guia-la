@@ -2,8 +2,12 @@ import {
   Band,
   BandTime,
   Card,
+  Column,
+  Columns,
   ErrorState,
   Heading,
+  hoverFeedback,
+  inset,
   MIN_HIT_TARGET,
   Skeleton,
   Text,
@@ -74,64 +78,76 @@ export function TidesPanel({
   weather?: WeatherLink;
 }) {
   const { tokens } = useTheme();
-  const body = (
-    <View style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}>
-      {header ? null : <Heading level={1}>{t("widgets.tides.title")}</Heading>}
-      {view.kind === "loading" ? (
-        <Skeleton label={t("widgets.tides.loading")} height={96} />
-      ) : view.kind === "error" ? (
-        <ErrorState
-          title={t("widgets.tides.error")}
-          retryLabel={t("widgets.tides.retry")}
-          onRetry={onRetry}
-        />
-      ) : view.kind === "unavailable" ? (
-        <Card>
-          <Heading level={2} size={3}>
-            {view.reason === "expired" && view.unavailableAfter !== null
-              ? t("widgets.tides.unavailable.expired", {
-                  date: formatInstant(
-                    view.unavailableAfter,
-                    view.timezone,
-                    locale,
-                  ),
-                })
-              : t(`widgets.tides.unavailable.${view.reason}`)}
-          </Heading>
-          {view.lastGoodFetchAt !== null ? (
-            <Text
-              variant="bodySmall"
-              style={{ color: tokens.colors.textMuted }}
-            >
-              {t("widgets.tides.lastGood", {
-                date: formatInstant(
-                  view.lastGoodFetchAt,
-                  view.timezone,
-                  locale,
-                ),
-              })}
-            </Text>
-          ) : null}
-          <Text variant="bodySmall" style={{ color: tokens.colors.textMuted }}>
-            {t("widgets.tides.noFallback")}
-          </Text>
-        </Card>
-      ) : view.kind === "table" ? (
-        <Table view={view} t={t} locale={locale} now={now} />
-      ) : (
-        <Curve view={view} t={t} locale={locale} />
-      )}
-      {weather ? <WeatherCard t={t} weather={weather} /> : null}
-    </View>
-  );
+  // With nothing to stand on the left there is no left column.
+  const top = header || (view.kind === "table" && now !== null);
   return (
-    <View>
-      {header}
-      {view.kind === "table" && now !== null ? (
-        <NextTide view={view} t={t} locale={locale} now={now} />
+    // One column on a phone, in this order. On a computer the title and the
+    // next tide stand left of the day's tides and the weather.
+    <Columns from="wide" {...inset}>
+      {top ? (
+        <Column>
+          {header}
+          {view.kind === "table" && now !== null ? (
+            <NextTide view={view} t={t} locale={locale} now={now} />
+          ) : null}
+        </Column>
       ) : null}
-      {body}
-    </View>
+      <Column>
+        <View style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}>
+          {header ? null : (
+            <Heading level={1}>{t("widgets.tides.title")}</Heading>
+          )}
+          {view.kind === "loading" ? (
+            <Skeleton label={t("widgets.tides.loading")} height={96} />
+          ) : view.kind === "error" ? (
+            <ErrorState
+              title={t("widgets.tides.error")}
+              retryLabel={t("widgets.tides.retry")}
+              onRetry={onRetry}
+            />
+          ) : view.kind === "unavailable" ? (
+            <Card>
+              <Heading level={2} size={3}>
+                {view.reason === "expired" && view.unavailableAfter !== null
+                  ? t("widgets.tides.unavailable.expired", {
+                      date: formatInstant(
+                        view.unavailableAfter,
+                        view.timezone,
+                        locale,
+                      ),
+                    })
+                  : t(`widgets.tides.unavailable.${view.reason}`)}
+              </Heading>
+              {view.lastGoodFetchAt !== null ? (
+                <Text
+                  variant="bodySmall"
+                  style={{ color: tokens.colors.textMuted }}
+                >
+                  {t("widgets.tides.lastGood", {
+                    date: formatInstant(
+                      view.lastGoodFetchAt,
+                      view.timezone,
+                      locale,
+                    ),
+                  })}
+                </Text>
+              ) : null}
+              <Text
+                variant="bodySmall"
+                style={{ color: tokens.colors.textMuted }}
+              >
+                {t("widgets.tides.noFallback")}
+              </Text>
+            </Card>
+          ) : view.kind === "table" ? (
+            <Table view={view} t={t} locale={locale} now={now} />
+          ) : (
+            <Curve view={view} t={t} locale={locale} />
+          )}
+          {weather ? <WeatherCard t={t} weather={weather} /> : null}
+        </View>
+      </Column>
+    </Columns>
   );
 }
 
@@ -215,6 +231,7 @@ function Credit({ label, url }: { label: string; url: string }) {
     <Pressable
       role="link"
       {...target}
+      {...hoverFeedback("link")}
       style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
     >
       <Text variant="bodySmall" style={{ color: tokens.colors.primary }}>

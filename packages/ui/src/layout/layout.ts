@@ -95,5 +95,15 @@ html ${mark("columns-wide")} ${mark("row")} { padding: 0; }`,
     `@media screen and (min-width: ${LAYOUT.wide}px) and (min-height: 600px) {
 html ${mark("column")}[data-sticky="true"] { position: sticky; top: 16px; max-width: max(${FIT_LEAST}px, calc((100vh - 140px) * 1.05)); }
 }`,
+    // A drawing that stands in from the window's edges has round top corners,
+    // and a column with no neighbor keeps a readable width.
+    from(
+      LAYOUT.medium,
+      `html [data-rounded="true"], html ${mark("page")} [data-testid="page-hero"] { border-radius: 28px 28px 0 0; overflow: hidden; }`,
+    ),
+    from(
+      LAYOUT.wide,
+      `html ${mark("columns-wide")} > ${mark("column")}:only-child { max-width: ${LAYOUT.text}px; }`,
+    ),
   ].join("\n");
 }
