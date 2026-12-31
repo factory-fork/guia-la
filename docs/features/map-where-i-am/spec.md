@@ -1,0 +1,86 @@
+# Spec: "Where I am" on the places map
+
+## 1. One position, in memory, shared by the map and the list
+
+- **Store:** `apps/app/src/lib/where-i-am.ts` holds one module-level state:
+  `{ status: "idle" | "locating" | "refused" | "unavailable"; position?: { lat, lng } }`.
+  It has `subscribe`, `getSnapshot`, `canAskWhereYouAre`, `askWhereYouAre` and a
+  test/relaunch `resetWhereIAm`.
+- **No early ask:** nothing reads or calls `navigator.geolocation` before a
+  press. `canAskWhereYouAre` only checks that the property exists
+  (`"geolocation" in navigator`); `navigator.permissions` is never touched.
+- **One ask per press:** `askWhereYouAre` returns early while `locating`.
+  Otherwise it calls `navigator.geolocation.getCurrentPosition` exactly once
+  with `{ enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 }`.
+  `watchPosition` is never used.
+- **Results:** success stores `{ lat: coords.latitude, lng: coords.longitude }`.
+  A permission error (`code === 1`) sets `refused`; a timeout or any other
+  failure sets `unavailable`. The last known position is kept.
+- **Nothing persisted:** the store writes no URL, `localStorage`,
+  `sessionStorage`, IndexedDB, cookie, cache, log or request. A reload starts
+  from `idle`.
+- **Hook:** `apps/app/src/hooks/use-where-i-am.ts` subscribes with
+  `useSyncExternalStore` and returns `{ canLocate, status, position, locate }`.
+  `canLocate` starts `false` and is set in an effect, so the static export and
+  the first client render match; on native it stays false.
+
+## 2. The button and its messages (places widget)
+
+- **Where:** `packages/widgets/places/src/map.tsx`, in the branch that draws
+  the street map (the list fallback of a map that cannot be drawn has no
+  button).
+- **Props:** an optional `whereIAm?: { canLocate; status; position?; locate }`.
+  The app host passes the hook's value; a host that does not has no button.
+- **Button:** `Button` from `@guia-la/ui` (44 pt minimum target) with
+  `testID="where-i-am"` and a text label: `widgets.places.whereIAm`, or
+  `widgets.places.whereIAmLocating` while waiting. While locating it is
+  `loading`, so a second press does nothing.
+- **Live region:** a polite `Text` (`testID="where-i-am-message"`) carries one
+  plain message:
+  - `widgets.places.whereIAmRefused` after a refusal;
+  - `widgets.places.whereIAmNotFound` after a timeout or unavailable position;
+  - `widgets.places.whereIAmOutside` when a position is known but lies outside
+    the map's `bounds`.
+- **Mark:** when the position is inside `bounds`, the widget passes
+  `visitor={position}` and `visitorLabel={t("widgets.places.youAreHere")}` to
+  `MapView`. Outside `bounds` it passes no visitor, so no mark is placed and
+  the map does not move.
+
+## 3. The visitor mark on the map adapter
+
+- `MapViewProps` gains `visitor?: LatLng` and `visitorLabel?: string`. They are
+  read beside `selectedId`, before the drawing props are parsed, so they never
+  join MapView's serialized `key`.
+- `packages/map/src/map.web.tsx` keeps one extra MapLibre `Marker` for the
+  visitor. Its element is a round ring with a centre dot (a different shape
+  from the teardrop place pins), `role="img"`, `aria-label` from
+  `visitorLabel` and `data-visitor="true"`.
+- Changing the visitor updates that marker and calls `map.easeTo({ center })`.
+  When `matchMedia("(prefers-reduced-motion: reduce)")` matches it calls
+  `map.jumpTo({ center })` instead. The map instance is not rebuilt.
+
+## 4. Nearest first in the places list
+
+- `apps/app/src/lib/nearby.ts` gains `nearestFirst(position, places)`, built on
+  the same `apart` maths as `nearby`; there is no second formula.
+- `apps/app/src/app/[locale]/places/index.tsx` orders its shown places with it
+  only when a position is known, and shows `places.nearestFirst` in a polite
+  region. Without a position the order is exactly as today.
+
+## 5. Privacy page
+
+- `privacy.sections.notDone.body`: the promise "never asks where you are" is
+  replaced, in all six locales, by: the site asks only when the button on the
+  map is pressed; the position stays on the phone; we never receive or save it.
+- `privacy.sections.map.body`: OpenFreeMap sees which part of the map is
+  loaded, and moving to the visitor's position loads that part too.
+- `CHANGED_ON` in `apps/app/src/app/[locale]/privacy.tsx` becomes
+  2026-12-30 (the owner's approval date).
+
+## 6. Locale catalogs
+
+- `packages/widgets/places/locales/{en,pt-BR,es,fr,nl,de}.json`:
+  `whereIAm`, `whereIAmLocating`, `whereIAmRefused`, `whereIAmNotFound`,
+  `whereIAmOutside`, `youAreHere`.
+- `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json`: `places.nearestFirst`
+  plus the two privacy bodies.

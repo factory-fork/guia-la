@@ -18,7 +18,19 @@ vi.mock("@guia-la/map/view", () => ({
     return null;
   },
 }));
-const map = () => view.props as MapViewProps;
+// The red test names the props it wants before they exist (repo convention).
+type VisitorProps = {
+  visitor?: { lat: number; lng: number };
+  visitorLabel?: string;
+};
+const map = () => view.props as MapViewProps & VisitorProps;
+
+type Where = {
+  canLocate: boolean;
+  status: "idle" | "locating" | "refused" | "unavailable";
+  position?: { lat: number; lng: number };
+  locate: () => void;
+};
 
 const places = [
   {
@@ -45,7 +57,7 @@ afterEach(() => {
   view.props = undefined;
 });
 
-async function open(more: Partial<PlacesMapProps> = {}) {
+async function open(more: Partial<PlacesMapProps> & { whereIAm?: Where } = {}) {
   const onOpenPlace = vi.fn();
   screen = renderWithTheme(
     <PlacesMap
@@ -71,6 +83,13 @@ const press = (name: string) =>
       .querySelector<HTMLElement>(`[aria-label="${name}"]`)!
       .click(),
   );
+
+const whereIAm = (more: Partial<Where> = {}): Where => ({
+  canLocate: true,
+  status: "idle",
+  locate: vi.fn(),
+  ...more,
+});
 
 describe("PlacesMap", () => {
   it("puts every place on the map, by name", async () => {
@@ -189,5 +208,70 @@ describe("PlacesMap", () => {
     expect(text()).toContain("widgets.places.mapOffline");
     act(() => map().onMarkerPress?.("casa-do-cais"));
     expect(text()).toContain("Casa do Cais");
+  });
+
+  it("asks where the visitor is only when the button is pressed", async () => {
+    const where = whereIAm();
+    await open({ whereIAm: where });
+    expect(where.locate).not.toHaveBeenCalled();
+    press("widgets.places.whereIAm");
+    expect(where.locate).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it is finding you, and takes no second press meanwhile", async () => {
+    const where = whereIAm({ status: "locating" });
+    await open({ whereIAm: where });
+    expect(text()).toContain("widgets.places.whereIAmLocating");
+    press("widgets.places.whereIAmLocating");
+    expect(where.locate).not.toHaveBeenCalled();
+  });
+
+  it("marks where the visitor is on the map, without moving the drawing", async () => {
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ whereIAm: whereIAm({ position }) });
+    expect(map().visitor).toEqual(position);
+    expect(map().visitorLabel).toBe("widgets.places.youAreHere");
+    // The position is its own prop: the map's drawn center is unchanged.
+    expect(map().center).toEqual(area.center);
+  });
+
+  it("says the visitor is outside this map, and places no mark", async () => {
+    await open({
+      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 } }),
+    });
+    expect(map().visitor).toBeUndefined();
+    expect(text()).toContain("widgets.places.whereIAmOutside");
+  });
+
+  it("says when the location was refused, and offers the button again", async () => {
+    const where = whereIAm({ status: "refused" });
+    await open({ whereIAm: where });
+    const message = screen.container.querySelector(
+      '[data-testid="where-i-am-message"]',
+    );
+    expect(message?.textContent).toBe("widgets.places.whereIAmRefused");
+    expect(message?.getAttribute("aria-live")).toBe("polite");
+    press("widgets.places.whereIAm");
+    expect(where.locate).toHaveBeenCalledTimes(1);
+  });
+
+  it("says plainly when it couldn't find the visitor", async () => {
+    await open({ whereIAm: whereIAm({ status: "unavailable" }) });
+    expect(text()).toContain("widgets.places.whereIAmNotFound");
+  });
+
+  it("has no button on a device that cannot ask", async () => {
+    await open({ whereIAm: whereIAm({ canLocate: false }) });
+    expect(
+      screen.container.querySelector('[aria-label="widgets.places.whereIAm"]'),
+    ).toBeNull();
+  });
+
+  it("has no button in the list a broken map falls back to", async () => {
+    await open({ whereIAm: whereIAm() });
+    act(() => map().onMapUnavailable?.());
+    expect(
+      screen.container.querySelector('[aria-label="widgets.places.whereIAm"]'),
+    ).toBeNull();
   });
 });

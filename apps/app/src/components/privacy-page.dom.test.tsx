@@ -59,6 +59,20 @@ describe("privacy page", () => {
     expect(links(container)).toContain("mailto:guia@example.org");
   });
 
+  it("asks where you are only on the map button, and says what happens to it", () => {
+    seam.locale = "en";
+    const { container } = renderWithTheme(<Privacy />);
+    const words = container.textContent ?? "";
+    // The old promise is no longer true.
+    expect(words).not.toMatch(/never asks where you are/i);
+    expect(words).toContain("only when you press the button on the map");
+    expect(words).toContain("stays on your phone");
+    expect(words).toContain("never receive or save it");
+    // Moving to the visitor loads that part of the map from OpenFreeMap.
+    expect(words).toContain("OpenFreeMap sees that as well");
+    expect(words).toContain("December 30, 2026");
+  });
+
   it("promises no contact when the content names none", () => {
     seam.destination = fixture;
     const { container } = renderWithTheme(<Privacy />);

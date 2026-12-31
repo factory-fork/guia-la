@@ -15,7 +15,13 @@ const catalog = JSON.parse(
 ) as {
   widgets: {
     places: Record<
-      "mapTitle" | "mapDrawn" | "mapRetry" | "mapUnavailable" | "open",
+      | "mapTitle"
+      | "mapDrawn"
+      | "mapRetry"
+      | "mapUnavailable"
+      | "open"
+      | "whereIAm"
+      | "youAreHere",
       string
     >;
   };
@@ -127,6 +133,20 @@ test("a shared map link opens cleanly and leads back to its place", async ({
   await back.click();
   await expect(page).toHaveURL(new RegExp(`/en/places/${slug}$`));
   expect(errors).toEqual([]);
+});
+
+test("the visitor's position is marked on the map and the map moves to it", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -1.25, longitude: -48.56 });
+  await page.route(TILES, (route) => route.fulfill({ json: SEA }));
+  await page.goto("/en/widgets/places");
+  const button = page.getByRole("button", { name: copy.whereIAm });
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.getByLabel(copy.youAreHere)).toBeVisible();
 });
 
 test("a browser that cannot draw a map gets the list", async ({ page }) => {

@@ -17,10 +17,21 @@ class FakeMap {
   sources: Array<[string, unknown]> = [];
   layers: unknown[] = [];
   styles: unknown[] = [];
+  /** Every request to move the map, in order. */
+  moves: Array<{
+    kind: "easeTo" | "jumpTo";
+    options: Record<string, unknown>;
+  }> = [];
   removed = false;
   constructor(options: Record<string, unknown>) {
     this.options = options;
     maps.push(this);
+  }
+  easeTo(options: Record<string, unknown>) {
+    this.moves.push({ kind: "easeTo", options });
+  }
+  jumpTo(options: Record<string, unknown>) {
+    this.moves.push({ kind: "jumpTo", options });
   }
   on(event: string, handler: Handler) {
     this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
@@ -235,6 +246,69 @@ describe("web MapView", () => {
       vai.id,
     ]);
     expect(shown[0]!.element.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("marks where the visitor is, apart from the pins, and moves there", () => {
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+    });
+    expect(maps).toHaveLength(1);
+    const visitor = markers.at(-1)!;
+    expect(visitor.element.dataset.visitor).toBe("true");
+    // A different shape, not only a different color.
+    expect(visitor.element.tagName).not.toBe("BUTTON");
+    expect(visitor.element.className).not.toContain("guia-la-pin");
+    expect(visitor.element.getAttribute("role")).toBe("img");
+    expect(visitor.element.getAttribute("aria-label")).toBe("You are here");
+    expect(visitor.lngLat).toEqual([-48.56, -1.25]);
+    expect(maps[0]!.moves).toEqual([
+      { kind: "easeTo", options: { center: [-48.56, -1.25], duration: 600 } },
+    ]);
+  });
+
+  it("moves to a new visitor without drawing the map again", () => {
+    render({
+      ...base,
+      visitor: { lat: -1.25, lng: -48.56 },
+      visitorLabel: "You are here",
+    });
+    render({
+      ...base,
+      visitor: { lat: -1.26, lng: -48.55 },
+      visitorLabel: "You are here",
+    });
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.removed).toBe(false);
+    expect(maps[0]!.moves.map(({ kind }) => kind)).toEqual([
+      "easeTo",
+      "easeTo",
+    ]);
+    expect(maps[0]!.moves.at(-1)?.options.center).toEqual([-48.55, -1.26]);
+    // One visitor mark, not one per move.
+    expect(
+      markers.filter(({ element }) => element.dataset.visitor === "true"),
+    ).toHaveLength(1);
+  });
+
+  it("jumps to the visitor when motion is reduced", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+    }));
+    try {
+      render({
+        ...base,
+        visitor: { lat: -1.25, lng: -48.56 },
+        visitorLabel: "You are here",
+      });
+      expect(maps[0]!.moves).toEqual([
+        { kind: "jumpTo", options: { center: [-48.56, -1.25] } },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps the visitor inside the area", () => {

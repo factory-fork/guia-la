@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { nearby } from "./nearby";
+import * as distanceMath from "./nearby";
+
+// The red test names the API it wants before it exists (repo convention).
+const { nearby } = distanceMath;
+const nearestFirst = (
+  distanceMath as typeof distanceMath & {
+    nearestFirst: <T extends { location: { lat: number; lng: number } }>(
+      position: { lat: number; lng: number },
+      places: readonly T[],
+      at?: (item: T) => { lat: number; lng: number },
+    ) => T[];
+  }
+).nearestFirst;
 
 const at = (id: string, lat: number, lng: number) => ({
   id,
@@ -24,5 +36,22 @@ describe("nearby", () => {
     const north = at("here", 60, 10);
     const places = [at("up", 60.7, 10), at("east", 60, 11)];
     expect(nearby(north, places).map(({ id }) => id)).toEqual(["east", "up"]);
+  });
+});
+
+describe("nearestFirst", () => {
+  it("puts the nearest first and keeps every place", () => {
+    const places = [
+      at("far", -1.2, -48.55),
+      at("next", -1.25, -48.56),
+      at("near", -1.251, -48.55),
+    ];
+    expect(nearestFirst(here.location, places).map(({ id }) => id)).toEqual([
+      "near",
+      "next",
+      "far",
+    ]);
+    // The caller's list is not reordered in place.
+    expect(places.map(({ id }) => id)).toEqual(["far", "next", "near"]);
   });
 });

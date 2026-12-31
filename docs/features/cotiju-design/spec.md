@@ -98,7 +98,9 @@ moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats
 - A place page has no heart to save a place yet (#232).
 - The list's first card is large and the others are strips. The drawing let any
   strip open in place; here every card is the link to its page.
-- The map has no "where I am" yet (#225), and a photo doesn't open large (#223).
+- The map's "where I am" button is web only for now (#225); native would need a
+  location package, a new permission and store builds. A photo doesn't open
+  large yet (#223).
 
 - Every price is in reais, as every destination so far is in Brazil.
 
