@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import type { ComponentType, ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -19,6 +20,12 @@ type Translate = (
   key: string,
   options?: Record<string, string | number>,
 ) => string;
+
+/** The weather page: its address, and how a phone app opens it. */
+interface WeatherLink {
+  href: string;
+  onOpen: () => void;
+}
 
 interface SectionProps {
   t: Translate;
@@ -48,9 +55,11 @@ export interface TidesWidget {
     now?: number | null;
     /** The top of the page, with its one h1. */
     header?: ReactNode;
+    /** Linked from the card under the tides. */
+    weather?: WeatherLink;
   }>;
-  /** Says weather is unavailable in v1. It takes no data. */
-  WeatherCard: ComponentType<{ t: Translate }>;
+  /** A link to the weather page. It takes no forecast. */
+  WeatherCard: ComponentType<{ t: Translate; weather: WeatherLink }>;
 }
 
 export interface TidesHostProps extends SectionProps {
@@ -83,6 +92,12 @@ export default function TidesHost({ locale, t, widget }: TidesHostProps) {
 
 function HostBody({ locale, t, widget }: TidesHostProps) {
   const { tokens } = useTheme();
+  const router = useRouter();
+  const weatherHref = `/${locale}/weather` as const;
+  const weather = {
+    href: weatherHref,
+    onOpen: () => router.push(weatherHref),
+  };
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
   const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
@@ -109,6 +124,7 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
             locale={locale}
             now={now}
             header={header}
+            weather={weather}
           />
         ) : (
           // Without a loader the screen shows the state it is given. A build
@@ -120,7 +136,7 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
               style={{ gap: tokens.spacing.md, padding: tokens.spacing.lg }}
             >
               <widget.TidesScreen t={t} state="error" header={header} />
-              <widget.WeatherCard t={t} />
+              <widget.WeatherCard t={t} weather={weather} />
             </View>
           </>
         )}

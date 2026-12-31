@@ -18,6 +18,7 @@ const tables = {
   boatSchedules: s.boatSchedules,
   tideObservations: s.tideObservations,
   tideFetchStatus: s.tideFetchStatus,
+  weatherForecasts: s.weatherForecasts,
   localServices: s.localServices,
   guides: s.guides,
   trails: s.trails,

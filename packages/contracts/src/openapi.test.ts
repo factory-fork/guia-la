@@ -3,10 +3,10 @@
 import { existsSync } from "node:fs";
 
 import { UI_LOCALES } from "@guia-la/core";
+import packageJson from "../package.json" with { type: "json" };
 import { z } from "zod";
 import { describe, expect, it } from "vitest";
 
-import packageJson from "../package.json";
 import { ERROR_CODES } from "./envelope";
 import { buildOpenApi, parametersOf, stableJson } from "./openapi";
 import { OPERATIONS } from "./operations";
@@ -187,6 +187,23 @@ describe("OpenAPI document", () => {
       .flatMap((item) => Object.values(item).map((op) => op.operationId))
       .sort();
     expect(ids).toEqual(Object.keys(OPERATIONS).sort());
+  });
+
+  it("documents the weather route: the slug, no query keys, named schemas", () => {
+    const doc = parse();
+    const operation = doc.paths["/v1/destinations/{slug}/weather"]?.get;
+    expect(operation?.operationId).toBe("getWeather");
+    expect(operation?.parameters?.map((p) => [p.in, p.name])).toEqual([
+      ["path", "slug"],
+    ]);
+    expect(Object.keys(operation?.responses ?? {}).sort()).toEqual([
+      "200",
+      "400",
+      "404",
+      "500",
+    ]);
+    expect(doc.components.schemas).toHaveProperty("WeatherData");
+    expect(doc.components.schemas).toHaveProperty("WeatherResponse");
   });
 
   it("references the error catalog through one ErrorEnvelope component", () => {

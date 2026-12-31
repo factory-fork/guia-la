@@ -825,6 +825,23 @@ describe("what may be stored (legacy #65)", () => {
     },
   );
 
+  it("never stores a forecast, and has none to show without a connection", async () => {
+    const weather = "/v1/destinations/cotijuba/weather";
+    const { net, stores, worker } = await installed();
+    net.answers.set(weather, () => new Response("31 degrees"));
+    // Left to the browser: the worker neither asks nor answers.
+    expect(await worker.request(weather)).toBeNull();
+    net.online = false;
+    expect(await worker.request(weather)).toBeNull();
+    for (const [name, cache] of stores) {
+      const kept = [...cache.entries.keys()];
+      expect(
+        kept.filter((url) => url.endsWith("/weather")),
+        name,
+      ).toEqual([]);
+    }
+  });
+
   it.each([
     ["/v1/admin/destinations/cotijuba/places", {}],
     ["/v1/destinations/cotijuba/boats/next", {}],

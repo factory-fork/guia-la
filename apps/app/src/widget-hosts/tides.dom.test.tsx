@@ -56,6 +56,7 @@ const api = vi.hoisted(() => ({
   hasApi: true,
   tides: vi.fn<() => Promise<unknown>>(),
   time: vi.fn<() => Promise<number>>(),
+  push: vi.fn<(href: string) => void>(),
 }));
 
 vi.mock("@/data/api", () => ({
@@ -69,6 +70,7 @@ vi.mock("@/data/api", () => ({
 vi.mock("expo-router", async () => {
   const react = await import("react");
   return {
+    useRouter: () => ({ push: api.push }),
     Link: ({
       href,
       children,
@@ -185,6 +187,7 @@ const ALERT = '[role="alert"]';
 const BUTTON = '[role="button"]';
 const BARS = '[data-testid="tide-bar"]';
 const RETRY = '[role="alert"] [role="button"]';
+const WEATHER = 'a[href$="/weather"]';
 
 function all(container: HTMLElement, selector: string): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(selector)];
@@ -395,7 +398,7 @@ describe("tides host", () => {
     }
   });
 
-  it("keeps the weather card under the curve, saying weather is unavailable", async () => {
+  it("keeps the weather card under the curve, with a link to the weather page", async () => {
     api.tides.mockResolvedValue(ANSWER);
     const handle = render();
     try {
@@ -408,10 +411,11 @@ describe("tides host", () => {
       // must not add a second under it.
       expect(weatherTitles).toHaveLength(1);
       const card = weatherTitles[0]?.parentElement;
-      expect(card?.textContent).toContain(
-        t("widgets.tides.weather.unavailable"),
-      );
-      expect(card?.textContent).toContain(t("widgets.tides.weather.noSource"));
+      const links = all(handle.container, WEATHER);
+      expect(links).toHaveLength(1);
+      expect(links[0]?.getAttribute("href")).toBe("/en/weather");
+      expect(links[0]?.textContent).toBe(t("widgets.tides.weather.link"));
+      expect(card?.contains(links[0] ?? null)).toBe(true);
       // The card carries no value, and comes after the curve: it is under it.
       expect(card?.querySelectorAll(BARS)).toHaveLength(0);
       expect(card?.textContent).not.toContain(SOURCE);
@@ -503,7 +507,7 @@ describe("tides host", () => {
       expect(all(handle.container, ALERT)).toHaveLength(0);
       expect(all(handle.container, BUTTON)).toHaveLength(0);
       expect(all(handle.container, "h1")).toHaveLength(1);
-      expect(text).toContain(t("widgets.tides.weather.unavailable"));
+      expect(all(handle.container, WEATHER)).toHaveLength(1);
     } finally {
       handle.unmount();
     }
@@ -555,12 +559,12 @@ describe("tides host", () => {
       expect(alert?.querySelector("h2")?.textContent).toBe(
         t("widgets.tides.error"),
       );
-      // The weather card comes right under the error and says weather is
-      // unavailable, as it does with an API.
+      // The weather card comes right under the error, as it does with an API.
       const weather = alert?.nextElementSibling;
       expect(weather?.textContent).toContain(t("widgets.tides.weather.title"));
-      expect(weather?.textContent).toContain(
-        t("widgets.tides.weather.unavailable"),
+      expect(all(handle.container, WEATHER)).toHaveLength(1);
+      expect(weather?.querySelector(WEATHER)?.getAttribute("href")).toBe(
+        "/en/weather",
       );
       expect(scrollers(handle.container)).toHaveLength(1);
     } finally {
@@ -611,6 +615,9 @@ describe("tides host", () => {
         ptBR("widgets.tides.checked", { date: instant(FETCHED_AT, "pt-BR") }),
       );
       expect(text).toContain(SOURCE);
+      expect(
+        all(handle.container, WEATHER).map((link) => link.getAttribute("href")),
+      ).toEqual(["/pt-BR/weather"]);
       // Nothing of the English page stays: still the one Portuguese h1.
       expect(text).not.toContain(
         t("widgets.tides.checked", { date: instant(FETCHED_AT, "en") }),

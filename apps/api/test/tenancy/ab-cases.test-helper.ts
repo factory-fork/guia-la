@@ -243,6 +243,21 @@ export const AB_CASES: Record<string, (w: World) => Promise<void>> = {
       expect(res.status, id).toBe(404);
     }
   },
+  "GET /v1/destinations/:slug/weather": async (w) => {
+    const [ta, tb] = [
+      await text(await w.get("/v1/destinations/cotijuba/weather")),
+      await text(await w.get("/v1/destinations/serra/weather")),
+    ];
+    // Both answer, each with its own temperature and zone only.
+    expect(ta).toContain('"temp_c":31.5');
+    expect(ta).not.toMatch(/11\.5|Sao_Paulo/);
+    expect(tb).toContain('"temp_c":11.5');
+    expect(tb).not.toMatch(/31\.5|Belem/);
+    for (const id of ["d-a", "d-b"]) {
+      const res = await w.get("/v1/destinations/" + id + "/weather");
+      expect(res.status, id).toBe(404);
+    }
+  },
   "GET /v1/destinations/:slug/services": async (w) => {
     const [ta, tb] = [
       await text(await w.get("/v1/destinations/cotijuba/services?limit=100")),

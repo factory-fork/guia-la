@@ -20,6 +20,8 @@ import {
   placeQuerySchema,
   tideParamsSchema,
   tideQuerySchema,
+  weatherParamsSchema,
+  weatherQuerySchema,
 } from "@guia-la/contracts";
 import type { Operation } from "@guia-la/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -224,6 +226,16 @@ const PROBES: Record<string, Probe[]> = {
     {
       status: 500,
       path: "/v1/destinations/cotijuba/tides",
+      app: "database down",
+    },
+  ],
+  getWeather: [
+    // The hour is the server's to pick: asking for one is an unknown key.
+    { status: 400, path: "/v1/destinations/nowhere/weather?day=2026-12-06" },
+    { status: 404, path: "/v1/destinations/nowhere/weather" },
+    {
+      status: 500,
+      path: "/v1/destinations/cotijuba/weather",
       app: "database down",
     },
   ],
@@ -1166,6 +1178,9 @@ describe("operations", () => {
     expect(boatQuerySchema).toBe(OPERATIONS.getNextBoats.query);
     expect(tideParamsSchema).toBe(OPERATIONS.getTides.params);
     expect(tideQuerySchema).toBe(OPERATIONS.getTides.query);
+    const registry: Record<string, Operation | undefined> = OPERATIONS;
+    expect(weatherParamsSchema).toBe(registry.getWeather?.params);
+    expect(weatherQuerySchema).toBe(registry.getWeather?.query);
 
     const routes: [string, string[]][] = [
       ["destinations.ts", ["getDestination"]],
@@ -1173,6 +1188,7 @@ describe("operations", () => {
       ["boats.ts", ["getNextBoats"]],
       ["boat-schedules.ts", ["listBoatSchedules", "getBoatRoute"]],
       ["tides.ts", ["getTides"]],
+      ["weather.ts", ["getWeather"]],
       ["services.ts", ["listLocalServices", "getLocalService"]],
       ["admin/whoami.ts", ["getAdminWhoami"]],
       [

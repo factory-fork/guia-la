@@ -33,6 +33,8 @@ interface Script {
     versions: { version_id: string; percentage: number }[];
   }[];
   domains: string[];
+  /** The cron triggers last sent for the script. */
+  crons: string[];
 }
 
 export interface FakeCloudflare {
@@ -275,6 +277,7 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             versions: [],
             deployments: [],
             domains: [],
+            crons: [],
           };
           scripts.set(name, target);
           const version: Version = {
@@ -356,6 +359,11 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         }
         if (action === "subdomain")
           return answer({ enabled: true, previews_enabled: false });
+        if (action === "schedules") {
+          if (method === "PUT")
+            script.crons = (body() as { cron: string }[]).map((s) => s.cron);
+          return answer({ schedules: script.crons.map((cron) => ({ cron })) });
+        }
         if (action === "domains/records" || action === "domains/changeset") {
           if (method === "PUT")
             script.domains = (

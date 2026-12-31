@@ -75,7 +75,7 @@ before(async () => {
     const db = d1 as unknown as D1Like;
 
     // The Cotijuba seed, the destination-A rows of apps/api/test/seed.test-helper
-    // (one destination, its places, boats, tides and one editor), written through
+    // (one destination, its places, boats, tides, weather and one editor), written through
     // the same destination-scoped test-support helpers.
     const at = Date.now();
     const hour = 3_600_000;
@@ -174,6 +174,36 @@ before(async () => {
         source: "SMOKE-src",
         lastAttemptAt: new Date(at - hour),
         lastSuccessAt: new Date(at - hour),
+        status: "ok",
+        failureReason: null,
+      },
+    ]);
+    // One fresh forecast: three days of hours from the last UTC midnight.
+    const midnight = at - (at % (24 * hour));
+    const fetchedAt = new Date(at - 10 * 60_000);
+    await seedRows(db, cotijuba, "weatherForecasts", [
+      {
+        source: "open-meteo",
+        fetchedAt,
+        payload: {
+          hours: Array.from({ length: 72 }, (_, i) => ({
+            at: midnight + i * hour,
+            temp_c: 27.5,
+            feels_c: 30.5,
+            humidity: 80,
+            wind_kmh: 12.5,
+            wind_deg: 90,
+            code: 2,
+            rain_chance: 10,
+            uv: 3.5,
+          })),
+          days: [0, 1, 2].map((n) => ({
+            date: new Date(midnight + n * 24 * hour).toISOString().slice(0, 10),
+            sunrise: midnight + (n * 24 + 9) * hour,
+            sunset: midnight + (n * 24 + 21) * hour,
+          })),
+        },
+        lastAttemptAt: fetchedAt,
         status: "ok",
         failureReason: null,
       },
@@ -315,7 +345,7 @@ describe("the real Worker entry over HTTP in workerd", () => {
       );
       const header = res.headers.get("cache-control");
       assert.ok(header, path + " sends Cache-Control");
-      if (row.path.includes("boats") || row.path.includes("tides")) {
+      if (/boats|tides|weather/.test(row.path)) {
         // These cap max-age at what is left of the answer's validity.
         const match = /^public, max-age=(\d+)$/.exec(header);
         assert.ok(match, path + " is public: " + header);
