@@ -16,11 +16,10 @@
 - **Results:** success stores `{ lat: coords.latitude, lng: coords.longitude }`.
   A permission error (`code === 1`) sets `refused`; a timeout or any other
   failure sets `unavailable`. The last known position is kept.
-- **Answers are counted:** every successful answer adds one to a count
-  (`getWhereIAmAnswers`), even when the coordinates are the same as before
-  (the browser may answer from its cache). A failure is no answer.
-  `resetWhereIAm` sets the count back to 0. The count, not the position,
-  tells a new press from a position that was already known.
+- **Whose press:** `askWhereYouAre` resolves to whether that press found the
+  visitor, also when the coordinates are the same as before (the browser may
+  answer from its cache). A failure, or a press while waiting, resolves to
+  `false`.
 - **Nothing persisted:** the store writes no URL, `localStorage`,
   `sessionStorage`, IndexedDB, cookie, cache, log or request. A reload starts
   from `idle`.
@@ -64,7 +63,11 @@
     all the same: the visitor asked this map for it, and finds it there on the
     way back.
 - **When the map gives up:** the list that takes its place has no button, but
-  it shows the same message, because the answer to a press may come later.
+  it shows a refusal or a failure, because the answer to a press may come
+  later. It leaves out the message about being outside the map, which speaks of
+  the places list's order.
+- **Pressing again** clears the message until the new answer, so a screen
+  reader announces the same answer twice.
 
 ## 3. The visitor mark on the map adapter
 

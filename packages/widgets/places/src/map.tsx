@@ -147,12 +147,15 @@ export function PlacesMap({
   // coordinates did not change. A position known when it opens, or found for
   // another page, is a mark.
   const [moves, setMoves] = useState(0);
+  // The list that takes a lost map's place keeps its own order.
+  const gaveUp = noMap || lost || (blank && Boolean(drawing));
+  // Empty while it looks, so the same answer twice is announced twice.
   const whereMessage =
     whereIAm?.status === "refused"
       ? t("widgets.places.whereIAmRefused")
       : whereIAm?.status === "unavailable"
         ? t("widgets.places.whereIAmNotFound")
-        : outside
+        : outside && !gaveUp && whereIAm?.status !== "locating"
           ? t("widgets.places.whereIAmOutside")
           : "";
 
@@ -188,7 +191,7 @@ export function PlacesMap({
     </View>
   );
 
-  if (noMap || lost || (blank && drawing)) {
+  if (gaveUp) {
     return (
       <ScrollView
         testID="places-map-list"
