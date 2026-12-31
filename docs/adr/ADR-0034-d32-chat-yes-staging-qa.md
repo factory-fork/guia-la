@@ -36,4 +36,4 @@ The staging site from D-30 answered on 2026-12-30: its English home page and `/v
 
 ## Consequences
 
-This amends D-20, D-24 and D-30, as the register says. Agents quote the owner on the PR, and the merge record names the QA proof. Staging holds one version at a time, so PRs that need it take turns. No automatic check enforces the quote or the proof yet; reviewers do.
+This amends D-20, D-24, D-27 and D-30, as the register says. Agents quote the owner on the PR, and the merge record names the QA proof. Staging holds one version at a time, so PRs that need it take turns. No automatic check enforces the quote or the proof yet; reviewers do.

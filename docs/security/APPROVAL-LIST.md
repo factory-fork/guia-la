@@ -28,7 +28,7 @@
 - **Staging (D-32):** an agent may run `pnpm launch:test` for QA without asking each time. This standing yes covers item 11 for the `guia-la-test` Worker and its database only, with the made-up content the command ships, on the free plan, and with the sign-in already on the machine. It never covers `--content`, `launch:back`, the live site, a domain, or creating or changing a credential. Ask first when:
   - the `guia-la-test` Worker, or the `guia-la-test` or `guia-la-live` database, doesn't exist, because the command would create it;
   - staging holds content that the command didn't ship, because deploying replaces it;
-  - the branch adds, changes or removes a file in `packages/db/drizzle/`. Migrations already on `main` may run on staging;
+  - the branch adds, changes or removes a file in `packages/db/drizzle/`. Deploying `main` again doesn't undo a migration, so say how to recover. Migrations already on `main` may run on staging;
   - the PR comes from a fork or from Dependabot, or the branch changes `tools/launch/`, any `package.json`, the lockfile or another dependency file.
 
   The command runs the branch's code, its build included, on the machine with the owner's sign-in. So deploy only a head whose whole diff against `main` a D-24 senior reviewer has read, and whose review found nothing that reads credentials or the environment, or that reaches Cloudflare outside `tools/launch/`. Name that review on the PR. Deploy from a clean checkout of that exact head after `pnpm install --frozen-lockfile`, and undo the same way from `main`.
