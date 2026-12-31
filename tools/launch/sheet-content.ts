@@ -327,13 +327,27 @@ const UNCONFIRMED = wholeWord([
   "verificar",
   "verifique",
   "pendente",
+  "pendentes",
+  "a definir",
 ]);
-const unconfirmed = (text: string) => UNCONFIRMED.test(plain(text));
+/** The cells a question may be written in ("Tem chuveiro?"): a "?" in one says as much. */
+const ASKS = ["What's there", "How to pay", "Starting price"];
+const unconfirmed = (text: string, heading = "") =>
+  UNCONFIRMED.test(plain(text)) ||
+  (ASKS.includes(heading) && text.includes("?"));
 const ASKS_TO_CONFIRM = wholeWord(["confirmar", "confirme", "conferir"]);
 
 /** The note that says a field isn't used because it isn't checked yet. */
 const uncheckedNote = (heading: string) =>
   `"${heading}" is left out: it is not checked yet`;
+
+/** The note that says a cell visitors read holds a number, which may be someone's. */
+const numberNote = (heading: string) =>
+  `"${heading}" holds a number that visitors will see, so check that its owner agreed`;
+
+/** The note that says which words the site shows for a cell's text. */
+const readAs = (heading: string, words: string[]) =>
+  `"${heading}" is read as: ${words.join(", ")}`;
 
 /** The first of these cells that still has to be confirmed, or "" when none does. */
 const pending = (get: Ready["get"], headings: string[]) =>
@@ -366,12 +380,20 @@ const CLOSED = wholeWord([
   "fechados",
   "fechadas",
   "em obras",
+  "em manutencao",
+  "em construcao",
   "interditado",
   "interditada",
+  "interditados",
+  "interditadas",
   "desativado",
   "desativada",
+  "desativados",
+  "desativadas",
   "quebrado",
   "quebrada",
+  "quebrados",
+  "quebradas",
   "em reforma",
 ]);
 
@@ -435,6 +457,10 @@ function places(
     if (isBlank(description)) return left("its Description is empty");
     const who = get("Who confirmed it").trim();
     if (isBlank(who)) return left('"Who confirmed it" is empty');
+    // Visitors see who confirmed a place, so a number there may be someone's.
+    if (shown(who) !== who) {
+      return left('"Who confirmed it" holds a number, so the place stays out');
+    }
     const link = get("Page or map link").trim();
     if (!isWebLink(link)) {
       return left(
@@ -446,15 +472,21 @@ function places(
     taken.set(slug, number);
     names.add(name);
 
+    // What visitors read is used even when it holds a number: the note says so.
+    if (shown(description) !== description) note(numberNote("Description"));
     const how = get("How to get there").trim();
     const there = get("What's there").trim();
     const denied = DENIES.test(plain(there)) || CLOSED.test(plain(there));
     const offered =
-      there !== "" && !unconfirmed(there) && !denied ? offers(there) : [];
+      there !== "" && !unconfirmed(there, "What's there") && !denied
+        ? offers(there)
+        : [];
     if (how !== "" && unconfirmed(how)) {
       note(uncheckedNote("How to get there"));
+    } else if (shown(how) !== how) {
+      note(numberNote("How to get there"));
     }
-    if (there !== "" && unconfirmed(there)) {
+    if (there !== "" && unconfirmed(there, "What's there")) {
       note(uncheckedNote("What's there"));
     } else if (denied) {
       note(
@@ -463,6 +495,11 @@ function places(
     } else if (there !== "" && offered.length === 0) {
       note(
         `nothing in "What's there" is known, so it has no offers: ${shown(there)}`,
+      );
+    } else if (offered.length > 0) {
+      // The site shows the offers, not the text, so the text is shown beside them.
+      note(
+        `${readAs("What's there", offered)}. The cell says: ${shown(there)}`,
       );
     }
     // What the Notes say never reaches the content, not even here.
@@ -678,6 +715,8 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       "To",
       "Operator",
       "Departure times",
+      // With its exceptions left out, a boat would sail on a day it says no boats.
+      "Exceptions",
       "Who confirmed it",
     ]);
     if (waiting) return left(uncheckedCell(waiting, "its", "boat"));
@@ -726,17 +765,21 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
     if (checkedAt > today) {
       return left(afterToday("Checked on", checkedAt, today));
     }
-    // An Exceptions cell that still has to be confirmed is left out whole.
-    const unconfirmedExceptions = unconfirmed(get("Exceptions"));
-    const { list, problem } = unconfirmedExceptions
-      ? { list: [] as Reading[], problem: undefined }
-      : exceptions(get("Exceptions"), validFrom, validUntil);
+    const { list, problem } = exceptions(
+      get("Exceptions"),
+      validFrom,
+      validUntil,
+    );
     if (problem) return left(problem);
     // What a launch needs of each boat, before the row takes its slug.
     if (isBlank(to)) return left("its To is empty");
     if (isBlank(operator)) return left("its Operator is empty");
     const who = get("Who confirmed it").trim();
     if (isBlank(who)) return left('"Who confirmed it" is empty');
+    // Visitors see who confirmed a boat, so a number there may be someone's.
+    if (shown(who) !== who) {
+      return left('"Who confirmed it" holds a number, so the boat stays out');
+    }
     const link = get("Page or map link").trim();
     if (link !== "" && !isWebLink(link)) {
       return left(
@@ -767,7 +810,14 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
     taken.set(slug, number);
     timetables.set(timetable, number);
 
-    if (unconfirmedExceptions) note(uncheckedNote("Exceptions"));
+    // A timetable ends on its Valid until: from the next day the site shows no departures.
+    if (validUntil < today) {
+      note(
+        `its Valid until (${validUntil}) is before today (${today}), so the site shows no departures`,
+      );
+    }
+    // What visitors read is used even when it holds a number: the note says so.
+    if (shown(operator) !== operator) note(numberNote("Operator"));
     for (const { exception, written } of list) {
       if (addsToUsual(exception, list, days)) {
         note(
@@ -852,13 +902,16 @@ function hours(text: string): Record<string, unknown> | undefined {
   return { days, from, until };
 }
 
+/** An amount in reais as a text writes it: "R$ 15" or "R$ 12,50". */
+const AMOUNT = /R\$\s*(\d[\d.,]*)/gi;
+
 /**
  * The lowest amount in reais a text names, because a starting price is its
  * cheapest: "R$ 15", "R$ 12,50", "R$ 1.200,50", "Vila R$ 20, centro R$ 10".
  */
 function price(text: string): number | undefined {
   let lowest: number | undefined;
-  for (const [, written = ""] of text.matchAll(/R\$\s*(\d[\d.,]*)/gi)) {
+  for (const [, written = ""] of text.matchAll(AMOUNT)) {
     const said = written.replace(/[.,]+$/, "");
     const amount = /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(said)
       ? Number(said.replaceAll(".", "").replace(",", "."))
@@ -872,6 +925,16 @@ function price(text: string): number | undefined {
   }
   return lowest;
 }
+
+/** How many amounts in reais a text names. */
+const amounts = (text: string) => [...text.matchAll(AMOUNT)].length;
+
+/** An amount in reais as a driver writes it: "R$ 10", "R$ 12,50", "R$ 1.200,50". */
+const inReais = (amount: number) =>
+  `R$ ${amount.toLocaleString("pt-BR", {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 
 const PAYMENTS = [
   ["dinheiro", "cash"],
@@ -893,15 +956,17 @@ function payments(text: string): string[] {
 /**
  * A phone number as the file writes it, with its country's code. Without
  * "+", 10 or 11 digits are Brazil's, and 12 or 13 digits that start with 55
- * have the code already. After "+55" there must be 10 or 11 digits. A number
- * with another country's code stays as it is.
+ * have the code already. After "+55" there must be 10 or 11 digits. None of
+ * Brazil's numbers starts with 0, because its area codes start with 1 to 9.
+ * A number with another country's code stays as it is.
  */
 function phone(text: string): string | undefined {
   const digits = text.replaceAll(/\D/g, "");
-  const local = (count: string) => count.length === 10 || count.length === 11;
+  const local = (count: string) =>
+    (count.length === 10 || count.length === 11) && !count.startsWith("0");
   if (!text.startsWith("+")) {
     if (local(digits)) return `+55 ${text}`;
-    return digits.length >= 12 && digits.length <= 13 && digits.startsWith("55")
+    return digits.startsWith("55") && local(digits.slice(2))
       ? `+${text}`
       : undefined;
   }
@@ -1007,11 +1072,14 @@ function services(
     const areaWhy = areaProblem(area);
     if (areaWhy) note(areaWhy);
     const cost = get("Starting price").trim();
-    const from = cost !== "" && !unconfirmed(cost) ? price(cost) : undefined;
+    const from =
+      cost !== "" && !unconfirmed(cost, "Starting price")
+        ? price(cost)
+        : undefined;
     // The contract says how much a starting price may be.
     const allowed =
       from !== undefined && driverPriceSchema.safeParse(from).success;
-    if (unconfirmed(cost)) {
+    if (unconfirmed(cost, "Starting price")) {
       note(uncheckedNote("Starting price"));
     } else if (cost !== "" && from === undefined) {
       note(
@@ -1019,11 +1087,15 @@ function services(
       );
     } else if (from !== undefined && !allowed) {
       note('"Starting price" is left out: it is more than the site allows');
+    } else if (allowed && amounts(cost) > 1) {
+      // Of several amounts the site shows the lowest one.
+      note(`"Starting price" is read as ${inReais(from)}`);
     }
     const howToPay = get("How to pay").trim();
     const denied = DENIES.test(plain(howToPay));
-    const paid = denied || unconfirmed(howToPay) ? [] : payments(howToPay);
-    if (unconfirmed(howToPay)) {
+    const paid =
+      denied || unconfirmed(howToPay, "How to pay") ? [] : payments(howToPay);
+    if (unconfirmed(howToPay, "How to pay")) {
       note(uncheckedNote("How to pay"));
     } else if (howToPay !== "" && paid.length === 0) {
       note(
@@ -1031,6 +1103,8 @@ function services(
           ? '"How to pay" says what there isn\'t, so it has no payments. Write only what there is'
           : '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
       );
+    } else if (paid.length > 0) {
+      note(readAs("How to pay", paid));
     }
     return [
       {
