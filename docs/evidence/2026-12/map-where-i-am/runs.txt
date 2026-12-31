@@ -895,3 +895,16 @@ Green:
 
   Test Files  16 passed (16)
   Tests  189 passed (189)
+
+## Round 9: a visitor on the other side of the world (fifth review)
+
+Red:
+
+  AssertionError: expected [ 'east', 'west' ] to deeply equal [ 'west', 'east' ]
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  × measures the short way around the world for a visitor far away 147ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  1 failed | 190 passed (191)
+
+The new case of a list that is already open when the position comes passes
+already.

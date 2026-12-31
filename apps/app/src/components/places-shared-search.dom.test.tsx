@@ -405,6 +405,23 @@ describe("PlacesList shared URL search", () => {
     }
   });
 
+  it("puts the nearest first in a list that is already open", async () => {
+    const last = places.at(-1)!;
+    const handle = renderWithTheme(<PlacesList />);
+    try {
+      await settle();
+      expect(placeSlugs(handle.container)[0]).not.toBe(last.slug);
+      await act(async () => {
+        answerWhereYouAre(last.location);
+        await whereStore.askWhereYouAre();
+      });
+      expect(placeSlugs(handle.container)[0]).toBe(last.slug);
+      expect(handle.container.textContent).toContain(t("places.nearestFirst"));
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("puts the nearest first once it knows where you are, and says so", async () => {
     const last = places.at(-1)!;
     act(() => {

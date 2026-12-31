@@ -55,6 +55,16 @@ describe("nearestFirst", () => {
     expect(places.map(({ id }) => id)).toEqual(["far", "next", "near"]);
   });
 
+  it("measures the short way around the world for a visitor far away", () => {
+    // Going east over the date line, the western place comes first.
+    const visitor = { lat: -1.25, lng: 179 };
+    const places = [at("east", -1.25, -48.54), at("west", -1.25, -48.56)];
+    expect(nearestFirst(visitor, places).map(({ id }) => id)).toEqual([
+      "west",
+      "east",
+    ]);
+  });
+
   it("keeps the list's own order between places equally far", () => {
     const places = [
       at("east", -1.25, -48.54),
