@@ -102,6 +102,16 @@ function letters(number: number): string {
   return name.reverse().join("");
 }
 
+/**
+ * A number as its cell writes it, read plainly: "1.0" is "1" and
+ * "9.00000001E9" is "9000000010". A decimal such as "46384.5" stays.
+ */
+function number(text: string): string {
+  return /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text)
+    ? String(Number(text))
+    : text;
+}
+
 /** What one cell holds. A formula's <f> comes first; its result is in <v>. */
 function cellText(body: string, type: string, strings: string[]): string {
   const raw =
@@ -117,7 +127,9 @@ function cellText(body: string, type: string, strings: string[]): string {
         ? raw.trim() === "1"
           ? "1"
           : "0"
-        : raw;
+        : type === "inlineStr" || type === "str"
+          ? raw
+          : number(raw);
   // XML writes a line break as CRLF.
   return text.replace(/\r\n?/g, "\n");
 }

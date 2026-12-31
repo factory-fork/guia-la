@@ -44,7 +44,9 @@ To write that file from the spreadsheet, give a link that anyone can open, or a 
     pnpm launch:content 'https://docs.google.com/spreadsheets/d/ID/edit'
     pnpm launch:content planilha.xlsx --out tools/launch/content/launch.json
 
-It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It adds no photo: it lists each one for you to add by hand.
+It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It adds no photo: it lists each one for you to add by hand. The new file holds only what comes from the spreadsheet: it has no photo, tip or translation that you added by hand, so copy those over from the file it kept. A row with data but no name is left out, and it is in the list only when its Status is `Ready`.
+
+`25 Dec: 08:00, 10:00` in a boat's `Exceptions` column adds those times to the usual ones, which still run that day; the command says so under "Look at these". To replace the usual times, write both: `25 Dec: no boats; 25 Dec: 08:00, 10:00`.
 
 The spreadsheet isn't the record: the file is. Keep a backup of each file you launch. To read a link, the command needs Google to let anyone with the link see the spreadsheet. If it doesn't, download it as .xlsx (File > Download > Microsoft Excel) and give that file.
 

@@ -10,6 +10,7 @@ import {
 import type { PlaceOffer, Weekday } from "../../packages/core/src/index.ts";
 import { checkedPlaceSchema } from "../../packages/contracts/src/checked-content.ts";
 import {
+  driverAreaSchema,
   driverPriceSchema,
   servicePhoneSchema,
 } from "../../packages/contracts/src/local-service.ts";
@@ -66,6 +67,19 @@ function date(text: string): string | undefined {
   return day >= "2020-01-01" ? day : undefined;
 }
 
+/** Today in Belém, as YYYY-MM-DD: the site's day, whatever this computer's clock says. */
+function todayInBelem(): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Belem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const said = (type: Intl.DateTimeFormatPart["type"]) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${said("year")}-${said("month")}-${said("day")}`;
+}
+
 /** What an expression captured, or "" when it captured nothing. */
 const group = (match: RegExpMatchArray | null, n: number) => match?.[n] ?? "";
 
@@ -100,7 +114,9 @@ const onIsland = ({ lat, lng }: Spot) =>
   lng >= ISLAND.lng[0] &&
   lng <= ISLAND.lng[1];
 
-const OPENSTREETMAP = /^https?:\/\/(?:www\.)?openstreetmap\.org\//i;
+// osm.org is OpenStreetMap's own short address.
+const OPENSTREETMAP =
+  /^https?:\/\/(?:(?:www\.)?openstreetmap\.org|(?:www\.)?osm\.org)\//i;
 
 /** Whose terms a visitor may reuse the content under. */
 const licence = (link: string) =>
@@ -114,7 +130,7 @@ interface Tab {
   headings: string[];
   /** The letter of the column whose row 1 says this. */
   column(heading: string): string;
-  /** The rows from 4 on, where the data starts: its number and its cells. */
+  /** The rows from 2 on. Rows 2 and 3 hold the hint and the example; the data starts at 4. */
   rows: [number, Record<string, string>][];
 }
 
@@ -137,7 +153,7 @@ function tab(workbook: Workbook, name: string, headings: string[]): Tab {
     name,
     headings,
     column: (heading) => columns.get(key(heading)) ?? "",
-    rows: [...sheet].filter(([number]) => number >= 4),
+    rows: [...sheet].filter(([number]) => number >= 2),
   };
 }
 
@@ -186,13 +202,23 @@ interface Ready {
  * The Ready rows of a tab, by the column that names them. A row that says
  * Ready with no name, or with an error in a cell this command reads, is left
  * out and named. A row with another status is left out with that status; one
- * with no name isn't looked at.
+ * with no name isn't looked at. Rows 2 and 3, the hint and the example, never
+ * go in: one that says Ready is left out and named too.
  */
 function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
   const list: Ready[] = [];
   for (const [number, row] of tab.rows) {
-    const name = (row[tab.column(nameHeading)] ?? "").trim();
     const status = row[tab.column("Status")] ?? "";
+    if (number < 4) {
+      if (status === "Ready") {
+        out.left.push([
+          number,
+          `${tab.name} row ${number}: it says Ready, but data starts at row 4, so move it down`,
+        ]);
+      }
+      continue;
+    }
+    const name = (row[tab.column(nameHeading)] ?? "").trim();
     if (name === "") {
       if (status === "Ready") {
         const line = `${tab.name} row ${number}: it has no ${nameHeading}`;
@@ -290,9 +316,36 @@ function offers(text: string): PlaceOffer[] {
   return PLACE_OFFERS.filter((offer) => OFFER[offer].test(said));
 }
 
-/** A text that still has to be checked says so. */
-const UNCHECKED = wholeWord(["confirmar", "conferir", "pendente"]);
+/**
+ * A text that still has to be checked says so, in every cell that reaches the
+ * content. The Notes never do, so they keep the words of their own note.
+ */
+const UNCONFIRMED = wholeWord([
+  "confirmar",
+  "confirme",
+  "conferir",
+  "verificar",
+  "verifique",
+  "pendente",
+]);
+const unconfirmed = (text: string) => UNCONFIRMED.test(plain(text));
 const ASKS_TO_CONFIRM = wholeWord(["confirmar", "confirme", "conferir"]);
+
+/** The note that says a field isn't used because it isn't checked yet. */
+const uncheckedNote = (heading: string) =>
+  `"${heading}" is left out: it is not checked yet`;
+
+/** The first of these cells that still has to be confirmed, or "" when none does. */
+const pending = (get: Ready["get"], headings: string[]) =>
+  headings.find((heading) => unconfirmed(get(heading))) ?? "";
+
+/** What says that such a cell keeps a whole row out. */
+const uncheckedCell = (heading: string, whose: string, row: string) =>
+  `${whose} "${heading}" isn't checked yet, so the ${row} stays out`;
+
+/** What says that a day is after the day the spreadsheet is read. */
+const afterToday = (heading: string, day: string, today: string) =>
+  `"${heading}" (${day}) is after today (${today})`;
 
 /** A text that says what there isn't ("sem banheiro") tells nothing about what there is. */
 const DENIES = wholeWord([
@@ -304,6 +357,22 @@ const DENIES = wholeWord([
   "nunca",
   "falta",
   "exceto",
+]);
+
+/** What is closed ("banheiro fechado", "em obras") says what there isn't too. */
+const CLOSED = wholeWord([
+  "fechado",
+  "fechada",
+  "fechados",
+  "fechadas",
+  "em obras",
+  "interditado",
+  "interditada",
+  "desativado",
+  "desativada",
+  "quebrado",
+  "quebrada",
+  "em reforma",
 ]);
 
 /** An http or https link, as the contract for a place or a boat takes it. */
@@ -328,11 +397,14 @@ function places(
   tab: Tab,
   out: Lists,
   names: Set<string>,
+  today: string,
 ): Record<string, unknown>[] {
   // The slug of each place, by the row that keeps it.
   const taken = new Map<string, number>();
   return ready(tab, "Name", out).flatMap((row) => {
     const { get, name, number, left, note } = row;
+    const waiting = pending(get, ["Name", "Description", "Who confirmed it"]);
+    if (waiting) return left(uncheckedCell(waiting, "its", "place"));
     const slug = slugify(name);
     const first = taken.get(slug);
     if (slug === "") {
@@ -344,18 +416,20 @@ function places(
     const type = get("Type").trim().toLowerCase();
     if (!(CATEGORY_IDS as readonly string[]).includes(type)) {
       return left(
-        `its Type "${type}" isn't one of: ${CATEGORY_IDS.join(", ")}`,
+        `its Type "${shown(type)}" isn't one of: ${CATEGORY_IDS.join(", ")}`,
       );
     }
     const where = spot(get("Location"));
+    // A location is a pair of long numbers, so its cell is never repeated.
     if (!where) {
-      return left(
-        `its Location "${get("Location").trim()}" can't be read. Write it as "lat, lng"`,
-      );
+      return left('its Location can\'t be read. Write it as "lat, lng"');
     }
     if (!onIsland(where)) return left("its location isn't on the island");
     const checkedAt = date(get("Checked on"));
     if (!checkedAt) return left('"Checked on" isn\'t a date');
+    if (checkedAt > today) {
+      return left(afterToday("Checked on", checkedAt, today));
+    }
     // What a launch needs of each place, before the row takes its slug.
     const description = get("Description").trim();
     if (isBlank(description)) return left("its Description is empty");
@@ -372,23 +446,24 @@ function places(
     taken.set(slug, number);
     names.add(name);
 
-    const unchecked = (text: string) => UNCHECKED.test(plain(text));
     const how = get("How to get there").trim();
     const there = get("What's there").trim();
-    const denied = DENIES.test(plain(there));
+    const denied = DENIES.test(plain(there)) || CLOSED.test(plain(there));
     const offered =
-      there !== "" && !unchecked(there) && !denied ? offers(there) : [];
-    if (how !== "" && unchecked(how)) {
-      note('"How to get there" is left out: it is not checked yet');
+      there !== "" && !unconfirmed(there) && !denied ? offers(there) : [];
+    if (how !== "" && unconfirmed(how)) {
+      note(uncheckedNote("How to get there"));
     }
-    if (there !== "" && unchecked(there)) {
-      note('"What\'s there" is left out: it is not checked yet');
+    if (there !== "" && unconfirmed(there)) {
+      note(uncheckedNote("What's there"));
     } else if (denied) {
       note(
         "\"What's there\" says what there isn't, so it has no offers. Write only what there is",
       );
     } else if (there !== "" && offered.length === 0) {
-      note(`nothing in "What's there" is known, so it has no offers: ${there}`);
+      note(
+        `nothing in "What's there" is known, so it has no offers: ${shown(there)}`,
+      );
     }
     // What the Notes say never reaches the content, not even here.
     if (ASKS_TO_CONFIRM.test(plain(get("Notes")))) {
@@ -407,7 +482,7 @@ function places(
           },
         },
         ...(offered.length > 0 ? { offers: offered } : {}),
-        ...(how !== "" && !unchecked(how)
+        ...(how !== "" && !unconfirmed(how)
           ? { howToGetThere: { "pt-BR": how } }
           : {}),
         source: who,
@@ -455,6 +530,9 @@ type Exception =
   | { date: string; kind: "cancelled" }
   | { date: string; kind: "added"; departures: string[] };
 
+/** An exception, and the entry of the Exceptions cell it was read from. */
+type Reading = { exception: Exception; written: string };
+
 /**
  * A boat's exceptions, one per line or after a semicolon: "25 Dec: no boats"
  * or "25 Dec: 08:00, 10:00". A date without its year takes the one year that
@@ -464,23 +542,37 @@ function exceptions(
   text: string,
   from: string,
   until: string,
-): { list: Exception[]; problem?: string } {
-  const list: Exception[] = [];
+): { list: Reading[]; problem?: string } {
+  const list: Reading[] = [];
   // One entry that can't be read leaves the whole boat out.
-  const problem = (why: string) => ({ list: [] as Exception[], problem: why });
+  const problem = (why: string) => ({ list: [] as Reading[], problem: why });
   for (const written of text
     .split(/[;\n]/)
     .map((entry) => entry.trim())
     .filter((entry) => entry !== "")) {
     const unreadable = () =>
       problem(
-        `its exception "${written}" can't be read. Write "25 Dec: no boats" or "25 Dec: 08:00, 10:00"`,
+        `its exception "${shown(written)}" can't be read. Write "25 Dec: no boats" or "25 Dec: 08:00, 10:00"`,
       );
     const match = /^(\d{1,2}) ([a-z]+)(?: (\d{4}))?: (.+)$/.exec(
       plain(written),
     );
     const month = match && MONTHS.get(group(match, 2));
     if (!match || !month) return unreadable();
+    // What the entry says of its day is read first: an example below repeats
+    // it. From here the entry is a day and its times, so it can hold no phone
+    // number, and a problem with its day names it as written.
+    const rest = group(match, 4).trim();
+    const parts = rest.split(",");
+    const times = parts
+      .map((part) => time(part))
+      .filter((moment): moment is string => moment !== undefined);
+    if (
+      rest !== "no boats" &&
+      (times.length === 0 || times.length !== parts.length)
+    ) {
+      return unreadable();
+    }
     const day = Number(group(match, 1));
     // The day and month as written, for when the owner has to add the year.
     const dayAndMonth = written.replace(
@@ -523,29 +615,40 @@ function exceptions(
       }
       if (inside.length > 1) {
         return problem(
-          `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${inside.at(-1)?.slice(0, 4)}: ${group(match, 4)}"`,
+          `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${inside.at(-1)?.slice(0, 4)}: ${rest}"`,
         );
       }
       const [only] = inside;
       if (!only) return unreadable();
       date = only;
     }
-    const rest = group(match, 4).trim();
-    if (rest === "no boats") {
-      list.push({ date, kind: "cancelled" });
-      continue;
-    }
-    const parts = rest.split(",");
-    const times = parts
-      .map((part) => time(part))
-      .filter((moment): moment is string => moment !== undefined);
-    if (times.length === 0 || times.length !== parts.length) {
-      return unreadable();
-    }
-    list.push({ date, kind: "added", departures: [...new Set(times)].sort() });
+    list.push({
+      written,
+      exception:
+        rest === "no boats"
+          ? { date, kind: "cancelled" }
+          : { date, kind: "added", departures: [...new Set(times)].sort() },
+    });
   }
   return { list };
 }
+
+/** The weekday of a day of the calendar, which is the same in every clock. */
+const weekday = (date: string): Weekday =>
+  WEEKDAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] as Weekday;
+
+/**
+ * Whether an exception with times adds to the usual ones: the boat runs on
+ * that weekday, and no entry of the cell says no boats for that day.
+ */
+const addsToUsual = (exception: Exception, list: Reading[], days: Weekday[]) =>
+  exception.kind === "added" &&
+  days.includes(weekday(exception.date)) &&
+  !list.some(
+    ({ exception: { date, kind } }) =>
+      kind === "cancelled" && date === exception.date,
+  );
+
 const BOAT_HEADINGS = [
   "From",
   "Status",
@@ -563,13 +666,21 @@ const BOAT_HEADINGS = [
 
 const NO_PAGE = "https://cotiju.app/";
 
-function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
+function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
   const taken = new Map<string, number>();
   // The row that keeps each route, operator and start date: the site keeps
   // one timetable for the three of them.
   const timetables = new Map<string, number>();
   return ready(tab, "From", out).flatMap((row) => {
     const { get, name, number, left, note } = row;
+    const waiting = pending(get, [
+      "From",
+      "To",
+      "Operator",
+      "Departure times",
+      "Who confirmed it",
+    ]);
+    if (waiting) return left(uncheckedCell(waiting, "its", "boat"));
     const to = get("To").trim();
     const operator = get("Operator").trim();
     const days: Weekday[] = [];
@@ -578,7 +689,7 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
       if (tick === "1") days.push(day);
       else if (tick !== "" && tick !== "0") {
         return left(
-          `its ${heading} cell says "${tick}": tick it with 1 or leave 0`,
+          `its ${heading} cell says "${shown(tick)}": tick it with 1 or leave 0`,
         );
       }
     }
@@ -611,11 +722,15 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
         `its Valid until (${validUntil}) is before its Valid from (${validFrom})`,
       );
     }
-    const { list, problem } = exceptions(
-      get("Exceptions"),
-      validFrom,
-      validUntil,
-    );
+    // Valid from and Valid until may still be to come; Checked on may not.
+    if (checkedAt > today) {
+      return left(afterToday("Checked on", checkedAt, today));
+    }
+    // An Exceptions cell that still has to be confirmed is left out whole.
+    const unconfirmedExceptions = unconfirmed(get("Exceptions"));
+    const { list, problem } = unconfirmedExceptions
+      ? { list: [] as Reading[], problem: undefined }
+      : exceptions(get("Exceptions"), validFrom, validUntil);
     if (problem) return left(problem);
     // What a launch needs of each boat, before the row takes its slug.
     if (isBlank(to)) return left("its To is empty");
@@ -652,6 +767,14 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
     taken.set(slug, number);
     timetables.set(timetable, number);
 
+    if (unconfirmedExceptions) note(uncheckedNote("Exceptions"));
+    for (const { exception, written } of list) {
+      if (addsToUsual(exception, list, days)) {
+        note(
+          `its exception "${written}" adds to the usual times, which still run that day. To replace them, write "25 Dec: no boats; 25 Dec: 08:00, 10:00"`,
+        );
+      }
+    }
     if (link === "")
       note(`its page or map link is empty, so the file says ${NO_PAGE}`);
     return [
@@ -662,7 +785,7 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
         operator,
         days,
         departures: [...new Set(times)].sort(),
-        exceptions: list,
+        exceptions: list.map(({ exception }) => exception),
         validFrom,
         validUntil,
         source: who,
@@ -729,8 +852,12 @@ function hours(text: string): Record<string, unknown> | undefined {
   return { days, from, until };
 }
 
-/** The first amount in reais a text names: "R$ 15", "R$ 12,50", "R$ 1.200,50". */
+/**
+ * The lowest amount in reais a text names, because a starting price is its
+ * cheapest: "R$ 15", "R$ 12,50", "R$ 1.200,50", "Vila R$ 20, centro R$ 10".
+ */
 function price(text: string): number | undefined {
+  let lowest: number | undefined;
   for (const [, written = ""] of text.matchAll(/R\$\s*(\d[\d.,]*)/gi)) {
     const said = written.replace(/[.,]+$/, "");
     const amount = /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(said)
@@ -739,9 +866,11 @@ function price(text: string): number | undefined {
         ? Number(said)
         : undefined;
     if (amount === undefined) return undefined;
-    if (amount > 0) return amount;
+    if (amount > 0 && (lowest === undefined || amount < lowest)) {
+      lowest = amount;
+    }
   }
-  return undefined;
+  return lowest;
 }
 
 const PAYMENTS = [
@@ -796,13 +925,36 @@ const SERVICE_HEADINGS = [
 /** The page the file gives for what a driver told. */
 const ASKED_ON_PAGE = "https://cotiju.app/";
 
-function services(tab: Tab, out: Lists): Record<string, unknown>[] {
+/**
+ * Why a driver's "Where they go" is left out, or "" when it is empty or can
+ * be used. Its text is never repeated: the wrong column can hold a number.
+ */
+function areaProblem(area: string): string {
+  if (area === "") return "";
+  if (unconfirmed(area)) return uncheckedNote("Where they go");
+  if (shown(area) !== area) {
+    return '"Where they go" is left out: it holds a number';
+  }
+  // The contract says how long an area may be.
+  return driverAreaSchema.safeParse(area).success
+    ? ""
+    : '"Where they go" is left out: it is longer than the site allows';
+}
+
+function services(
+  tab: Tab,
+  out: Lists,
+  today: string,
+): Record<string, unknown>[] {
   const taken = new Map<string, number>();
   return ready(tab, "Driver's name", out).flatMap((row) => {
     const { get, name, number, left, note } = row;
     // A name that holds a number may be a phone number in the wrong column.
     if (shown(name) !== name) {
       return left("their name holds a number, so the driver stays out");
+    }
+    if (unconfirmed(name)) {
+      return left(uncheckedCell("Driver's name", "their", "driver"));
     }
     const slug = slugify(name);
     const first = taken.get(slug);
@@ -818,6 +970,9 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
     }
     const askedOn = date(get("Asked on"));
     if (!askedOn) return left('"Asked on" isn\'t a date');
+    if (askedOn > today) {
+      return left(afterToday("Asked on", askedOn, today));
+    }
     const vehicle = get("Vehicle").trim().toLowerCase();
     if (vehicle !== "moto" && vehicle !== "motorrete") {
       return left(`their Vehicle "${shown(vehicle)}" isn't moto or motorrete`);
@@ -840,18 +995,25 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
       );
     }
     const work = get("Days and hours").trim();
-    const working = work === "" ? undefined : hours(work);
-    if (work !== "" && !working) {
+    const working = work !== "" && !unconfirmed(work) ? hours(work) : undefined;
+    if (unconfirmed(work)) {
+      note(uncheckedNote("Days and hours"));
+    } else if (work !== "" && !working) {
       note(
         '"Days and hours" is left out: it can\'t be read. Write it like "Seg a sáb, 7h às 18h30"',
       );
     }
+    const area = get("Where they go").trim();
+    const areaWhy = areaProblem(area);
+    if (areaWhy) note(areaWhy);
     const cost = get("Starting price").trim();
-    const from = cost === "" ? undefined : price(cost);
+    const from = cost !== "" && !unconfirmed(cost) ? price(cost) : undefined;
     // The contract says how much a starting price may be.
     const allowed =
       from !== undefined && driverPriceSchema.safeParse(from).success;
-    if (cost !== "" && from === undefined) {
+    if (unconfirmed(cost)) {
+      note(uncheckedNote("Starting price"));
+    } else if (cost !== "" && from === undefined) {
       note(
         '"Starting price" is left out: it can\'t be read. Write it like "R$ 15" or "A partir de R$ 12,50"',
       );
@@ -860,15 +1022,16 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
     }
     const howToPay = get("How to pay").trim();
     const denied = DENIES.test(plain(howToPay));
-    const paid = denied ? [] : payments(howToPay);
-    if (howToPay !== "" && paid.length === 0) {
+    const paid = denied || unconfirmed(howToPay) ? [] : payments(howToPay);
+    if (unconfirmed(howToPay)) {
+      note(uncheckedNote("How to pay"));
+    } else if (howToPay !== "" && paid.length === 0) {
       note(
         denied
           ? '"How to pay" says what there isn\'t, so it has no payments. Write only what there is'
           : '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
       );
     }
-    const area = get("Where they go").trim();
     return [
       {
         slug,
@@ -882,7 +1045,7 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
           scope: "nome e telefone no cotiju.app",
         },
         ...(working ? { hours: working } : {}),
-        ...(area !== "" ? { area } : {}),
+        ...(area !== "" && !areaWhy ? { area } : {}),
         ...(allowed ? { priceFrom: from } : {}),
         payments: paid,
         source: "Informado pelo condutor",
@@ -908,12 +1071,22 @@ const BY_HAND =
  * and says what keeps it out otherwise. A photo shows no recognizable person,
  * has the day its author agreed in writing, and names a place in the content.
  */
-function photoRows(tab: Tab, places: string[], lists: Lists): void {
+function photoRows(
+  tab: Tab,
+  places: string[],
+  lists: Lists,
+  today: string,
+): void {
   for (const { get, name, left: out } of ready(tab, "Place", lists)) {
+    const permissionOn = date(get("Permission on"));
     if (get("No recognizable person").trim() !== "1") {
       out('"No recognizable person" isn\'t ticked, so the photo stays out');
-    } else if (!date(get("Permission on"))) {
+    } else if (!permissionOn) {
       out('"Permission on" isn\'t a date, so the photo stays out');
+    } else if (permissionOn > today) {
+      out(
+        `${afterToday("Permission on", permissionOn, today)}, so the photo stays out`,
+      );
     } else if (!places.includes(name)) {
       out("no place in the file has this name");
     } else {
@@ -921,8 +1094,14 @@ function photoRows(tab: Tab, places: string[], lists: Lists): void {
     }
   }
 }
-/** The spreadsheet as the content file, with what was left out and what to look at. */
-export function contentFromSheet(workbook: Workbook): FromSheet {
+/**
+ * The spreadsheet as the content file, with what was left out and what to
+ * look at. `today` is the day it is read, in Belém.
+ */
+export function contentFromSheet(
+  workbook: Workbook,
+  today = todayInBelem(),
+): FromSheet {
   const start = workbook.get("Start");
   if (!start) throw new Error("the spreadsheet has no Start tab");
   // The Start tab has no heading row: each label sits in column A, its value in B.
@@ -955,13 +1134,20 @@ export function contentFromSheet(workbook: Workbook): FromSheet {
     tab(workbook, "Places", PLACE_HEADINGS),
     placeOut,
     names,
+    today,
   );
-  const boatList = boats(tab(workbook, "Boats", BOAT_HEADINGS), boatOut);
+  const boatList = boats(tab(workbook, "Boats", BOAT_HEADINGS), boatOut, today);
   const serviceList = services(
     tab(workbook, "Moto-taxi", SERVICE_HEADINGS),
     serviceOut,
+    today,
   );
-  photoRows(tab(workbook, "Photos", PHOTO_HEADINGS), [...names], photoOut);
+  photoRows(
+    tab(workbook, "Photos", PHOTO_HEADINGS),
+    [...names],
+    photoOut,
+    today,
+  );
 
   return {
     content: {
