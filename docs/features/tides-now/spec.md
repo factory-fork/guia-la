@@ -8,7 +8,7 @@
      - it is a low: `widgets.tides.next.nowFalling`;
      - no tide is left and `view.nextDayTide` has a turn: rising for a high, falling for a low;
      - no tide is left and no next-day turn is known: the opposite of the last tide (after a high the water falls, after a low it rises);
-     - the turn is not known (null): `widgets.tides.next.nowOnly`, with the time and never a guess.
+     - the turn is not known (null), or it is the same as the turn of the last tide before `now` (the table leaves out the tide between them): `widgets.tides.next.nowOnly`, with the time and never a guess.
   3. At the exact minute of a tide, that tide is not ahead: the item follows it and its direction comes from the following turn.
   4. When `now` is null, or falls on another day than the table's in the destination's zone (a wrong clock), there is no item at all.
   5. The item looks unlike a tide row and quieter than the highlighted next row: a thin rule in a theme color with the text under it, no filled background, muted text. It uses theme tokens only, keeps WCAG AA contrast in both color schemes, and wraps for a long German label on a 320 px phone with large text.

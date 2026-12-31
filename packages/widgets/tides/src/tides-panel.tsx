@@ -284,10 +284,14 @@ function NowLine({
   const { colors, spacing } = tokens;
   const ahead = view.tides.find((tide) => Date.parse(tide.at) > now);
   const last = view.tides.at(-1);
-  const turn = ahead
+  const next = ahead
     ? ahead.turn
     : (view.nextDayTide?.turn ??
       (last?.turn === "high" ? "low" : last?.turn === "low" ? "high" : null));
+  // Two highs or two lows in a row: the table leaves out the tide between
+  // them, so nobody knows whether the water has turned yet.
+  const before = view.tides.findLast((tide) => Date.parse(tide.at) <= now);
+  const turn = before?.turn === next ? null : next;
   const label = t(
     turn === "high"
       ? "widgets.tides.next.nowRising"

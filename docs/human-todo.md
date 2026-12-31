@@ -17,7 +17,8 @@ Most urgent, it holds finished work:
       on 2026-12-31 and quoted on
       [#282](https://github.com/luandro/guia-la/pull/282): agents may merge a PR
       when the only failed check is the non-required "Visual baselines" job and it
-      fails on the same screens as `main`. The missing images are still item 5.
+      fails on the same screens as `main`. Every other D-24 condition still
+      applies. The missing images are still item 5.
 
 Quick decisions, each a comment or a click:
 

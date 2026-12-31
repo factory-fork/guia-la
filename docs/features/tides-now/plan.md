@@ -17,7 +17,7 @@
   5. Run the same tests green, `pnpm i18n:check`, `pnpm typecheck` and eslint on the changed files.
   6. Append the real red and green runs to `docs/evidence/2026-12/tides-now/runs.txt`, commit (second commit), and confirm the worktree is clean.
 - **Tests that prove it:**
-  - `screen.test.tsx`: before the first tide, between two tides (rising and falling), after the last with and without a next-day tide, on a day that ends low and one that ends high (and the next-day turn wins over the last tide's opposite), a null turn shows only "Now", a null now or the table of another day draws no line, midnight reads 00:00, the exact minute of a tide puts the line after it, the destination's zone wins over the phone's, and a new now moves the line. All six catalogs carry the three keys.
+  - `screen.test.tsx`: before the first tide, between two tides (rising and falling), after the last with and without a next-day tide, on a day that ends low and one that ends high, a null turn or two tides of the same turn in a row show only "Now", a null now or the table of another day draws no line, midnight reads 00:00, the exact minute of a tide puts the line after it, the destination's zone wins over the phone's, and a new now moves the line. All six catalogs carry the three keys.
 - **Risks and the riskiest step:**
   - Direction at the boundary: a tide exactly at now is not ahead, so the line follows it; the next-tide band still highlights it. The test pins the line's place and direction; the band's rule is unchanged code.
   - The time zone: formatting `now` with `Intl` in `view.timezone` (not the device's) and with `h23` so midnight is 00:00, not 24:00.
