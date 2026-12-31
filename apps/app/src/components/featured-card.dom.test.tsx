@@ -856,6 +856,8 @@ describe("the movement from one featured card to the next", () => {
     options: { duration: number; easing: string };
     /** The browser was asked to end it before it ended by itself. */
     stopped: boolean;
+    /** What the browser gave back for it. */
+    animation?: { onfinish: (() => void) | null; cancel: () => void };
   };
   /** A node's box and the styles that have no class, as a browser gives them. */
   type Part = { box: Box; style: Record<string, string> };
@@ -904,12 +906,13 @@ describe("the movement from one featured card to the next", () => {
       ) {
         const ask: Played = { element: this, frames, options, stopped: false };
         played.push(ask);
-        return {
-          onfinish: null as (() => void) | null,
+        ask.animation = {
+          onfinish: null,
           cancel() {
             ask.stopped = true;
           },
         };
+        return ask.animation;
       },
     });
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -1230,6 +1233,30 @@ describe("the movement from one featured card to the next", () => {
         compactHeight(order[2]!),
         largeHeight(order[2]!),
       ]);
+      // The second card was closed on the screen and stays so: nothing moves.
+      expect(asked(page, order[1]!)).toEqual([]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("does not end a movement when the one before it reports its end late", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      const before = asked(page, order[1]!);
+      expect(before.length).toBeGreaterThan(1);
+      await scroll(page, 380);
+      const now = asked(page, order[1]!).filter((ask) => !before.includes(ask));
+      expect(now.length).toBeGreaterThan(1);
+      // The browser had queued the ends of the first movement already, one
+      // for each part, when the second one started.
+      await act(async () => {
+        for (const { animation } of before) animation?.onfinish?.();
+      });
+      expect(now.filter(({ stopped }) => stopped)).toEqual([]);
     } finally {
       page.unmount();
     }

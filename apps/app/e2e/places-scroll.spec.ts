@@ -1194,3 +1194,55 @@ test("a screen reader does not read the summary of a card that is closing", asyn
   expect(await opening.ariaSnapshot()).toContain(openText);
   expect(await closing.ariaSnapshot()).not.toContain(closedText);
 });
+
+test("what is under a name that wraps slides, and does not jump a line", async ({
+  page,
+}) => {
+  test.slow();
+  const order = await open(page);
+  /** The first card after the first one whose name has two lines closed. */
+  const wraps = await listOf(page).evaluate((list) =>
+    [
+      ...list.querySelectorAll<HTMLElement>('[data-testid^="place-"]'),
+    ].findIndex((link, at) => {
+      const name = link.querySelector('[role="heading"]')!;
+      const line = parseFloat(getComputedStyle(name).lineHeight);
+      return at > 0 && name.getBoundingClientRect().height > line * 1.5;
+    }),
+  );
+  expect(wraps).toBeGreaterThan(0);
+  const list = (await listOf(page).boundingBox())!;
+  await page.mouse.move(list.x + list.width / 2, list.y + list.height / 2);
+  const wheelUntil = async (slug: string) => {
+    for (let turn = 0; largeOf(await read(page))[0] !== slug; turn += 1) {
+      expect(turn).toBeLessThan(200);
+      await page.mouse.wheel(0, SLOW_STEP);
+    }
+  };
+  await wheelUntil(order[wraps - 1]!);
+  await sizesStill(page);
+  // Slower, so that a frame draws a small part of the way.
+  await slowMovements(page, 10);
+  await page.getByTestId(`place-${order[wraps]}`).evaluate((link) => {
+    const own = window as unknown as { under: number[] };
+    own.under = [];
+    const look = () => {
+      const name = link.querySelector('[role="heading"]')!;
+      own.under.push(
+        name.nextElementSibling!.getBoundingClientRect().top -
+          name.getBoundingClientRect().top,
+      );
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await wheelUntil(order[wraps]!);
+  await sizesStill(page);
+  const under = await page.evaluate(
+    () => (window as unknown as { under: number[] }).under,
+  );
+  // Closed the name has two lines and open one, so the badge moves up.
+  expect(under[0]! - under.at(-1)!).toBeGreaterThan(15);
+  const steps = under.slice(1).map((top, i) => Math.abs(top - under[i]!));
+  expect(Math.max(...steps)).toBeLessThan(15);
+});
