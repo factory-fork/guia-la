@@ -1,7 +1,7 @@
 // The add-to-home-screen popup in the built site (issue #285). The built app
 // runs React Compiler, which the unit tests do not, so only this run shows
 // whether the popup follows its own state.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { copy, logPageOnFailure } from "./support";
 
@@ -171,6 +171,63 @@ test.describe("Android", () => {
     await goByBar(page, "places", "/en/places");
 
     await expect(banner(page)).toHaveCount(0);
+  });
+
+  /** Tab is how a keyboard gets to a button; Enter presses it. */
+  async function pressWithKeyboard(page: Page, button: Locator): Promise<void> {
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(banner(page)).toHaveCount(0);
+  }
+
+  async function expectFocusOnCurrentLink(page: Page): Promise<void> {
+    const link = page.getByTestId("bar-places");
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(link).toBeFocused();
+  }
+
+  for (const [layout, viewport] of [
+    ["bottom bar", { width: 390, height: 844 }],
+    ["header", { width: 1280, height: 800 }],
+  ] as const) {
+    test.describe(`keyboard, with the links in the ${layout}`, () => {
+      test.use({ viewport });
+
+      test("Not now moves focus to the current page's link", async ({
+        page,
+      }) => {
+        await showOffer(page, "accepted");
+        await goByBar(page, "places", "/en/places");
+
+        await pressWithKeyboard(page, dismiss(page));
+
+        await expectFocusOnCurrentLink(page);
+      });
+
+      test("Add moves focus to the current page's link", async ({ page }) => {
+        await showOffer(page, "accepted");
+        await goByBar(page, "places", "/en/places");
+
+        await pressWithKeyboard(page, action(page));
+
+        await expectFocusOnCurrentLink(page);
+        expect(await promptCalls(page)).toBe(1);
+      });
+    });
+  }
+
+  test("a popup closed by the app being installed leaves focus alone", async ({
+    page,
+  }) => {
+    await showOffer(page, "accepted");
+    await dismiss(page).focus();
+
+    await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+
+    await expect(banner(page)).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+      "BODY",
+    );
   });
 
   for (const outcome of ["accepted", "dismissed"] as const) {
