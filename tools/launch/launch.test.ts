@@ -531,7 +531,7 @@ describe("the scheduled work of a launch", () => {
   );
 
   it.each(ONLINE)(
-    "%s: the committed activation sends the hourly weather cron and names its job",
+    "%s: the committed activation sends exactly the cron and names the job it stands for",
     async (env) => {
       const { weatherActivation: committed } =
         await vi.importActual<typeof import("./activation.ts")>(
@@ -540,9 +540,9 @@ describe("the scheduled work of a launch", () => {
       weatherIs(committed);
       const { crons, vars } = launched(env);
       expect(WEATHER_CRON).toBe("17 * * * *");
-      expect(crons).toEqual([WEATHER_CRON]);
+      expect(crons).toEqual(committed === OFF ? [] : [WEATHER_CRON]);
       expect(crons).not.toContain(TIDE_INGEST_CRON);
-      expect(vars.SCHEDULED_JOBS).toBe(WEATHER_JOB);
+      expect(vars.SCHEDULED_JOBS).toBe(committed);
     },
   );
 
