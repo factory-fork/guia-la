@@ -24,9 +24,12 @@ One paragraph: what and why.
 
 <!-- At least one for any behavioral claim.
      kind: screenshot | recording | report | link
-     Commit under docs/evidence/YYYY-MM/<pr-slug>/ and link here. -->
+     Commit under docs/evidence/YYYY-MM/<pr-slug>/ and link here.
+     QA proof goes in a PR comment instead (PR-EVIDENCE.md, QA proof). -->
 
 -
+
+QA proof: <link to the comment>, or "not needed" and why
 
 Test report: <link to the `test-report-<sha>` artifact of this PR's CI run>
 

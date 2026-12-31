@@ -39,10 +39,12 @@ import {
   useSavedFilter,
   useSyncedPlaceQuery,
 } from "@/hooks/use-kind";
+import { useWhereIAm } from "@/hooks/use-where-i-am";
 import { createT, isLocale, LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/provider";
 import { filterActiveFavoriteIds } from "@/lib/favorites";
 import { linkTargetStyle } from "@/lib/link-target-style";
+import { nearestFirst } from "@/lib/nearby";
 import {
   destinationOgImage,
   languageAlternates,
@@ -160,7 +162,7 @@ function Places({
   const candidates = savedOnly
     ? places.filter(({ id }) => activeFavoriteIds.has(id))
     : places;
-  const shown = registry.places.filterPlaces(
+  const filtered = registry.places.filterPlaces(
     candidates.map((place) => ({
       ...resolveContent(place, locale, destination.defaultLocale),
       category: place.category,
@@ -169,6 +171,12 @@ function Places({
     })),
     { query, category: kind ?? undefined },
   );
+  // Knowing where the visitor is reorders the same places; without it the
+  // list keeps exactly the order it has always had.
+  const where = useWhereIAm();
+  const shown = where.position
+    ? nearestFirst(where.position, filtered, ({ place }) => place.location)
+    : filtered;
   const { scrollProps, columnRef, listProps, cardProps } = useFeaturedCard(
     shown.map(({ place }) => place.id),
     spacing.md,
@@ -220,6 +228,9 @@ function Places({
             {shown.length === 0
               ? emptyText
               : t("places.count", { count: shown.length })}
+            {where.position && shown.length > 0
+              ? ` · ${t("places.nearestFirst")}`
+              : ""}
           </Text>
           {shown.length === 0 ? (
             <Button

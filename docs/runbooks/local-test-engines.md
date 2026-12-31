@@ -261,22 +261,33 @@ SDK.
 
 The script from section 2 installs Tinydroid on a real Linux x86-64 computer
 (`scripts/install-test-engines.sh --only tinydroid`). By hand, one script,
-which stops at the first failure. The check prints `…tar.xz: OK` (or the word
-for it in your locale) before anything is unpacked. These steps were run on
-2026-12-29 and in this form on 2026-12-30. Save, then run with `bash`:
+which stops at the first failure and never unpacks over an installation that
+is there already. The check prints `…tar.xz: OK` (or the word for it in your
+locale) before anything is unpacked. These steps were run in this form on
+2026-12-31. Save, then run with `bash`:
 
     # /tmp/opencode/install-tinydroid.sh
     set -euo pipefail
     version=0.11.4
+    tools=~/Dev/Tools_Apps
+    into=$tools/tinydroid-v$version
+    if [ -e "$into" ]; then
+      echo "$into is there already: move it away, then run again" >&2
+      exit 1
+    fi
     work=$(mktemp -d)
     cd "$work"
     curl -fsSL --proto '=https' --proto-redir '=https' -O \
       "https://github.com/zhinea/tinydroid/releases/download/v$version/tinydroid-v$version-linux-x86_64.tar.xz"
     echo "728fbaa6ff1b8fdf5a82bddf26ec57c9b6358e8214aa1d19075c7893212dd1b7  tinydroid-v$version-linux-x86_64.tar.xz" | sha256sum -c -
-    mkdir -p ~/Dev/Tools_Apps/tinydroid-v$version
-    tar -xJf "tinydroid-v$version-linux-x86_64.tar.xz" -C ~/Dev/Tools_Apps/tinydroid-v$version
-    ln -sfn ~/Dev/Tools_Apps/tinydroid-v$version/tinydroid-linux-x86_64 ~/Dev/Tools_Apps/tinydroid
-    ~/Dev/Tools_Apps/tinydroid/tinydroid --help
+    mkdir -p "$tools"
+    unpack=$(mktemp -d "$tools/.tinydroid-unpack.XXXXXX")
+    tar -xJf "tinydroid-v$version-linux-x86_64.tar.xz" -C "$unpack"
+    mkdir "$into"
+    mv "$unpack/tinydroid-linux-x86_64" "$into/"
+    rmdir "$unpack"
+    ln -sfn "$into/tinydroid-linux-x86_64" "$tools/tinydroid"
+    "$tools/tinydroid/tinydroid" --help
 
 That hash is the tarball's line in the v0.11.4 release's `SHA256SUMS`. On
 Windows, the same release has `tinydroid-v0.11.4.exe`; upstream says the
