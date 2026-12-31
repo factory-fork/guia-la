@@ -95,7 +95,8 @@ version at a time and only made-up content. Say on the PR when you take it, and
 put `main` back when you finish. The
 [approval list](../security/APPROVAL-LIST.md#standing-exceptions) says when to
 ask the owner before you deploy there, for example for a PR from a fork. For a
-branch that touches a database migration, the owner runs the deploy.
+branch that touches a database migration, the owner runs the deploy and the
+way back too: deploying `main` again doesn't undo a migration.
 
 A PR that changes nothing a visitor can see or use writes `QA proof: not needed` and why.
 

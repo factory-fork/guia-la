@@ -199,9 +199,9 @@ The hourly cron isn't part of a version, so going back keeps it, and you don't n
 |---|---|
 | "You're not signed in to Cloudflare" | `pnpm launch:login` |
 | "more than one Cloudflare account" | Run the line it prints for the right account in front of the command |
-| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back"). An agent doing QA runs `pnpm launch:test` from `main` instead |
+| "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back"). An agent doing QA runs `pnpm launch:test` from `main` instead, or asks the owner when the launch applied a new migration |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
-| "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |
+| "The new version didn't go online" | The site and its content are as they were, but new migrations may already be applied. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |
 
 ## Rehearsed without an account
