@@ -197,8 +197,54 @@ function timeFares<T>(
  * An API that refuses the key (an open tab after a rollback) or does not
  * answer at all (the previous offline worker only saved the plain address)
  * is asked once more without it, and that answer is returned whole.
+ *
+ * On a stalled connection the saved answer opens. The offline worker does that
+ * after 4 seconds, but the previous one only for the plain address, so the
+ * page looks for itself a little later, before the screen gives up at 5.
  */
 export async function readTides(): Promise<ApiResult<TideData>> {
+  const asked = askTides();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SAVED_TIDES_MS);
+  });
+  try {
+    const first = await Promise.race([asked, slow.then(savedTides)]);
+    return first ?? (await asked);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** After the offline worker's 4 seconds, before the tide screen's 5. */
+const SAVED_TIDES_MS = 4_500;
+
+/** The newest tides in the browser's saved answers. Never asks the network. */
+async function savedTides(): Promise<ApiResult<TideData> | null> {
+  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
+  if (baseUrl === null || typeof caches === "undefined") return null;
+  const client = createClient({
+    baseUrl,
+    fetch: async (url) => {
+      const saved = await caches.match(url);
+      if (!saved) throw new Error("no saved tides");
+      return saved;
+    },
+  });
+  const params = { slug: getAppConfig().destinationId };
+  const [detailed, plain] = await Promise.all([
+    client.getTides(params, { details: "1" }),
+    client.getTides(params, {}),
+  ]);
+  if (!detailed.ok) return plain.ok ? plain : null;
+  if (!plain.ok) return detailed;
+  return Date.parse(plain.meta.generated_at) >
+    Date.parse(detailed.meta.generated_at)
+    ? plain
+    : detailed;
+}
+
+async function askTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
   const params = { slug: getAppConfig().destinationId };
   let result = await client.getTides(params, { details: "1" });
