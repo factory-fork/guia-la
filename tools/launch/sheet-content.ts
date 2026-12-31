@@ -334,6 +334,7 @@ const UNCONFIRMED = wholeWord([
 const ASKS = ["What's there", "How to pay", "Starting price"];
 const unconfirmed = (text: string, heading = "") =>
   UNCONFIRMED.test(plain(text)) ||
+  /^\s*\?[\s?]*$/.test(text) ||
   (ASKS.includes(heading) && text.includes("?"));
 const ASKS_TO_CONFIRM = wholeWord(["confirmar", "confirme", "conferir"]);
 
@@ -344,6 +345,18 @@ const uncheckedNote = (heading: string) =>
 /** The note that says a cell visitors read holds a number, which may be someone's. */
 const numberNote = (heading: string) =>
   `"${heading}" holds a number that visitors will see, so check that its owner agreed`;
+
+/** Adds that note for each of these cells that holds a number, and for a link to a WhatsApp chat. */
+function noteNumbers({ get, note }: Ready, headings: string[]): void {
+  for (const heading of headings) {
+    if (shown(get(heading)) !== get(heading)) note(numberNote(heading));
+  }
+  // Other links may hold long numbers, such as a map's, that are nobody's.
+  if (WHATSAPP.test(get("Page or map link").trim())) {
+    note(numberNote("Page or map link"));
+  }
+}
+const WHATSAPP = /^https?:\/\/(?:wa\.me|(?:[a-z]+\.)?whatsapp\.com)\//i;
 
 /** The note that says which words the site shows for a cell's text. */
 const readAs = (heading: string, words: string[]) =>
@@ -473,7 +486,7 @@ function places(
     names.add(name);
 
     // What visitors read is used even when it holds a number: the note says so.
-    if (shown(description) !== description) note(numberNote("Description"));
+    noteNumbers(row, ["Name", "Description"]);
     const how = get("How to get there").trim();
     const there = get("What's there").trim();
     const denied = DENIES.test(plain(there)) || CLOSED.test(plain(there));
@@ -817,7 +830,7 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       );
     }
     // What visitors read is used even when it holds a number: the note says so.
-    if (shown(operator) !== operator) note(numberNote("Operator"));
+    noteNumbers(row, ["From", "To", "Operator"]);
     for (const { exception, written } of list) {
       if (addsToUsual(exception, list, days)) {
         note(
@@ -925,9 +938,6 @@ function price(text: string): number | undefined {
   }
   return lowest;
 }
-
-/** How many amounts in reais a text names. */
-const amounts = (text: string) => [...text.matchAll(AMOUNT)].length;
 
 /** An amount in reais as a driver writes it: "R$ 10", "R$ 12,50", "R$ 1.200,50". */
 const inReais = (amount: number) =>
@@ -1087,8 +1097,8 @@ function services(
       );
     } else if (from !== undefined && !allowed) {
       note('"Starting price" is left out: it is more than the site allows');
-    } else if (allowed && amounts(cost) > 1) {
-      // Of several amounts the site shows the lowest one.
+    } else if (allowed && (cost.match(/\d[\d.,]*/g) ?? []).length > 1) {
+      // The site shows one amount: the lowest of those after "R$".
       note(`"Starting price" is read as ${inReais(from)}`);
     }
     const howToPay = get("How to pay").trim();
