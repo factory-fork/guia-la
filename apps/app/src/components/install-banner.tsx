@@ -11,7 +11,6 @@ import { barLocale } from "@/lib/bottom-bar";
 import {
   captureInstallPrompt,
   dismissInstallPrompt,
-  getInstallPromptVersion,
   hasDeferredInstallPrompt,
   isInstallDismissed,
   isIosSafari,
@@ -25,7 +24,6 @@ import {
 } from "@/lib/install-prompt";
 
 const BANNER_MAX_WIDTH = 480;
-const NOOP_SUBSCRIBE = () => () => {};
 const visitedCache = new Map<string, number>();
 
 // Start listening immediately on web so early `beforeinstallprompt` events
@@ -34,6 +32,12 @@ if (Platform.OS === "web") {
   captureInstallPrompt();
 }
 
+/**
+ * The banner's store snapshot. React reads it again after each notification,
+ * so everything that can change the answer is read here, not during render:
+ * React Compiler keeps the result of a render-time call whose arguments are
+ * the same (issue #285).
+ */
 function readMode(destinationId: string, pathname: string): InstallMode {
   if (Platform.OS !== "web" || typeof window === "undefined") return "none";
   const locale = barLocale(pathname);
@@ -58,15 +62,11 @@ export function InstallBanner() {
   const pathname = usePathname();
   const { tokens } = useTheme();
   const { destinationId } = getAppConfig();
-  const hydrated = useSyncExternalStore(
-    NOOP_SUBSCRIBE,
-    () => true,
-    () => false,
-  );
-  const version = useSyncExternalStore(
+  // "none" on the server and during hydration.
+  const mode = useSyncExternalStore<InstallMode>(
     subscribeInstallPrompt,
-    getInstallPromptVersion,
-    () => 0,
+    () => readMode(destinationId, pathname),
+    () => "none",
   );
 
   useEffect(() => {
@@ -79,11 +79,8 @@ export function InstallBanner() {
     }
   }, [destinationId, pathname]);
 
-  void version;
   const locale = barLocale(pathname);
-  const mode = hydrated ? readMode(destinationId, pathname) : "none";
-  if (Platform.OS !== "web" || !hydrated || locale === null || mode === "none")
-    return null;
+  if (Platform.OS !== "web" || locale === null || mode === "none") return null;
 
   const t = createT(locale);
   const destinationName =
