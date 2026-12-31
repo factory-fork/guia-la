@@ -59,6 +59,9 @@ import {
   type tideParamsSchema,
   type tideQuerySchema,
   type tideResponseSchema,
+  type weatherParamsSchema,
+  type weatherQuerySchema,
+  type weatherResponseSchema,
   type whoamiParamsSchema,
   type whoamiQuerySchema,
   type whoamiResponseSchema,
@@ -99,6 +102,7 @@ export type ListBoatSchedulesData = z.infer<
 >["data"];
 export type GetBoatRouteData = z.infer<typeof boatRouteResponseSchema>["data"];
 export type GetTidesData = z.infer<typeof tideResponseSchema>["data"];
+export type GetWeatherData = z.infer<typeof weatherResponseSchema>["data"];
 export type ListLocalServicesData = z.infer<
   typeof localServiceListResponseSchema
 >["data"];
@@ -145,6 +149,7 @@ export type ListBoatSchedulesParams = z.input<
 >;
 export type GetBoatRouteParams = z.input<typeof boatRouteParamsSchema>;
 export type GetTidesParams = z.input<typeof tideParamsSchema>;
+export type GetWeatherParams = z.input<typeof weatherParamsSchema>;
 export type ListLocalServicesParams = z.input<
   typeof listLocalServicesParamsSchema
 >;
@@ -193,6 +198,7 @@ export type ListBoatSchedulesQuery = z.input<
 >;
 export type GetBoatRouteQuery = z.input<typeof boatRouteQuerySchema>;
 export type GetTidesQuery = z.input<typeof tideQuerySchema>;
+export type GetWeatherQuery = z.input<typeof weatherQuerySchema>;
 export type ListLocalServicesQuery = z.input<
   typeof localServiceListQuerySchema
 >;
@@ -259,6 +265,11 @@ export interface ApiClient {
     params: GetTidesParams,
     query?: GetTidesQuery,
   ): Promise<ApiResult<GetTidesData>>;
+  /** GET /v1/destinations/:slug/weather: the forecast, or why there is none to show. */
+  getWeather(
+    params: GetWeatherParams,
+    query?: GetWeatherQuery,
+  ): Promise<ApiResult<GetWeatherData>>;
   /** GET /v1/destinations/:slug/services (08-5): published, editorial entries; a contact only when consented and published. */
   listLocalServices(
     params: ListLocalServicesParams,
@@ -498,6 +509,8 @@ export function createClient(options: ClientOptions): ApiClient {
       call<GetBoatRouteData, { saved?: true }>("getBoatRoute", params, query),
     getTides: (params, query = {}) =>
       call<GetTidesData>("getTides", params, query),
+    getWeather: (params, query = {}) =>
+      call<GetWeatherData>("getWeather", params, query),
     listLocalServices: (params, query = {}) =>
       call<ListLocalServicesData>("listLocalServices", params, query),
     getLocalService: (params, query = {}) =>

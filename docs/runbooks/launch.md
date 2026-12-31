@@ -1,6 +1,6 @@
 # Putting cotiju.app online
 
-Only the owner runs these commands: they change the owner's Cloudflare account (approval list items 1, 6 and 11). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
+Only the owner runs these commands, because they change the owner's Cloudflare account (approval list items 1, 6 and 11). For QA, an agent may also run `launch:test` with the made-up content, within the limits of the staging exception in the [approval list](../security/APPROVAL-LIST.md#standing-exceptions) (D-33). Each command says what it will change and does nothing until you type `yes`. Everything stays on Cloudflare's free plan.
 
 ## Before the first time
 
@@ -9,7 +9,7 @@ You need Node 24 and pnpm (see the [README](../../README.md)) and a clone of `ma
     pnpm install --frozen-lockfile
     pnpm launch:login
 
-The second command opens Cloudflare's sign-in in your browser.
+The second command binds this clone to your named `cf` profile (default `luandro`, override with `LAUNCH_PROFILE=<name>`; put it in front of every `launch:*` command, because they use `luandro` when it isn't set). `cf` 1.4.0 is pinned by `pnpm install --frozen-lockfile`, so no global install is needed. If the profile doesn't exist yet, create it with `env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN tools/cf-cli/node_modules/.bin/cf auth create <name>` first. The launch commands strip `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN` and the legacy key/email variables from their environment; if a token in a `.env` file still overrides the profile, the command stops and tells you so rather than using the wrong account.
 
 ## 1. The test site
 
@@ -17,9 +17,23 @@ The second command opens Cloudflare's sign-in in your browser.
 
 It creates two empty databases, `guia-la-test` and `guia-la-live`, fills the first with made-up places, boats and moto-taxis, puts the test site online and checks it. It ends with the address, which looks like `https://guia-la-test.<your name>.workers.dev`. Search engines are told not to list it, but anyone with the address can open it.
 
-Run it again any time. It replaces the test site with the version in your clone.
+You can run it again any time; an agent first checks the limits above. It replaces the test site with the version in your clone.
 
 Open the address on your phone. Then look at **Workers & Pages > guia-la-test > Metrics** in Cloudflare: the free plan allows 10 ms of CPU time per request, and errors named "exceeded CPU" mean that it isn't enough.
+
+### Weather
+
+The weather is off until you approve D-32 (Open-Meteo, `proposed` in `planning/decisions.md`). Until then every launch shows `Weather: off` in its list: the launch adds no schedule, nothing asks for a forecast, and the site shows no weather.
+
+To turn it on, record your approval in `planning/decisions.md` first. Then set `weatherActivation` in `tools/launch/activation.ts` to `open-meteo` and launch. From then on every launch shows `Weather: on` and names Open-Meteo in its list, so read it before you type `yes`. To turn it off again, set the line back to `off`, launch, and then delete the cron by hand (below) on each site that had the weather on: a launch can't. This step is required, not tidying up: until the cron is gone, `launch:back` to a version with the weather on starts the hourly requests again.
+
+When it is on, the test site and the live site each ask Open-Meteo for the forecast once an hour, at 17 minutes past. Weather appears after the first of those runs, so wait up to an hour before you look for it. Launching again keeps the forecast that is already stored. `pnpm launch:local` has no schedule, so it never asks and it has no weather.
+
+The schedule is a cron trigger. Cloudflare's free plan allows 5 per account, and this uses 2, one for each site. You see it in **Workers & Pages > guia-la-test > Settings > Triggers**, under **Cron Triggers**, and its last runs under **Trigger Events > View events** on the same page. Each run may use 10 ms of CPU time on the free plan, as a request may. So after the first few hours, look at those runs for one that failed, and look under **Metrics** for "Exceeded CPU limit". If every run goes over, the site has no weather once the last forecast is 3 hours old.
+
+A run that got no forecast from Open-Meteo still counts as successful there: the job did its work, kept the last good forecast and noted the reason in the database. A run that could not do its work, because the database failed, counts as failed, like one that used too much CPU. To see that the forecast is fresh, look at the time under the weather on the site. It should be less than about an hour and a half old.
+
+The weather is the only thing that runs on a schedule. The API also has a job that loads made-up tides, for development on a programmer's own computer. The launch never sets its cron, and a setting on each site (`SCHEDULED_JOBS`) names the one job the site may start: the weather when it is on, and no job when it is off. No launch ever names the tide job. So don't add a cron by hand, and don't change that setting by hand.
 
 ## 2. The content file
 
@@ -173,21 +187,33 @@ You can run the same check any time:
     pnpm launch:back test
     pnpm launch:back live
 
-It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If a Worker secret changed since the earlier version was online, the command stops and names the flag to use (see the table below). If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+
+The hourly cron isn't part of a version, so going back keeps it. A version from before the weather doesn't know that cron: it ignores it as unknown and writes nothing. A version with the weather off refuses it: it asks for no forecast and writes nothing. A launch with the weather off doesn't take the cron away either, because `cf` 1.4.0 can't send Cloudflare an empty schedule; the site refuses the cron, so it still asks for no forecast. But going back from there to a version with the weather on starts the hourly requests again. So after you turn the weather off and launch, delete the cron under **Cron Triggers** (see [Weather](#weather)) on each site. The data goes back to just before the last launch, so a forecast stored since then goes too: after you launch again, the site can show no weather until the next hourly run.
 
 **After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their name, text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 
 ## If something fails
 
+An agent doing QA uses this table only within the [staging limits](../security/APPROVAL-LIST.md#standing-exceptions). It runs `pnpm launch:test` without options, and checks those limits again before each new run. It never runs `launch:back` or changes anything in the Cloudflare dashboard: to undo its deploy, it runs `pnpm launch:test` from `main`. When a row asks for anything else, or the branch touches a migration, it stops and the owner handles it.
+
 | What you see | What to do |
 |---|---|
 | "You're not signed in to Cloudflare" | `pnpm launch:login` |
 | "more than one Cloudflare account" | Run the line it prints for the right account in front of the command |
+| "could not verify" your sign-in or profile | cf couldn't reach Cloudflare. Check your connection and run the command again |
+| "overrode the cf profile" | Remove `CLOUDFLARE_API_TOKEN` / `CF_API_TOKEN` from the shell and `.env` files |
+| "has a traffic split between versions" | In the Cloudflare dashboard, send all traffic to one version, then run the command again |
+| "was last changed outside this command" | Run the same command again with `--replace-settings` to replace settings changed in the dashboard or through the API. Don't run `cf deploy --force` by hand: it skips the data steps |
+| "A Worker secret changed since that version was online" | If the older version works with today's secrets, run the same command again with `--with-todays-secrets`. Otherwise launch the version you want. If the message says that the site now has the older data, note the bookmark it names first: running the command again drops work saved since |
 | "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
-| "The new version didn't go online" | The site is as it was. Read the error under it, then run the command again |
+| "is online with the new content, but the launch didn't finish" | The new version answers visitors, but a later step failed, usually connecting the domain. Read the error under it, then run the same command again to finish it. To return to the version from before, go back first, with `pnpm launch:back live` (or `test`): after another launch, going back only reaches the unfinished version |
+| "changed while this command was waiting" | Someone launched, went back or split the traffic while the command waited for your answer. If that happened after the content was loaded or the data went back, the message says which data the site has now and names the bookmark of the other. Otherwise nothing changed. Run it again and read what is online now before you type `yes` |
+| "Another version … may be online" | Cloudflare didn't answer, or what is online changed during the launch. The database may have the new content, and the message names the bookmark of the earlier data. Open the site to see which version is online, then run the command again. Keep that bookmark: if the old version is still online, a later `launch:back` doesn't bring the earlier data back |
+| "The new version didn't go online" | The site is as it was, unless the message says that the earlier data wasn't put back: then the database has the new content, and the message names the bookmark of the earlier data. New migrations may already be applied either way. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |
 
 ## Rehearsed without an account
 
-`tools/launch/cloudflare.test.ts` runs the same commands with the real Wrangler against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.
+`tools/launch/cloudflare*.test.ts` run the same commands with the real `cf` CLI against a stand-in for Cloudflare. `tools/launch/launch.test.ts` runs the site and the API together under `wrangler dev`. Neither shows that Cloudflare itself accepts them: the first `pnpm launch:test` does.

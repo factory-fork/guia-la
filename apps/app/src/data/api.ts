@@ -12,6 +12,7 @@ import type {
   BoatScheduleListData,
   LocalServiceData,
   TideData,
+  WeatherData,
 } from "@guia-la/contracts";
 
 import { apiBaseUrlFor, getAppConfig } from "@/config/runtime";
@@ -79,13 +80,25 @@ function answered<T, Extra extends object>(result: ApiResult<T, Extra>) {
   );
 }
 
+/** A client that neither reads nor fills the browser's saved answers. */
+function requireFreshClient(): ApiClient {
+  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
+  if (baseUrl === null) {
+    throw new Error("this build has no API address (APP_API_URL is unset)");
+  }
+  return createClient({
+    baseUrl,
+    fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+  });
+}
+
 /**
  * The API's own time, in milliseconds. Every answer says when it was made;
  * this one is asked for fresh, past the browser's saved answers, and the
  * offline worker never keeps it.
  */
 export async function readServerTime(): Promise<number> {
-  const result = await requireClient(true).getMetaBuild();
+  const result = await requireFreshClient().getMetaBuild();
   return Date.parse(answered(result).meta.generated_at);
 }
 
@@ -185,6 +198,17 @@ function timeFares<T>(
 export async function readTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
   return client.getTides({ slug: getAppConfig().destinationId });
+}
+
+/**
+ * GET /weather, as the whole result like the tides: the envelope says when
+ * the answer was made, which stands in for the server's time while that is
+ * unknown. Asked for fresh: a phone without a connection must not get a
+ * forecast out of the browser's cache.
+ */
+export async function readWeather(): Promise<ApiResult<WeatherData>> {
+  const client = requireFreshClient();
+  return client.getWeather({ slug: getAppConfig().destinationId });
 }
 
 /**

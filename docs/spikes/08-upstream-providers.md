@@ -1,10 +1,14 @@
 # Phase 08-1e — Upstream provider comparison
 
-**Disposition.** Cotijuba tides and weather stay unavailable until a source is cleared.
+**Disposition.** Cotijuba tides stay unavailable until a source is cleared.
 Since 2026-12-26 tides have one: [the Navy's 2027 table](#update-2026-12-26-the-navys-table).
+Since 2026-12-28 weather has a proposed source, Open-Meteo, recorded in
+[D-32](../../planning/decisions.md) and [the update below](#update-2026-12-28-open-meteo);
+it waits for owner approval and is not live before that.
 Serra has no tides or weather widget in this phase. No provider was activated.
-Primary sources below were accessed on **2026-12-13**. Prices are public reference prices
-in the listed currencies. No accounts, credentials, API probes or paid calls were used.
+Primary sources below were accessed on **2026-12-13**; the Open-Meteo update records
+sources read and a point probe on **2026-12-28**. Prices are public reference prices
+in the listed currencies. No accounts, credentials or paid calls were used.
 
 ## Scope and call budget
 
@@ -17,24 +21,29 @@ in the listed currencies. No accounts, credentials, API probes or paid calls wer
   put tides and a display-only unavailable weather card in Cotijuba. Serra Vidraça
   is a [synthetic fixture](../../packages/fixtures/serra/destination.json); a real
   Serra pilot needs an owner-confirmed location, elevation and time zone.
-- For comparison, assume one weather refresh daily at the same UTC cadence,
-  with the same retry ceiling. Weather has no approved schedule or public contract.
-  This prices a daily forecast card. Hourly refresh would need a new budget.
+- For comparison, assume one weather refresh each hour at the same UTC cadence,
+  with the same retry ceiling (four total attempts per target). Weather's proposed
+  schedule and contract are in [the weather spec](../features/weather/spec.md)
+  under D-32; they are not yet approved. This prices hourly refresh: 24 calls/day,
+  or 96/day with every retry.
 - Each target uses one fixed coordinate or station and one request per attempt.
   Tide uses a sampled series for one local day. Weather uses one model selection,
-  at most ten variables and at most seven days of forecast per request.
-  Discovery, backfills, extra endpoints and concurrent providers are outside this budget.
+  at most ten variables and at most seven days of forecast per request; ten
+  variables and seven days stay one counted call at Open-Meteo, as recorded in
+  the 2026-12-28 update. Discovery, backfills, extra endpoints and concurrent
+  providers are outside this budget.
 
 | Workload, 31-day month | Scheduled calls | Ceiling with retries | Daily ceiling |
 | --- | ---: | ---: | ---: |
 | Cotijuba tide, one station and one sampled-series endpoint | 31 | 124 | 4 |
-| Cotijuba weather, one fixed forecast location | 31 | 124 | 4 |
-| Future weather, Cotijuba plus one real Serra destination | 62 | 248 | 8 |
-| Shared service, Cotijuba tide plus two weather locations | 93 | 372 | 12 |
+| Cotijuba weather, one fixed forecast location, hourly | 744 | 2,976 | 96 |
+| Future weather, Cotijuba plus one real Serra destination, hourly | 1,488 | 5,952 | 192 |
+| Shared service, Cotijuba tide plus two weather locations, hourly | 1,519 | 6,076 | 196 |
 | Current unavailable disposition or one manual annual upload | 0 cron calls | 0 cron calls | 0 |
 
-Each additional weather location adds up to 124 calls/month. A separate tide
-extremes request would double the tide budget to 248/month and 8/day.
+Each additional weather location adds up to 96 calls/day and 2,976 calls/month
+with retries. A separate tide extremes request would double the tide budget to
+248/month and 8/day.
 These ceilings assume a future adapter meters **outbound attempts** across cron
 redelivery and overlapping jobs, with limits per provider and account. Stop at
 the cap or on quota rejection. Widget loads and offline reads add zero calls.
@@ -55,7 +64,7 @@ only. Keys, spend, and cloud activation need separate owner approval.
 
 | Source and coverage | Rights, attribution and storage | Quota, rate and modeled cost |
 | --- | --- | --- |
-| **Open-Meteo Forecast.** Global model coverage by coordinate, including Brazil. Grid/elevation representativeness for the island and a real Serra trail site remains unverified. [Forecast docs][omDocs] | API data are offered under CC BY 4.0, which permits shared/offline storage and redistribution, including commercial reuse of the data. That licence does not cover every underlying source on the same terms: the licence page lists per-source licences, for example UK Met Office data under CC BY-SA, so check and credit the licence of the model actually selected. Credit Open-Meteo and applicable source data, link the license and indicate transformations. Link to Open-Meteo next to each location where its data is displayed. Hosted free API access is limited to non-commercial use. [Terms][omTerms] · [License][omLicense] | US$0 if eligible. Listed free limits 600/min, 5,000/hour, 10,000/day and 300,000/month. Eight/day and 248/month fit. A request counts as multiple calls only above 10 variables or over 2 weeks, so the worksheet cap (at most ten variables, at most seven days) stays one call per request. Standard paid budget 1M calls/month with no daily limit and fixed pricing without per-call overage; the paid amount is not shown on the pricing page accessed, so it stays unknown. [Pricing][omPrice] |
+| **Open-Meteo Forecast.** Global model coverage by coordinate, including Brazil. At Cotijuba (-1.26, -48.56) the default answer comes from grid point -1.3005, -48.4834, about 9.6 km away (see update 2026-12-28); a real Serra trail site remains unverified. [Forecast docs][omDocs] | API data are offered under CC BY 4.0, which permits shared/offline storage and redistribution, including commercial reuse of the data. That licence does not cover every underlying source on the same terms: today's Cotijuba default mix is ECMWF (CC BY) except UV from NOAA's GFS; the licence page lists per-source licences, for example UK Met Office data under CC BY-SA, so check and credit the licence of the model actually selected. Credit Open-Meteo and applicable source data, link the license and indicate transformations (the guide rounds the numbers). Link to Open-Meteo next to each location where its data is displayed. Hosted free API access is limited to non-commercial use. [Terms][omTerms] · [License][omLicense] | US$0 if eligible. Listed free limits 600/min, 5,000/hour, 10,000/day and 300,000/month, applied by IP address and application; shared Cloudflare IPs can see 429s early. Hourly refresh at 24/day (96/day with retries) fits. At 10 variables and at most 7 days, a request stays one counted call; above 10 variables or over 2 weeks it counts as multiple calls (15 variables over 2 weeks = 1.5). Standard paid budget 1M calls/month with no daily limit and fixed pricing without per-call overage; the paid amount is not shown on the pricing page accessed, so it stays unknown. [Pricing][omPrice] |
 | **HG Brasil Weather.** Forecast by Brazilian city or coordinates, resolved to a city. Check which city Cotijuba resolves to and whether the returned forecast represents the chosen Serra terrain. [Weather docs][hgDocs] · [Location lookup][hgLoc] | Terms §11.5 restrict API-returned data to the user's own benefit and prohibit commercialization through other sites or any other means. On that wording, public serving and offline redistribution are not granted; seek written clarification before any proposed public or offline distribution. Terms also describe third-party sources; exact attribution for any permitted use is still to confirm. [Terms][hgTerms] | R$0 at 30 requests/day and one city/day, with a forecast of three days — shorter than this worksheet's seven-day request ceiling, so the free tier cannot fill a seven-day request as modeled. Cotijuba-only fits the request cap at four/day if eligible. Two distinct cities exceed the free city cap even at two calls/day. Member lists R$39.90/month equivalent at R$479 billed annually, with 1,000 requests/day, ten cities/day and a seven-day forecast. Pricing footnote ¹ applies to Enterprise historical-data city allowances. [Terms §11.2][hgTerms] describes a monthly subscription quota, so confirm how it applies alongside Member's advertised daily forecast limits. Burst and overage terms unknown. [Pricing][hgPrice] |
 | **Stormglass Weather.** Global coordinate forecast also covers land. Validate model and representativeness at Cotijuba and a selected Serra site. [Weather docs][sgWeather] | Same unresolved attribution, redistribution and cache terms as tides; free use is evaluation-only (see tide row), so public distribution rights stay pending regardless of quota. [Terms][sgTerms] | €0 is an evaluation budget only, at up to eight/day for two weather sites during evaluation. Cotijuba tide plus two weather locations can reach 12/day on the same account and exceeds the free 10/day quota. A lower shared cap would address quota alone, not rights: any public pilot would need an owner-approved paid plan (both pricing pages list Small commercial use at €19/month for 500/day, while the FAQ says Medium and above) with distribution rights confirmed in writing. [Pricing][sgPrice] · [Product plans][sgMarine] · [FAQ][sgFaq] |
 
@@ -79,15 +88,18 @@ comparison.
   as evaluation-only, confirm in writing whether Small (€19/month on both
   pricing pages) or Medium (per the FAQ) carries commercial and distribution
   rights, and obtain a quote covering cache, public API and offline retention.
-- **Owner and weather maintainer:** Determine hosted free-use eligibility for
-  Open-Meteo (including the per-model source licence, e.g. UK Met Office
-  CC BY-SA), or obtain a fixed commercial quote. For HG Brasil, seek written
-  clarification of terms §11.5 before any public or offline distribution,
-  confirm city resolution, tier eligibility, attribution and how the monthly
-  subscription quota in [terms §11.2][hgTerms] applies alongside Member's
-  advertised daily forecast limits, and note
-  the free forecast is three days against the seven-day worksheet ceiling.
-  Compare forecast resolution and elevation at each actual pilot location.
+- **Owner and weather maintainer:** Decide D-32 (Open-Meteo, `proposed`). The
+  model mix, source licences and free-tier limits are recorded in
+  [Update 2026-12-28: Open-Meteo](#update-2026-12-28-open-meteo); repeat the
+  point probe when Open-Meteo changes its default model choice. If the guide
+  adds ads or subscriptions, check MET Norway's terms and attribution before
+  using it as the fallback. For HG Brasil, seek written clarification of terms
+  §11.5 before any public or offline distribution, confirm city resolution,
+  tier eligibility, attribution and how the monthly subscription quota in
+  [terms §11.2][hgTerms] applies alongside Member's advertised daily forecast
+  limits, and note the free forecast is three days against the seven-day
+  worksheet ceiling. Compare forecast resolution and elevation at each actual
+  pilot location.
 - **Manual fallback:** An editor may prepare a rights-cleared, provenance-stamped
   upload for an approved station and edition. Record issuer, source URL and edition,
   permission evidence, station and coordinates, datum, units, time zone, validity,
@@ -112,6 +124,25 @@ What this worksheet asks to be recorded for it:
 | Fit for Cotijuba | About 12 km away; the differences are in [the table's notes](../../tools/launch/tides/README.md), and the screen says that the tide differs |
 | Validity and check | 2027-01-01 to 2027-12-31; every figure read twice on 2026-12-26 |
 
+### Update 2026-12-28: Open-Meteo
+
+The owner's brief for #228 chose Open-Meteo, recorded as proposed D-32. What
+this worksheet records for it:
+
+| Asked for | Recorded |
+| --- | --- |
+| Source and fixed point | Open-Meteo Forecast API, one fixed point at -1.26, -48.56 (Cotijuba), timezone `America/Belem`, at most 7 days per request |
+| Answering grid point | -1.3005, -48.4834, about 9.6 km from the requested point. The pages must not claim an on-island measurement |
+| Requested variables | 10 counted variables: hourly `temperature_2m`, `apparent_temperature`, `relative_humidity_2m`, `wind_speed_10m`, `wind_direction_10m`, `weather_code`, `precipitation_probability`, `uv_index`; daily `sunrise`, `sunset`. High and low are the highest and lowest hourly temperature values of the Belem day, within 0.3 °C of the daily fields in the check; adding daily high and low would make 12 variables |
+| Hour meaning | `precipitation_probability` and `uv_index` describe the preceding hour: the 17:00 value is the chance from 16:00 to 17:00 |
+| Models answering, probe 2026-12-28 | The default choice equals `ecmwf_ifs` in all 168 hours for every variable except UV, and `gfs_seamless` for UV; it differs from `ukmo_seamless`. So today: ECMWF and NOAA. `ecmwf_ifs` alone has no UV, so the default stays |
+| Check again | Repeat the probe at -1.26, -48.56 for 168 hours with the 10 variables: compare the default answer against `ecmwf_ifs`, `gfs_seamless` and `ukmo_seamless` for every hour and variable, and update this table and the credits if the mix changes |
+| Licences and credit | Open-Meteo API data are CC BY 4.0: link to Open-Meteo beside the data, link the licence and say what changed (the guide rounds the numbers). Today's underlying models: ECMWF (CC BY) and NOAA; UK Met Office is CC BY-SA if it enters the mix. [Licence][omLicense] |
+| Terms and commercial boundary | Free API use is non-commercial; sites with ads or subscriptions are commercial. The guide has neither now; if it adds either, MET Norway is the fallback after its terms and attribution are checked. [Terms][omTerms] |
+| Cost and limits | US$0 on the free tier. Limits: 600 calls/minute, 5,000/hour, 10,000/day, 300,000/month, applied by IP address and application, so shared Cloudflare IPs can see 429s early; treat them as normal. Paid plans exist, but their price is not shown on the page read and spending needs the owner (D-08). [Pricing][omPrice] |
+| Counted call budget | 10 variables at one location for at most 7 days is one counted call. More than 10 variables or more than 2 weeks counts as multiple calls (15 variables over 2 weeks = 1.5). Hourly refresh: 24 calls/day, 96/day with every retry; 744/month, 2,976/month with retries over 31 days |
+| Decision status | D-32 is `proposed`; owner approval is still needed and no provider is activated |
+
 ## Worksheet audit and handoff
 
 - [08-1e audit](../features/phase-08-verticals/plan.md#L391) reviewed against
@@ -119,7 +150,8 @@ What this worksheet asks to be recorded for it:
   the OCA/manual dispositions above. Coverage evidence is documentary.
 - [08-11 handoff](../features/phase-08-verticals/plan.md#L407) can attach this
   worksheet with unavailable dispositions. Weather acceptance still requires
-  the owner's explicit unavailable-only acceptance per the plan.
+  the owner's explicit unavailable-only acceptance per the plan unless the
+  owner approves D-32 and the weather feature replaces it.
 
 [oca]: https://oca.eco.br/pt_br/banco-de-dados/tabua-de-mares/
 [oca26]: https://oca.eco.br/wp-content/uploads/2026/03/PP000010_previsao.pdf

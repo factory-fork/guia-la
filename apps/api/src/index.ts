@@ -6,11 +6,17 @@ import type { AccessEnv } from "./auth/access-config";
 import { readAccessConfig } from "./auth/access-config";
 import { createJwksKeySource } from "./auth/jwks";
 import { systemClock } from "./clock";
-import { TIDE_INGEST_CRON } from "./ingest/cron";
 import type { IngestDeps, TargetOutcome } from "./ingest/job";
+import type { WeatherOutcome } from "./ingest/weather-job";
 import { internalErrorResponse } from "./middleware/error";
 import { readPlan } from "./plan";
-import { handleScheduled, jsonLog, realTimers } from "./scheduled";
+import {
+  handleScheduled,
+  jsonLog,
+  realTimers,
+  scheduledJobAllowed,
+  scheduledRoute,
+} from "./scheduled";
 import type { ScheduledEventLike } from "./scheduled";
 
 /**
@@ -22,11 +28,21 @@ interface PlanEnv {
   RATE_LIMITER?: unknown;
 }
 
+/**
+ * The var that names the one scheduled job a deployment may start
+ * (scheduled.ts, issue #228). Read here only, like every other binding.
+ */
+interface JobsEnv {
+  SCHEDULED_JOBS?: unknown;
+}
+
 // The only file that sees env: it builds the repository context and reads the
 // Access configuration, then passes both to createApp (one app per request),
 // never the binding. A missing binding fails closed with a generic 500 envelope;
 // missing Access bindings fail closed with 401 on every /v1/admin route. The
-// scheduled handler lets a binding error reject: the cron run is marked failed,
+// scheduled handler refuses a job its site does not name before it touches the
+// database; every other run lets a binding error reject, and a weather run
+// with a target in error rejects the same way: the cron run is marked failed,
 // never half done.
 export default {
   async fetch(
@@ -74,8 +90,21 @@ export default {
   },
   async scheduled(
     event: ScheduledEventLike,
-    env: Parameters<typeof createRepositoryContext>[0] & PlanEnv,
+    env: Parameters<typeof createRepositoryContext>[0] & PlanEnv & JobsEnv,
   ) {
+    // The second lock on each job; the first is the cron a launch sends. The
+    // var names the one job this deployment may start. So a tide cron that
+    // arrives anyway starts nothing on any launched site, and so does a
+    // weather cron that outlived the weather being on: the cron isn't part of
+    // a version, so going back to one whose settings name no job keeps it.
+    // Both stop here, before a repository exists: nothing is asked of a
+    // provider and nothing is written.
+    if (!scheduledJobAllowed(event.cron, env.SCHEDULED_JOBS)) {
+      // A refused cron is one of the two known ones (scheduledJobAllowed), so
+      // what is logged is a fixed expression, never a stranger's text.
+      jsonLog({ event: "scheduled_job_refused", cron: event.cron });
+      return [];
+    }
     return dispatchScheduled(event, createRepositoryContext(env), {
       plan: readPlan(env.CF_PLAN),
     });
@@ -91,7 +120,7 @@ export async function dispatchScheduled(
   event: ScheduledEventLike,
   repo: RepositoryContext,
   deps: Partial<IngestDeps> = {},
-): Promise<TargetOutcome[]> {
+): Promise<TargetOutcome[] | WeatherOutcome[]> {
   // The entry passes only what it knows (the plan); a test passes its own
   // clock, timers and log. Each key falls back with ??, so an explicit
   // undefined never replaces a real default.
@@ -126,7 +155,7 @@ export async function dispatchScheduled(
         // now is when this isolate collected it.
         repo.flushMeter(
           started,
-          "SCHEDULED " + TIDE_INGEST_CRON,
+          scheduledRoute(event.cron),
           new Date(event.scheduledTime),
           runDeps.now(),
         );
@@ -135,7 +164,7 @@ export async function dispatchScheduled(
         // that surfaces, never this one.
         console.error("cost meter flush failed", {
           category: "cost_meter",
-          route: "SCHEDULED " + TIDE_INGEST_CRON,
+          route: scheduledRoute(event.cron),
         });
       }
     }

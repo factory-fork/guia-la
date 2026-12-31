@@ -11,6 +11,11 @@ spec, non-goals and vocabulary in [SPEC.md](SPEC.md).
 - **pnpm 12.10.1** (`corepack enable` picks it up from `packageManager`)
 - **pre-commit** (runs the checks + trufflehog on commit)
 - **trufflehog** and **jq** (used by the pre-commit hooks)
+- **The local test engines** that [AGENTS.md](AGENTS.md) makes mandatory where
+  a machine can run them: `scripts/install-test-engines.sh` installs
+  `blood-browser` and Tinydroid at the pinned versions, and refuses an engine
+  the machine cannot run with the reason
+  ([runbook](docs/runbooks/local-test-engines.md))
 
 If pnpm cannot be fetched through Corepack (for example `EAI_AGAIN` reaching
 registry.npmjs.org on some cloud machines, either during `corepack enable` or
@@ -66,7 +71,15 @@ the CI-only checks (native builds, credential-dependent deploys).
 
 ## Local Android build
 
-With an emulator running (e.g. `Medium_Phone_API_35` via avdmanager) —
+Tinydroid is the quick way to see the Android build on your own machine: it
+boots Android 11 in about a second, with no VM and none of the emulator's
+gigabytes. [docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md)
+has the install, the arm64 build and the adb steps, and the same for
+`blood-browser`, the web engine. A release build there is driven by deep links
+only, and it has no Google Play services, camera or location.
+
+The Android Studio emulator remains for what Tinydroid cannot do. With an
+emulator running (e.g. `Medium_Phone_API_35` via avdmanager) —
 see [docs/features/phase-02-skeleton/native-boot.md](docs/features/phase-02-skeleton/native-boot.md)
 for the recorded evidence:
 

@@ -2,7 +2,10 @@
 import { act, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { UI_LOCALES } from "@guia-la/core";
+import type { ApiResult } from "@guia-la/api-client";
+import { UI_LOCALES, type Locale } from "@guia-la/core";
+import type { WeatherData } from "@guia-la/contracts";
+import { cotijubaPreset, selectTokens } from "@guia-la/ui";
 import { loadFixture } from "@guia-la/testing/fixtures";
 import { renderWithTheme } from "@guia-la/testing/render";
 
@@ -10,20 +13,22 @@ import { sampleContent } from "../../../../tools/launch/sample-content";
 import { createT } from "@/i18n";
 
 /**
- * The home page and the bottom bar (issues #218, #219), rendered whole with
+ * The home page and the bottom bar (issues #219, #228), rendered whole with
  * the API stood in. Failure classes served: a page with no times that looks
  * finished, a tide or a boat the API never gave, a link to a page that the
- * destination doesn't have, and text missing in one of the six languages.
+ * destination doesn't have, text missing in one of the six languages, and
+ * weather that shows stale, duplicated or misplaced on the page.
  */
 
 const NOW = Date.parse("2026-12-27T17:20:00Z"); // 14:20 on the island
 
 const harness = vi.hoisted(() => ({
-  locale: "en",
+  locale: "en" as Locale,
   pathname: "/en",
   destination: "cotijuba" as "cotijuba" | "serra",
   boats: vi.fn(),
   tides: vi.fn(),
+  weather: vi.fn(),
   time: vi.fn(),
   widgets: ["local-services", "places", "tides", "transport"],
   first: "",
@@ -36,6 +41,7 @@ vi.mock("@/data/api", () => ({
   hasApi: () => true,
   readNextBoats: (limit: number) => harness.boats(limit),
   readTides: () => harness.tides(),
+  readWeather: () => harness.weather(),
   readServerTime: () => harness.time(),
 }));
 vi.mock("@/data/destination", () => ({
@@ -56,10 +62,6 @@ vi.mock("@/data/destination", () => ({
 vi.mock("@/lib/visible-widgets", () => ({
   useVisibleWidgets: () =>
     Object.fromEntries(harness.widgets.map((id) => [id, {}])),
-}));
-vi.mock("@/lib/net", () => ({
-  isOnline: () => true,
-  subscribeOnline: () => () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -117,16 +119,160 @@ const tideData = {
   },
 };
 
+const HOUR = 3_600_000;
+const MINUTE = 60_000;
+const DAY = 24 * HOUR;
+const ZONE = "America/Belem";
+const iso = (ms: number) => new Date(ms).toISOString();
+/** An instant from the island's wall clock (UTC-3 all year). */
+const belem = (day: number, hour: number, minute = 0) =>
+  Date.UTC(2026, 11, day, hour + 3, minute);
+const localDate = (offset: number) =>
+  new Date(Date.UTC(2026, 11, 27 + offset, 12)).toISOString().slice(0, 10);
+
+const SOURCE: Extract<WeatherData, { data_available: true }>["source"] = {
+  name: "Open-Meteo",
+  url: "https://open-meteo.com/",
+  license: "CC BY 4.0",
+  license_url: "https://creativecommons.org/licenses/by/4.0/",
+};
+
+/** The present hour's values, then the next five hours and the rest. */
+const TEMPS = [
+  31, 30, 29, 28, 27, 26, 25, 26, 27, 28, 29, 30, 31, 32, 32, 31, 30, 29, 29,
+  30, 31, 32, 32, 31, 30,
+];
+const CHANCES = [
+  10, 20, 30, 45, 55, 70, 40, 15, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
+  10, 10, 10, 10, 10, 10,
+];
+const DAY_SPANS = [
+  { high: 32, low: 24, rain: 70, code: 61 },
+  { high: 30, low: 25, rain: 30, code: 2 },
+  { high: 33, low: 24, rain: 55, code: 61 },
+  { high: 29, low: 23, rain: 10, code: 3 },
+  { high: 30, low: 24, rain: 20, code: 2 },
+  { high: 31, low: 25, rain: 40, code: 80 },
+];
+
+function weatherData(now = NOW): WeatherData {
+  const hours = Array.from({ length: 25 }, (_, i) => {
+    const hour = (14 + i) % 24;
+    return {
+      at: iso(belem(27, 14) + i * HOUR),
+      local_time: `${String(hour).padStart(2, "0")}:00`,
+      temp_c: TEMPS[i]!,
+      feels_c: 36,
+      humidity: 74,
+      wind_kmh: 14,
+      wind_deg: 90,
+      code: 2,
+      rain_chance: CHANCES[i]!,
+      uv: 5,
+      is_day: hour >= 6 && hour < 18,
+    };
+  });
+  const days = DAY_SPANS.map((span, offset) => ({
+    date: localDate(offset),
+    high_c: span.high,
+    low_c: span.low,
+    rain_chance: span.rain,
+    code: span.code,
+    sunrise: iso(Date.parse("2026-12-27T09:08:00Z") + offset * DAY),
+    sunset: iso(Date.parse("2026-12-27T21:20:00Z") + offset * DAY),
+  }));
+  return {
+    data_available: true,
+    timezone: ZONE,
+    local_date: "2026-12-27",
+    source: SOURCE,
+    fetched_at: iso(now - 15 * MINUTE),
+    expires_at: iso(now + 165 * MINUTE),
+    hours,
+    days,
+  };
+}
+
+const meta = (now = NOW) => ({
+  destination: "cotijuba",
+  locale: "en",
+  fallback: false,
+  generated_at: iso(now),
+  source: "d1",
+  valid_until: null,
+  cache: "public-short" as const,
+});
+
+function weatherAnswer(data: WeatherData, now = NOW): ApiResult<WeatherData> {
+  return { ok: true, data, meta: meta(now) };
+}
+
+/** No forecast today: the default, so every old test sees the old page. */
+const unavailableWeather = (
+  reason: Extract<WeatherData, { data_available: false }>["reason"] = "stale",
+): ApiResult<WeatherData> =>
+  weatherAnswer(
+    {
+      data_available: false,
+      reason,
+      timezone: ZONE,
+      local_date: "2026-12-27",
+      last_good_fetch_at: iso(NOW - 4 * HOUR),
+    },
+    NOW,
+  );
+
+const OFFLINE_WEATHER: ApiResult<WeatherData> = {
+  ok: false,
+  status: 0,
+  error: {
+    code: "internal_error",
+    reason: "internal_error",
+    message: "network error",
+    requestId: "unknown",
+  },
+};
+
 let handle: ReturnType<typeof renderWithTheme> | undefined;
 async function render(ui: ReactNode) {
   handle = renderWithTheme(ui);
   for (let i = 0; i < 5; i += 1) await act(async () => {});
   return handle.container;
 }
-const byId = (root: HTMLElement, id: string) =>
-  root.querySelector(`[data-testid="${id}"]`);
+async function settle() {
+  for (let i = 0; i < 8; i += 1) await act(async () => {});
+  return handle!.container;
+}
+/** The phone's signal goes or comes back on the open page. */
+async function signal(online: boolean) {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  await act(async () => {
+    window.dispatchEvent(new Event(online ? "online" : "offline"));
+  });
+}
+const byId = (root: ParentNode, id: string) =>
+  root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const all = (root: ParentNode, selector: string) => [
+  ...root.querySelectorAll<HTMLElement>(selector),
+];
 const hrefs = (root: ParentNode) =>
   [...root.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+const follows = (before: Element, after: Element) =>
+  Boolean(before.compareDocumentPosition(after) & 4);
+const leafText = (root: ParentNode, text: string) =>
+  all(root, "*").find(
+    (element) =>
+      element.children.length === 0 &&
+      (element.textContent ?? "").trim() === text,
+  ) ?? null;
+const sameColor = (element: HTMLElement, hex: string) => {
+  const got = getComputedStyle(element).backgroundColor;
+  const want = [1, 3, 5].map((at) =>
+    Number.parseInt(hex.slice(at, at + 2), 16),
+  );
+  const nums = (got.match(/[\d.]+/g) ?? []).map(Number);
+  return want.every((part, i) => nums[i] === part);
+};
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);
@@ -140,6 +286,7 @@ beforeEach(() => {
   });
   harness.boats.mockReset().mockResolvedValue(boatData);
   harness.tides.mockReset().mockResolvedValue(tideData);
+  harness.weather.mockReset().mockResolvedValue(unavailableWeather());
   // The phone's clock is right, unless a test says otherwise.
   harness.time.mockReset().mockImplementation(async () => Date.now());
 });
@@ -573,6 +720,464 @@ describe("home", () => {
     // Kinds with no place on Cotijuba (e.g. waterfall) do not appear.
     expect(byId(page, "kind-tile-waterfall")).toBeNull();
   });
+});
+
+const BROKEN_WEATHER: readonly [string, () => void][] = [
+  [
+    "the read is loading",
+    () => harness.weather.mockReturnValue(new Promise(() => {})),
+  ],
+  [
+    "the server has no forecast",
+    () => harness.weather.mockResolvedValue(unavailableWeather()),
+  ],
+  [
+    "the read fails",
+    () => harness.weather.mockRejectedValue(new Error("down")),
+  ],
+  [
+    "the phone is offline",
+    () => harness.weather.mockResolvedValue(OFFLINE_WEATHER),
+  ],
+  [
+    "the forecast has expired",
+    () => {
+      const expired = weatherData();
+      if (expired.data_available) expired.expires_at = iso(NOW - 1);
+      harness.weather.mockResolvedValue(weatherAnswer(expired, NOW));
+    },
+  ],
+];
+
+describe("weather on the home page", () => {
+  it("puts the pill in the header between the name and the language button, with a full spoken label and a 44 px target", async () => {
+    harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+    const page = await render(<Home />);
+    await settle();
+    const t = createT("en");
+    const name = page.querySelector("h1")!;
+    const pill = byId(page, "weather-pill");
+    const language = byId(page, "language-link")!;
+    expect(pill).not.toBeNull();
+    const link = pill!;
+    expect(follows(name, link)).toBe(true);
+    expect(follows(link, language)).toBe(true);
+    expect(link.getAttribute("href")).toBe("/en/weather");
+    const label = link.getAttribute("aria-label") ?? "";
+    expect(label).toContain(t("weather.title"));
+    expect(label).toContain("31°");
+    expect(label).toContain(t("weather.conditions.partly_cloudy"));
+    expect(link.textContent).toContain("31°");
+    const icon = link.querySelector("img");
+    expect(icon).not.toBeNull();
+    expect(icon!.getAttribute("alt")).toBe("");
+    const size = Math.max(
+      Number.parseFloat(link.style.minHeight || "0"),
+      Number.parseFloat(link.style.height || "0"),
+    );
+    expect(size).toBeGreaterThanOrEqual(44);
+  });
+
+  it("says each hour aloud with what its percentage is of", async () => {
+    const data = weatherData();
+    harness.weather.mockResolvedValue(weatherAnswer(data));
+    const page = await render(<Home />);
+    await settle();
+    if (!data.data_available) throw new Error("the sample is a forecast");
+    const t = createT("en");
+    const card = byId(page, "weather-card")!;
+    for (const [index, hour] of data.hours.slice(1, 6).entries()) {
+      const column = byId(card, `weather-hour-${index}`)!;
+      expect(column.getAttribute("role")).toBe("img");
+      expect(column.getAttribute("aria-label")).toBe(
+        [
+          t("weather.hour", { hour: Number(hour.local_time.slice(0, 2)) }),
+          `${Math.round(hour.temp_c)}°`,
+          t("weather.rain.chanceOf", { chance: hour.rain_chance }),
+        ].join(", "),
+      );
+    }
+  });
+
+  it("shows the same rounded temperature in the pill and the card from one request and one server clock", async () => {
+    const data = weatherData();
+    if (data.data_available) {
+      data.hours[0] = { ...data.hours[0]!, temp_c: 30.6, feels_c: 36.4 };
+    }
+    harness.weather.mockResolvedValue(weatherAnswer(data));
+    const page = await render(<Home />);
+    await settle();
+    expect(harness.weather).toHaveBeenCalledTimes(1);
+    expect(harness.time).toHaveBeenCalledTimes(1);
+    const pill = byId(page, "weather-pill");
+    const card = byId(page, "weather-card");
+    expect(pill).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(pill!.textContent).toContain("31°");
+    expect(card!.textContent).toContain("31°");
+    expect(card!.textContent).toContain("feels like 36°");
+  });
+
+  it("places the card after the river and before the starters, with now, rain, five hours, three days, wind, link and source in order", async () => {
+    harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+    const page = await render(<Home />);
+    await settle();
+    const t = createT("en");
+    const card = byId(page, "weather-card");
+    expect(card).not.toBeNull();
+    const weatherCard = card!;
+    const river = byId(page, "river")!;
+    const starter = page.querySelector('[data-testid^="starter-"]')!;
+    expect(follows(river, weatherCard)).toBe(true);
+    expect(follows(weatherCard, starter)).toBe(true);
+
+    const title = t("weather.cardTitle");
+    const feels = t("weather.feelsLike", { temp: "36" });
+    const condition = t("weather.conditions.partly_cloudy");
+    const rain = t("weather.rain.later", {
+      from: t("weather.hour", { hour: "18" }),
+      to: t("weather.hour", { hour: "20" }),
+    });
+    const wind = t("weather.windLine", {
+      from: t("weather.windFrom.e"),
+      speed: "14",
+    });
+    expect(weatherCard.textContent).toContain(title);
+    const mainTemp = leafText(weatherCard, "31°");
+    expect(mainTemp).not.toBeNull();
+    expect(
+      Number.parseFloat(getComputedStyle(mainTemp!).fontSize),
+    ).toBeGreaterThanOrEqual(28);
+    expect(weatherCard.textContent).toContain(feels);
+    expect(weatherCard.textContent).toContain(condition);
+    expect(weatherCard.querySelector("img")).not.toBeNull();
+    for (const image of all(weatherCard, "img")) {
+      expect(image.getAttribute("alt")).toBe("");
+    }
+    expect(weatherCard.textContent).toContain(rain);
+    const rainLine = leafText(weatherCard, rain);
+    expect(rainLine).not.toBeNull();
+    const rainWeight = getComputedStyle(rainLine!).fontWeight;
+    expect(
+      rainWeight === "bold" || Number.parseInt(rainWeight, 10) >= 600,
+    ).toBe(true);
+
+    const grid = byId(weatherCard, "weather-hours-grid");
+    expect(grid).not.toBeNull();
+    const columns = Array.from({ length: 5 }, (_, i) =>
+      byId(grid!, `weather-hour-${i}`),
+    );
+    expect(columns.filter((column) => column === null)).toEqual([]);
+    for (let i = 0; i < 5; i += 1) {
+      const column = columns[i]!;
+      const hour = 15 + i;
+      expect(column.textContent).toContain(t("weather.hour", { hour }));
+      expect(column.textContent).toContain(`${TEMPS[1 + i]}°`);
+      expect(column.textContent).toContain(`${CHANCES[1 + i]}%`);
+      expect(column.querySelector("img")).not.toBeNull();
+    }
+
+    const days = byId(weatherCard, "weather-days");
+    expect(days).not.toBeNull();
+    const rows = Array.from({ length: 3 }, (_, i) =>
+      byId(days!, `weather-day-${i}`),
+    );
+    expect(rows.filter((row) => row === null)).toEqual([]);
+    expect(byId(days!, "weather-day-3")).toBeNull();
+    const dayName = (offset: number) =>
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        timeZone: ZONE,
+      }).format(new Date(Date.UTC(2026, 11, 27 + offset, 12)));
+    for (let i = 0; i < 3; i += 1) {
+      const span = DAY_SPANS[i + 1]!;
+      const row = rows[i]!;
+      expect(row.textContent).toContain(dayName(1 + i));
+      expect(row.textContent).toContain(`${span.high}°`);
+      expect(row.textContent).toContain(`${span.low}°`);
+      expect(row.querySelector("img")).not.toBeNull();
+    }
+
+    expect(weatherCard.textContent).toContain(wind);
+    const see = t("weather.see");
+    const link = all(weatherCard, "a[href]").find(
+      (a) => a.getAttribute("href") === "/en/weather",
+    );
+    expect(link).not.toBeNull();
+    expect(link!.textContent?.trim()).toBe(see);
+    const source = byId(weatherCard, "weather-source");
+    expect(source).not.toBeNull();
+    const updated = t("weather.updatedAt", { time: "14:05" });
+    expect(follows(link!, source!)).toBe(true);
+    expect(source!.textContent).toContain(updated);
+    expect(source!.textContent).toContain(t("weather.area"));
+    expect(source!.textContent).toContain(t("weather.rounded"));
+    expect(all(source!, "a[href]").map((a) => a.getAttribute("href"))).toEqual([
+      SOURCE.url,
+      SOURCE.license_url,
+    ]);
+
+    const text = weatherCard.textContent ?? "";
+    const pieces = [
+      title,
+      "31°",
+      feels,
+      condition,
+      rain,
+      t("weather.hour", { hour: 15 }),
+      wind,
+      see,
+      updated,
+    ];
+    let cursor = -1;
+    for (const piece of pieces) {
+      const at = text.indexOf(piece, cursor + 1);
+      expect(at, piece).toBeGreaterThan(cursor);
+      cursor = at;
+    }
+  });
+
+  it("shows tomorrow and the next two days even when the forecast starts with tomorrow", async () => {
+    const data = weatherData();
+    if (data.data_available) data.days = data.days.slice(1);
+    harness.weather.mockResolvedValue(weatherAnswer(data));
+    const page = await render(<Home />);
+    await settle();
+    const card = byId(page, "weather-card");
+    expect(card).not.toBeNull();
+    const days = byId(card!, "weather-days");
+    expect(days).not.toBeNull();
+    const dayName = (offset: number) =>
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        timeZone: ZONE,
+      }).format(new Date(Date.UTC(2026, 11, 27 + offset, 12)));
+    for (let i = 0; i < 3; i += 1) {
+      const row = byId(days!, `weather-day-${i}`);
+      expect(row).not.toBeNull();
+      expect(row!.textContent).toContain(dayName(1 + i));
+    }
+  });
+
+  it.each(BROKEN_WEATHER)(
+    "shows neither pill nor card, and changes nothing else, when %s",
+    async (_, breakIt) => {
+      const t = createT("en");
+      harness.weather.mockReset().mockResolvedValue(unavailableWeather());
+      const baselinePage = await render(<Home />);
+      await settle();
+      const baseline = baselinePage.innerHTML;
+      expect(byId(baselinePage, "weather-pill")).toBeNull();
+      expect(byId(baselinePage, "weather-card")).toBeNull();
+      expect(byId(baselinePage, "weather-source")).toBeNull();
+      expect(baselinePage.textContent).not.toContain(t("weather.cardTitle"));
+      expect(baselinePage.textContent).not.toContain(t("weather.loading"));
+      expect(baselinePage.textContent).not.toContain(t("weather.unavailable"));
+      expect(hrefs(baselinePage)).not.toContain("/en/weather");
+      const header = baselinePage.querySelector("h1")!.parentElement!;
+      expect([...header.children]).toEqual([
+        baselinePage.querySelector("h1"),
+        byId(baselinePage, "language-link"),
+      ]);
+      expect(byId(baselinePage, "next-boat-time")?.textContent).toBe("15:00");
+      expect(byId(baselinePage, "river-strip")).not.toBeNull();
+      handle?.unmount();
+      handle = undefined;
+
+      breakIt();
+      const page = await render(<Home />);
+      await settle();
+      expect(byId(page, "weather-pill")).toBeNull();
+      expect(byId(page, "weather-card")).toBeNull();
+      expect(byId(page, "weather-source")).toBeNull();
+      expect(page.textContent).not.toContain(t("weather.cardTitle"));
+      expect(page.textContent).not.toContain(t("weather.loading"));
+      expect(page.textContent).not.toContain(t("weather.unavailable"));
+      expect(hrefs(page)).not.toContain("/en/weather");
+      expect(page.innerHTML).toBe(baseline);
+    },
+  );
+
+  it("takes the pill and the card away when the signal goes, and shows a new forecast when it is back", async () => {
+    harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+    const page = await render(<Home />);
+    await settle();
+    expect(byId(page, "weather-pill")?.textContent).toContain("31°");
+    expect(byId(page, "weather-card")).not.toBeNull();
+
+    await signal(false);
+    expect(byId(page, "weather-pill")).toBeNull();
+    expect(byId(page, "weather-card")).toBeNull();
+    expect(page.textContent).not.toContain("°");
+
+    const newer = weatherData();
+    if (newer.data_available) newer.hours[0]!.temp_c = 22;
+    harness.weather.mockResolvedValue(weatherAnswer(newer));
+    await signal(true);
+    await settle();
+    expect(harness.weather).toHaveBeenCalledTimes(2);
+    expect(byId(page, "weather-pill")?.textContent).toContain("22°");
+    expect(byId(page, "weather-card")?.textContent).toContain("22°");
+  });
+
+  it("shows no numbers when the forecast expired without signal, the server's time is unknown and the new read fails", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "Date",
+        "performance",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+      ],
+    });
+    try {
+      harness.time.mockRejectedValue(new Error("down"));
+      harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+      const page = await render(<Home />);
+      await settle();
+      expect(byId(page, "weather-pill")?.textContent).toContain("31°");
+
+      await signal(false);
+      harness.weather.mockReset().mockRejectedValue(new Error("down"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(166 * MINUTE);
+      });
+      const reads = harness.weather.mock.calls.length;
+      await signal(true);
+      // Before the new read has answered, and after it failed.
+      expect(page.textContent).not.toContain("°");
+      await settle();
+      expect(harness.weather.mock.calls.length).toBeGreaterThan(reads);
+      expect(byId(page, "weather-pill")).toBeNull();
+      expect(byId(page, "weather-card")).toBeNull();
+      expect(page.textContent).not.toContain("°");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names no day that has begun among the next days, with yesterday's answer after midnight", async () => {
+    // 00:20 on the 28th, and the answer was made on the 27th: the read after
+    // midnight is still on its way, or it failed.
+    vi.mocked(Date.now).mockReturnValue(belem(28, 0, 20));
+    harness.weather.mockResolvedValue(
+      weatherAnswer(weatherData(belem(27, 23, 30)), belem(27, 23, 30)),
+    );
+    const page = await render(<Home />);
+    await settle();
+    const name = (day: number) =>
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        timeZone: ZONE,
+      }).format(new Date(Date.UTC(2026, 11, day, 12)));
+    const card = byId(page, "weather-card")!;
+    for (const i of [0, 1, 2]) {
+      expect(byId(card, `weather-day-${i}`)?.textContent).toContain(
+        name(29 + i),
+      );
+    }
+  });
+
+  it("reads the weather again when the island's day changes, with one server clock", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      vi.spyOn(performance, "now").mockImplementation(() => Date.now());
+      harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+      await render(<Home />);
+      await settle();
+      expect(harness.time).toHaveBeenCalledTimes(1);
+      expect(harness.weather).toHaveBeenCalledTimes(1);
+      vi.mocked(Date.now).mockReturnValue(NOW + DAY);
+      await act(async () => vi.advanceTimersByTime(15_000));
+      for (let i = 0; i < 8; i += 1) await act(async () => {});
+      expect(harness.boats).toHaveBeenCalledTimes(2);
+      expect(harness.tides).toHaveBeenCalledTimes(2);
+      expect(harness.weather).toHaveBeenCalledTimes(2);
+      expect(harness.time).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes the pill and card colours from the theme's soft token", async () => {
+    harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+    const page = await render(<Home />);
+    await settle();
+    const soft = selectTokens(cotijubaPreset, "light").colors.soft;
+    const pill = byId(page, "weather-pill");
+    const card = byId(page, "weather-card");
+    expect(pill).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(sameColor(pill!, soft)).toBe(true);
+    expect(sameColor(card!, soft)).toBe(true);
+  });
+
+  it.each(UI_LOCALES)(
+    "%s: the pill and card are translated, and fit 320 px without scrolling",
+    async (locale) => {
+      harness.locale = locale;
+      harness.weather.mockResolvedValue(weatherAnswer(weatherData()));
+      const page = await render(<Home />);
+      await settle();
+      const t = createT(locale);
+      const pill = byId(page, "weather-pill");
+      const card = byId(page, "weather-card");
+      expect(pill).not.toBeNull();
+      expect(card).not.toBeNull();
+      const label = pill!.getAttribute("aria-label") ?? "";
+      expect(label).toContain(t("weather.title"));
+      expect(label).toContain("31°");
+      expect(label).toContain(t("weather.conditions.partly_cloudy"));
+      const text = card!.textContent ?? "";
+      expect(text).toContain(t("weather.cardTitle"));
+      expect(text).toContain(t("weather.feelsLike", { temp: "36" }));
+      expect(text).toContain(t("weather.conditions.partly_cloudy"));
+      expect(text).toContain(
+        t("weather.rain.later", {
+          from: t("weather.hour", { hour: "18" }),
+          to: t("weather.hour", { hour: "20" }),
+        }),
+      );
+      expect(text).toContain(
+        t("weather.windLine", {
+          from: t("weather.windFrom.e"),
+          speed: "14",
+        }),
+      );
+      expect(text).toContain(t("weather.see"));
+      expect(text).toContain(t("weather.updatedAt", { time: "14:05" }));
+      const dayName = new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        timeZone: ZONE,
+      }).format(new Date(Date.UTC(2026, 11, 28, 12)));
+      const firstDay = byId(card!, "weather-day-0");
+      expect(firstDay).not.toBeNull();
+      expect(firstDay!.textContent).toContain(dayName);
+
+      const name = page.querySelector("h1")!;
+      const header = name.parentElement!;
+      expect(getComputedStyle(header).flexDirection).toBe("row");
+      expect(getComputedStyle(header).flexWrap).not.toBe("wrap");
+      const nameStyle = getComputedStyle(name);
+      expect(Number(nameStyle.flexShrink)).toBeGreaterThanOrEqual(1);
+      expect(nameStyle.minWidth).toBe("0px");
+
+      const grid = byId(card!, "weather-hours-grid");
+      expect(grid).not.toBeNull();
+      const columns = all(grid!, '[data-testid^="weather-hour-"]').filter(
+        (column) => /^weather-hour-\d$/.test(column.dataset.testid ?? ""),
+      );
+      expect(columns).toHaveLength(5);
+      for (const column of columns) {
+        const style = getComputedStyle(column);
+        expect(style.minWidth).toBe("0px");
+        expect(Number(style.flexShrink)).toBe(1);
+        expect(Number(style.flexGrow)).toBeGreaterThanOrEqual(1);
+      }
+      expect(page.innerHTML).not.toMatch(/\{\{|(?:weather|home|nav)\.[a-z]/i);
+    },
+  );
 });
 
 describe("bottom bar", () => {

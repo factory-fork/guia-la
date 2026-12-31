@@ -139,7 +139,7 @@
   ([phase-05.md:47,102](../../../planning/src/phases/phase-05.md#L47)).
 - No test depends on wall time, the host timezone or a live API. No secret,
   personal datum or token-shaped fixture value enters logs or evidence
-  ([APPROVAL-LIST.md:29-36](../../security/APPROVAL-LIST.md#L29)).
+  ([approval list, secrets policy](../../security/APPROVAL-LIST.md#secrets-policy)).
 
 ## Acceptance
 

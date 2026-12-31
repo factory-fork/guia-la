@@ -83,6 +83,39 @@ command does not mirror.
 Pre-commit runs the docs checks plus trufflehog: `pre-commit install` once
 per clone.
 
+## Test engines: browser and Android
+
+Two engines show a change the way a visitor sees it, before a pull request.
+They are mandatory on every machine that can run them. Install them once per
+machine with `scripts/install-test-engines.sh`, which refuses an engine the
+machine cannot run and says why;
+[docs/runbooks/local-test-engines.md](docs/runbooks/local-test-engines.md)
+says how to run them and what to do where an engine cannot run.
+
+- **Web: `blood-browser`** (v0.1.12) renders the web export: a screenshot, the
+  visible text, the raw HTML, or a `run` script that walks a journey on the
+  `testID`s the Playwright specs use.
+- **Android: Tinydroid** (v0.11.4) boots Android 11 in under a second and
+  checks a screen by deep link, screenshot and logcat.
+
+Run them for any change a visitor can see, and quote what they returned in
+the PR. They are pre-checks, not gates. Playwright in Chromium stays the web
+gate; run that suite too for an offline, service-worker or pixel-level
+change, which blood-browser does not reproduce faithfully. The native
+evidence of record stays the Maestro run on the GitHub Actions emulator,
+which is weekly or by hand and is never dispatched for a PR. blood-browser is
+its own engine, not Chrome, and Tinydroid taps only debuggable builds; a run
+proves that the change renders and behaves on that machine, nothing more.
+
+When an engine cannot run (Tinydroid does not start in a VM, WSL or a
+container and has no macOS build; blood-browser needs AVX2 on x86-64, the
+Armv8.2 dot-product instructions on arm64, or macOS 15 or later on Apple
+silicon), or the APK cannot be built, write `not run — <why>` in the PR and
+use the Playwright suite in Chromium, or the Android Studio emulator if the
+machine has one. Build the APK from your worktree's head and quote the
+commit; never pass off an older APK. One Tinydroid runs per computer: wait
+your turn rather than stopping another agent's.
+
 ## Worktrees
 
 Every task runs in its own worktree under `.worktrees/`:
@@ -131,6 +164,9 @@ once, record it, and proceed.
 - **Non-hard PR**: docs, setup, config, scaffolding. Self-review; merge with
   `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`.
   Never on a hard PR, except under D-24 (auto-merge).
+- **QA proof (D-33)**: any PR, hard or not, that changes what a visitor can see
+  or use needs it before merge, per
+  [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
 - **Governance files** (`AGENTS.md`, `CLAUDE.md`, `SPEC.md`, `REVIEW.md`,
   `docs/security/`, `planning/decisions.md`, `docs/adr/`, `.github/workflows/`,
   `.claude/`): a recorded owner approval before merge, except under D-24; stop-list files still need it.
@@ -145,10 +181,13 @@ once, record it, and proceed.
     and there are zero unresolved review threads.
   - A behaviour change has a test committed red first, with red and green runs
     quoted, per TDD above.
+  - A change that a visitor can see or use has QA proof from Cloudflare at that
+    head (D-33), per [PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md#qa-proof).
   - A hard PR runs the PR review cycle first: codex review, and the D-29
     Sakana review when its triggers fire.
   - Post the merge record as a PR comment per REVIEW.md. Never post an approval
-    or an “Owner approval” comment on the owner's behalf.
+    or an “Owner approval” comment on the owner's behalf. Quoting the owner's
+    yes from chat, marked as quoted by the agent, is not that (D-33).
   - **Stop list:** approval-list actions 1-6, 8, 10, 11 and 13; removing,
     skipping or weakening any check, gate, hook, required job, review step or
     test (items 7 and 12), including in `scripts/check.sh`,
@@ -202,7 +241,7 @@ is off, the issue is open to everyone.
 
 - Platform spec, non-goals and vocabulary: [SPEC.md](SPEC.md).
 - Actions that always need a human: [docs/security/APPROVAL-LIST.md](docs/security/APPROVAL-LIST.md). Stop and ask before any of them.
-- Autonomy defaults: without asking, an agent may read anything in scope, edit files in its task worktree, run local builds and tests, open PRs, and merge PRs per the review tiers above. Approval-list actions need a recorded owner yes, including the standing D-24 exceptions: an owner comment or approval on the GitHub PR or issue, or an entry in `planning/decisions.md`.
+- Autonomy defaults: without asking, an agent may read anything in scope, edit files in its task worktree, run local builds and tests, open PRs, and merge PRs per the review tiers above. Approval-list actions need a recorded owner yes, or a standing exception in that list. That list's "What counts as a recorded yes" says which forms count (D-33): in most cases a yes in chat, quoted on the PR or issue, but not for the secret scan.
 - Decisions: [planning/decisions.md](planning/decisions.md) is the register; [docs/adr/](docs/adr/) mirrors it. Copy statuses verbatim; never upgrade one.
 - Evidence: every PR fills [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) per [docs/evidence/PR-EVIDENCE.md](docs/evidence/PR-EVIDENCE.md). Never write "passed", "works" or "verified" unless a run exists; quote its output, with secrets and personal data redacted.
 - Handoffs: [docs/evidence/HANDOFF-STATE.md](docs/evidence/HANDOFF-STATE.md). Terms: [docs/glossary.md](docs/glossary.md).

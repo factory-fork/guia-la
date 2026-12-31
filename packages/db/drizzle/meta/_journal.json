@@ -50,6 +50,13 @@
       "when": 1798492217400,
       "tag": "0006_boat_details",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798652526363,
+      "tag": "0007_weather_forecasts",
+      "breakpoints": true
     }
   ]
 }

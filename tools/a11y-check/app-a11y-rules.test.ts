@@ -62,6 +62,12 @@ describe("app accessibility rules", () => {
       },
       {
         locale: "en",
+        kind: "weather",
+        path: "/en/weather",
+        file: "en/weather.html",
+      },
+      {
+        locale: "en",
         kind: "privacy",
         path: "/en/privacy",
         file: "en/privacy.html",
@@ -86,6 +92,12 @@ describe("app accessibility rules", () => {
       },
       {
         locale: "fr",
+        kind: "weather",
+        path: "/fr/weather",
+        file: "fr/weather.html",
+      },
+      {
+        locale: "fr",
         kind: "privacy",
         path: "/fr/privacy",
         file: "fr/privacy.html",
@@ -106,6 +118,7 @@ describe("app accessibility rules", () => {
       "/en/",
       "/en/places/",
       "/en/places/beach",
+      "/en/weather",
       "/en/privacy",
       "/fr/",
       "/fr/places/",

@@ -4,7 +4,7 @@
 // deps merge, runIngest and the cap) is the real code.
 import { describe, expect, it, vi } from "vitest";
 
-import { TIDE_INGEST_CRON } from "../src/ingest/cron";
+import { TIDE_INGEST_CRON, TIDE_JOB } from "../src/ingest/cron";
 import worker from "../src/index";
 import { testBindings } from "./helpers.test-helper";
 
@@ -39,7 +39,12 @@ const event = {
 
 async function run(bindings: Record<string, unknown>) {
   const { stand } = await testBindings();
-  return worker.scheduled(event, { DB: stand, ...bindings } as never);
+  // The tide job's own value: the entry refuses the cron without it.
+  return worker.scheduled(event, {
+    SCHEDULED_JOBS: TIDE_JOB,
+    DB: stand,
+    ...bindings,
+  } as never);
 }
 
 describe("the scheduled entry and the plan flag", () => {

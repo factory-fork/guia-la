@@ -46,7 +46,7 @@
 6. **Expo setup:** Add development and preview profiles and initial Workflows
    definitions. Inventory credential names, locations and account linkage,
    never values ([phase-04.md:66,77,147](../../../planning/src/phases/phase-04.md#L66),
-   [APPROVAL-LIST.md:29-36](../../security/APPROVAL-LIST.md#L29)).
+   [approval list, secrets policy](../../security/APPROVAL-LIST.md#secrets-policy)).
 7. **Native triggers:** Run native builds for a `native` label or relevant
    native paths, plus a weekly or manual cadence, with a budget cap; never on
    every PR by default. The approved D-08 consequences set the weekly or manual

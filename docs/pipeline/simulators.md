@@ -15,6 +15,12 @@ Facts checked on 2026-12-01; sources are linked inline.
 | B. GitHub Actions emulator and simulator | Android emulator on `ubuntu-latest` with KVM ([GitHub changelog, 2024-04-02](https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/); [android-emulator-runner](https://github.com/ReactiveCircus/android-emulator-runner)); iOS simulator on a macOS runner; Maestro CLI on both | $0 while the repository is public: standard runners, macOS included, are "free and unlimited" on public repositories ([runners](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)) | An app binary per run (see below). The repository stays public |
 | C. Local only | A developer's emulator or simulator, run by hand | $0 | People's time; no CI evidence |
 
+Added 2026-12-30: for Android on a developer's own computer, Tinydroid boots
+Android 11 in under a second and shows the app's first screen about 7 s later,
+without an emulator. It is a pre-check whose output is quoted in pull
+requests, under AGENTS.md; it cannot replace this option's emulator or option
+B ([local-test-engines.md](../runbooks/local-test-engines.md)).
+
 ### Paid prices, for reference
 
 These need an owner decision and do not fit the $0 ceiling.
