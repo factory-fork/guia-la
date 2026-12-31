@@ -171,16 +171,26 @@ export const textWidth = data({ text: "true" });
 
 /** Spread on the parts of the places list and map that layoutCss arranges. */
 export const placesMarks = {
-  /** One place of the list. */
-  card: data({ card: "card" }),
-  /** The summary a phone's compact card holds for wide screens only. */
-  summary: data({ card: "summary" }),
-  /** The box of the cards and the lines around them. */
-  list: data({ card: "list" }),
   /** The list page, which puts the map beside the list. */
   page: data({ card: "page" }),
+  /** The box of the cards and the lines around them. */
+  list: data({ card: "list" }),
+  /** The links under the list. */
+  foot: data({ card: "foot" }),
   /** The map beside the list. */
   aside: data({ map: "aside" }),
+  /** A drawn map with its credit. */
+  still: data({ map: "still" }),
+  /** The drawing itself. */
+  drawing: data({ map: "drawing" }),
+  /** A place's dot on a drawing. */
+  pin: data({ map: "pin" }),
+  /** The map page with its street map. */
+  mapPage: data({ map: "page" }),
+  /** The map page without one. */
+  mapList: data({ map: "list" }),
+  /** The card of the place picked on the street map. */
+  mapCard: data({ map: "card" }),
   /** A sideways row of chips that wraps from `medium`. */
   kinds: data({ wrap: "kinds" }),
 };

@@ -42,36 +42,37 @@ const from = (width: number, rules: string) =>
 const mark = (name: string) => `[data-layout="${name}"]`;
 
 /**
- * The places list and its map. From `medium` every card is laid out alike,
- * whichever one the phone's list had made large. The list's other lines span
- * the grid. The drawn map beside it is for `wide` screens only.
+ * The places list and its map. The list stays one column, as wide as text
+ * reads well, and keeps featuring its cards. From `wide` the drawn map beside
+ * it is shown. The map page gets the page's width.
  */
 const placesCss = () => [
   from(
     LAYOUT.medium,
-    `html [data-card="card"] { margin-left: 0 !important; margin-right: 0 !important; border-radius: 28px !important; }
-html [data-card="card"] > a { flex-direction: column !important; flex-grow: 1; }
-html [data-card="card"] > a > img { width: 100% !important; height: auto !important; min-height: 0 !important; aspect-ratio: 4 / 3; }
-html [data-card="card"] > a > div { flex: none !important; justify-content: flex-start !important; }
-html [data-card="card"] [role="heading"] { font-size: 19px !important; line-height: 25px !important; }
-html [data-card="summary"] { display: block !important; }
-html [data-card="list"] > :not([data-card="card"]) { grid-column: 1 / -1; justify-self: start; width: 100%; max-width: ${LAYOUT.text}px; }
-html [data-card="list"] > button, html [data-card="list"] > [role="button"] { width: auto; }
-html [data-testid="still-map"] > :first-child { border-radius: 28px; overflow: hidden; }
+    `html [data-card="list"], html [data-card="foot"] { width: 100%; max-width: ${LAYOUT.text}px; align-self: center; }
+html [data-card="list"] > [role="button"] { align-self: flex-start; }
+html [data-map="drawing"] { border-radius: 28px; overflow: hidden; }
 html [data-wrap="kinds"] > div { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; width: 100%; min-width: 0; }
 html [data-wrap="kinds"] [role="radiogroup"] { flex: 1 1 0%; min-width: 0; flex-wrap: wrap !important; }
-html [data-testid="places-map"] > div, html [data-testid="places-map-list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }
-html [data-testid="places-map"] [role="region"] { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
-html [data-testid="places-map-card"] > * { max-width: ${LAYOUT.text}px; }`,
+html [data-map="page"] > div, html [data-map="list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }
+html [data-map="page"] [role="region"] { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
+html [data-map="card"] > * { max-width: ${LAYOUT.text}px; }`,
   ),
+  `@media screen and (min-width: ${LAYOUT.medium}px) and (prefers-reduced-motion: no-preference) {
+html [data-map="pin"] { transition: transform 200ms; }
+}`,
   // A grid, not Columns: the list's box stays a child of the page's own box,
-  // which the phone's list measures.
+  // which the list measures.
   from(
     LAYOUT.wide,
-    `html [data-card="page"] { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); column-gap: ${LAYOUT.gap}px; }
+    `html [data-card="page"] { display: grid; grid-template-columns: minmax(0, ${LAYOUT.text}px) minmax(0, 1fr); column-gap: ${LAYOUT.gap}px; }
 html [data-card="page"] > * { grid-column: 1 / -1; min-width: 0; }
-html [data-card="page"] > [data-card="list"] { grid-column: 1; }
-html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }`,
+html [data-card="page"] > [data-card="list"], html [data-card="page"] > [data-card="foot"] { grid-column: 1; }
+html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }
+html [data-map="list"] > div:has([data-map="still"]) { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); grid-auto-flow: row dense; }
+html [data-map="list"] > div:has([data-map="still"]) > * { grid-column: 1 / -1; min-width: 0; }
+html [data-map="list"] > div > [data-map="still"]:not(:last-child) { grid-column: 2; align-self: start; position: sticky; top: 16px; }
+html [data-map="list"] > div:has([data-map="still"]) > :last-child { grid-column: 1; }`,
   ),
 ];
 

@@ -20,5 +20,5 @@
 ## Part 3: the places list and its map
 
 On a tablet or a computer the places list and its map still look like a phone's
-page stretched out, or a narrow column. A visitor there has room to compare
-places side by side and to see where they are. The phone stays as it is.
+page stretched out, or a narrow column. A visitor there has room to see where
+each place is while reading the list. The phone stays as it is.

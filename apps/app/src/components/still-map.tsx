@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
-import { FitColumn, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  FitColumn,
+  MIN_HIT_TARGET,
+  placesMarks,
+  Text,
+  useTheme,
+} from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { Picture } from "@/components/picture";
@@ -45,9 +51,10 @@ export function StillMap({
   const { colors, radius, spacing } = tokens;
   const locale = i18n.language as Locale;
   return (
-    <View testID="still-map" style={{ width: "100%" }}>
+    <View {...placesMarks.still} testID="still-map" style={{ width: "100%" }}>
       {/* From a tablet on, no taller than the window. */}
       <FitColumn
+        {...placesMarks.drawing}
         ratio={map.ratio}
         style={{ width: "100%", aspectRatio: map.ratio }}
       >
@@ -74,6 +81,7 @@ export function StillMap({
           } as const;
           const dot = (
             <View
+              {...placesMarks.pin}
               style={{
                 transform: place.slug === lit ? [{ scale: 1.4 }] : undefined,
                 width: DOT,

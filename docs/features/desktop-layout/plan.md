@@ -24,13 +24,13 @@
 ## Part 3: the places list and its map
 
 - **Files that change:** `packages/ui/src/layout/`, `places/index.tsx`,
-  `privacy.tsx`, `components/place-card.tsx`, `places-top.tsx`,
-  `still-map.tsx`. The hooks of the featured card do not change.
-- **Tests that prove it:** `apps/app/e2e/desktop-places.spec.ts`.
+  `privacy.tsx`, `places-top.tsx`, `still-map.tsx`, and marks in
+  `packages/widgets/places/src/map.tsx`. The featured card and its hooks do
+  not change.
+- **Tests that prove it:** `apps/app/e2e/desktop-places.spec.ts`, and every
+  test of `places-scroll.spec.ts` unedited.
 - **Risks:**
-  - Every card holds its summary, hidden on a phone's compact cards.
-  - The list stops featuring by the measured width of the page, not the
-    window's, so the exported page starts as a phone's and nothing jumps.
   - The map beside the list is a CSS grid on the page's box, not `Columns`:
-    the phone's list measures that box through the list's parent.
-  - Its dots are links only from 1024 px, once the page runs.
+    the list measures that box through its own parent.
+  - The dots are links only from 1024 px, once the page runs, so no page holds
+    a second set of links to every place.

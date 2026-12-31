@@ -24,14 +24,18 @@
 
 ## Part 3: the places list and its map
 
-- From 768 px the list is a grid. Every card has its photo on top, then kind,
-  name, summary and heart. No card is featured by scrolling.
-- From 1024 px the destination's drawn map stays beside the list. Pointing at a
-  card, or focusing it, makes its dot larger. A destination with no drawing has
-  no map there: loading the street map would contact OpenFreeMap before the
-  visitor opens a map, which the privacy page does not allow for.
-- Search and the kinds wrap, at the page's width.
+- The list is one column at every width, and features its cards by scrolling
+  as before (`docs/features/feature-on-scroll`).
+- From 768 px the column is at most 640 px. The title, search and kinds use the
+  page's width, and the kinds wrap.
+- From 1024 px the destination's drawn map stays beside the list, fitted to the
+  window's height. The featured place's dot is larger, so scrolling walks over
+  the map. The change fades, but not with reduced motion. A destination with no
+  drawing has no map there: loading the street map would contact OpenFreeMap
+  before the visitor opens a map, which the privacy page does not allow for.
+- When the map page falls back to the drawing, the drawing stays beside its
+  list from 1024 px.
 - The map page, the empty and saved states and the privacy page keep to the
   shared widths.
 - The exported HTML is right at every width before the code runs.
-- On a phone the list looks, behaves and sounds as before.
+- On a phone the list looks and behaves as before.

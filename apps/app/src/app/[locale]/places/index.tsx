@@ -17,7 +17,6 @@ import {
   placesMarks,
   Text,
   useTheme,
-  WrapGrid,
 } from "@guia-la/ui";
 
 import {
@@ -191,16 +190,13 @@ function Places({
   const shown = where.position
     ? nearestFirst(where.position, filtered, ({ place }) => place.location)
     : filtered;
-  const { scrollProps, columnRef, listProps, cardProps } = useFeaturedCard(
-    shown.map(({ place }) => place.id),
-    spacing.md,
-  );
-  // From a tablet on every card is laid out alike, by layoutCss: the list
-  // then watches nothing and features nothing.
+  const { featured, scrollProps, columnRef, listProps, cardProps } =
+    useFeaturedCard(
+      shown.map(({ place }) => place.id),
+      spacing.md,
+    );
   // The width of the page as measured; 0 in the exported page.
   const [pageWidth, setPageWidth] = useState(0);
-  const wide = pageWidth >= LAYOUT.medium;
-  const [lit, setLit] = useState<string>();
   const drawnMap = DRAWN_MAPS[destination.id as DestinationKey];
   const emptyText =
     savedOnly && savedCount === 0
@@ -214,11 +210,10 @@ function Places({
     <ScrollView
       testID="places-list"
       keyboardShouldPersistTaps="handled"
-      {...(wide ? {} : scrollProps)}
+      {...scrollProps}
       onLayout={(event) => {
-        const { width } = event.nativeEvent.layout;
-        setPageWidth(width);
-        if (width < LAYOUT.medium) scrollProps.onLayout(event);
+        setPageWidth(event.nativeEvent.layout.width);
+        scrollProps.onLayout(event);
       }}
     >
       <PageColumn>
@@ -241,11 +236,10 @@ function Places({
             onToggleSaved={() => setSavedOnly(!savedOnly)}
           />
 
-          <WrapGrid
+          <View
             {...placesMarks.list}
             style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
-            {...(wide ? {} : listProps)}
-            onPointerLeave={() => setLit(undefined)}
+            {...listProps}
           >
             <Text
               variant="bodySmall"
@@ -279,13 +273,7 @@ function Places({
                     locale
                   ]
                 }
-                {...(wide
-                  ? {
-                      large: index === 0,
-                      onFocus: () => setLit(place.slug),
-                      onPointerEnter: () => setLit(place.slug),
-                    }
-                  : cardProps(index))}
+                {...cardProps(index)}
                 saved={isFavorite(place.id)}
                 onToggleFavorite={() => toggleFavorite(place.id)}
               />
@@ -297,7 +285,7 @@ function Places({
                 t={createT(locale)}
               />
             </View>
-          </WrapGrid>
+          </View>
           {/* Web only: the native apps have no stylesheet to hide it. */}
           {Platform.OS === "web" && drawnMap ? (
             <Column
@@ -315,13 +303,15 @@ function Places({
                 // Beside the list from `wide` on; until then only a picture,
                 // so no page holds a second set of links to every place.
                 linked={pageWidth >= LAYOUT.wide}
-                lit={lit}
+                lit={shown[featured]?.place.slug}
               />
             </Column>
           ) : null}
-          <WidgetLinks locale={locale} destination={destination.id} />
-          <View style={{ paddingHorizontal: spacing.lg }}>
-            <SiteLinks locale={locale} />
+          <View {...placesMarks.foot}>
+            <WidgetLinks locale={locale} destination={destination.id} />
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <SiteLinks locale={locale} />
+            </View>
           </View>
         </View>
       </PageColumn>

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, View, type ViewProps } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
-import { Heading, placesMarks, Text, useTheme } from "@guia-la/ui";
+import { Heading, Text, useTheme } from "@guia-la/ui";
 
 import { FavoriteButton } from "@/components/favorite-button";
 import {
@@ -83,7 +83,6 @@ export function PlaceCard({
   return (
     <View
       ref={card}
-      {...placesMarks.card}
       onLayout={onLayout}
       onFocus={onFocus}
       onPointerEnter={onPointerEnter}
@@ -143,16 +142,7 @@ export function PlaceCard({
               >
                 {content.summary}
               </Text>
-            ) : (
-              // For wide screens, where every card shows it (issue #286).
-              <Text
-                {...placesMarks.summary}
-                variant="body"
-                style={{ color: colors.onBar, display: "none" }}
-              >
-                {content.summary}
-              </Text>
-            )}
+            ) : null}
             {markers.length > 0 ? (
               <View
                 style={{
