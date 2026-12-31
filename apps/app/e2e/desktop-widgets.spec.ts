@@ -266,7 +266,7 @@ for (const width of [1024, 1440, 1920]) {
       expect(weather!.x).toBeGreaterThanOrEqual(hero.right);
     });
 
-    test("tides: the curve stays on the left, unstretched", async ({
+    test("tides: the curve and weather stand on the right, unstretched", async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -277,7 +277,8 @@ for (const width of [1024, 1440, 1920]) {
       const hero = await box(page, "page-hero");
       const from = (await bars.first().boundingBox())!;
       const to = (await bars.last().boundingBox())!;
-      expect(to.x + to.width).toBeLessThanOrEqual(hero.right);
+      expect(from.x).toBeGreaterThanOrEqual(hero.right);
+      expect(from.y).toBeLessThan(hero.bottom);
       // Wider than tall by no more than a phone's chart is, twice over.
       expect(to.x + to.width - from.x).toBeLessThanOrEqual(600);
     });
