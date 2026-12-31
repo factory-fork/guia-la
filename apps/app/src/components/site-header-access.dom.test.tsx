@@ -14,6 +14,7 @@ const env = vi.hoisted(() => ({
   platform: "web" as "web" | "ios",
   escape: undefined as undefined | (() => void),
   layout: undefined as undefined | ((event: LayoutChangeEvent) => void),
+  headerLayout: undefined as undefined | ((event: LayoutChangeEvent) => void),
   modal: undefined as
     | undefined
     | Pick<ModalProps, "statusBarTranslucent" | "navigationBarTranslucent">,
@@ -40,7 +41,12 @@ vi.mock("react-native", async () => {
     // The web build of View drops these handlers, so they are kept here.
     View: (props: ViewProps) => {
       if (props.onAccessibilityEscape) env.escape = props.onAccessibilityEscape;
-      if (props.onLayout) env.layout = props.onLayout;
+      if (props.onLayout) {
+        // The header reports its own height; the Modal's content view reports
+        // the window the menu is capped to.
+        if (props.testID === "site-header") env.headerLayout = props.onLayout;
+        else env.layout = props.onLayout;
+      }
       return createElement(actual.View, props);
     },
     Modal: (props: ModalProps) => {
@@ -129,6 +135,7 @@ beforeEach(() => {
   env.platform = "web";
   env.escape = undefined;
   env.layout = undefined;
+  env.headerLayout = undefined;
   env.modal = undefined;
   env.insets = { top: 0, bottom: 0, left: 0, right: 0 };
   env.window = { width: 768, height: 1024 };
@@ -231,11 +238,11 @@ describe("header access", () => {
     await act(async () => byId("language-link")!.click());
     await flushMeasurement();
     const menu = byId("language-menu")!;
-    // The menu starts at 152, 28 px above the button's 180 px bottom plus
-    // the 4 px gap; the margin gives those 28 px back.
-    expect(menu.style.marginTop).toBe("-28px");
-    // 200 (window) - 152 (menu top) - 4 (smallest bottom inset).
-    expect(menu.style.maxHeight).toBe("44px");
+    // The menu starts at 150, 30 px above the button's 180 px bottom; the
+    // margin gives those 30 px back.
+    expect(menu.style.marginTop).toBe("-30px");
+    // 200 (window) - 150 (menu top) - 4 (smallest bottom inset).
+    expect(menu.style.maxHeight).toBe("46px");
   });
 
   it("measures the button again when the window changes size while the menu is open", async () => {
@@ -255,6 +262,27 @@ describe("header access", () => {
     expect(menu.style.maxHeight).toBe("532px");
   });
 
+  it("measures the button again when the header lays out again at the same window size", async () => {
+    handle = renderWithTheme(<SiteHeader />);
+    await act(async () => {});
+    stubButtonBounds(byId("language-link")!);
+    await act(async () => byId("language-link")!.click());
+    await flushMeasurement();
+    expect(byId("language-menu")!.style.maxHeight).toBe("816px");
+    expect(env.headerLayout).toBeDefined();
+    // The offline badge appeared or the navigation wrapped: the header grew,
+    // but the window kept its size.
+    stubButtonBounds(byId("language-link")!, 300);
+    await act(async () =>
+      env.headerLayout!({
+        nativeEvent: { layout: { x: 0, y: 0, width: 768, height: 140 } },
+      } as LayoutChangeEvent),
+    );
+    await flushMeasurement();
+    // 1024 (window) - 300 (button bottom) - 4 (gap) - 4 (smallest bottom inset).
+    expect(byId("language-menu")!.style.maxHeight).toBe("716px");
+  });
+
   it("keeps one option on screen when the button sits near the window's bottom", async () => {
     env.platform = "ios";
     env.window = { width: 768, height: 200 };
@@ -264,9 +292,10 @@ describe("header access", () => {
     await act(async () => byId("language-link")!.click());
     await flushMeasurement();
     const menu = byId("language-menu")!;
-    // 200 (window) - 4 (smallest bottom inset) - 44 (one option).
-    expect(menu.style.top).toBe("152px");
-    expect(menu.style.maxHeight).toBe("44px");
+    // 200 (window) - 4 (smallest bottom inset) - 44 (one option) - 2 (the
+    // menu's two borders).
+    expect(menu.style.top).toBe("150px");
+    expect(menu.style.maxHeight).toBe("46px");
   });
 
   it("keeps the header clear of the side safe areas", async () => {
