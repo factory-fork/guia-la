@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
 import {
   FitColumn,
+  hoverFeedback,
   MIN_HIT_TARGET,
   placesMarks,
   Text,
@@ -111,6 +112,7 @@ export function StillMap({
             >
               <Pressable
                 testID={`dot-${place.slug}`}
+                {...hoverFeedback("card")}
                 accessibilityLabel={
                   resolveContent(place, locale, defaultLocale).name
                 }

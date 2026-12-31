@@ -1,6 +1,6 @@
 import { View } from "react-native";
 
-import { Text, useTheme } from "@guia-la/ui";
+import { GridRow, Text, useTheme, WrapGrid } from "@guia-la/ui";
 
 import { Icon, type IconName } from "@/components/icon";
 import {
@@ -60,9 +60,10 @@ export function WeatherTiles({
     },
   ];
   return (
-    <View testID="weather-tiles" style={{ gap: spacing.md }}>
+    // Two by two on a phone; from a tablet, as many as fit in a row.
+    <WrapGrid testID="weather-tiles" min={200} style={{ gap: spacing.md }}>
       {[tiles.slice(0, 2), tiles.slice(2, 4)].map((row) => (
-        <View
+        <GridRow
           key={row[0]?.label}
           style={{ flexDirection: "row", gap: spacing.md }}
         >
@@ -103,8 +104,8 @@ export function WeatherTiles({
               ) : null}
             </View>
           ))}
-        </View>
+        </GridRow>
       ))}
-    </View>
+    </WrapGrid>
   );
 }

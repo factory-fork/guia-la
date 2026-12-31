@@ -2,7 +2,7 @@ import { Link, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Heading, Text, useTheme } from "@guia-la/ui";
+import { Heading, Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Picture } from "@/components/picture";
 import { WeatherSource } from "@/components/weather-source";
@@ -229,7 +229,7 @@ export function WeatherCard({
       </View>
       <Text variant="bodySmall">{wind}</Text>
       <Link href={`/${locale}/weather` as Href} asChild>
-        <Pressable style={linkTargetStyle(tokens)}>
+        <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
           <Text
             variant="label"
             style={{

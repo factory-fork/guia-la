@@ -127,6 +127,16 @@ describe("PlacePhotos", () => {
     expect(container.querySelector('[tabindex="0"]')).not.toBeNull();
   });
 
+  it("marks its photo button for an inside focus ring and for a mouse", async () => {
+    // The sideways strip cuts off a ring drawn outside the button.
+    const container = await photos([photo]);
+    const button = container.querySelector(
+      '[data-testid="place-photo-open-0"]',
+    );
+    expect(button?.getAttribute("data-ring")).toBe("inside");
+    expect(button?.getAttribute("data-hover")).toBe("card");
+  });
+
   it("describes it in the guide's own language when there is no other", async () => {
     const container = await photos([photo], "de");
     expect(container.querySelector("img")?.getAttribute("alt")).toBe(

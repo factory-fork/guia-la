@@ -28,7 +28,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Locale } from "@guia-la/core";
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  MIN_HIT_TARGET,
+  Text,
+  useTheme,
+  hoverFeedback,
+  onPageRing,
+} from "@guia-la/ui";
 
 import { createT, LOCALES } from "@/i18n";
 import { serializeQueryParams, switchLocalePath } from "@/lib/locale-path";
@@ -230,6 +236,7 @@ function LanguageOptions({
     <View
       nativeID={menuId}
       testID="language-menu"
+      {...onPageRing}
       role="group"
       aria-label={t("nav.chooseLanguage")}
       style={[
@@ -261,6 +268,7 @@ function LanguageOptions({
               <Pressable
                 role="link"
                 testID={`language-option-${target}`}
+                {...hoverFeedback("card")}
                 aria-current={isCurrent ? "true" : undefined}
                 accessibilityState={{ selected: isCurrent }}
                 onPress={onSelect}
@@ -345,6 +353,7 @@ function WebLanguageMenu({
       <Pressable
         ref={triggerRef}
         testID="language-link"
+        {...hoverFeedback("card")}
         role="button"
         accessibilityRole="button"
         aria-expanded={open}
@@ -419,6 +428,7 @@ function NativeLanguageMenu({
       <Pressable
         ref={triggerRef}
         testID="language-link"
+        {...hoverFeedback("card")}
         role="button"
         accessibilityRole="button"
         aria-expanded={open}

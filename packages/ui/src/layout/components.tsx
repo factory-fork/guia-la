@@ -194,3 +194,33 @@ export const placesMarks = {
   /** A sideways row of chips that wraps from `medium`. */
   kinds: data({ wrap: "kinds" }),
 };
+
+/** Spread on a drawing that gets round corners beside a column, from `medium`. */
+export const roundedWide = data({ rounded: "true" });
+
+/** Inside an onBarRing view: a light surface, whose rings keep the page's color. */
+export const onPageRing = data({ ring: "page" });
+
+/** Spread on a Pressable in a scroller, which would cut off an outside ring. */
+export const insetRing = data({ ring: "inside" });
+
+/** Spread on a view whose pictures get round corners from `medium`. */
+export const roundedPictures = data({ pictures: "round" });
+
+/** Spread on a page's top drawing: round where it stands off the edges. */
+export const heroMark = data({ hero: "true" });
+
+/** Spread on a dark header's PageColumn: it lines up with the pages below. */
+export const headerColumn = data({ header: "true" });
+
+/** Spread on a band that stands beside a card, so both start at one height. */
+export const padTop = data({ pad: "top" });
+
+/** Several marks on one view: a second dataSet would replace the first. */
+export const marks = (...all: object[]) =>
+  data(
+    Object.assign(
+      {},
+      ...all.map((one) => (one as { dataSet?: object }).dataSet),
+    ),
+  );

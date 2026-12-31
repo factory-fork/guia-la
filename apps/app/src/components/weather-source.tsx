@@ -2,7 +2,7 @@ import { Link, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Text, useTheme } from "@guia-la/ui";
+import { hoverFeedback, Text, useTheme } from "@guia-la/ui";
 
 import { linkTargetStyle } from "@/lib/link-target-style";
 import type { Weather } from "@/lib/weather";
@@ -20,7 +20,7 @@ export function WeatherSource({ weather }: { weather: Weather }) {
   }).format(Date.parse(fetched_at));
   const link = (href: string, label: string) => (
     <Link href={href as Href} asChild>
-      <Pressable style={linkTargetStyle(tokens)}>
+      <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
         <Text variant="caption" style={{ color: tokens.colors.primary }}>
           {label}
         </Text>

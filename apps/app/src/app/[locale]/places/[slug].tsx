@@ -19,6 +19,7 @@ import {
   PageColumn,
   Text,
   useTheme,
+  roundedPictures,
 } from "@guia-la/ui";
 
 import { BackButton } from "@/components/back-button";
@@ -199,7 +200,7 @@ function DetailContent({ slug }: { slug: string }) {
         <PageColumn>
           <Columns from="wide" {...inset}>
             <Column sticky>
-              <View testID="place-cover">
+              <View testID="place-cover" {...roundedPictures}>
                 {/* Before the pictures in the page, so Tab starts here. */}
                 <View
                   style={{

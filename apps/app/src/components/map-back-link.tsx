@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
-import { Text, useTheme } from "@guia-la/ui";
+import { Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -40,6 +40,7 @@ export function MapBackLink({
       <Link href={`/${locale}/places/${slug}` as Href} asChild>
         <Pressable
           testID="map-back-to-place"
+          {...hoverFeedback("link")}
           accessibilityLabel={label}
           style={{
             ...StyleSheet.flatten(linkTargetStyle(tokens)),
