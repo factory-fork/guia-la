@@ -41,7 +41,8 @@ Any of these (D-33):
 
 - the owner's yes in chat to the agent doing the work. The agent quotes the
   owner's words, the date and what they cover on the PR or issue, marked as
-  quoted by the agent;
+  quoted by the agent. For a decision status, the quote goes on the PR that adds
+  or changes it, before that PR merges;
 - an owner comment or approval on the GitHub PR or issue;
 - an entry in [planning/decisions.md](../../planning/decisions.md).
 
