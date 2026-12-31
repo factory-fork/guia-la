@@ -53,6 +53,13 @@ const columns = (name: string) =>
 html ${mark(name)} > ${mark("column")} { flex: 1 1 0%; min-width: 0; }
 html ${mark(name)} > ${mark("fit")} { flex: none; width: max(${FIT_LEAST}px, calc((100vh - ${FIT_ROOM}px) * var(--fit-ratio))); max-width: 52% !important; align-self: flex-start; }`;
 
+/** The widest a sticky column gets in a window this tall. */
+const stickyWidth = `max(${FIT_LEAST}px, calc((100vh - 140px) * 1.05))`;
+/** One of two equal columns. */
+const half = `calc(50% - ${LAYOUT.gap / 2}px)`;
+const loneSticky = (width: string) =>
+  `html ${mark("columns-wide")} > [data-sticky="true"]:only-child { max-width: ${width}; }`;
+
 export function layoutCss(colors: LayoutColors): string {
   return [
     rings(colors.light),
@@ -95,7 +102,7 @@ html ${mark("columns-wide")} > ${mark("column")} { width: 100%; max-width: ${LAY
     from(LAYOUT.medium, columns("columns-medium")),
     from(LAYOUT.wide, columns("columns-wide")),
     `@media screen and (min-width: ${LAYOUT.wide}px) and (min-height: 600px) {
-html ${mark("column")}[data-sticky="true"] { position: sticky; top: 16px; max-width: max(${FIT_LEAST}px, calc((100vh - 140px) * 1.05)); }
+html ${mark("column")}[data-sticky="true"] { position: sticky; top: 16px; max-width: ${stickyWidth}; }
 }`,
     // A drawing that stands in from the window's edges has round top corners,
     // and a column with no neighbor keeps a readable width.
@@ -108,5 +115,9 @@ html [data-rounded="true"], html ${mark("page")} [data-hero="true"]:only-child {
       LAYOUT.wide,
       `html ${mark("columns-wide")} > ${mark("column")}:only-child { max-width: ${LAYOUT.text}px; }`,
     ),
+    // A sticky column alone, as the weather's sky is until its forecast
+    // comes, is as wide as it will be beside its neighbor.
+    from(LAYOUT.wide, loneSticky(half)),
+    `@media screen and (min-width: ${LAYOUT.wide}px) and (min-height: 600px) {\n${loneSticky(`min(${half}, ${stickyWidth})`)}\n}`,
   ].join("\n");
 }
