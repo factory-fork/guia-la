@@ -413,7 +413,7 @@ describe("Privacy page favorites disclosure", () => {
       const localeT = createT(locale);
       const expected = new Intl.DateTimeFormat(locale, {
         dateStyle: "long",
-      }).format(new Date(2026, 11, 29));
+      }).format(new Date(2026, 11, 30));
       expect(handle.container.textContent).toContain(
         localeT("privacy.changed", { date: expected }),
       );
