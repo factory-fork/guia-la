@@ -1,6 +1,8 @@
 // Launching, going back, and what each command refuses.
 // What happens when a step fails: cloudflare-recovery.test.ts. When something
 // else changes the site meanwhile: cloudflare-overtaken.test.ts.
+import { join } from "node:path";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -477,7 +479,7 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
-  it("puts the data back when a split starts while the content loads", async () => {
+  it("puts the data back when a split starts just before the deploy", async () => {
     const test = "guia-la-test";
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
@@ -488,8 +490,7 @@ describe("putting a version online and going back", () => {
     const racing: Tools = {
       ...tools,
       cf: async (args, env, cwd) => {
-        const out = await tools.cf(args, env, cwd);
-        if (args.includes("--sql:file")) {
+        if (args[0] === "deploy") {
           script.deployments.push({
             ...script.deployments.at(-1)!,
             id: "split",
@@ -500,7 +501,7 @@ describe("putting a version online and going back", () => {
             })),
           });
         }
-        return out;
+        return tools.cf(args, env, cwd);
       },
     };
     await expect(launch("c", all, racing)).rejects.toThrow("cf deploy");

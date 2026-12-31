@@ -403,16 +403,13 @@ describe("a launch or a return that fails", () => {
     const overtaken: Tools = {
       ...tools,
       cf: async (args, env, cwd) => {
-        if (args[0] === "deploy") throw new Error("Cloudflare is away");
-        const out = await tools.cf(args, env, cwd);
-        if (args.includes("--sql:file")) {
-          deployments().push({
-            ...deployments().at(-1)!,
-            id: "other",
-            versions: [{ version_id: "other-launch", percentage: 100 }],
-          });
-        }
-        return out;
+        if (args[0] !== "deploy") return tools.cf(args, env, cwd);
+        deployments().push({
+          ...deployments().at(-1)!,
+          id: "other",
+          versions: [{ version_id: "other-launch", percentage: 100 }],
+        });
+        throw new Error("Cloudflare is away");
       },
     };
     await expect(
@@ -425,6 +422,21 @@ describe("a launch or a return that fails", () => {
     ).rejects.toThrow("Cloudflare is away");
     expect(places(test)).toBe(fewer.places.length);
     expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("names the bookmark of what the database held when a first launch didn't finish", async () => {
+    cloudflare.refuseDomains = true;
+    await expect(
+      putOnline(tools, {
+        env: "live",
+        content: sample({ sample: false }),
+        commit: "a",
+        domain: "example.org",
+      }),
+    ).rejects.toThrow("Domain refused for a test");
+    expect(said.at(-1)).toContain("is online");
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 

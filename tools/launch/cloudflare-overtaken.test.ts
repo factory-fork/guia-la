@@ -24,10 +24,9 @@ describe("a launch or a return that something overtakes", () => {
     const overtaken: Tools = {
       ...tools,
       cf: async (args, env, cwd) => {
-        if (args[0] === "deploy") throw new Error("Cloudflare is away");
-        const out = await tools.cf(args, env, cwd);
-        if (args.includes("--sql:file")) await goBack(tools, "test");
-        return out;
+        if (args[0] !== "deploy") return tools.cf(args, env, cwd);
+        await goBack(tools, "test");
+        throw new Error("Cloudflare is away");
       },
     };
     await expect(launch("c", fewer, overtaken)).rejects.toThrow(
@@ -106,6 +105,121 @@ describe("a launch or a return that something overtakes", () => {
       "changed while this command was waiting",
     );
     expect(writes).toEqual([]);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("puts nothing online over a return that finished while the content loaded", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    const online = () =>
+      cloudflare.scripts.get(test)?.deployments.at(-1)?.versions[0]?.version_id;
+    await launch("a", all);
+    const first = online();
+    await launch("b", fewer);
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("--sql:file")) await goBack(tools, "test");
+        return out;
+      },
+    };
+    await expect(launch("c", fewer, overtaken)).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(online()).toBe(first);
+    expect(places(test)).toBe(all.places.length);
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("puts no data back over a return that finished while a failed launch looked for edits", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    let failed = false;
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") {
+          failed = true;
+          throw new Error("Cloudflare is away");
+        }
+        const out = await tools.cf(args, env, cwd);
+        if (failed && args.includes("--sql")) {
+          failed = false;
+          await goBack(tools, "test");
+        }
+        return out;
+      },
+    };
+    await expect(launch("c", fewer, overtaken)).rejects.toThrow(
+      "Cloudflare is away",
+    );
+    expect(places(test)).toBe(all.places.length);
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("replaces no version that came online while launch:back restored the data", async () => {
+    const test = "guia-la-test";
+    await launch("a", sample());
+    await launch("b", sample());
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("restore")) {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+        }
+        return out;
+      },
+    };
+    await expect(goBack(overtaken, "test")).rejects.toThrow(
+      /what is online changed[\s\S]*bookmark [0-9a-f-]+/,
+    );
+    expect(deployments().at(-1)?.id).toBe("other");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("restores nothing when what is online changed while launch:back looked for the database", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    let questions = 0;
+    const overtaken: Tools = {
+      ...tools,
+      confirm: async () => ++questions > 0,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args[0] === "d1" && args[1] === "list") {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+        }
+        return out;
+      },
+    };
+    await expect(goBack(overtaken, "test")).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(questions).toBe(1);
+    expect(deployments().at(-1)?.id).toBe("other");
+    expect(places(test)).toBe(fewer.places.length);
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
