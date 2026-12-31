@@ -799,3 +799,20 @@ test changes.
 
   Test Files  1 failed | 322 passed (323)
   Tests  6 failed | 5814 passed (5820)
+
+## Round 5: whose press, and trying the map again (review by gpt-6.2-sol)
+
+A press answered after the visitor left and opened the map again moved the
+new page, and "Try the street map again" repeated a move already made.
+
+Red (packages/widgets/places/src/map.test.tsx, packages/map):
+
+  × asks for no move when the answer is to a press on an earlier visit 55ms
+  × doesn't repeat an old move when the map is tried again 82ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for no move when the answer is to a press on an earlier visit
+  AssertionError: expected 1 to be +0 // Object.is equality
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > doesn't repeat an old move when the map is tried again
+  AssertionError: expected 1 to be +0 // Object.is equality
+  Test Files  1 failed | 6 passed (7)
+  Tests  2 failed | 121 passed (123)

@@ -253,9 +253,10 @@ describe("PlacesMap", () => {
     expect(map().move).toBe(0);
   });
 
-  it("asks for one move for each answer after it opened", async () => {
+  it("asks for one move for each answer after a press on this page", async () => {
     const position = { lat: -1.25, lng: -48.55 };
     await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    press("widgets.places.whereIAm");
     screen.rerender(page({ whereIAm: whereIAm({ position, answers: 4 }) }));
     expect(map().move).toBe(1);
     // The same place twice is still a new answer, and a new move.
@@ -263,6 +264,40 @@ describe("PlacesMap", () => {
       page({ whereIAm: whereIAm({ position: { ...position }, answers: 5 }) }),
     );
     expect(map().move).toBe(2);
+  });
+
+  it("asks for no move when the answer is to a press on an earlier visit", async () => {
+    // Pressed, left the map before the answer, and opened it again.
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ whereIAm: whereIAm({ status: "locating" }) });
+    screen.rerender(page({ whereIAm: whereIAm({ position, answers: 1 }) }));
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(0);
+  });
+
+  it("doesn't repeat an old move when the map is tried again", async () => {
+    const drawing = <p>the drawn island</p>;
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ drawing, whereIAm: whereIAm() });
+    press("widgets.places.whereIAm");
+    const answered = whereIAm({ position, answers: 1 });
+    screen.rerender(page({ drawing, whereIAm: answered }));
+    expect(map().move).toBe(1);
+    act(() => map().onMapBlank?.());
+    view.props = undefined;
+    press("widgets.places.mapRetry");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(view.props).toBeDefined();
+    });
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(0);
+    // A new press still moves it.
+    press("widgets.places.whereIAm");
+    screen.rerender(
+      page({ drawing, whereIAm: whereIAm({ position, answers: 2 }) }),
+    );
+    expect(map().move).toBe(1);
   });
 
   it("keeps the move of a press made before the map was there", async () => {
