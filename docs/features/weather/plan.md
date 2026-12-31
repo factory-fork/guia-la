@@ -185,10 +185,12 @@
     fresh nearly every time. Only a deployment gives the real figure. The
     **Metrics** CPU time panel mixes visits and cron runs (P50/P90/P99 over all
     invocations, no filter by trigger), so after several quiet hours with no
-    visits to the test site, confirm **Invocations by type** shows only Cron
-    Triggers and read the CPU time P50/P90/P99 against the free 10 ms limit, not
-    elapsed time or merely the absence of failures. Hold the live launch until
-    several hourly runs are verified within budget.
+    visits to the test site, read each run alone in a time range where
+    **Invocations by type** shows exactly 1 invocation, from Cron Triggers, so
+    that P50/P90/P99 are that run's own CPU time; compare it with the free 10 ms
+    limit, not elapsed time or merely the absence of failures. Percentiles over
+    several runs can hide one that went over; hold the live launch until each of
+    several hourly runs read this way is within budget.
 
 - **Four next days just after midnight:** the page lists today and the next 5
   days, but between 00:00 in Belem and the run at 00:17 it has only 4 next
