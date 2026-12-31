@@ -1,0 +1,1023 @@
+# Evidence: map-where-i-am (#225)
+
+Worktree: .worktrees/map-where-i-am-225 (branch map-where-i-am-225)
+Node: v24.24.0  pnpm: 12.10.1
+
+## RED (tests and docs committed first, before the implementation)
+
+$ VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/map/src/map.web.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/lib/where-i-am.test.ts apps/app/src/lib/nearby.test.ts apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/privacy-page.dom.test.tsx
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225
+
+ ❯ |app| apps/app/src/components/places-shared-search.dom.test.tsx (0 test)
+ ❯ |app| apps/app/src/lib/where-i-am.test.ts (0 test)
+ ❯ |app| apps/app/src/lib/nearby.test.ts (3 tests | 1 failed) 22ms
+   ❯ nearestFirst (1)
+     × puts the nearest first and keeps every place 8ms
+ ❯ |app| apps/app/src/components/privacy-page.dom.test.tsx (10 tests | 1 failed) 666ms
+   ❯ privacy page (8)
+     × asks where you are only on the map button, and says what happens to it 50ms
+stderr | packages/map/src/map.web.test.tsx > web MapView > marks where the visitor is, apart from the pins, and moves there
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > marks where the visitor is, apart from the pins, and moves there
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > moves to a new visitor without drawing the map again
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > moves to a new visitor without drawing the map again
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > jumps to the visitor when motion is reduced
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > jumps to the visitor when motion is reduced
+The current testing environment is not configured to support act(...)
+
+ ❯ |packages| packages/map/src/map.web.test.tsx (28 tests | 3 failed) 394ms
+   ❯ web MapView (27)
+     × marks where the visitor is, apart from the pins, and moves there 27ms
+     × moves to a new visitor without drawing the map again 15ms
+     × jumps to the visitor when motion is reduced 13ms
+ ❯ |packages| packages/widgets/places/src/map.test.tsx (18 tests | 6 failed) 668ms
+   ❯ PlacesMap (18)
+     × asks where the visitor is only when the button is pressed 19ms
+     × says it is finding you, and takes no second press meanwhile 12ms
+     × marks where the visitor is on the map, without moving the drawing 10ms
+     × says the visitor is outside this map, and places no mark 7ms
+     × says when the location was refused, and offers the button again 9ms
+     × says plainly when it couldn't find the visitor 7ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/components/places-shared-search.dom.test.tsx [ apps/app/src/components/places-shared-search.dom.test.tsx ]
+Error: Failed to resolve import "@/lib/where-i-am" from "apps/app/src/components/places-shared-search.dom.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225/apps/app/src/components/places-shared-search.dom.test.tsx:14:0
+  85 |  const __vi_import_7__ = await import("@/i18n/provider");
+  86 |  const __vi_import_8__ = await import("@/lib/favorites");
+  87 |  const __vi_import_9__ = await import("@/lib/where-i-am");
+     |                                       ^
+  88 |  
+  89 |  
+ ❯ TransformPluginContext._formatLog node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29250:43
+ ❯ TransformPluginContext.error node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29247:14
+ ❯ normalizeUrl node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27370:18
+ ❯ node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27428:32
+ ❯ TransformPluginContext.transform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27396:4
+ ❯ EnvironmentPluginContainer.transform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29048:14
+ ❯ loadAndTransform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:22914:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  |app| apps/app/src/lib/where-i-am.test.ts [ apps/app/src/lib/where-i-am.test.ts ]
+Error: Failed to resolve import "./where-i-am" from "apps/app/src/lib/where-i-am.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225/apps/app/src/lib/where-i-am.test.ts:9:7
+  5  |    getWhereIAm,
+  6  |    resetWhereIAm
+  7  |  } from "./where-i-am";
+     |          ^
+  8  |  let asked;
+  9  |  let watch;
+ ❯ TransformPluginContext._formatLog node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29250:43
+ ❯ TransformPluginContext.error node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29247:14
+ ❯ normalizeUrl node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27370:18
+ ❯ node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27428:32
+ ❯ TransformPluginContext.transform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:27396:4
+ ❯ EnvironmentPluginContainer.transform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:29048:14
+ ❯ loadAndTransform node_modules/.pnpm/vite@7.3.8_@types+node@26.6.6_lightningcss@1.33.0_terser@5.51.4_tsx@4.23.15_yaml@2.9.1/node_modules/vite/dist/node/chunks/config.js:22914:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > marks where the visitor is, apart from the pins, and moves there
+AssertionError: expected undefined to be 'true' // Object.is equality
+
+- Expected:
+"true"
+
++ Received:
+undefined
+
+ ❯ packages/map/src/map.web.test.tsx:257:45
+    255|     expect(maps).toHaveLength(1);
+    256|     const visitor = markers.at(-1)!;
+    257|     expect(visitor.element.dataset.visitor).toBe("true");
+       |                                             ^
+    258|     // A different shape, not only a different color.
+    259|     expect(visitor.element.tagName).not.toBe("BUTTON");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > moves to a new visitor without drawing the map again
+AssertionError: expected [] to deeply equal [ 'easeTo', 'easeTo' ]
+
+- Expected
++ Received
+
+- [
+-   "easeTo",
+-   "easeTo",
+- ]
++ []
+
+ ❯ packages/map/src/map.web.test.tsx:282:52
+    280|     expect(maps).toHaveLength(1);
+    281|     expect(maps[0]!.removed).toBe(false);
+    282|     expect(maps[0]!.moves.map(({ kind }) => kind)).toEqual([
+       |                                                    ^
+    283|       "easeTo",
+    284|       "easeTo",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > jumps to the visitor when motion is reduced
+AssertionError: expected [] to deeply equal [ { kind: 'jumpTo', …(1) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "jumpTo",
+-     "options": {
+-       "center": [
+-         -48.56,
+-         -1.25,
+-       ],
+-     },
+-   },
+- ]
++ []
+
+ ❯ packages/map/src/map.web.test.tsx:304:30
+    302|         visitorLabel: "You are here",
+    303|       });
+    304|       expect(maps[0]!.moves).toEqual([
+       |                              ^
+    305|         { kind: "jumpTo", options: { center: [-48.56, -1.25] } },
+    306|       ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks where the visitor is only when the button is pressed
+TypeError: Cannot read properties of null (reading 'click')
+ ❯ packages/widgets/places/src/map.test.tsx:71:59
+     69|   act(() =>
+     70|     screen.container
+     71|       .querySelector<HTMLElement>(`[aria-label="${name}"]`)!
+       |                                                           ^
+     72|       .click(),
+     73|   );
+ ❯ Proxy.process.env.NODE_ENV.exports.act node_modules/.pnpm/react@19.3.0/node_modules/react/cjs/react.development.js:890:22
+ ❯ press packages/widgets/places/src/map.test.tsx:69:3
+ ❯ packages/widgets/places/src/map.test.tsx:207:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > says it is finding you, and takes no second press meanwhile
+AssertionError: expected 'Placeswidgets.places.mapHint' to contain 'widgets.places.whereIAmLocating'
+
+Expected: "widgets.places.whereIAmLocating"
+Received: "Placeswidgets.places.mapHint"
+
+ ❯ packages/widgets/places/src/map.test.tsx:214:20
+    212|     const where = whereIAm({ status: "locating" });
+    213|     await open({ whereIAm: where });
+    214|     expect(text()).toContain("widgets.places.whereIAmLocating");
+       |                    ^
+    215|     press("widgets.places.whereIAmLocating");
+    216|     expect(where.locate).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > marks where the visitor is on the map, without moving the drawing
+AssertionError: expected undefined to deeply equal { lat: -1.25, lng: -48.55 }
+
+- Expected:
+{
+  "lat": -1.25,
+  "lng": -48.55,
+}
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:222:27
+    220|     const position = { lat: -1.25, lng: -48.55 };
+    221|     await open({ whereIAm: whereIAm({ position }) });
+    222|     expect(map().visitor).toEqual(position);
+       |                           ^
+    223|     expect(map().visitorLabel).toBe("widgets.places.youAreHere");
+    224|     // The position is its own prop: the map's drawn center is unchang…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > says the visitor is outside this map, and places no mark
+AssertionError: expected 'Placeswidgets.places.mapHint' to contain 'widgets.places.whereIAmOutside'
+
+Expected: "widgets.places.whereIAmOutside"
+Received: "Placeswidgets.places.mapHint"
+
+ ❯ packages/widgets/places/src/map.test.tsx:233:20
+    231|     });
+    232|     expect(map().visitor).toBeUndefined();
+    233|     expect(text()).toContain("widgets.places.whereIAmOutside");
+       |                    ^
+    234|   });
+    235|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > says when the location was refused, and offers the button again
+AssertionError: expected undefined to be 'widgets.places.whereIAmRefused' // Object.is equality
+
+- Expected:
+"widgets.places.whereIAmRefused"
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:242:34
+    240|       '[data-testid="where-i-am-message"]',
+    241|     );
+    242|     expect(message?.textContent).toBe("widgets.places.whereIAmRefused"…
+       |                                  ^
+    243|     expect(message?.getAttribute("aria-live")).toBe("polite");
+    244|     press("widgets.places.whereIAm");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > says plainly when it couldn't find the visitor
+AssertionError: expected 'Placeswidgets.places.mapHint' to contain 'widgets.places.whereIAmNotFound'
+
+Expected: "widgets.places.whereIAmNotFound"
+Received: "Placeswidgets.places.mapHint"
+
+ ❯ packages/widgets/places/src/map.test.tsx:250:20
+    248|   it("says plainly when it couldn't find the visitor", async () => {
+    249|     await open({ whereIAm: whereIAm({ status: "unavailable" }) });
+    250|     expect(text()).toContain("widgets.places.whereIAmNotFound");
+       |                    ^
+    251|   });
+    252|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+ FAIL  |app| apps/app/src/components/privacy-page.dom.test.tsx > privacy page > asks where you are only on the map button, and says what happens to it
+AssertionError: expected 'Privacy and correctionsReport a mista…' not to match /never asks where you are/i
+
+- Expected:
+/never asks where you are/i
+
++ Received:
+"Privacy and correctionsReport a mistakeIs something wrong or out of date? Write to us and name the place or the page.Write to guia@example.orgWhat this site doesn't doIt has no accounts, no ads and no visitor statistics. It sets no cookies and never asks where you are.Who delivers the siteCloudflare delivers the pages. To do that, it sees your internet (IP) address, the page you open and your type of browser, as any web host does. We keep no record of your visits.The mapThe map comes from OpenFreeMap. When you open it, OpenFreeMap sees your IP address and which part of the map you load.What stays on your phoneThe site can keep a copy of its pages, photos and map on your phone, so that it works without signal. Any favorite places you save stay only on your phone and are never sent to any server. Clearing the site's data in your browser removes them.If you write to usWe see your email address and what you wrote. We use them only to answer you and correct the guide, and we delete your message within 6 months.People and businesses in the guideWe publish a person's name and phone number only if they agreed. If you are in the guide and want something changed or removed, write to us and we will do it.Your rightsAssociação de exemplo is responsible for this site. You can ask us what we hold about you, and have it corrected or deleted. Brazil's data protection law (LGPD) gives you these rights, and you can also complain to the authority, ANPD.Last changed on December 29, 2026Back to all places"
+
+ ❯ apps/app/src/components/privacy-page.dom.test.tsx:67:23
+     65|     const words = container.textContent ?? "";
+     66|     // The old promise is no longer true.
+     67|     expect(words).not.toMatch(/never asks where you are/i);
+       |                       ^
+     68|     expect(words).toContain("only when you press the button on the map…
+     69|     expect(words).toContain("stays on your phone");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/13]⎯
+
+ FAIL  |app| apps/app/src/lib/nearby.test.ts > nearestFirst > puts the nearest first and keeps every place
+TypeError: nearestFirst is not a function
+ ❯ apps/app/src/lib/nearby.test.ts:37:12
+     35|       at("near", -1.251, -48.55),
+     36|     ];
+     37|     expect(nearestFirst(here.location, places).map(({ id }) => id)).to…
+       |            ^
+     38|       "near",
+     39|       "next",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/13]⎯
+
+
+ Test Files  6 failed (6)
+      Tests  11 failed | 48 passed (59)
+   Start at  21:46:58
+   Duration  10.43s (environment 41%, import 23%, transform 22%, tests 12%, worker 2%, setup 1%)
+
+
+## GREEN
+
+$ VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/map/src/map.web.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/lib/where-i-am.test.ts apps/app/src/lib/nearby.test.ts apps/app/src/components/places-shared-search.dom.test.tsx apps/app/src/components/privacy-page.dom.test.tsx apps/app/src/widget-hosts/places.dom.test.tsx
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225
+
+
+ Test Files  7 passed (7)
+      Tests  90 passed (90)
+   Start at  22:05:12
+   Duration  16.93s (tests 31%, import 29%, environment 27%, transform 10%, worker 1%)
+
+
+## TYPECHECK
+
+$ pnpm typecheck
+
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck$ tsc --noEmit
+tools/d1-parity typecheck$ tsc --noEmit
+packages/core typecheck: Done
+packages/contracts typecheck$ tsc --noEmit
+packages/fixtures typecheck$ tsc --noEmit
+packages/map typecheck$ tsc --noEmit
+packages/fixtures typecheck: Done
+packages/ui typecheck$ tsc --noEmit
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/api-client typecheck$ tsc --noEmit
+tools/d1-parity typecheck: Done
+packages/ui typecheck: Done
+packages/testing typecheck$ tsc --noEmit
+apps/storybook typecheck$ tsc --noEmit
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/widget-sdk typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/widget-sdk typecheck: Done
+packages/widgets/local-services typecheck$ tsc --noEmit
+packages/widgets/places typecheck$ tsc --noEmit
+packages/widgets/guides typecheck$ tsc --noEmit
+packages/db typecheck: Done
+packages/widgets/tides typecheck$ tsc --noEmit
+packages/widgets/guides typecheck: Done
+packages/widgets/trails typecheck$ tsc --noEmit
+packages/widgets/places typecheck: Done
+packages/widgets/transport typecheck$ tsc --noEmit
+packages/widgets/local-services typecheck: Done
+apps/api typecheck$ tsc --noEmit
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/app typecheck$ (test -f src/generated/registry.ts || pnpm --dir ../.. compose --profile cotijuba-web) && tsc --noEmit
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+## I18N CHECK
+
+$ pnpm i18n:check
+
+$ node tools/i18n-check/i18n-check.mjs
+i18n:check OK — 6 locales x 150 keys (reference: en)
+
+## LINT
+
+$ pnpm exec eslint <changed TypeScript files>
+
+(no output; exit 0)
+
+## Not run here
+
+- The full test suite: this machine is short of memory; the brief limits the run to touched files.
+- The Playwright case added to apps/app/e2e/map.spec.ts: it needs the exported site, a Playwright browser and its server, which this run does not start.
+
+## RED (round 2: the two bugs in when the map moves)
+
+$ VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/map/src/map.web.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/lib/where-i-am.test.ts
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225
+
+ ❯ |app| apps/app/src/lib/where-i-am.test.ts (7 tests | 1 failed) 35ms
+   ❯ where I am (7)
+     × counts each successful answer, even the same place twice 8ms
+stderr | packages/map/src/map.web.test.tsx > web MapView > marks a visitor it already knows without moving to it
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > marks a visitor it already knows without moving to it
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > moves once for each request, even to the same place
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > moves once for each request, even to the same place
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > keeps its mark and repeats no old move when it is built again
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > keeps its mark and repeats no old move when it is built again
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > never moves for a new label alone
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+stderr | packages/map/src/map.web.test.tsx > web MapView > never moves for a new label alone
+The current testing environment is not configured to support act(...)
+
+ ❯ |packages| packages/map/src/map.web.test.tsx (34 tests | 4 failed) 270ms
+   ❯ web MapView (33)
+     × marks a visitor it already knows without moving to it 23ms
+     × moves once for each request, even to the same place 7ms
+     × keeps its mark and repeats no old move when it is built again 7ms
+     × never moves for a new label alone 5ms
+ ❯ |packages| packages/widgets/places/src/map.test.tsx (22 tests | 5 failed) 599ms
+   ❯ PlacesMap (22)
+     × marks the position it opened with, and asks for no move 27ms
+     × asks for one move for each answer after it opened 18ms
+     × keeps the move of a press made before the map was there 18ms
+     × asks for no move when only the language of the mark changes 17ms
+     × says the visitor is outside this map, and places no mark 13ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > marks a visitor it already knows without moving to it
+AssertionError: expected [ { kind: 'easeTo', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "kind": "easeTo",
++     "options": {
++       "center": [
++         -48.56,
++         -1.25,
++       ],
++       "duration": 600,
++     },
++   },
++ ]
+
+ ❯ packages/map/src/map.web.test.tsx:330:28
+    328|     expect(visitor.element.dataset.visitor).toBe("true");
+    329|     expect(visitor.lngLat).toEqual([-48.56, -1.25]);
+    330|     expect(maps[0]!.moves).toEqual([]);
+       |                            ^
+    331|   });
+    332|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > moves once for each request, even to the same place
+AssertionError: expected [ { kind: 'easeTo', …(1) } ] to deeply equal [ { kind: 'easeTo', …(1) }, …(1) ]
+
+- Expected
++ Received
+
+@@ -7,16 +7,6 @@
+          -1.25,
+        ],
+        "duration": 600,
+      },
+    },
+-   {
+-     "kind": "easeTo",
+-     "options": {
+-       "center": [
+-         -48.56,
+-         -1.25,
+-       ],
+-       "duration": 600,
+-     },
+-   },
+  ]
+
+ ❯ packages/map/src/map.web.test.tsx:344:28
+    342|     });
+    343|     expect(maps).toHaveLength(1);
+    344|     expect(maps[0]!.moves).toEqual([
+       |                            ^
+    345|       { kind: "easeTo", options: { center: [-48.56, -1.25], duration: …
+    346|       { kind: "easeTo", options: { center: [-48.56, -1.25], duration: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > keeps its mark and repeats no old move when it is built again
+AssertionError: expected [ { kind: 'easeTo', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "kind": "easeTo",
++     "options": {
++       "center": [
++         -48.56,
++         -1.25,
++       ],
++       "duration": 600,
++     },
++   },
++ ]
+
+ ❯ packages/map/src/map.web.test.tsx:377:28
+    375|     });
+    376|     expect(maps).toHaveLength(2);
+    377|     expect(maps[1]!.moves).toEqual([]);
+       |                            ^
+    378|     const marked = markers.filter(({ map }) => map === maps[1]);
+    379|     expect(marked).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > never moves for a new label alone
+AssertionError: expected [ { kind: 'easeTo', …(1) }, …(1) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/map/src/map.web.test.tsx:399:28
+    397|     });
+    398|     expect(maps).toHaveLength(1);
+    399|     expect(maps[0]!.moves).toHaveLength(1);
+       |                            ^
+    400|     const mark = markers.filter(
+    401|       ({ element }) => element.dataset.visitor === "true",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > marks the position it opened with, and asks for no move
+AssertionError: expected undefined to be +0 // Object.is equality
+
+- Expected:
+0
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:253:24
+    251|     await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    252|     expect(map().visitor).toEqual(position);
+    253|     expect(map().move).toBe(0);
+       |                        ^
+    254|   });
+    255|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for one move for each answer after it opened
+AssertionError: expected undefined to be 1 // Object.is equality
+
+- Expected:
+1
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:260:24
+    258|     await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    259|     screen.rerender(page({ whereIAm: whereIAm({ position, answers: 4 }…
+    260|     expect(map().move).toBe(1);
+       |                        ^
+    261|     // The same place twice is still a new answer, and a new move.
+    262|     screen.rerender(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > keeps the move of a press made before the map was there
+AssertionError: expected undefined to be 1 // Object.is equality
+
+- Expected:
+1
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:281:24
+    279|     );
+    280|     await loaded();
+    281|     expect(map().move).toBe(1);
+       |                        ^
+    282|   });
+    283|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for no move when only the language of the mark changes
+AssertionError: expected undefined to be +0 // Object.is equality
+
+- Expected:
+0
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:295:24
+    293|     );
+    294|     expect(map().visitorLabel).toBe("Você está aqui");
+    295|     expect(map().move).toBe(0);
+       |                        ^
+    296|   });
+    297|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > says the visitor is outside this map, and places no mark
+AssertionError: expected undefined to be +0 // Object.is equality
+
+- Expected:
+0
+
++ Received:
+undefined
+
+ ❯ packages/widgets/places/src/map.test.tsx:303:24
+    301|     });
+    302|     expect(map().visitor).toBeUndefined();
+    303|     expect(map().move).toBe(0);
+       |                        ^
+    304|     expect(text()).toContain("widgets.places.whereIAmOutside");
+    305|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  |app| apps/app/src/lib/where-i-am.test.ts > where I am > counts each successful answer, even the same place twice
+TypeError: getWhereIAmAnswers is not a function
+ ❯ apps/app/src/lib/where-i-am.test.ts:116:12
+    114|     askWhereYouAre();
+    115|     asked[0]!.success(found(-1.25, -48.55));
+    116|     expect(getWhereIAmAnswers()).toBe(1);
+       |            ^
+    117|     // The browser may answer from its cache: the place did not change…
+    118|     // this is still a new answer to a new press.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  10 failed | 53 passed (63)
+   Start at  22:15:41
+   Duration  2.38s (environment 43%, import 26%, tests 24%, transform 5%, setup 1%, worker 1%)
+
+
+## GREEN (round 2)
+
+$ VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/map/src/map.web.test.tsx packages/widgets/places/src/map.test.tsx apps/app/src/lib/where-i-am.test.ts
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/map-where-i-am-225
+
+
+ Test Files  3 passed (3)
+      Tests  63 passed (63)
+   Start at  22:23:54
+   Duration  8.65s (environment 35%, tests 27%, import 24%, transform 13%, worker 1%, setup 1%)
+
+
+## TYPECHECK (round 2)
+
+$ pnpm typecheck
+
+$ (test -f apps/app/src/generated/registry.ts || pnpm compose --profile cotijuba-web) && pnpm -r typecheck
+packages/core typecheck$ tsc --noEmit
+tools/d1-parity typecheck$ tsc --noEmit
+packages/core typecheck: Done
+packages/contracts typecheck$ tsc --noEmit
+packages/map typecheck$ tsc --noEmit
+packages/fixtures typecheck$ tsc --noEmit
+packages/fixtures typecheck: Done
+packages/ui typecheck$ tsc --noEmit
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/api-client typecheck$ tsc --noEmit
+tools/d1-parity typecheck: Done
+packages/ui typecheck: Done
+packages/testing typecheck$ tsc --noEmit
+apps/storybook typecheck$ tsc --noEmit
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/db typecheck$ tsc --noEmit
+packages/widget-sdk typecheck$ tsc --noEmit
+packages/widget-sdk typecheck: Done
+packages/widgets/local-services typecheck$ tsc --noEmit
+packages/widgets/places typecheck$ tsc --noEmit
+packages/widgets/guides typecheck$ tsc --noEmit
+packages/widgets/guides typecheck: Done
+packages/widgets/tides typecheck$ tsc --noEmit
+packages/db typecheck: Done
+packages/widgets/trails typecheck$ tsc --noEmit
+packages/widgets/places typecheck: Done
+packages/widgets/transport typecheck$ tsc --noEmit
+packages/widgets/local-services typecheck: Done
+apps/api typecheck$ tsc --noEmit
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/app typecheck$ (test -f src/generated/registry.ts || pnpm --dir ../.. compose --profile cotijuba-web) && tsc --noEmit
+apps/api typecheck: Done
+apps/app typecheck: Done
+
+## LINT (round 2)
+
+$ pnpm exec eslint <changed TypeScript files>
+
+(no output; exit 0)
+
+## Note
+
+- The red commit's rebuild test filtered markers by map only; the green run corrected it to visitor markers on that map (2 pins + 1 mark), without changing what it asserts.
+- Not run here: the full suite (memory), and the e2e case (needs the exported site and a browser).
+
+## Round 3: a real browser (2026-12-30)
+
+First run of the new case in apps/app/e2e/map.spec.ts, Chromium, at f067cab4.
+The page crashed on the press: MapLibre's addTo() needs the position first,
+and the fake marker in the unit tests did not.
+
+  1) [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it
+    Locator: getByLabel('You are here')
+    Expected: visible
+    Error: element(s) not found
+  1 failed
+  5 passed (22.3s)
+  In the page: Cannot read properties of undefined (reading 'lng')
+
+The fake marker now throws as the real one does. Red:
+
+  Error: addTo before setLngLat
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > jumps to the visitor when motion is reduced
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > keeps its mark and repeats no old move when it is built again
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > marks a visitor it already knows without moving to it
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > marks where the visitor is, apart from the pins, and moves there
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > moves once for each request, even to the same place
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > moves on its first render when the press came before it
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > moves to a new visitor without drawing the map again
+  FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > never moves for a new label alone
+  Test Files  1 failed | 1 passed (2)
+  Tests  8 failed | 48 passed (56)
+
+Green, with the position set before addTo():
+
+  Test Files  2 passed (2)
+  Tests  56 passed (56)
+
+## Round 4: the map did not move in the real build (2026-12-31 UTC)
+
+The browser case now zooms in elsewhere first and measures the mark's distance
+from the middle of the map. Red, against the export of 97ce9ad3:
+
+  ✘  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (8.2s)
+    Expected: < 5
+    Received:   1151.0039096371481
+  1 failed
+  5 passed (15.5s)
+
+The React Compiler runs only in the app's build. It keeps the result of a
+plain call without inputs, so the hook read the count of answers once.
+
+Green, with the count read through useSyncExternalStore, in the same export
+and browser on a test computer:
+
+  Test Files  15 passed (15)
+  Tests  178 passed (178)
+  ✓  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (4.9s)
+  6 passed (11.3s)
+
+## The favorites test names the privacy page's date
+
+The full suite of the push hook stopped on favorites.dom.test.tsx, which
+checks "Last changed on" with the date of the last change to the page
+(December 29). This change to the page is dated December 30, the day the
+owner approved it, so the expected date moves with it. Nothing else in the
+test changes.
+
+  Test Files  1 failed | 322 passed (323)
+  Tests  6 failed | 5814 passed (5820)
+
+## Round 5: whose press, and trying the map again (review by gpt-6.2-sol)
+
+A press answered after the visitor left and opened the map again moved the
+new page, and "Try the street map again" repeated a move already made.
+
+Red (packages/widgets/places/src/map.test.tsx, packages/map):
+
+  × asks for no move when the answer is to a press on an earlier visit 55ms
+  × doesn't repeat an old move when the map is tried again 82ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for no move when the answer is to a press on an earlier visit
+  AssertionError: expected 1 to be +0 // Object.is equality
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > doesn't repeat an old move when the map is tried again
+  AssertionError: expected 1 to be +0 // Object.is equality
+  Test Files  1 failed | 6 passed (7)
+  Tests  2 failed | 121 passed (123)
+
+Green, counting from the first press on this page and again from zero when
+the map is tried again (packages/widgets/places, packages/map and
+places-shared-search.dom.test.tsx):
+
+  Test Files  14 passed (14)
+  Tests  173 passed (173)
+
+## Round 6: a retry before the late answer (second review by gpt-6.2-sol)
+
+Red (packages/widgets/places/src/map.test.tsx, packages/map):
+
+  × asks for no move when an earlier visit's answer comes after a retry 238ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for no move when an earlier visit's answer comes after a retry
+  AssertionError: expected 1 to be +0 // Object.is equality
+  Test Files  1 failed | 6 passed (7)
+  Tests  1 failed | 123 passed (124)
+
+Green (the files above, nearby.test.ts and places-shared-search.dom.test.tsx):
+
+  Test Files  15 passed (15)
+  Tests  177 passed (177)
+
+## Round 7: a press belongs to the page that made it (third review)
+
+Both reviewers found the same cause from two sides: a count shared by every
+map page can't tell whose press was answered, and the app keeps an earlier
+map page mounted under the open one. The press now reports to its own page
+and the shared count is gone, so the tests that fed the count feed the press
+instead. A refusal that comes after the map fell back to the list was not
+shown either.
+
+Red (packages/widgets/places, packages/map, where-i-am.test.ts,
+nearby.test.ts, places-shared-search.dom.test.tsx):
+
+  × asks for no move when the press was on another map page 82ms
+  × asks for one move for each press on this page that finds the visitor 172ms
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected undefined to be 'widgets.places.whereIAmRefused' // Object.is equality
+  × doesn't repeat an old move when the map is tried again 101ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+  × keeps the move of a press made before the map was there 195ms
+  × still says what became of a press after the map fell back to the list 244ms
+  × tells the page that asked whether its own press found the visitor 140ms
+  Test Files  2 failed | 14 passed (16)
+  Tests  6 failed | 181 passed (187)
+  TypeError: You must provide a Promise to expect() when using .resolves, not 'undefined'.
+
+The new nearby.test.ts case (equally far places keep their order) passes
+already; it protects what the code does.
+
+Green, with the press reporting to its own page (the same files):
+
+  Test Files  16 passed (16)
+  Tests  187 passed (187)
+
+Round 7 in the real export and browser, at 1a5f1f5f on a test computer:
+
+  ✓  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (4.6s)
+  6 passed (11.1s)
+  mark from the map's middle after a press [0,-1], after a drag [-174,-113], after a second press [0,-1]
+
+## Round 8: what the message says (fourth review)
+
+Red:
+
+  AssertionError: expected 'Placeswidgets.places.mapDrawnwidgets.…' not to contain 'widgets.places.whereIAmOutside'
+  AssertionError: expected 'Placeswidgets.places.whereIAmLocating…' not to contain 'widgets.places.whereIAmOutside'
+  × clears the old answer while it looks again, so a new one is announced 53ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  × says nothing of the list's order in the list that replaces a lost map 359ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  2 failed | 187 passed (189)
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  189 passed (189)
+
+## Round 9: a visitor on the other side of the world (fifth review)
+
+Red:
+
+  AssertionError: expected [ 'east', 'west' ] to deeply equal [ 'west', 'east' ]
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  × measures the short way around the world for a visitor far away 147ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  1 failed | 190 passed (191)
+
+The new case of a list that is already open when the position comes passes
+already.
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  191 passed (191)
+
+## Round 10: the new order is announced (sixth review)
+
+Red (places-shared-search and places-journey):
+
+  × puts the nearest first in a list that is already open 1445ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  AssertionError: expected '10 places' to contain 'Nearest first, from where you are.'
+  Test Files  1 failed | 1 passed (2)
+  Tests  1 failed | 27 passed (28)
+
+Green:
+
+  Test Files  2 passed (2)
+  Tests  28 passed (28)
+
+A press still waiting when the map is tried again moves the new map, by
+design. Its new test passes already:
+
+  Test Files  16 passed (16)
+  Tests  192 passed (192)
+
+## Round 11: success is announced too (bot review on the PR)
+
+Red:
+
+  AssertionError: expected '' to be 'widgets.places.whereIAmFound' // Object.is equality
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  × says when the visitor is on the map, only once it looked 82ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  1 failed | 192 passed (193)
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  193 passed (193)
+
+## Round 12: a move no map has made yet waits for the next map (review)
+
+Red:
+
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected 'widgets.places.whereIAmwidgets.places…' to contain 'the street map, 1 moves'
+  × counts what an earlier try left toward the size limit 5169ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+  × moves for a press that was answered before any map came 1068ms
+  × moves the next map for a press answered while no map was shown 122ms
+  Test Files  3 failed | 13 passed (16)
+  Tests  3 failed | 192 passed (195)
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  195 passed (195)
+
+The red run's third failure, in `save-offline.test.ts`, was a 5 s timeout on a
+busy computer. This change doesn't touch it, and it passes in the green run.
+
+## Round 13: the browser test measured the map only once
+
+CI at d7a996ff failed one browser test. The new message above the map makes the
+map 20 px shorter, so its middle moves by 10 px after the test had measured it.
+The mark itself stays in the middle. The test now measures the map each time,
+with the same 5 px limit, and also checks the message.
+
+`map.spec.ts` in Chromium on the real export of d7a996ff, old and new test:
+
+  1) [chromium] › apps/app/e2e/map.spec.ts:138:1 › the visitor's position is marked on the map and the map moves to it
+  Expected: < 5
+  Received:   10
+  1 failed
+  5 passed (14.9s)
+  == map measured each time
+  6 passed (10.6s)
+
+## Round 14: only a move a shown map received counts as made (review)
+
+Red:
+
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected 'widgets.places.whereIAmwidgets.places…' not to contain 'whereIAmFound'
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  × keeps a move answered in the same instant the map gives up 75ms
+  × moves for a press that was answered before any map came 44ms
+  Test Files  2 failed | 14 passed (16)
+  Tests  2 failed | 194 passed (196)
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  196 passed (196)
+
+## Round 15: the privacy text follows the map's move, not the press (review)
+
+Red (privacy-page.dom.test.tsx):
+
+  × asks where you are only on the map button, and says what happens to it 43ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  AssertionError: expected 'Privacy and correctionsReport a mista…' to contain 'When the map moves to where you are'
+  Test Files  1 failed (1)
+  Tests  1 failed | 9 passed (10)
+  Duration  3.93s (import 44%, environment 24%, transform 18%, tests 14%)
+
+Green:
+
+  Test Files  1 passed (1)
+  Tests  10 passed (10)
+  Duration  12.22s (import 42%, environment 32%, transform 14%, tests 11%, setup 1%)
