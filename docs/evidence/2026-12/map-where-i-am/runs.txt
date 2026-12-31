@@ -780,3 +780,11 @@ from the middle of the map. Red, against the export of 97ce9ad3:
 
 The React Compiler runs only in the app's build. It keeps the result of a
 plain call without inputs, so the hook read the count of answers once.
+
+Green, with the count read through useSyncExternalStore, in the same export
+and browser on a test computer:
+
+  Test Files  15 passed (15)
+  Tests  178 passed (178)
+  ✓  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (4.9s)
+  6 passed (11.3s)

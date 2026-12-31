@@ -7,13 +7,7 @@ import {
   type MapViewProps,
 } from "@guia-la/map";
 import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
 import { loadMap } from "./load-map";
@@ -154,8 +148,8 @@ export function PlacesMap({
   // opens (or found on another page) is a mark. Each answer after the count
   // it opened with is one move, even when the coordinates did not change.
   const answers = whereIAm?.answers ?? 0;
-  const openedWith = useRef(answers);
-  const moves = Math.max(0, answers - openedWith.current);
+  const [openedWith] = useState(answers);
+  const moves = Math.max(0, answers - openedWith);
   const whereMessage =
     whereIAm?.status === "refused"
       ? t("widgets.places.whereIAmRefused")

@@ -32,6 +32,13 @@ export function useWhereIAm(): WhereIAm {
     getWhereIAm,
     getWhereIAm,
   );
+  // Subscribed like the state: the React Compiler keeps the result of a plain
+  // call, and the map would never hear of the next press.
+  const answers = useSyncExternalStore(
+    subscribeWhereIAm,
+    getWhereIAmAnswers,
+    getWhereIAmAnswers,
+  );
   const canLocate = useSyncExternalStore(
     nothingChanges,
     canAskWhereYouAre,
@@ -40,7 +47,7 @@ export function useWhereIAm(): WhereIAm {
   return {
     ...state,
     canLocate,
-    answers: getWhereIAmAnswers(),
+    answers,
     locate: askWhereYouAre,
   };
 }
