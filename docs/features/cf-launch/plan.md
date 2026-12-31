@@ -16,7 +16,7 @@
 - `tools/launch/cloudflare.test.ts`: run the real `cf` against the stand-in; red first; new tests for overridden profile refusal, `CLOUDFLARE_ACCOUNT_ID` validation, exact rollback version IDs, active/previous/historical traffic splits, and `sqlite_sequence` restoration; from the PR #255 review, the account on every change, a split that starts after the early check, and a `whoami` that fails for another reason than sign-in.
 - `tools/launch/cf.test.ts` (new): only the pinned `cf` runs, and a `cf` that cannot start is reported as "could not run".
 - `tools/launch/login.test.ts`, `tools/launch/run-launch.test.ts`: stub `cf` and credential-stripping tests.
-- `tools/launch/worker-config.test.ts` (new): assert generated `cloudflare.config.ts` and `wrangler.config.ts` contain the right worker name, entrypoint, bindings, assets and build info; red first.
+- `tools/launch/worker-config.test.ts` (new): assert generated `cloudflare.config.ts` and `wrangler.config.ts` contain the right worker name, entrypoint, bindings, assets, build info, scheduled job and cron; red first.
 - `docs/runbooks/launch.md`: document `pnpm launch:login` with the `luandro` profile and `LAUNCH_PROFILE`.
 
 ## Order

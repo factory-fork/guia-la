@@ -1,5 +1,5 @@
 // The local API's seed: one destination, its places, boat schedules both
-// ways, a tide series and moto-taxi services. Everything in it is invented,
+// ways, a tide series, a forecast and moto-taxi services. Everything in it is invented,
 // so every string a visitor can read starts with "Synthetic" (the intent's
 // "No made-up data shown as real: the seed is synthetic and labelled").
 //
@@ -56,6 +56,7 @@ type PlaceRow = Parameters<typeof seedRows<"places">>[3][number];
 type BoatRow = Parameters<typeof seedRows<"boatSchedules">>[3][number];
 type TideRow = Parameters<typeof seedRows<"tideObservations">>[3][number];
 type StatusRow = Parameters<typeof seedRows<"tideFetchStatus">>[3][number];
+type WeatherRow = Parameters<typeof seedRows<"weatherForecasts">>[3][number];
 type ServiceRow = Parameters<typeof seedRows<"localServices">>[3][number];
 type EditorRow = Parameters<typeof seedEditorRole>[2];
 
@@ -67,6 +68,7 @@ export interface SyntheticRows {
   boatSchedules: BoatRow[];
   tideObservations: TideRow[];
   tideFetchStatus: StatusRow[];
+  weatherForecasts: WeatherRow[];
   localServices: ServiceRow[];
   editorRole: EditorRow;
 }
@@ -111,6 +113,50 @@ export function tidePoints(firstDay: string, days: number) {
     }
   }
   return points;
+}
+
+/** Local days of forecast, the start day included. */
+const FORECAST_DAYS = 7;
+
+/**
+ * An invented forecast from `firstDay`'s local midnight, in the stored shape:
+ * coolest at 05:00, hottest at 14:00, a likely shower from 16:00 to 18:00.
+ */
+export function syntheticForecast(firstDay: string) {
+  const dates = Array.from({ length: FORECAST_DAYS }, (_, n) =>
+    plusDays(firstDay, n),
+  );
+  const at = (date: string, time: string) =>
+    wallClock(`${date}T${time}`).getTime();
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return {
+    hours: dates.flatMap((date, day) =>
+      Array.from({ length: 24 }, (_, hour) => {
+        // 0 at 05:00, 1 at 14:00, and back to 0 through the night.
+        const sinceLow = (hour + 19) % 24;
+        const phase = sinceLow <= 9 ? sinceLow / 9 : (24 - sinceLow) / 15;
+        const warmth = (1 - Math.cos(phase * Math.PI)) / 2;
+        const shower = hour === 16 || hour === 17;
+        const temp = 24.2 + 7.4 * warmth + 0.3 * (day % 3);
+        return {
+          at: at(date, `${pad(hour)}:00`),
+          temp_c: round(temp),
+          feels_c: round(temp + 2 + 3 * warmth),
+          humidity: Math.round(92 - 24 * warmth),
+          wind_kmh: round(7 + 8 * warmth),
+          wind_deg: 90,
+          code: shower ? 80 : 2,
+          rain_chance: shower ? 70 : 10,
+          uv: round(Math.max(0, 9 * Math.sin(((hour - 6) / 12) * Math.PI))),
+        };
+      }),
+    ),
+    days: dates.map((date) => ({
+      date,
+      sunrise: at(date, "06:08"),
+      sunset: at(date, "18:20"),
+    })),
+  };
 }
 
 /** Every row of the seed as it stands at the start instant `at`. */
@@ -339,6 +385,18 @@ export function syntheticRows(at: Date): SyntheticRows {
         failureReason: null,
       },
     ],
+    // As a real one, it answers for 3 hours after its fetch, no longer.
+    weatherForecasts: [
+      {
+        // The API credits this source by name (apps/api/src/weather.ts).
+        source: "Synthetic weather provider",
+        fetchedAt,
+        payload: syntheticForecast(today),
+        lastAttemptAt: fetchedAt,
+        status: "ok",
+        failureReason: null,
+      },
+    ],
     localServices: [
       {
         id: "sv-syn-trapiche",
@@ -444,6 +502,7 @@ export async function seedSynthetic(
     await seedRows(db, destination, "tideObservations", rows.tideObservations);
     await seedRows(db, destination, "tideFetchStatus", rows.tideFetchStatus);
   }
+  await seedRows(db, destination, "weatherForecasts", rows.weatherForecasts);
   await seedRows(db, destination, "localServices", rows.localServices);
   await seedEditorRole(db, destination, rows.editorRole);
 }

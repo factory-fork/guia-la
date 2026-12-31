@@ -7,6 +7,7 @@ import type {
   BoatSchedulePayload,
   LocalServiceData,
   TideData,
+  WeatherData,
 } from "@guia-la/contracts";
 
 import {
@@ -18,6 +19,7 @@ import {
   readNextBoats,
   readServerTime,
   readTides,
+  readWeather,
 } from "./api";
 
 /**
@@ -168,6 +170,44 @@ const TIDE_UNAVAILABLE: TideData = {
   timezone: "America/Belem",
   local_date: "2026-12-23",
   last_good_fetch_at: null,
+};
+
+// A synthetic forecast in the contract's shape (issue #228).
+const WEATHER: WeatherData = {
+  data_available: true,
+  timezone: "America/Belem",
+  local_date: "2026-12-23",
+  source: {
+    name: "Synthetic weather",
+    url: "https://example.org/weather",
+    license: "CC0 1.0",
+    license_url: "https://example.org/license",
+  },
+  fetched_at: "2026-12-23T11:30:00.000Z",
+  expires_at: "2026-12-23T14:30:00.000Z",
+  hours: [
+    {
+      at: "2026-12-23T12:00:00.000Z",
+      local_time: "09:00",
+      temp_c: 28.4,
+      feels_c: 32.1,
+      humidity: 80,
+      wind_kmh: 12.3,
+      wind_deg: 90,
+      code: 2,
+      rain_chance: 10,
+      uv: 4.5,
+      is_day: true,
+    },
+  ],
+  days: [],
+};
+const WEATHER_UNAVAILABLE: WeatherData = {
+  data_available: false,
+  reason: "stale",
+  timezone: "America/Belem",
+  local_date: "2026-12-23",
+  last_good_fetch_at: "2026-12-23T08:00:00.000Z",
 };
 
 const SERVICES: LocalServiceData[] = [
@@ -475,6 +515,57 @@ describe("tide reader", () => {
         requestId: "unknown",
       },
     });
+  });
+});
+
+describe("weather reader", () => {
+  it.each([
+    ["a forecast", WEATHER],
+    ["an unavailable answer", WEATHER_UNAVAILABLE],
+  ])("reads %s whole, and sends no query key", async (_, data) => {
+    // The envelope says when the answer was made: the page needs that time
+    // while the server's own is unknown.
+    fetchMock.mockResolvedValue(answer(data));
+    await expect(readWeather()).resolves.toEqual({
+      ok: true,
+      data,
+      meta: META,
+    });
+    expect(requestedUrl()).toBe(
+      "https://api.example.test/v1/destinations/cotijuba/weather",
+    );
+  });
+
+  it("reads for the destination the build serves", async () => {
+    build.extra.destinationId = "serra";
+    fetchMock.mockResolvedValue(answer(WEATHER));
+    await readWeather();
+    expect(requestedUrl()).toBe(
+      "https://api.example.test/v1/destinations/serra/weather",
+    );
+  });
+
+  it("never takes the forecast from the browser's saved answers", async () => {
+    // The answer allows a minute of caching: without a connection the browser
+    // would hand out the saved one, and the page would show its numbers.
+    fetchMock.mockResolvedValue(answer(WEATHER));
+    await readWeather();
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
+  it("settles a request that never reached the API as a failure", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(readWeather()).resolves.toMatchObject({
+      ok: false,
+      status: 0,
+    });
+  });
+
+  it("rejects, and asks nothing, in a build with no API", async () => {
+    delete build.extra.apiUrl;
+    platform.os = "android";
+    await expect(readWeather()).rejects.toThrow(/APP_API_URL/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

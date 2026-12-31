@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import rootPackage from "../../../package.json";
 import { renderOperations } from "./codegen";
+import { operations } from "./operations.gen";
 
 /** On a clean generation run the file may not exist yet; -u creates it. */
 function assertCommittedUnlessGenerating(file: URL): void {
@@ -23,6 +24,14 @@ describe("operations codegen", () => {
     const document: unknown = JSON.parse(stableJson(buildOpenApi()));
     await expect(renderOperations(document)).toMatchFileSnapshot(
       "./operations.gen.ts",
+    );
+  });
+
+  it("carries the weather read, so the client can call it", () => {
+    expect(operations).toHaveProperty("getWeather");
+    expect(operations).toHaveProperty(
+      ["getWeather", "path"],
+      "/v1/destinations/{slug}/weather",
     );
   });
 

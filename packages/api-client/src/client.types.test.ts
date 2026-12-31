@@ -31,6 +31,8 @@ import type {
   placeResponseSchema,
   tideParamsSchema,
   tideResponseSchema,
+  weatherParamsSchema,
+  weatherResponseSchema,
   whoamiParamsSchema,
   whoamiQuerySchema,
   whoamiResponseSchema,
@@ -82,6 +84,7 @@ type HandWrittenIds =
   | "listBoatSchedules"
   | "getBoatRoute"
   | "getTides"
+  | "getWeather"
   | "listLocalServices"
   | "getLocalService"
   | "getAdminWhoami"
@@ -242,6 +245,7 @@ describe("client type drift", () => {
       "getNextBoats",
       "getPlace",
       "getTides",
+      "getWeather",
       "listAdminPlaces",
       "listAdminServices",
       "listBoatSchedules",
@@ -313,6 +317,9 @@ describe("client type drift", () => {
     >();
     expectTypeOf<DataOf<"getTides">>().toEqualTypeOf<
       z.infer<typeof tideResponseSchema>["data"]
+    >();
+    expectTypeOf<DataOf<"getWeather">>().toEqualTypeOf<
+      z.infer<typeof weatherResponseSchema>["data"]
     >();
     expectTypeOf<DataOf<"getAdminWhoami">>().toEqualTypeOf<
       z.infer<typeof whoamiResponseSchema>["data"]
@@ -419,6 +426,9 @@ describe("client type drift", () => {
     >();
     expectTypeOf<ParamsOf<"getTides">>().toEqualTypeOf<
       z.input<typeof tideParamsSchema>
+    >();
+    expectTypeOf<ParamsOf<"getWeather">>().toEqualTypeOf<
+      z.input<typeof weatherParamsSchema>
     >();
     expectTypeOf<ParamsOf<"getAdminWhoami">>().toEqualTypeOf<
       z.input<typeof whoamiParamsSchema>

@@ -33,6 +33,10 @@ interface Script {
     versions: { version_id: string; percentage: number }[];
   }[];
   domains: string[];
+  /** The cron triggers last sent for the script. */
+  crons: string[];
+  /** The plain-text settings of the newest version. */
+  vars: Record<string, string>;
 }
 
 export interface FakeCloudflare {
@@ -363,13 +367,21 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
             );
           const metadata = JSON.parse(form?.[1] ?? "{}") as {
             annotations?: Record<string, string>;
+            bindings?: { type: string; name: string; text?: string }[];
           };
           const target = script ?? {
             versions: [],
             deployments: [],
             domains: [],
+            crons: [],
+            vars: {},
           };
           scripts.set(name, target);
+          target.vars = Object.fromEntries(
+            (metadata.bindings ?? [])
+              .filter((b) => b.type === "plain_text")
+              .map((b) => [b.name, b.text ?? ""]),
+          );
           const version: Version = {
             id: randomUUID(),
             number: target.versions.length + 1,
@@ -482,6 +494,11 @@ export async function startFakeCloudflare(): Promise<FakeCloudflare> {
         }
         if (action === "subdomain")
           return answer({ enabled: true, previews_enabled: false });
+        if (action === "schedules") {
+          if (method === "PUT")
+            script.crons = (body() as { cron: string }[]).map((s) => s.cron);
+          return answer({ schedules: script.crons.map((cron) => ({ cron })) });
+        }
         if (action === "domains/records" || action === "domains/changeset") {
           if (method === "PUT" && fake.refuseDomains) {
             return missing(10021, "Domain refused for a test.");

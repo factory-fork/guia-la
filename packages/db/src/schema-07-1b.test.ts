@@ -69,6 +69,19 @@ const fetchStatus = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
+/** A last good forecast (issue #228): one row per destination. The column only checks that payload is a JSON object. */
+const weather = (over: Record<string, unknown> = {}) =>
+  insert("weather_forecasts", {
+    destination_id: "d1",
+    source: "p",
+    fetched_at: NOW,
+    payload: '{"hours":[],"days":[]}',
+    last_attempt_at: NOW,
+    status: "ok",
+    failure_reason: null,
+    ...over,
+  });
+
 const service = (over: Record<string, unknown> = {}) =>
   insert("local_services", {
     id: "s1",
@@ -157,6 +170,7 @@ describe("07-1b tenancy", () => {
       ["boat_schedules", () => boat({ destination_id: null })],
       ["tide_observations", () => obs({ destination_id: null })],
       ["tide_fetch_status", () => fetchStatus({ destination_id: null })],
+      ["weather_forecasts", () => weather({ destination_id: null })],
       ["local_services", () => service({ destination_id: null })],
       [
         "guides",
@@ -199,6 +213,7 @@ describe("07-1b tenancy", () => {
         "boat_schedules",
         "tide_observations",
         "tide_fetch_status",
+        "weather_forecasts",
         "local_services",
         "guides",
         "trails",
@@ -235,6 +250,19 @@ describe("07-1b tenancy", () => {
 
   it("local_services requires provenance", async () => {
     await expect(service(without(PROV, "license"))).rejects.toThrow(/NOT NULL/);
+  });
+
+  it("one weather forecast per destination: a second row for it is refused, another destination's is not", async () => {
+    // The duplicate differs only where no CHECK looks, so the refusal is the
+    // key's and not a check's.
+    await weather();
+    await expect(weather({ source: "other" })).rejects.toThrow(
+      /UNIQUE|PRIMARY/,
+    );
+    await weather({ destination_id: "d2" });
+    await expect(weather({ destination_id: "d2" })).rejects.toThrow(
+      /UNIQUE|PRIMARY/,
+    );
   });
 });
 
@@ -352,6 +380,90 @@ describe("07-1b checks", () => {
       "source",
       "status",
     ]);
+  });
+
+  // weather_forecasts (issue #228). Every refused row is tried before the
+  // accepted one: the destination is the primary key, so a second row for d1
+  // would fail for that reason and not the one under test.
+  it("weather_forecasts holds only its seven columns", async () => {
+    const cols = (
+      (await db
+        .prepare("SELECT name FROM pragma_table_info('weather_forecasts')")
+        .all()) as { results: { name: string }[] }
+    ).results.map((c) => c.name);
+    expect(cols.sort()).toEqual([
+      "destination_id",
+      "failure_reason",
+      "fetched_at",
+      "last_attempt_at",
+      "payload",
+      "source",
+      "status",
+    ]);
+  });
+
+  it("weather_forecasts: status is ok or failed, a failure has a reason, a source is not blank", async () => {
+    // stale belongs to tide_fetch_status: here age is judged at read time.
+    await expect(weather({ status: "stale" })).rejects.toThrow(/CHECK/);
+    await expect(weather({ status: "great" })).rejects.toThrow(/CHECK/);
+    await expect(
+      weather({
+        status: "failed",
+        fetched_at: null,
+        payload: null,
+        failure_reason: null,
+      }),
+    ).rejects.toThrow(/CHECK/);
+    await expect(
+      weather({
+        status: "failed",
+        fetched_at: null,
+        payload: null,
+        failure_reason: "  ",
+      }),
+    ).rejects.toThrow(/CHECK/);
+    await expect(weather({ source: "  " })).rejects.toThrow(/CHECK/);
+    await weather();
+  });
+
+  it("weather_forecasts: payload and fetched_at are null together until the first success, never one without the other", async () => {
+    await expect(weather({ payload: null })).rejects.toThrow(/CHECK/);
+    await expect(weather({ fetched_at: null })).rejects.toThrow(/CHECK/);
+    // ok means a forecast was fetched.
+    await expect(
+      weather({ fetched_at: null, payload: null, status: "ok" }),
+    ).rejects.toThrow(/CHECK/);
+    // The row a first failure opens, before any forecast exists.
+    await weather({
+      fetched_at: null,
+      payload: null,
+      status: "failed",
+      failure_reason: "timeout",
+    });
+  });
+
+  it("weather_forecasts: instants are positive integers, the payload a JSON object or null, a fetch never after the last attempt", async () => {
+    await expect(weather({ last_attempt_at: null })).rejects.toThrow(
+      /NOT NULL/,
+    );
+    const bad: Record<string, unknown>[] = [
+      { fetched_at: "soon" },
+      { fetched_at: 0 },
+      { fetched_at: NOW + 0.5 },
+      { last_attempt_at: "now" },
+      { last_attempt_at: 0 },
+      { payload: "nope" },
+      { payload: "[]" },
+      { payload: '"text"' },
+      { payload: 12 },
+      { fetched_at: NOW + 1, last_attempt_at: NOW },
+    ];
+    for (const over of bad) {
+      await expect(weather(over), JSON.stringify(over)).rejects.toThrow(
+        /CHECK/,
+      );
+    }
+    await weather();
   });
 });
 

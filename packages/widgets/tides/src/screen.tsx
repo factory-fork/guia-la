@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, OfflineBanner, Skeleton } from "@guia-la/ui";
 
 import { TidesPanel, type Translate } from "./tides-panel";
 import { useTides, type TideLoader } from "./use-tides";
+import type { WeatherLink } from "./weather-card";
 
 export type TidesScreenProps = {
   /**
@@ -26,6 +27,8 @@ export type TidesScreenProps = {
   now?: number | null;
   /** The host's own top of the page, with the page's one h1. */
   header?: ReactNode;
+  /** The host's weather page, linked from a card under the tides. */
+  weather?: WeatherLink;
 };
 
 export function TidesScreen({
@@ -36,6 +39,7 @@ export function TidesScreen({
   deadlineMs,
   now,
   header,
+  weather,
 }: TidesScreenProps) {
   if (load !== undefined) {
     return (
@@ -46,6 +50,7 @@ export function TidesScreen({
         deadlineMs={deadlineMs}
         now={now}
         header={header}
+        weather={weather}
       />
     );
   }
@@ -71,7 +76,11 @@ function LoadedTides({
   deadlineMs,
   now,
   header,
-}: Pick<TidesScreenProps, "locale" | "deadlineMs" | "now" | "header"> & {
+  weather,
+}: Pick<
+  TidesScreenProps,
+  "locale" | "deadlineMs" | "now" | "header" | "weather"
+> & {
   t: Translate;
   load: TideLoader;
 }) {
@@ -84,6 +93,7 @@ function LoadedTides({
       onRetry={retry}
       now={now}
       header={header}
+      weather={weather}
     />
   );
 }

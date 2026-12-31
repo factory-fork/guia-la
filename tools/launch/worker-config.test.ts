@@ -3,9 +3,21 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
+import {
+  JOBS_OFF,
+  WEATHER_CRON,
+  WEATHER_JOB,
+} from "../../apps/api/src/ingest/cron";
 import { cfConfig, wranglerBuildConfig, writeCfConfig } from "./worker-config";
+
+const activation = vi.hoisted(() => ({ weather: "off" }));
+vi.mock("./activation.ts", () => ({
+  get weatherActivation() {
+    return activation.weather;
+  },
+}));
 
 const scratch = mkdtempSync(join(tmpdir(), "cf-config-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -39,6 +51,19 @@ describe("the generated cf configuration", () => {
     expect(
       cfConfig({ ...settings, domain: "example.org" }).worker.domains,
     ).toEqual(["example.org"]);
+  });
+
+  it("names the weather job and its cron only while the weather is on", () => {
+    activation.weather = WEATHER_JOB;
+    const on = cfConfig(settings).worker;
+    expect(on.env.SCHEDULED_JOBS).toEqual({ type: "text", value: WEATHER_JOB });
+    expect(on.triggers).toEqual([
+      { type: "scheduled", schedule: WEATHER_CRON },
+    ]);
+    activation.weather = JOBS_OFF;
+    const off = cfConfig(settings).worker;
+    expect(off.env.SCHEDULED_JOBS).toEqual({ type: "text", value: JOBS_OFF });
+    expect(off.triggers).toEqual([]);
   });
 
   it("records the build info and asset directory for the delegated build", () => {

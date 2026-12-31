@@ -6,18 +6,27 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckedContent } from "../../packages/contracts/src/checked-content.ts";
+import type { WeatherActivation } from "./activation.ts";
 import { allEditsSql, contentSql, editedSql } from "./content-sql.ts";
 import { prepareSite } from "./site.ts";
 import {
   buildRoot,
   nameFor,
   repoRoot,
+  weatherFor,
   type LaunchEnv,
 } from "./worker-config.ts";
 import type { RunCf } from "./cf.ts";
-import { writeCfConfig } from "./worker-config.ts";
+import { writeCfConfig, type WorkerSettings } from "./worker-config.ts";
 
 export type OnlineEnv = Exclude<LaunchEnv, "local">;
+
+/** What a launch says of the weather, one line for each activation. */
+const WEATHER_LINE: Record<WeatherActivation, string> = {
+  off: "  Weather:  off. Nothing asks for a forecast.",
+  "open-meteo":
+    "  Weather:  on. The site asks Open-Meteo for the forecast every hour.",
+};
 
 export interface Tools {
   cf: RunCf;
@@ -293,6 +302,9 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       `  Version:  ${commit}`,
       `  Content:  ${content.sample ? "made-up samples" : "checked"}: ${content.places.length} places, ${content.boats.length} boat timetables, ${content.services.length} moto-taxi drivers with their phone numbers`,
       `  Replaces: every place, boat timetable and moto-taxi driver in the database ${name}`,
+      // The same setting as the cron this launch sends, so the owner reads
+      // here that a provider is activated before saying yes (activation.ts).
+      WEATHER_LINE[weatherFor(env)],
       ...(domain === undefined
         ? []
         : [
@@ -319,16 +331,14 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   // Both databases from the start, so the live one is ready to be loaded.
   const ids = await databases(tools, [nameFor("test"), nameFor("live")]);
   const dbId = ids.get(name) ?? "";
-  const configDir = writeCfConfig(
-    {
-      env,
-      siteDir,
-      databaseId: dbId,
-      build: { commit, builtAt: tools.now().toISOString() },
-      domain,
-    },
-    join(root, "cf"),
-  );
+  const settings: WorkerSettings = {
+    env,
+    siteDir,
+    databaseId: dbId,
+    build: { commit, builtAt: tools.now().toISOString() },
+    domain,
+  };
+  const configDir = writeCfConfig(settings, join(root, "cf"));
 
   await tools.cf(
     [
