@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { ViewInstance } from "react-native";
 
 import {
@@ -21,8 +21,9 @@ export type CardMove = {
   /** The card as it was drawn when the choice changed. */
   first: Drawn;
   /**
-   * The card is about to move. `height` is where its own box settles, the
-   * only size of it that may feed the choice from now on.
+   * The card is about to move. `width` and `height` are those of its own
+   * box where it settles, in whole px as the browser reports a card in its
+   * layout events: the only size of it that may feed the choice from now on.
    */
   settled: (node: HTMLElement, width: number, height: number) => void;
   /** The card is still. */
@@ -76,6 +77,7 @@ function read(card: Node, text: Node, gap: number): Drawn | null {
       name.getBoundingClientRect().top - block.getBoundingClientRect().top,
     nameSize: lengthOf(name, "fontSize"),
     nameLine: lengthOf(name, "lineHeight"),
+    nameHeight: name.getBoundingClientRect().height,
     summary: summary
       ? {
           height: summary.getBoundingClientRect().height,
@@ -90,7 +92,10 @@ function read(card: Node, text: Node, gap: number): Drawn | null {
 function stopPlaying(playing: RefObject<Playing>) {
   const current = playing.current;
   playing.current = null;
-  for (const animation of current?.animations ?? []) animation.cancel();
+  for (const animation of current?.animations ?? []) {
+    animation.onfinish = null;
+    animation.cancel();
+  }
   current?.move.done();
 }
 
@@ -102,6 +107,7 @@ function stopPlaying(playing: RefObject<Playing>) {
  *
  * A card that has to change at once (reduced motion, the keyboard, another
  * list or width) is never asked to move and shows its new layout directly.
+ * A movement that has started ends there.
  */
 export function useCardMovement({
   large,
@@ -122,6 +128,8 @@ export function useCardMovement({
   const card = useRef<ViewInstance>(null);
   const text = useRef<ViewInstance>(null);
   const playing = useRef<Playing>(null);
+  /** The move played last. A move is played once. */
+  const played = useRef<CardMove | null>(null);
 
   // The list asks how the card is drawn when the choice changes. A card that
   // is gone answers that it is not drawn.
@@ -135,6 +143,16 @@ export function useCardMovement({
     stopPlaying(playing);
     if (!move) return;
     const outer = element(card);
+    // This runs again for another width or room while the list still asks
+    // for the same move. That move was played, and is not played again from
+    // the boxes it started from. The card has another size now: that is the
+    // one it settles at, and the list is told before it forgets the card.
+    if (played.current === move) {
+      if (outer) move.settled(outer, outer.offsetWidth, outer.offsetHeight);
+      move.done();
+      return;
+    }
+    played.current = move;
     const block = element(text);
     const last = read(card, text, gap);
     if (!outer || !block || !last || typeof outer.animate !== "function") {
@@ -153,6 +171,13 @@ export function useCardMovement({
     const settle = large
       ? last
       : { ...last, summary: { height: 0, above: -gap, shown: 0 } };
+    // The size of the card's own box where it settles, read before the
+    // movement starts: from then on the browser gives the size of its first
+    // frame. It is in whole px, as a browser reports a card in a layout
+    // event. A rect can be a fraction of a pixel, and the list keeps sizes
+    // of one kind only.
+    const settledWidth = outer.offsetWidth;
+    const settledHeight = outer.offsetHeight;
     const parts: [Element, Keyframe[]][] = [
       [outer, cardFrames(move.first, settle)],
       [link, linkFrames(move.first, settle)],
@@ -174,12 +199,18 @@ export function useCardMovement({
     }
     playing.current = { animations, move };
     for (const animation of animations) {
-      animation.onfinish = () => stopPlaying(playing);
+      animation.onfinish = () => {
+        // The browser can queue this before the next movement starts, once
+        // for each part. It ends its own movement only.
+        if (playing.current?.move === move) stopPlaying(playing);
+      };
     }
-    move.settled(outer, last.card.width, last.card.height);
+    move.settled(outer, settledWidth, settledHeight);
   }, [large, move, width, gap]);
 
-  useEffect(() => () => stopPlaying(playing), [playing]);
+  // Before the layout effects of the list, which reads the height of the page
+  // when its cards change: a card that is gone must not count as moving.
+  useLayoutEffect(() => () => stopPlaying(playing), [playing]);
 
   return { card, text };
 }

@@ -99,11 +99,19 @@ At a switch two neighbouring cards trade their room in place:
    the name and the badge travel from their old box to their new one and the
    summary fades in and out. A switch during a movement starts from what is
    drawn at that moment, and every movement ends at the layout React drew.
+   A fast jump over several cards, from the first to the fifth, does not
+   only move the two cards at its ends: the cards in between slide too, by
+   the distance they used to jump at once. That is accepted. The keyboard
+   ends every movement before the page scrolls to the card, also when the
+   focused card is the one that stays featured, and so does another width.
    Which card is featured stays a choice of `pickFeatured` over compact
    heights: a card in movement reports no size, and the page's height is
    read as if every card stood still (`use-featured-card.ts`), so nothing
-   drawn halfway can move a border. Without the browser's `Element.animate`
-   the change is instant.
+   drawn halfway can move a border. Every size the choice uses is the one
+   the browser reports for a card, in whole pixels, the size a moving card
+   settles at included. A page a fraction of a pixel wide takes its turns
+   like any other. Without the browser's `Element.animate` the change is
+   instant.
 
 ## Lists that are short or change
 
