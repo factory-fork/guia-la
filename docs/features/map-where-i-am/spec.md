@@ -16,6 +16,11 @@
 - **Results:** success stores `{ lat: coords.latitude, lng: coords.longitude }`.
   A permission error (`code === 1`) sets `refused`; a timeout or any other
   failure sets `unavailable`. The last known position is kept.
+- **Answers are counted:** every successful answer adds one to a count
+  (`getWhereIAmAnswers`), even when the coordinates are the same as before
+  (the browser may answer from its cache). A failure is no answer.
+  `resetWhereIAm` sets the count back to 0. The count, not the position,
+  tells a new press from a position that was already known.
 - **Nothing persisted:** the store writes no URL, `localStorage`,
   `sessionStorage`, IndexedDB, cookie, cache, log or request. A reload starts
   from `idle`.
@@ -45,19 +50,34 @@
   `visitor={position}` and `visitorLabel={t("widgets.places.youAreHere")}` to
   `MapView`. Outside `bounds` it passes no visitor, so no mark is placed and
   the map does not move.
+- **Move, not just mark:** the widget remembers the answer count when it
+  opens and passes `move` (the answers since then) beside `visitor`. So a
+  press on another page, or a position already known when this page opens,
+  asks for no move here. Each increase of `move` is one move, also when the
+  coordinates did not change. A press made while the map's code is still
+  loading is part of that count, so the map moves once it is there.
 
 ## 3. The visitor mark on the map adapter
 
-- `MapViewProps` gains `visitor?: LatLng` and `visitorLabel?: string`. They are
-  read beside `selectedId`, before the drawing props are parsed, so they never
-  join MapView's serialized `key`.
+- `MapViewProps` gains `visitor?: LatLng`, `visitorLabel?: string` and
+  `move?: number`. They are read beside `selectedId`, before the drawing props
+  are parsed, so they never join MapView's serialized `key`.
 - `packages/map/src/map.web.tsx` keeps one extra MapLibre `Marker` for the
   visitor. Its element is a round ring with a centre dot (a different shape
   from the teardrop place pins), `role="img"`, `aria-label` from
   `visitorLabel` and `data-visitor="true"`.
-- Changing the visitor updates that marker and calls `map.easeTo({ center })`.
-  When `matchMedia("(prefers-reduced-motion: reduce)")` matches it calls
-  `map.jumpTo({ center })` instead. The map instance is not rebuilt.
+- Marking and moving are two effects:
+  - **Mark:** follows `visitor` and `visitorLabel`; it updates the marker's
+    place and name. A changed label never moves the map.
+  - **Move:** runs only when `move` goes up, once per increase, and centers on
+    the visitor at that moment with `map.easeTo({ center })`, or
+    `map.jumpTo({ center })` when
+    `matchMedia("(prefers-reduced-motion: reduce)")` matches. The same
+    coordinates twice still move. With no visitor to mark (outside `bounds`)
+    it moves nothing.
+- A visitor already known when the map is built is marked, never moved to. A
+  map built again (its `key` changes) keeps its mark and does not repeat an
+  old move. The map instance is not rebuilt by a move.
 
 ## 4. Nearest first in the places list
 

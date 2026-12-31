@@ -47,6 +47,39 @@
    - Verbatim RED and GREEN outputs go to
      `docs/evidence/2026-12/map-where-i-am/runs.txt`.
 
+## Round 2 (review fixes: when the map moves)
+
+Two bugs: pressing again did nothing when the browser returned the same
+coordinates, and a position already known at mount took the map away from the
+place it opened on.
+
+1. **Red (tests first):**
+   - `apps/app/src/lib/where-i-am.test.ts`: each successful answer is counted,
+     the same place twice counts twice, a failure does not, reset clears it.
+   - `packages/map/src/map.web.test.tsx`: the three visitor tests of round 1
+     now ask for the move explicitly (`move`); a known visitor is marked and
+     not moved to; each increase moves once, even to the same place; a first
+     render after a press moves; a map built again keeps its mark and repeats
+     no move; a label change never moves; no visitor means no move.
+   - `packages/widgets/places/src/map.test.tsx`: a position known at open
+     asks for no move; each new answer asks for one; a press before the map
+     loaded keeps its move; a language change asks for none; outside the
+     bounds places no mark.
+   - Run the three files and keep the verbatim RED output.
+2. **Green:**
+   - `apps/app/src/lib/where-i-am.ts`: an answer count and
+     `getWhereIAmAnswers`; `resetWhereIAm` clears it.
+   - `apps/app/src/hooks/use-where-i-am.ts`: returns the count as `answers`.
+   - `packages/map/src/contract.ts`: `move?: number`, beside the visitor.
+   - `packages/map/src/map.web.tsx`: the mark effect (visitor and label only)
+     and the move effect (each increase of `move`, only with a visitor).
+   - `packages/widgets/places/src/map.tsx`: remember the count at open and
+     pass `move`, the answers since.
+   - `apps/app/src/widget-hosts/places.tsx`: the host type carries `answers`.
+3. **Verify and record:** the three test files with
+   `VITEST_MAX_WORKERS=2`, `pnpm typecheck`, `pnpm exec eslint` on the changed
+   files; both runs go to `docs/evidence/2026-12/map-where-i-am/runs.txt`.
+
 ## Files that change
 
 - `docs/features/map-where-i-am/{intent.md,spec.md,plan.md}`

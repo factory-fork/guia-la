@@ -22,6 +22,7 @@ vi.mock("@guia-la/map/view", () => ({
 type VisitorProps = {
   visitor?: { lat: number; lng: number };
   visitorLabel?: string;
+  move?: number;
 };
 const map = () => view.props as MapViewProps & VisitorProps;
 
@@ -29,6 +30,8 @@ type Where = {
   canLocate: boolean;
   status: "idle" | "locating" | "refused" | "unavailable";
   position?: { lat: number; lng: number };
+  /** How many successful answers the store has given. */
+  answers?: number;
   locate: () => void;
 };
 
@@ -57,23 +60,29 @@ afterEach(() => {
   view.props = undefined;
 });
 
-async function open(more: Partial<PlacesMapProps> & { whereIAm?: Where } = {}) {
-  const onOpenPlace = vi.fn();
-  screen = renderWithTheme(
-    <PlacesMap
-      {...area}
-      header={<h1>Places</h1>}
-      places={places}
-      t={(key) => key}
-      onOpenPlace={onOpenPlace}
-      {...more}
-    />,
-  );
+const page = (more: Partial<PlacesMapProps> & { whereIAm?: Where } = {}) => (
+  <PlacesMap
+    {...area}
+    header={<h1>Places</h1>}
+    places={places}
+    t={(key) => key}
+    onOpenPlace={vi.fn()}
+    {...more}
+  />
+);
+
+async function loaded() {
   // The map library loads on its own after the screen is open.
   for (let i = 0; i < 50 && !view.props; i += 1) {
     await act(() => new Promise((done) => setImmediate(done)));
   }
   expect(view.props).toBeDefined();
+}
+
+async function open(more: Partial<PlacesMapProps> & { whereIAm?: Where } = {}) {
+  const onOpenPlace = vi.fn();
+  screen = renderWithTheme(page({ ...more, onOpenPlace }));
+  await loaded();
   return onOpenPlace;
 }
 const text = () => screen.container.textContent ?? "";
@@ -235,11 +244,63 @@ describe("PlacesMap", () => {
     expect(map().center).toEqual(area.center);
   });
 
+  it("marks the position it opened with, and asks for no move", async () => {
+    // Coming back from a place's page: the position is already known, so the
+    // map opens on the place and the visitor is only a mark.
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(0);
+  });
+
+  it("asks for one move for each answer after it opened", async () => {
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    screen.rerender(page({ whereIAm: whereIAm({ position, answers: 4 }) }));
+    expect(map().move).toBe(1);
+    // The same place twice is still a new answer, and a new move.
+    screen.rerender(
+      page({ whereIAm: whereIAm({ position: { ...position }, answers: 5 }) }),
+    );
+    expect(map().move).toBe(2);
+  });
+
+  it("keeps the move of a press made before the map was there", async () => {
+    screen = renderWithTheme(page({ whereIAm: whereIAm() }));
+    // The button is up before the map's code has loaded.
+    press("widgets.places.whereIAm");
+    screen.rerender(
+      page({
+        whereIAm: whereIAm({
+          position: { lat: -1.25, lng: -48.55 },
+          answers: 1,
+        }),
+      }),
+    );
+    await loaded();
+    expect(map().move).toBe(1);
+  });
+
+  it("asks for no move when only the language of the mark changes", async () => {
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ whereIAm: whereIAm({ position, answers: 3 }) });
+    screen.rerender(
+      page({
+        whereIAm: whereIAm({ position, answers: 3 }),
+        t: (key) =>
+          key === "widgets.places.youAreHere" ? "Você está aqui" : key,
+      }),
+    );
+    expect(map().visitorLabel).toBe("Você está aqui");
+    expect(map().move).toBe(0);
+  });
+
   it("says the visitor is outside this map, and places no mark", async () => {
     await open({
-      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 } }),
+      whereIAm: whereIAm({ position: { lat: -1.45, lng: -48.5 }, answers: 2 }),
     });
     expect(map().visitor).toBeUndefined();
+    expect(map().move).toBe(0);
     expect(text()).toContain("widgets.places.whereIAmOutside");
   });
 

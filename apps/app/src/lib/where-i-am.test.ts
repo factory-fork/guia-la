@@ -10,9 +10,16 @@ const store = (await import("./where-i-am" as string)) as {
     status: string;
     position?: { lat: number; lng: number };
   };
+  getWhereIAmAnswers: () => number;
   resetWhereIAm: () => void;
 };
-const { askWhereYouAre, canAskWhereYouAre, getWhereIAm, resetWhereIAm } = store;
+const {
+  askWhereYouAre,
+  canAskWhereYouAre,
+  getWhereIAm,
+  getWhereIAmAnswers,
+  resetWhereIAm,
+} = store;
 
 /**
  * Failure class served: the site asks for the visitor's location too early,
@@ -101,6 +108,23 @@ describe("where I am", () => {
     askWhereYouAre();
     asked[1]!.failure(failed(3));
     expect(getWhereIAm().status).toBe("unavailable");
+  });
+
+  it("counts each successful answer, even the same place twice", () => {
+    askWhereYouAre();
+    asked[0]!.success(found(-1.25, -48.55));
+    expect(getWhereIAmAnswers()).toBe(1);
+    // The browser may answer from its cache: the place did not change, but
+    // this is still a new answer to a new press.
+    askWhereYouAre();
+    asked[1]!.success(found(-1.25, -48.55));
+    expect(getWhereIAmAnswers()).toBe(2);
+    // A failure is no answer.
+    askWhereYouAre();
+    asked[2]!.failure(failed(3));
+    expect(getWhereIAmAnswers()).toBe(2);
+    resetWhereIAm();
+    expect(getWhereIAmAnswers()).toBe(0);
   });
 
   it("can ask again after a failure", () => {
