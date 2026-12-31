@@ -29,7 +29,9 @@
   - No visual baseline updates; if a baseline would change, name it in the PR.
   - The featured choice is a pure function of the scroll offset and compact
     card positions; never the cards' drawn positions, never React.
-  - No size animation, so reduced motion needs no special case.
+  - No size animation, so reduced motion needs no special case. (Changed on
+    31 December 2026: the owner asked for the change to move, issue #284.
+    See requirement 5 and position guarantee 7 of the spec.)
   - Never write `scrollTop` to compensate for a height change: that stops a
     finger's momentum on iOS. Turn off the browser's own scroll anchoring
     instead.
