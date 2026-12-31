@@ -7,7 +7,13 @@ import {
   type MapViewProps,
 } from "@guia-la/map";
 import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
 import { loadMap } from "./load-map";
@@ -149,12 +155,20 @@ export function PlacesMap({
   const [moves, setMoves] = useState(0);
   // The list that takes a lost map's place keeps its own order.
   const gaveUp = noMap || lost || (blank && Boolean(drawing));
-  // A map that goes away has made its moves: the next one repeats none, but
-  // makes those answered while no map was shown.
+  // When a map goes away the moves it received are made: the next one repeats
+  // none, but makes those answered while no map was shown.
   const shown = loaded && !gaveUp;
+  const made = useRef(0);
+  useEffect(() => {
+    if (shown) made.current = moves;
+  }, [shown, moves]);
   useEffect(() => {
     if (!shown) return;
-    return () => setMoves(0);
+    return () => {
+      const done = made.current;
+      made.current = 0;
+      setMoves((n) => n - done);
+    };
   }, [shown]);
   // Empty while it looks, so the same answer twice is announced twice.
   const whereMessage =
@@ -162,7 +176,10 @@ export function PlacesMap({
       ? t("widgets.places.whereIAmRefused")
       : whereIAm?.status === "unavailable"
         ? t("widgets.places.whereIAmNotFound")
-        : whereIAm?.position && !gaveUp && whereIAm.status !== "locating"
+        : whereIAm?.position &&
+            whereIAm.status !== "locating" &&
+            // Without a map there is no mark to speak of.
+            (outside ? !gaveUp : shown)
           ? t(
               outside
                 ? "widgets.places.whereIAmOutside"
