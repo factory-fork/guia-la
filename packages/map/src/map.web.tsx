@@ -37,6 +37,23 @@ const PIN_CSS = `
 `;
 const DEFAULT_PIN_SVG = `<svg viewBox="0 0 32 44" aria-hidden="true"><path class="${PIN}-body" fill="currentColor" stroke="#fff" stroke-width="2" d="M16 43C16 43 30 26 30 15A14 14 0 0 0 2 15C2 26 16 43 16 43Z"/><circle cx="16" cy="15" r="5" fill="#fff"/></svg>`;
 
+// The visitor's mark: a ring with a centre dot, a different shape from the
+// teardrop place pins (not only a different color).
+const VISITOR = "guia-la-visitor";
+const VISITOR_CSS = `
+.${VISITOR}{width:24px;height:24px;border-radius:50%;background:var(--guia-visitor,#1f5eff);border:3px solid #fff;box-shadow:0 0 0 3px var(--guia-visitor,#1f5eff),0 1px 4px rgb(0 0 0/.5)}
+.${VISITOR}::after{content:"";display:block;width:8px;height:8px;margin:5px;border-radius:50%;background:#fff}
+`;
+
+/** Whether the visitor asked their system for less motion. */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 function pinSvg(icon?: CategoryId): string {
   if (!icon) return DEFAULT_PIN_SVG;
   return `<svg viewBox="0 0 32 44" aria-hidden="true"><path class="${PIN}-body" fill="currentColor" stroke="#fff" stroke-width="2" d="M16 43C16 43 30 26 30 15A14 14 0 0 0 2 15C2 26 16 43 16 43Z"/><g transform="translate(8,7) scale(0.6667)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${KIND_ICON_PATHS[icon]}</g></svg>`;
@@ -50,6 +67,8 @@ export function MapView(props: MapViewProps) {
     onMapBlank,
     onMapUnavailable,
     selectedId,
+    visitor,
+    visitorLabel,
     ...data
   } = props;
   const parsed = mapViewPropsSchema.parse(data);
@@ -76,6 +95,9 @@ export function MapView(props: MapViewProps) {
   const drawn = useRef<MapLibreMap | null>(null);
   const pins = useRef(new Map<string, HTMLButtonElement>());
   const removePins = useRef(() => {});
+  const visitorMarker = useRef<Marker | null>(null);
+  const visitorElement = useRef<HTMLElement | null>(null);
+  const removeVisitor = useRef(() => {});
 
   useEffect(() => {
     const element = container.current;
@@ -157,6 +179,7 @@ export function MapView(props: MapViewProps) {
     drawn.current = map;
     return () => {
       removePins.current();
+      removeVisitor.current();
       drawn.current = null;
       map.remove();
     };
@@ -202,11 +225,44 @@ export function MapView(props: MapViewProps) {
     }
   }, [selectedId, key, pinsKey]);
 
+  // The visitor's mark and the move to it are their own effect: the position
+  // never joins `key`, so the map is not built again when it changes.
+  useEffect(() => {
+    const map = drawn.current;
+    if (!map) return;
+    if (!visitor) {
+      removeVisitor.current();
+      return;
+    }
+    let element = visitorElement.current;
+    if (!element) {
+      element = document.createElement("div");
+      element.className = VISITOR;
+      element.dataset.visitor = "true";
+      element.setAttribute("role", "img");
+      visitorElement.current = element;
+      visitorMarker.current = new Marker({ element, anchor: "center" }).addTo(
+        map,
+      );
+    }
+    element.setAttribute("aria-label", visitorLabel ?? "");
+    visitorMarker.current?.setLngLat([visitor.lng, visitor.lat]);
+    const center: [number, number] = [visitor.lng, visitor.lat];
+    if (prefersReducedMotion()) map.jumpTo({ center });
+    else map.easeTo({ center, duration: 600 });
+    removeVisitor.current = () => {
+      visitorMarker.current?.remove();
+      visitorMarker.current = null;
+      visitorElement.current = null;
+      removeVisitor.current = () => {};
+    };
+  }, [key, visitor?.lat, visitor?.lng, visitorLabel]);
+
   if (parsed.mode !== "interactive") return null;
   return createElement(
     Fragment,
     null,
-    createElement("style", null, PIN_CSS),
+    createElement("style", null, PIN_CSS + VISITOR_CSS),
     createElement("div", {
       ref: container,
       style: { width: "100%", height: "100%" },

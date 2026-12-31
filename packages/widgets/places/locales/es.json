@@ -21,7 +21,13 @@
       "saving": "Guardando… {{percent}} %",
       "saved": "Guardado para usar sin conexión el {{date}}",
       "saveAgain": "Guardar de nuevo",
-      "saveError": "No se guardó todo. Revisa tu conexión e inténtalo de nuevo."
+      "saveError": "No se guardó todo. Revisa tu conexión e inténtalo de nuevo.",
+      "whereIAm": "Dónde estoy",
+      "whereIAmLocating": "Buscándote…",
+      "whereIAmRefused": "La ubicación está desactivada para este sitio. Aun así puedes usar el mapa.",
+      "whereIAmNotFound": "No pude encontrar dónde estás. Inténtalo de nuevo.",
+      "whereIAmOutside": "Estás fuera de este mapa. Los lugares siguen ordenados del más cercano al más lejano.",
+      "youAreHere": "Estás aquí"
     }
   }
 }

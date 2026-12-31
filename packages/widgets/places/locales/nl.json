@@ -21,7 +21,13 @@
       "saving": "Opslaan… {{percent}}%",
       "saved": "Opgeslagen voor offline gebruik op {{date}}",
       "saveAgain": "Opnieuw opslaan",
-      "saveError": "Niet alles is opgeslagen. Controleer je verbinding en probeer het opnieuw."
+      "saveError": "Niet alles is opgeslagen. Controleer je verbinding en probeer het opnieuw.",
+      "whereIAm": "Waar ik ben",
+      "whereIAmLocating": "Ik zoek je…",
+      "whereIAmRefused": "Locatie staat uit voor deze site. Je kunt de kaart nog steeds gebruiken.",
+      "whereIAmNotFound": "Ik kon niet vinden waar je bent. Probeer het opnieuw.",
+      "whereIAmOutside": "Je bent buiten deze kaart. De plekken staan nog steeds van dichtbij naar ver.",
+      "youAreHere": "Je bent hier"
     }
   }
 }

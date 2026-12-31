@@ -127,6 +127,13 @@ export type MapViewProps = MapViewData & {
   onMarkerPress?: (id: string) => void;
   /** The pin to highlight. Changing it does not redraw the map. */
   selectedId?: string;
+  /**
+   * Where the visitor is, marked apart from the place pins. Changing it moves
+   * the map but never redraws it (it is not one of the drawing props).
+   */
+  visitor?: LatLng;
+  /** The visitor mark's accessible name, in the visitor's language. */
+  visitorLabel?: string;
   /** Called once when the style or tiles fail to load; the pins still work. */
   onTilesUnavailable?: () => void;
   /** Called once when the first of the map itself is there, not only pins. */

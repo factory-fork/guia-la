@@ -79,6 +79,7 @@
     "onMap": "Bekijk op de kaart",
     "directions": "Openen in kaarten-app",
     "nearby": "In de buurt",
+    "nearestFirst": "Van dichtbij naar ver, vanaf waar je bent.",
     "photoOf": "{{n}} van {{total}}",
     "photoOpen": "Grotere foto openen: {{alt}}",
     "photoDialog": "Fotoweergave",
@@ -131,7 +132,7 @@
       },
       "notDone": {
         "title": "Wat deze site niet doet",
-        "body": "Er zijn geen accounts, geen advertenties en geen bezoekersstatistieken. De site plaatst geen cookies en vraagt nooit waar je bent."
+        "body": "Er zijn geen accounts, geen advertenties en geen bezoekersstatistieken. De site plaatst geen cookies. Ze vraagt alleen waar je bent als je op de knop op de kaart drukt: de positie blijft op je telefoon, en wij ontvangen of bewaren die nooit."
       },
       "host": {
         "title": "Wie de site levert",
@@ -139,7 +140,7 @@
       },
       "map": {
         "title": "De kaart",
-        "body": "De kaart komt van OpenFreeMap. Als je de kaart opent, ziet OpenFreeMap je IP-adres en welk deel van de kaart je laadt."
+        "body": "De kaart komt van OpenFreeMap. Als je de kaart opent, ziet OpenFreeMap je IP-adres en welk deel van de kaart je laadt. Als je op de knop drukt om naar je positie te gaan, wordt dat deel van de kaart ook geladen, dus ziet OpenFreeMap dat ook."
       },
       "phone": {
         "title": "Wat op je telefoon blijft",

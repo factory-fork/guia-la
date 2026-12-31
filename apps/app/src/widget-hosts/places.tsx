@@ -33,6 +33,7 @@ import {
   useSavedFilter,
   useSyncedPlaceQuery,
 } from "@/hooks/use-kind";
+import { useWhereIAm } from "@/hooks/use-where-i-am";
 import { LocaleProvider } from "@/i18n/provider";
 import { filterActiveFavoriteIds } from "@/lib/favorites";
 
@@ -58,6 +59,12 @@ export interface PlacesWidget {
       header?: ReactNode;
       focus?: string;
       drawing?: ReactNode;
+      whereIAm?: {
+        canLocate: boolean;
+        status: "idle" | "locating" | "refused" | "unavailable";
+        position?: { lat: number; lng: number };
+        locate: () => void;
+      };
     }
   >;
   filterPlaces: <
@@ -103,6 +110,7 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
   const [query, setQuery, resetQuery] = useSyncedPlaceQuery();
   const clearFilters = useClearPlaceFilters();
   const { state, retry } = useDestination();
+  const whereIAm = useWhereIAm();
   const { destinationId } = getAppConfig();
   const { favoriteIds } = useFavorites(
     state.data?.destination.id ?? destinationId,
@@ -151,6 +159,7 @@ function HostBody({ locale, t, widget }: PlacesHostProps) {
       <widget.PlacesMap
         {...MAP_AREAS[destinationId]}
         t={t}
+        whereIAm={whereIAm}
         header={
           <>
             <PlacesTop

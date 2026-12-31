@@ -79,6 +79,7 @@
     "onMap": "Auf der Karte ansehen",
     "directions": "In Karten-App öffnen",
     "nearby": "In der Nähe",
+    "nearestFirst": "Vom nächsten zum entferntesten, von deinem Standort aus.",
     "photoOf": "{{n}} von {{total}}",
     "photoOpen": "Foto größer öffnen: {{alt}}",
     "photoDialog": "Fotoansicht",
@@ -131,7 +132,7 @@
       },
       "notDone": {
         "title": "Was diese Website nicht tut",
-        "body": "Es gibt keine Konten, keine Werbung und keine Besucherstatistik. Sie setzt keine Cookies und fragt nie, wo du bist."
+        "body": "Es gibt keine Konten, keine Werbung und keine Besucherstatistik. Sie setzt keine Cookies. Sie fragt nur nach deinem Standort, wenn du auf der Karte auf die Schaltfläche drückst: Der Standort bleibt auf deinem Handy, und wir erhalten oder speichern ihn nie."
       },
       "host": {
         "title": "Wer die Website ausliefert",
@@ -139,7 +140,7 @@
       },
       "map": {
         "title": "Die Karte",
-        "body": "Die Karte kommt von OpenFreeMap. Wenn du sie öffnest, sieht OpenFreeMap deine IP-Adresse und welchen Teil der Karte du lädst."
+        "body": "Die Karte kommt von OpenFreeMap. Wenn du sie öffnest, sieht OpenFreeMap deine IP-Adresse und welchen Teil der Karte du lädst. Wenn du auf die Schaltfläche drückst, um zu deinem Standort zu gehen, wird dieser Teil der Karte ebenfalls geladen, also sieht OpenFreeMap ihn auch."
       },
       "phone": {
         "title": "Was auf deinem Handy bleibt",

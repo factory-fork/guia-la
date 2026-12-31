@@ -25,3 +25,18 @@ export function nearby<T extends Pick<Place, "id" | "location">>(
     )
     .slice(0, most);
 }
+
+/**
+ * Every item, the nearest to `position` first. `at` says where an item is,
+ * for lists that wrap a place instead of being one. The given list is left
+ * as it was; without a position the caller keeps its own order.
+ */
+export function nearestFirst<T>(
+  position: Point,
+  items: readonly T[],
+  at: (item: T) => Point = (item) => (item as Pick<Place, "location">).location,
+): T[] {
+  return [...items].sort(
+    (a, b) => apart(at(a), position) - apart(at(b), position),
+  );
+}

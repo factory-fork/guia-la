@@ -79,6 +79,7 @@
     "onMap": "Ver no mapa",
     "directions": "Abrir no app de mapas",
     "nearby": "Por perto",
+    "nearestFirst": "Do mais perto para o mais longe, a partir de onde você está.",
     "photoOf": "{{n}} de {{total}}",
     "photoOpen": "Abrir foto maior: {{alt}}",
     "photoDialog": "Visualizador de foto",
@@ -131,7 +132,7 @@
       },
       "notDone": {
         "title": "O que este site não faz",
-        "body": "Não tem contas, anúncios nem estatísticas de visitantes. Não usa cookies e nunca pergunta onde você está."
+        "body": "Não tem contas, anúncios nem estatísticas de visitantes. Não usa cookies. Só pergunta onde você está quando você toca no botão do mapa: a posição fica no seu telefone, e nunca a recebemos nem guardamos."
       },
       "host": {
         "title": "Quem entrega o site",
@@ -139,7 +140,7 @@
       },
       "map": {
         "title": "O mapa",
-        "body": "O mapa vem do OpenFreeMap. Quando você abre o mapa, o OpenFreeMap vê seu endereço IP e qual parte do mapa você carrega."
+        "body": "O mapa vem do OpenFreeMap. Quando você abre o mapa, o OpenFreeMap vê seu endereço IP e qual parte do mapa você carrega. Quando você toca no botão para ir até onde está, essa parte do mapa também é carregada, então o OpenFreeMap também a vê."
       },
       "phone": {
         "title": "O que fica no seu celular",
