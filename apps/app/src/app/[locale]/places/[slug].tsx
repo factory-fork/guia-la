@@ -9,7 +9,17 @@ import {
   type Locale,
   type Place,
 } from "@guia-la/core";
-import { Chip, Heading, Text, useTheme } from "@guia-la/ui";
+import {
+  Chip,
+  Column,
+  Columns,
+  Heading,
+  hoverFeedback,
+  inset,
+  PageColumn,
+  Text,
+  useTheme,
+} from "@guia-la/ui";
 
 import { BackButton } from "@/components/back-button";
 import { FavoriteButton } from "@/components/favorite-button";
@@ -124,9 +134,6 @@ export default function PlaceDetail() {
   );
 }
 
-/** As wide as the page gets: on a computer it is the same column. */
-const COLUMN = 480;
-
 function DetailContent({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language as Locale;
@@ -189,89 +196,119 @@ function DetailContent({ slug }: { slug: string }) {
       {/* Bounded ScrollView (PR #15 CodeRabbit review): on small landscape
           screens or with enlarged text the page can exceed the viewport. */}
       <ScrollView testID="place-page">
-        <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
-          {coverUri(place) ? (
-            <PlacePhotos
-              place={place}
-              defaultLocale={destination.defaultLocale}
-              offline={state.offline}
-            />
-          ) : (
-            <Picture
-              source={KIND_DRAWINGS[place.category]}
-              alt=""
-              eager
-              style={{
-                width: "100%",
-                height: "auto",
-                aspectRatio: 4 / 3,
-                borderBottomLeftRadius: radius.xl,
-                borderBottomRightRadius: radius.xl,
-              }}
-            />
-          )}
-          <View
-            style={{
-              position: "absolute",
-              top: spacing.lg,
-              left: spacing.lg,
-              right: spacing.lg,
-              flexDirection: "row",
-              justifyContent: "space-between",
-            }}
-          >
-            <BackButton
-              href={`/${locale}/places`}
-              label={t("common.backToList")}
-            />
-            <LanguageLink locale={locale} variant="link" />
-          </View>
-          <View style={{ gap: spacing.xl, padding: spacing.lg }}>
-            <View style={{ gap: spacing.sm }}>
-              {category ? (
-                <KindBadge
-                  category={place.category}
-                  label={category.label[locale]}
-                />
-              ) : null}
-              <Heading level={1}>{content.name}</Heading>
-            </View>
-            <View testID="section-about" style={{ gap: spacing.sm }}>
-              <Heading level={2}>{t("places.about")}</Heading>
-              <Text variant="body">{content.summary}</Text>
-              {content.isFallback || content.machineTranslated ? (
+        <PageColumn>
+          <Columns from="wide" {...inset}>
+            <Column sticky>
+              <View testID="place-cover">
+                {/* Before the pictures in the page, so Tab starts here. */}
                 <View
                   style={{
+                    position: "absolute",
+                    top: spacing.lg,
+                    left: spacing.lg,
+                    right: spacing.lg,
+                    zIndex: 1,
                     flexDirection: "row",
-                    // Both badges are visible at once on fallback+translated
-                    // content; without wrapping the second is clipped on narrow
-                    // screens or at large text.
-                    flexWrap: "wrap",
-                    gap: spacing.md,
+                    justifyContent: "space-between",
                   }}
                 >
-                  {content.isFallback && (
-                    <ShowingOriginalBadge locale={content.locale} />
-                  )}
-                  {content.machineTranslated && <MachineTranslatedBadge />}
+                  <BackButton
+                    href={`/${locale}/places`}
+                    label={t("common.backToList")}
+                  />
+                  <LanguageLink locale={locale} variant="link" />
                 </View>
-              ) : null}
-            </View>
-            {howTo ? (
-              <View
-                testID="section-how-to-get-there"
-                style={{ gap: spacing.sm }}
-              >
-                <Heading level={2}>{t("places.howToGetThere")}</Heading>
-                <Text variant="body">{howTo.text}</Text>
-                {howTo.isFallback ? (
-                  <ShowingOriginalBadge locale={howTo.locale} />
-                ) : null}
+                {coverUri(place) ? (
+                  <PlacePhotos
+                    place={place}
+                    defaultLocale={destination.defaultLocale}
+                    offline={state.offline}
+                  />
+                ) : (
+                  <Picture
+                    source={KIND_DRAWINGS[place.category]}
+                    alt=""
+                    eager
+                    style={{
+                      width: "100%",
+                      height: "auto",
+                      aspectRatio: 4 / 3,
+                      borderBottomLeftRadius: radius.xl,
+                      borderBottomRightRadius: radius.xl,
+                    }}
+                  />
+                )}
               </View>
-            ) : null}
-            {offers.length > 0 ? (
-              <View testID="section-offers" style={{ gap: spacing.sm }}>
-                <Heading level={2}>{t("places.offers")}</Heading>
+            </Column>
+            <Column text>
+              <View style={{ gap: spacing.xl, padding: spacing.lg }}>
+                <View style={{ gap: spacing.sm }}>
+                  {category ? (
+                    <KindBadge
+                      category={place.category}
+                      label={category.label[locale]}
+                    />
+                  ) : null}
+                  <Heading level={1}>{content.name}</Heading>
+                </View>
+                <View testID="section-about" style={{ gap: spacing.sm }}>
+                  <Heading level={2}>{t("places.about")}</Heading>
+                  <Text variant="body">{content.summary}</Text>
+                  {content.isFallback || content.machineTranslated ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        // Both badges are visible at once on fallback+translated
+                        // content; without wrapping the second is clipped on narrow
+                        // screens or at large text.
+                        flexWrap: "wrap",
+                        gap: spacing.md,
+                      }}
+                    >
+                      {content.isFallback && (
+                        <ShowingOriginalBadge locale={content.locale} />
+                      )}
+                      {content.machineTranslated && <MachineTranslatedBadge />}
+                    </View>
+                  ) : null}
+                </View>
+                {howTo ? (
+                  <View
+                    testID="section-how-to-get-there"
+                    style={{ gap: spacing.sm }}
+                  >
+                    <Heading level={2}>{t("places.howToGetThere")}</Heading>
+                    <Text variant="body">{howTo.text}</Text>
+                    {howTo.isFallback ? (
+                      <ShowingOriginalBadge locale={howTo.locale} />
+                    ) : null}
+                  </View>
+                ) : null}
+                {offers.length > 0 ? (
+                  <View testID="section-offers" style={{ gap: spacing.sm }}>
+                    <Heading level={2}>{t("places.offers")}</Heading>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: spacing.sm,
+                      }}
+                    >
+                      {offers.map((offer) => (
+                        <Chip key={offer} label={t(`offers.${offer}`)} />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+                {tips ? (
+                  <View testID="section-tips" style={{ gap: spacing.sm }}>
+                    <Heading level={2}>{t("places.tips")}</Heading>
+                    <Text variant="body">{tips.text}</Text>
+                    {tips.isFallback ? (
+                      <ShowingOriginalBadge locale={tips.locale} />
+                    ) : null}
+                  </View>
+                ) : null}
                 <View
                   style={{
                     flexDirection: "row",
@@ -279,128 +316,119 @@ function DetailContent({ slug }: { slug: string }) {
                     gap: spacing.sm,
                   }}
                 >
-                  {offers.map((offer) => (
-                    <Chip key={offer} label={t(`offers.${offer}`)} />
-                  ))}
+                  <Link
+                    href={
+                      `/${locale}/widgets/places?place=${place.slug}` as Href
+                    }
+                    asChild
+                  >
+                    <Pressable
+                      testID="see-on-map"
+                      {...hoverFeedback("card")}
+                      style={action(tokens, colors.bar)}
+                    >
+                      <Icon name="map" color={colors.onBar} size={22} />
+                      <Text variant="label" style={{ color: colors.onBar }}>
+                        {t("places.onMap")}
+                      </Text>
+                    </Pressable>
+                  </Link>
+                  <Pressable
+                    testID="directions"
+                    {...hoverFeedback("card")}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      registry.places.openInMapsApp({
+                        name: content.name,
+                        location: place.location,
+                      })
+                    }
+                    style={action(tokens, colors.highlight)}
+                  >
+                    <Icon name="go" color={colors.onHighlight} size={22} />
+                    <Text variant="label" style={{ color: colors.onHighlight }}>
+                      {t("places.directions")}
+                    </Text>
+                  </Pressable>
+                  <FavoriteButton
+                    testID="place-favorite"
+                    variant="pill"
+                    placeName={content.name}
+                    saved={isFavorite(place.id)}
+                    onToggle={() => toggleFavorite(place.id)}
+                  />
+                </View>
+                {state.offline ? (
+                  <View
+                    testID="place-offline-note"
+                    role="note"
+                    style={{
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.sm,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.soft,
+                    }}
+                  >
+                    <Text variant="bodySmall" style={{ color: colors.text }}>
+                      {t(
+                        hasDrawnMap
+                          ? "places.offlineNoteWithMap"
+                          : "places.offlineNote",
+                      )}
+                    </Text>
+                  </View>
+                ) : null}
+                {hasDrawnMap && map ? (
+                  <View style={{ gap: spacing.md }}>
+                    <Heading level={2}>{t("places.where")}</Heading>
+                    <PlaceOnMap
+                      map={map}
+                      name={destination.name}
+                      place={place}
+                    />
+                    <Text variant="caption" style={{ color: colors.textMuted }}>
+                      {t("home.mapCredit", { credit: map.credit })}
+                    </Text>
+                  </View>
+                ) : null}
+                <Nearby
+                  places={nearby(place, state.data.places)}
+                  locale={locale}
+                  defaultLocale={destination.defaultLocale}
+                />
+                <View
+                  style={{
+                    paddingTop: spacing.md,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                  }}
+                >
+                  <Text variant="caption" style={{ color: colors.textMuted }}>
+                    {t("places.verifiedAt", { date: verified })}
+                  </Text>
+                  <PlaceSource place={place} />
+                  <Link href={`/${locale}/places`} asChild>
+                    <Pressable
+                      {...hoverFeedback("link")}
+                      style={linkTargetStyle(tokens)}
+                    >
+                      <Text variant="label" style={{ color: colors.primary }}>
+                        {t("common.backToList")}
+                      </Text>
+                    </Pressable>
+                  </Link>
+                  <SiteLinks
+                    locale={locale}
+                    placeName={content.name}
+                    contact={destination.contact}
+                  />
                 </View>
               </View>
-            ) : null}
-            {tips ? (
-              <View testID="section-tips" style={{ gap: spacing.sm }}>
-                <Heading level={2}>{t("places.tips")}</Heading>
-                <Text variant="body">{tips.text}</Text>
-                {tips.isFallback ? (
-                  <ShowingOriginalBadge locale={tips.locale} />
-                ) : null}
-              </View>
-            ) : null}
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.sm,
-              }}
-            >
-              <Link
-                href={`/${locale}/widgets/places?place=${place.slug}` as Href}
-                asChild
-              >
-                <Pressable
-                  testID="see-on-map"
-                  style={action(tokens, colors.bar)}
-                >
-                  <Icon name="map" color={colors.onBar} size={22} />
-                  <Text variant="label" style={{ color: colors.onBar }}>
-                    {t("places.onMap")}
-                  </Text>
-                </Pressable>
-              </Link>
-              <Pressable
-                testID="directions"
-                accessibilityRole="button"
-                onPress={() =>
-                  registry.places.openInMapsApp({
-                    name: content.name,
-                    location: place.location,
-                  })
-                }
-                style={action(tokens, colors.highlight)}
-              >
-                <Icon name="go" color={colors.onHighlight} size={22} />
-                <Text variant="label" style={{ color: colors.onHighlight }}>
-                  {t("places.directions")}
-                </Text>
-              </Pressable>
-              <FavoriteButton
-                testID="place-favorite"
-                variant="pill"
-                placeName={content.name}
-                saved={isFavorite(place.id)}
-                onToggle={() => toggleFavorite(place.id)}
-              />
-            </View>
-            {state.offline ? (
-              <View
-                testID="place-offline-note"
-                role="note"
-                style={{
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.soft,
-                }}
-              >
-                <Text variant="bodySmall" style={{ color: colors.text }}>
-                  {t(
-                    hasDrawnMap
-                      ? "places.offlineNoteWithMap"
-                      : "places.offlineNote",
-                  )}
-                </Text>
-              </View>
-            ) : null}
-            {hasDrawnMap && map ? (
-              <View style={{ gap: spacing.md }}>
-                <Heading level={2}>{t("places.where")}</Heading>
-                <PlaceOnMap map={map} name={destination.name} place={place} />
-                <Text variant="caption" style={{ color: colors.textMuted }}>
-                  {t("home.mapCredit", { credit: map.credit })}
-                </Text>
-              </View>
-            ) : null}
-            <Nearby
-              places={nearby(place, state.data.places)}
-              locale={locale}
-              defaultLocale={destination.defaultLocale}
-            />
-            <View
-              style={{
-                paddingTop: spacing.md,
-                borderTopWidth: 1,
-                borderTopColor: colors.border,
-              }}
-            >
-              <Text variant="caption" style={{ color: colors.textMuted }}>
-                {t("places.verifiedAt", { date: verified })}
-              </Text>
-              <PlaceSource place={place} />
-              <Link href={`/${locale}/places`} asChild>
-                <Pressable style={linkTargetStyle(tokens)}>
-                  <Text variant="label" style={{ color: colors.primary }}>
-                    {t("common.backToList")}
-                  </Text>
-                </Pressable>
-              </Link>
-              <SiteLinks
-                locale={locale}
-                placeName={content.name}
-                contact={destination.contact}
-              />
-            </View>
-          </View>
-        </View>
+            </Column>
+          </Columns>
+        </PageColumn>
       </ScrollView>
     </Screen>
   );
@@ -447,7 +475,10 @@ function Nearby({
             href={`/${locale}/places/${place.slug}` as Href}
             asChild
           >
-            <Pressable style={{ flex: 1, gap: spacing.xs }}>
+            <Pressable
+              {...hoverFeedback("card")}
+              style={{ flex: 1, gap: spacing.xs }}
+            >
               <Picture
                 source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
                 alt=""

@@ -78,6 +78,7 @@ html ${mark("strip")} > div > div > * > img { width: 100% !important; height: au
 html [data-inset="true"] { padding: 16px 16px 0; }
 html ${mark("row")} > [data-testid="river"] { padding-top: 16px !important; }
 html [data-testid="drawn-map"] { border-radius: 28px; overflow: hidden; }
+html [data-testid="place-cover"] img, html [data-testid="place-photos"] { border-radius: 28px !important; }
 html ${mark("row")} { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 html ${mark("row")} > * { flex: 1 1 var(--item-min); min-width: 0; margin: 0 !important; border-radius: 28px !important; }
 html [data-testid="site-header"] > ${mark("page")} { max-width: ${LAYOUT.content - 32}px !important; }`,
@@ -88,8 +89,7 @@ html ${mark("columns-wide")} > ${mark("column")} { width: 100%; max-width: ${LAY
 }`,
     from(
       LAYOUT.wide,
-      `html ${mark("column")}[data-text-column="true"] { max-width: ${LAYOUT.text}px; }
-html [data-testid="place-cover"] img, html [data-testid="place-photos"] { border-radius: 28px !important; }`,
+      `html ${mark("column")}[data-text-column="true"] { max-width: ${LAYOUT.text}px; }`,
     ),
     from(LAYOUT.medium, columns("columns-medium")),
     from(LAYOUT.wide, columns("columns-wide")),
