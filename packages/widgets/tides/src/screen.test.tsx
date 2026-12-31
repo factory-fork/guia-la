@@ -388,6 +388,28 @@ describe("tides screen with data", () => {
     }
   });
 
+  it("draws no now line in the table of another day", async () => {
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    // A clock that is a day behind, then one that is a day ahead, in Belém.
+    for (const at of ["2027-01-14T02:59:00Z", "2027-01-15T03:00:00Z"]) {
+      const view = render(
+        async () =>
+          ({
+            ...day,
+            meta: { ...day.meta, valid_until: "2027-01-16T03:00:00.000Z" },
+          }) as ApiResult<TideData>,
+        Date.parse(at),
+      );
+      try {
+        await settle();
+        expect(textOf(view.container)).toContain("14:35");
+        expect(nowLine(view.container)).toBeNull();
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   it("draws no now line while the time is unknown", async () => {
     const view = render(async () => tableDay, null);
     try {
