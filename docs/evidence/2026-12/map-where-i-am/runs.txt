@@ -788,3 +788,14 @@ and browser on a test computer:
   Tests  178 passed (178)
   ✓  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (4.9s)
   6 passed (11.3s)
+
+## The favorites test names the privacy page's date
+
+The full suite of the push hook stopped on favorites.dom.test.tsx, which
+checks "Last changed on" with the date of the last change to the page
+(December 29). This change to the page is dated December 30, the day the
+owner approved it, so the expected date moves with it. Nothing else in the
+test changes.
+
+  Test Files  1 failed | 322 passed (323)
+  Tests  6 failed | 5814 passed (5820)
