@@ -13,6 +13,13 @@ import { LocaleProvider } from "@/i18n/provider";
 import { favoritesStorageKey } from "@/lib/favorites";
 import type { PlacesWidget } from "@/widget-hosts/places";
 
+// A non-literal specifier keeps the red test compiling before the module
+// exists; it still fails when the import is resolved at run time.
+const whereStore = (await import("@/lib/where-i-am" as string)) as {
+  askWhereYouAre: () => Promise<boolean>;
+  resetWhereIAm: () => void;
+};
+
 const { renderToString } = createRequire(import.meta.url)(
   "react-dom/server",
 ) as { renderToString: (element: ReactNode) => string };
@@ -154,8 +161,23 @@ function clickButtonByText(container: HTMLElement, text: string): void {
   act(() => button!.click());
 }
 
+/** Answers a location request at once, as a granted browser would. */
+function answerWhereYouAre(at: { lat: number; lng: number }): void {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition: (success: (position: GeolocationPosition) => void) =>
+        success({
+          coords: { latitude: at.lat, longitude: at.lng },
+        } as GeolocationPosition),
+    },
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
+  whereStore.resetWhereIAm();
+  delete (navigator as { geolocation?: unknown }).geolocation;
   harness.locale = "en";
   harness.params = {};
   harness.deliveredParams = undefined;
@@ -166,6 +188,8 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.clear();
+  whereStore.resetWhereIAm();
+  delete (navigator as { geolocation?: unknown }).geolocation;
 });
 
 describe("usePlaceQuery and useClearPlaceFilters", () => {
@@ -361,6 +385,62 @@ describe("PlacesList shared URL search", () => {
       expect(input.value).toBe("");
       expect(harness.params).toEqual({});
       expect(placeSlugs(handle.container)).toHaveLength(places.length);
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("keeps today's order until it knows where you are", async () => {
+    const handle = renderWithTheme(<PlacesList />);
+    try {
+      await settle();
+      expect(placeSlugs(handle.container)).toEqual(
+        places.map(({ slug }) => slug),
+      );
+      expect(handle.container.textContent).not.toContain(
+        t("places.nearestFirst"),
+      );
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("puts the nearest first in a list that is already open", async () => {
+    const last = places.at(-1)!;
+    const handle = renderWithTheme(<PlacesList />);
+    try {
+      await settle();
+      expect(placeSlugs(handle.container)[0]).not.toBe(last.slug);
+      // A screen reader announces a change in a line that was already there.
+      const line = [
+        ...handle.container.querySelectorAll('[aria-live="polite"]'),
+      ].find((node) =>
+        node.textContent?.includes(t("places.count", { count: places.length })),
+      )!;
+      await act(async () => {
+        answerWhereYouAre(last.location);
+        await whereStore.askWhereYouAre();
+      });
+      expect(line.isConnected).toBe(true);
+      expect(line.textContent).toContain(t("places.nearestFirst"));
+      expect(placeSlugs(handle.container)[0]).toBe(last.slug);
+      expect(handle.container.textContent).toContain(t("places.nearestFirst"));
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  it("puts the nearest first once it knows where you are, and says so", async () => {
+    const last = places.at(-1)!;
+    act(() => {
+      answerWhereYouAre(last.location);
+      void whereStore.askWhereYouAre();
+    });
+    const handle = renderWithTheme(<PlacesList />);
+    try {
+      await settle();
+      expect(placeSlugs(handle.container)[0]).toBe(last.slug);
+      expect(handle.container.textContent).toContain(t("places.nearestFirst"));
     } finally {
       handle.unmount();
     }

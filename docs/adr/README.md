@@ -42,6 +42,7 @@ On any conflict, the register wins.
 | [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md) | D-30 | Small public launch on cotiju.app | approved (owner, 2026-12-26) |
 | [ADR-0033](ADR-0033-d31-moto-taxi-drivers.md) | D-31 | Moto-taxi drivers in the guide | approved (owner, 2026-12-27) |
 | [ADR-0034](ADR-0034-d32-weather-source.md) | D-32 | Open-Meteo as the weather source | proposed |
+| [ADR-0035](ADR-0035-d33-chat-yes-staging-qa.md) | D-33 | Owner's yes in chat, and QA proof on Cloudflare | approved (owner, 2026-12-30) |
 
 Each register entry has one ADR; D-13a and D-13b are separate records. The
 register wins on any conflict. Phase playbooks live at
