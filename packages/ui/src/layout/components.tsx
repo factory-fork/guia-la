@@ -11,9 +11,16 @@ import { LAYOUT } from "./layout";
 /** react-native-web turns dataSet into data- attributes; native ignores it. */
 const data = (set: Record<string, string>) => ({ dataSet: set }) as object;
 
+/** A view's own marks, beside the ones its caller spread on it. */
+const marked = (props: object, set: Record<string, string>) =>
+  data({ ...(props as { dataSet?: object }).dataSet, ...set });
+
 /** A custom property for the stylesheet, which React Native's types lack. */
 const variable = (name: string, value: number | string) =>
   ({ [name]: value }) as unknown as ViewStyle;
+
+/** A width that grows with the text in it, so large text gets fewer columns. */
+const inEm = (px: number) => `${px / 16}em`;
 
 /**
  * A page's column: a phone's width, then as wide as the content gets, or with
@@ -27,7 +34,7 @@ export function PageColumn({
   return (
     <View
       {...props}
-      {...data({ layout: width === "text" ? "text" : "page" })}
+      {...marked(props, { layout: width === "text" ? "text" : "page" })}
       style={[
         { width: "100%", maxWidth: LAYOUT.phone, alignSelf: "center" },
         style,
@@ -41,7 +48,7 @@ export function Columns({
   from = "medium",
   ...props
 }: ViewProps & { from?: "medium" | "wide" }) {
-  return <View {...props} {...data({ layout: `columns-${from}` })} />;
+  return <View {...props} {...marked(props, { layout: `columns-${from}` })} />;
 }
 
 /**
@@ -56,7 +63,7 @@ export function Column({
   return (
     <View
       {...props}
-      {...data({
+      {...marked(props, {
         layout: "column",
         ...(sticky ? { sticky: "true" } : {}),
         ...(text ? { textColumn: "true" } : {}),
@@ -77,8 +84,12 @@ export function FitColumn({
   return (
     <View
       {...props}
-      {...data({ layout: "fit" })}
-      style={[variable("--fit-ratio", ratio), style]}
+      {...marked(props, { layout: "fit" })}
+      style={[
+        // As text: a number would get "px", and CSS could not multiply it.
+        variable("--fit-ratio", String(ratio)),
+        style,
+      ]}
     />
   );
 }
@@ -96,18 +107,18 @@ export function WrapGrid({
   return (
     <View
       {...props}
-      {...data({ layout: "grid" })}
-      style={[variable("--grid-min", `${min}px`), style]}
+      {...marked(props, { layout: "grid" })}
+      style={[variable("--grid-min", inEm(min)), style]}
     />
   );
 }
 
 export function GridRow(props: ViewProps) {
-  return <View {...props} {...data({ layout: "grid-row" })} />;
+  return <View {...props} {...marked(props, { layout: "grid-row" })} />;
 }
 
 export function PhoneOnly(props: ViewProps) {
-  return <View {...props} {...data({ layout: "phone-only" })} />;
+  return <View {...props} {...marked(props, { layout: "phone-only" })} />;
 }
 
 /**
@@ -122,8 +133,8 @@ export function WrapStrip({
   return (
     <View
       {...props}
-      {...data({ layout: "strip" })}
-      style={[variable("--grid-min", `${min}px`), style]}
+      {...marked(props, { layout: "strip" })}
+      style={[variable("--grid-min", inEm(min)), style]}
     />
   );
 }
@@ -140,8 +151,8 @@ export function WrapRow({
   return (
     <View
       {...props}
-      {...data({ layout: "row" })}
-      style={[variable("--item-min", `${min}px`), style]}
+      {...marked(props, { layout: "row" })}
+      style={[variable("--item-min", inEm(min)), style]}
     />
   );
 }

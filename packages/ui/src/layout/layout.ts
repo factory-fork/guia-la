@@ -49,7 +49,7 @@ html [data-ring="bar"] :focus-visible, html [data-testid="bottom-bar"] :focus-vi
 const columns = (name: string) =>
   `html ${mark(name)} { flex-direction: row; align-items: flex-start; justify-content: center; gap: ${LAYOUT.gap}px; }
 html ${mark(name)} > ${mark("column")} { flex: 1 1 0%; min-width: 0; }
-html ${mark(name)} > ${mark("fit")} { flex: none; width: max(${FIT_LEAST}px, calc((100vh - ${FIT_ROOM}px) * var(--fit-ratio))); max-width: 52%; }`;
+html ${mark(name)} > ${mark("fit")} { flex: none; width: max(${FIT_LEAST}px, calc((100vh - ${FIT_ROOM}px) * var(--fit-ratio))); max-width: 52% !important; align-self: flex-start; }`;
 
 export function layoutCss(colors: LayoutColors): string {
   return [
@@ -65,20 +65,22 @@ html [data-hover="card"]:hover { filter: brightness(1.2); }
 }`,
     from(
       LAYOUT.medium,
-      `html ${mark("page")} { max-width: ${LAYOUT.content}px; }
-html ${mark("text")} { max-width: ${LAYOUT.text}px; }
-html ${mark("fit")} { width: 100%; max-width: max(${FIT_LEAST}px, calc((100vh - ${FIT_ROOM}px) * var(--fit-ratio))); align-self: center; }
+      `html ${mark("page")} { max-width: ${LAYOUT.content}px !important; }
+html ${mark("text")} { max-width: ${LAYOUT.text}px !important; }
+html ${mark("fit")} { width: 100%; max-width: max(${FIT_LEAST}px, calc((100vh - ${FIT_ROOM}px) * var(--fit-ratio))) !important; align-self: center; }
 html [data-text="true"] { max-width: ${LAYOUT.text}px; }
 html ${mark("grid")} { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-min)), 1fr)); gap: 12px; }
 html ${mark("grid-row")} { display: contents; }
 html ${mark("phone-only")} { display: none; }
-html ${mark("strip")} > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-min)), 1fr)); column-gap: 16px; row-gap: 24px; width: 100%; }
+html ${mark("strip")} > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 8px)), 1fr)); column-gap: 16px; row-gap: 24px; width: 100%; }
 html ${mark("strip")} > div > div > * { width: auto !important; min-width: 0; }
 html ${mark("strip")} > div > div > * > img { width: 100% !important; height: auto !important; aspect-ratio: 4 / 3; }
 html [data-inset="true"] { padding: 16px 16px 0; }
-html ${mark("row")} { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 16px 16px 0; }
-html ${mark("row")} > * { flex: 1 1 var(--item-min); min-width: 0; margin: 0 !important; border-radius: 28px; }
-html [data-testid="site-header"] > ${mark("page")} { max-width: ${LAYOUT.content - 32}px; }`,
+html ${mark("row")} > [data-testid="river"] { padding-top: 16px !important; }
+html [data-testid="drawn-map"] { border-radius: 28px; overflow: hidden; }
+html ${mark("row")} { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+html ${mark("row")} > * { flex: 1 1 var(--item-min); min-width: 0; margin: 0 !important; border-radius: 28px !important; }
+html [data-testid="site-header"] > ${mark("page")} { max-width: ${LAYOUT.content - 32}px !important; }`,
     ),
     // Until things go side by side, a column is as wide as text reads well.
     `@media screen and (min-width: ${LAYOUT.medium}px) and (max-width: ${LAYOUT.wide - 0.02}px) {
@@ -87,8 +89,7 @@ html ${mark("columns-wide")} > ${mark("column")} { width: 100%; max-width: ${LAY
     from(
       LAYOUT.wide,
       `html ${mark("column")}[data-text-column="true"] { max-width: ${LAYOUT.text}px; }
-html [data-testid="place-cover"] img, html [data-testid="place-photos"] { border-radius: 28px !important; }
-html ${mark("columns-wide")} ${mark("row")} { padding: 0; }`,
+html [data-testid="place-cover"] img, html [data-testid="place-photos"] { border-radius: 28px !important; }`,
     ),
     from(LAYOUT.medium, columns("columns-medium")),
     from(LAYOUT.wide, columns("columns-wide")),
