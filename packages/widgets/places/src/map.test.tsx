@@ -367,6 +367,29 @@ describe("PlacesMap", () => {
     expect(map().move).toBe(0);
   });
 
+  it("still moves for a press that waited while the map was tried again", async () => {
+    // The visitor asked this page and has had no answer yet.
+    const drawing = <p>the drawn island</p>;
+    const position = { lat: -1.25, lng: -48.55 };
+    const { locate, answer } = pressable();
+    await open({ drawing, whereIAm: whereIAm({ locate }) });
+    press("widgets.places.whereIAm");
+    act(() => map().onMapBlank?.());
+    view.props = undefined;
+    press("widgets.places.mapRetry");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(view.props).toBeDefined();
+    });
+    expect(map().move).toBe(0);
+    screen.rerender(
+      page({ drawing, whereIAm: whereIAm({ position, locate }) }),
+    );
+    await answer(true);
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(1);
+  });
+
   it("keeps the move of a press made before the map was there", async () => {
     const position = { lat: -1.25, lng: -48.55 };
     const { locate, answer } = pressable();

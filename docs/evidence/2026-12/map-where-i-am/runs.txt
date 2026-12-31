@@ -928,3 +928,9 @@ Green:
 
   Test Files  2 passed (2)
   Tests  28 passed (28)
+
+A press still waiting when the map is tried again moves the new map, by
+design. Its new test passes already:
+
+  Test Files  16 passed (16)
+  Tests  192 passed (192)
