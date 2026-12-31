@@ -282,11 +282,12 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const validated = await account(tools);
   // From here on every cf child goes to that account, and to no other.
   tools = boundTo(tools, validated);
-  let before = new Set<string>();
+  let before: Set<string> | undefined;
   const refuseSplit = async () => {
     const deployments = await currentDeployments(tools, name);
     const [now] = deployments;
-    before = new Set(
+    // Only the first look is from before the launch.
+    before ??= new Set(
       deployments.flatMap((d) => d.versions.map((v) => v.version_id)),
     );
     if ((now?.versions?.length ?? 0) > 1) {
@@ -408,7 +409,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     try {
       const [now] = await currentDeployments(tools, name);
       isOnline = now?.annotations?.["workers/message"] === message;
-      if (now?.versions.some((v) => !before.has(v.version_id))) {
+      if (now?.versions.some((v) => !before?.has(v.version_id))) {
         unsure = "A version that wasn't there before this launch is online.";
       }
     } catch (failure) {
@@ -416,7 +417,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     }
     if (isOnline) {
       tools.say(
-        `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again, or go back with: pnpm launch:back ${env}`,
+        `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again${before?.size ? `, or go back with: pnpm launch:back ${env}` : ""}.`,
       );
       throw error;
     }
