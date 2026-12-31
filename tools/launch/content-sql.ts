@@ -88,6 +88,14 @@ export function editedSql(destination: string): string {
   );
 }
 
+/**
+ * Counts the same for every destination. Going back knows no destination, and
+ * only compares two counts: the audit gets a row for each edit.
+ */
+export const allEditsSql =
+  "SELECT (SELECT COUNT(*) FROM editor_roles)" +
+  " + (SELECT COUNT(*) FROM content_audit) AS edited;";
+
 export function contentSql(content: CheckedContent, env: LaunchEnv): string {
   // Every row below is published, so this is where made-up content stops.
   if (env === "live" && content.sample) {

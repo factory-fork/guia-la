@@ -34,7 +34,11 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
    `barLocale(pathname) !== null` (hidden on `/`, `/storybook`, `/+not-found`).
 2. Uses `role="banner"`, theme tokens (`colors.bar`, `colors.onBar`,
    `colors.highlight`, `colors.onHighlight`, `colors.surface`, `colors.warning`,
-   `colors.text`), and `paddingTop: Math.max(insets.top, spacing.xs)`.
+   `colors.text`), `paddingTop: Math.max(insets.top, spacing.xs)` and
+   `paddingBottom: spacing.xs`. Side padding is
+   `Math.max(insets.left, spacing.lg)` on the left and the same with
+   `insets.right` on the right, so a notch on one side of a phone on its side
+   never covers the header's content.
 3. Shows:
    - Destination name resolved from `destinationDefinitions` (fallback to
      `t("common.appName")`), linked to `/${locale}` (not an `<h1>` so each page
@@ -82,11 +86,54 @@ Related: issue #218, #217, #216, decisions D-13b, D-14, D-15, D-24.
      parameters are read via `useGlobalSearchParams()` and serialized with
      `serializeQueryParams(pathname, params)` (omitting `locale`, matching
      `slug`, internal `__*` keys, and empty values).
-   - On both, the open menu never reaches past the visible window: its height is
-     capped at the room below the header (minus the bottom inset) and the
-     options scroll inside it. The exported page hides the body's overflow, so
-     on a phone on its side or at 400% zoom nothing else could reach the last
-     languages.
+   - On both, the open menu never reaches past the window (browser zoom
+     shrinks it and the menu follows; pinch zoom pans over it instead). When it
+     opens, the trigger's bottom edge is measured (`measureInWindow`) and the
+     menu starts there on native (web anchors it to the trigger) with its
+     height capped at the room below it, minus the bottom inset. The options
+     scroll inside it. Before the measurement (and in the static export) the
+     one-row header estimate is used, so the first render never changes
+     (React hydration). The exported page hides the body's overflow, so on a
+     phone on its side or at 400% zoom nothing else could reach the last
+     languages. With large text the navigation wraps and the button sits
+     lower; the measured edge keeps the menu in the window then too.
+   - On native, the transparent `Modal` shares the app window's origin, so
+     the button's measured edge needs no mapping. Expo SDK 58 makes Android
+     edge-to-edge mandatory (`@expo/prebuild-config` `withEdgeToEdge.js:40-44`
+     says `edgeToEdgeEnabled` is no longer available), and React Native 0.88.2
+     treats `statusBarTranslucent`/`navigationBarTranslucent` as on when it is
+     (`ReactModalHostView.kt:83-94`; the Dialog window then gets
+     `enableEdgeToEdge()` at `:396-400`, and `WindowUtil.kt:38-66` tracks the
+     flag). The `Modal` sets both props explicitly. Fabric's `measureInWindow`
+     is shadow-tree geometry, not screen geometry
+     (`ReactCommon/react/renderer/dom/DOM.cpp:527-539`), so it is never asked
+     to report the Dialog's offset.
+   - The native menu's cap follows the Modal content view's `onLayout`
+     (`nativeEvent.layout.height`), not a one-time measurement: Android can
+     lay the Dialog out after the app window changes, and `onLayout` reports
+     every change. The button stays in the app window, so it is not measured
+     again for that.
+   - A window size change while the menu is open (resize, rotation) measures
+     the button again, so a re-wrapped header never leaves a stale limit. The
+     header can also lay out again while the window keeps its size (the
+     offline badge appears, the navigation wraps): `SiteHeader` keeps its own
+     height from `onLayout` and passes it to the menu, whose effect measures
+     the button again when it changes. The menu stays open and the keyboard
+     keeps its place.
+   - The menu keeps at least one option on screen: `MIN_HIT_TARGET` plus the
+     menu's two 1 px borders and the list's top padding, because these leave
+     less than a hit target inside the outer menu. A real window can be short enough that the
+     4 px gap plus one option does not fit below the button: the menu then
+     starts higher, giving up the gap rather than the option. When even one
+     option does not fit in the window, the excess is clipped; nothing
+     smaller would be usable. Web places the menu with CSS below the trigger,
+     so it follows the clamp by the same amount as a margin: the margin is
+     the 4 px gap off the clamp and shrinks (even below zero) when the clamp
+     moves the start up.
+   - Not checked on a device (only reasoned from source and the DOM tests):
+     on iOS and Android (also before Android 15), check the 4 dp gap with the
+     status bar visible, then resize in split screen with the menu open and
+     scroll to the last language.
 4. `variant="link"` (used inside screens for standalone DOM tests rendered
    outside `_layout.tsx`): keeps the original `<Link href="/">` fallback without
    calling `usePathname()`, so existing standalone tests remain unchanged.

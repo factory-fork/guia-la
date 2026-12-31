@@ -7,6 +7,7 @@ import {
 import {
   type ComponentRef,
   createContext,
+  type RefObject,
   useContext,
   useEffect,
   useId,
@@ -15,6 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  type LayoutChangeEvent,
   Modal,
   Platform,
   Pressable,
@@ -33,6 +35,8 @@ import { serializeQueryParams, switchLocalePath } from "@/lib/locale-path";
 
 const NOOP_SUBSCRIBE = () => () => {};
 
+/** The menu's border, one on each side (its `borderWidth`). */
+const MENU_BORDER = 1;
 /**
  * Set to `true` around `<Stack>` in `_layout.tsx` when `SiteHeader` is
  * mounted, so screen-level `<LanguageLink>` controls return `null` instead of
@@ -55,16 +59,19 @@ export const SharedHeaderContext = createContext(false);
 export function LanguageLink({
   locale,
   variant = "menu",
+  headerHeight = null,
 }: {
   locale: Locale;
   variant?: "menu" | "link";
+  /** The header's height; the menu measures again when it changes. */
+  headerHeight?: number | null;
 }) {
   const inSharedHeader = useContext(SharedHeaderContext);
   if (inSharedHeader) return null;
   if (variant === "link") {
     return <LanguagePickerLink locale={locale} />;
   }
-  return <LanguageMenu locale={locale} />;
+  return <LanguageMenu locale={locale} headerHeight={headerHeight} />;
 }
 
 function LanguagePickerLink({ locale }: { locale: Locale }) {
@@ -97,7 +104,13 @@ function LanguagePickerLink({ locale }: { locale: Locale }) {
   );
 }
 
-function LanguageMenu({ locale }: { locale: Locale }) {
+function LanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   // Progressive enhancement: emit a real `<a href="/">` anchor in static HTML
   // and during initial hydration so no-JS / pre-hydration visitors can always
   // reach the language picker.
@@ -110,27 +123,89 @@ function LanguageMenu({ locale }: { locale: Locale }) {
     return <LanguagePickerLink locale={locale} />;
   }
   if (Platform.OS === "web") {
-    return <WebLanguageMenu locale={locale} />;
+    return <WebLanguageMenu locale={locale} headerHeight={headerHeight} />;
   }
-  return <NativeLanguageMenu locale={locale} />;
+  return <NativeLanguageMenu locale={locale} headerHeight={headerHeight} />;
 }
+
+/** What measuring a host node needs; it has it on web and native. */
+type MeasuredNode = {
+  measureInWindow?: (
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ) => void;
+};
 
 /**
  * Where the menu starts, below the header's button, and the most room it has
  * from there. The page around it never scrolls, so the menu must.
+ *
+ * The button is not always on the header's first row: with large text the
+ * navigation wraps, the button sits lower, and a menu placed by the one-row
+ * estimate would hang below the window. Each time the menu opens, when the
+ * window changes size, and when the header itself lays out again (the offline
+ * badge appears, the navigation wraps) at the same window size, the button's
+ * bottom edge is measured and used instead. Until it is measured (and in the
+ * static export) the estimate is used, so the first render never changes
+ * (React hydration).
+ *
+ * A native `Modal` gets its own window, but it is edge-to-edge: Expo SDK 58
+ * makes edge-to-edge mandatory on Android, and React Native 0.88.2 treats
+ * `statusBarTranslucent`/`navigationBarTranslucent` as on when it is, so the
+ * Dialog shares the app window's origin and the button's measured edge needs
+ * no mapping. The Modal's height comes from its content view's `onLayout`
+ * (`onFrameLayout`), because Android can lay the Dialog out after the app
+ * window changes; the button lives in the app window, so it need not be
+ * measured again for that.
  */
-function useMenuFrame() {
+function useMenuFrame(
+  open: boolean,
+  triggerRef: RefObject<unknown>,
+  headerHeight: number | null,
+) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const { spacing } = useTheme().tokens;
-  const top =
-    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs * 2;
+  // What the first option needs from the outer menu: itself, both borders and
+  // the list's padding above it.
+  const leastHeight = MIN_HIT_TARGET + 2 * MENU_BORDER + spacing.xs;
+  const [buttonBottom, setButtonBottom] = useState<number | null>(null);
+  const [frameHeight, setFrameHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    // The header can lay out again while the window keeps its size (the
+    // offline badge appears, the navigation wraps): its height is read so
+    // this effect measures the button again then. Only the change matters.
+    void headerHeight;
+    const trigger = triggerRef.current as MeasuredNode | null;
+    trigger?.measureInWindow?.((_x, y, _width, measuredHeight) => {
+      // No height: the button is not laid out, so there is nothing to use.
+      if (measuredHeight > 0) setButtonBottom(y + measuredHeight);
+    });
+  }, [open, triggerRef, height, width, headerHeight]);
+  const onFrameLayout = (event: LayoutChangeEvent) => {
+    setFrameHeight(event.nativeEvent.layout.height);
+  };
+  const gap = spacing.xs;
+  const bottomInset = Math.max(insets.bottom, spacing.xs);
+  // A zero-height layout means the Modal has not been laid out yet.
+  const room = frameHeight !== null && frameHeight > 0 ? frameHeight : height;
+  const anchor =
+    buttonBottom ??
+    Math.max(insets.top, spacing.xs) + MIN_HIT_TARGET + spacing.xs;
+  // Keep at least one option on screen: near the window's bottom the menu may
+  // give up the gap, never the option.
+  const top = Math.min(
+    anchor + gap,
+    Math.max(0, room - bottomInset - leastHeight),
+  );
   return {
     top,
-    maxHeight: Math.max(
-      height - top - Math.max(insets.bottom, spacing.xs),
-      MIN_HIT_TARGET,
-    ),
+    // Web places the menu with CSS below the trigger, so a top the clamp
+    // moved up becomes a smaller (even negative) margin. Off the clamp it is
+    // exactly the gap.
+    marginTop: top - anchor,
+    maxHeight: Math.max(room - top - bottomInset, leastHeight),
+    onFrameLayout,
   };
 }
 
@@ -161,7 +236,7 @@ function LanguageOptions({
         {
           minWidth: 168,
           borderRadius: tokens.radius.md,
-          borderWidth: 1,
+          borderWidth: MENU_BORDER,
           borderColor: tokens.colors.border,
           backgroundColor: tokens.colors.surface,
         },
@@ -211,9 +286,14 @@ function LanguageOptions({
   );
 }
 
-function WebLanguageMenu({ locale }: { locale: Locale }) {
+function WebLanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   const pathname = usePathname();
-  const { maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
@@ -221,6 +301,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   const menuId = useId();
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
+  const { marginTop, maxHeight } = useMenuFrame(open, triggerRef, headerHeight);
   // The focused option goes away with the menu: the keyboard keeps its place.
   const closeToTrigger = () => {
     setOpen(false);
@@ -298,7 +379,7 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
             position: "absolute",
             top: "100%",
             right: 0,
-            marginTop: tokens.spacing.xs,
+            marginTop,
             maxHeight,
             zIndex: 30,
           }}
@@ -308,23 +389,35 @@ function WebLanguageMenu({ locale }: { locale: Locale }) {
   );
 }
 
-function NativeLanguageMenu({ locale }: { locale: Locale }) {
+function NativeLanguageMenu({
+  locale,
+  headerHeight,
+}: {
+  locale: Locale;
+  headerHeight: number | null;
+}) {
   const pathname = usePathname();
   const params =
     useGlobalSearchParams<Record<string, string | string[] | undefined>>();
   const insets = useSafeAreaInsets();
-  const { top, maxHeight } = useMenuFrame();
   const { tokens } = useTheme();
   const t = createT(locale);
   const code = locale.slice(0, 2).toUpperCase();
   const [open, setOpen] = useState(false);
   const menuId = useId();
+  const triggerRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const { top, maxHeight, onFrameLayout } = useMenuFrame(
+    open,
+    triggerRef,
+    headerHeight,
+  );
   const search = open ? serializeQueryParams(pathname, params) : "";
   const close = () => setOpen(false);
 
   return (
     <View>
       <Pressable
+        ref={triggerRef}
         testID="language-link"
         role="button"
         accessibilityRole="button"
@@ -354,10 +447,20 @@ function NativeLanguageMenu({ locale }: { locale: Locale }) {
         animationType="fade"
         visible={open}
         onRequestClose={close}
+        // Edge-to-edge is mandatory on Android (Expo SDK 58), and these keep
+        // the Dialog's window on the app window's origin. React Native turns
+        // both on anyway when edge-to-edge is on; saying it here keeps the
+        // assumption if that handling changes.
+        statusBarTranslucent
+        navigationBarTranslucent
       >
         {/* VoiceOver's escape gesture: iOS has no back button, and the
             backdrop is hidden from it. */}
-        <View style={{ flex: 1 }} onAccessibilityEscape={close}>
+        <View
+          style={{ flex: 1 }}
+          onAccessibilityEscape={close}
+          onLayout={onFrameLayout}
+        >
           <Pressable
             testID="language-menu-backdrop"
             accessible={false}
