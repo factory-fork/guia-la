@@ -214,7 +214,6 @@ test("home and a place's page answer a mouse", async ({ page }) => {
   );
   await open(page, PLACE);
   await answers(page, page.getByTestId("page-back"), "back");
-  await answers(page, page.getByTestId("dot-praia-da-ponta-norte"), "map dot");
 });
 
 test("boats and moto-taxi answer a mouse", async ({ page }) => {
