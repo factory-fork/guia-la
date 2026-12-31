@@ -949,3 +949,16 @@ Green:
 
   Test Files  16 passed (16)
   Tests  193 passed (193)
+
+## Round 12: a move no map has made yet waits for the next map (review)
+
+Red:
+
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected 'widgets.places.whereIAmwidgets.places…' to contain 'the street map, 1 moves'
+  × counts what an earlier try left toward the size limit 5169ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+  × moves for a press that was answered before any map came 1068ms
+  × moves the next map for a press answered while no map was shown 122ms
+  Test Files  3 failed | 13 passed (16)
+  Tests  3 failed | 192 passed (195)

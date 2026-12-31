@@ -390,6 +390,24 @@ describe("PlacesMap", () => {
     expect(map().move).toBe(1);
   });
 
+  it("moves the next map for a press answered while no map was shown", async () => {
+    const drawing = <p>the drawn island</p>;
+    const position = { lat: -1.25, lng: -48.55 };
+    const { locate, answer } = pressable();
+    await open({ drawing, whereIAm: whereIAm({ locate }) });
+    press("widgets.places.whereIAm");
+    act(() => map().onMapBlank?.());
+    screen.rerender(
+      page({ drawing, whereIAm: whereIAm({ position, locate }) }),
+    );
+    await answer(true);
+    view.props = undefined;
+    press("widgets.places.mapRetry");
+    await loaded();
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(1);
+  });
+
   it("keeps the move of a press made before the map was there", async () => {
     const position = { lat: -1.25, lng: -48.55 };
     const { locate, answer } = pressable();
