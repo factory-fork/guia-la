@@ -151,12 +151,13 @@ macos_version() {
 }
 
 # none on a real computer; a name in a VM or a container; unknown when the
-# machine cannot say.
+# machine cannot say. systemd-detect-virt prints "none" itself on a real
+# computer, so no output at all means that it failed.
 virtualization() {
   if command -v systemd-detect-virt >/dev/null 2>&1; then
     local found
     found=$(systemd-detect-virt 2>/dev/null) || true
-    echo "${found:-none}"
+    echo "${found:-unknown}"
   else
     echo unknown
   fi
@@ -304,7 +305,7 @@ plan_tinydroid() {
   fi
   virt=$(virtualization)
   if [ "$virt" = unknown ]; then
-    td_why="it cannot tell whether this machine is a VM or a container (no systemd-detect-virt), and Tinydroid starts in neither"
+    td_why="it cannot tell whether this machine is a VM or a container (systemd-detect-virt is missing or gave no answer), and Tinydroid starts in neither"
     return 1
   fi
   if [ "$virt" != none ]; then

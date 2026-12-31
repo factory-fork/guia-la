@@ -281,6 +281,10 @@ describe("scripts/install-test-engines.sh", () => {
     }
   });
 
+  it("a machine whose systemd-detect-virt gives no answer is refused Tinydroid", () => {
+    refuse({ ...LINUX_X64, virt: "" }, ["--only", "tinydroid"], "cannot tell");
+  });
+
   it("a download that does not match its SHA-256 is never installed", () => {
     const prefix = scratch();
     const result = run(["--only", "blood-browser", "--prefix", prefix], {
@@ -345,9 +349,17 @@ describe("scripts/install-test-engines.sh", () => {
     for (const [name, label] of named) {
       const version = pin(name);
       expect(version).toMatch(/^\d+\.\d+\.\d+$/);
-      expect(runbook).toContain(`The pin is v${version}`);
       expect(agents).toContain(`${label}${version})`);
     }
+    // Each sentence of the runbook that names a pin, so neither can go stale.
+    const bloodBrowser = pin("BLOOD_BROWSER_VERSION");
+    const tinydroid = pin("TINYDROID_VERSION");
+    expect(runbook).toContain(
+      `The pin is v${bloodBrowser} for blood-browser and v${tinydroid} for Tinydroid.`,
+    );
+    expect(runbook).toContain(
+      `The pin is v${tinydroid}, the version run here.`,
+    );
     const hashes = [...text.matchAll(/^([A-Z0-9_]*SHA256)=([0-9a-f]+)$/gm)];
     expect(hashes.length).toBe(4);
     for (const [, name, value] of hashes) {

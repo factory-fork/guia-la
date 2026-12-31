@@ -207,3 +207,324 @@ Exit code: 0
  Test Files  3 passed (3)
       Tests  27 passed (27)
    Duration  5.26s (import 42%, environment 29%, tests 23%, transform 5%, setup 1%)
+
+## Round 6: the menu under a wrapped header, and side insets
+
+Precondition: `pnpm compose --profile cotijuba-web` (the generated locales are
+not committed in a fresh worktree).
+
+### RED run (test commit 48f6e5f2)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+Output (excerpts):
+     × caps the web menu to the room below a button the wrapped header pushed down 59ms
+     × starts the native menu below a button the wrapped header pushed down 44ms
+     × keeps the header clear of the side safe areas 31ms
+ FAIL  ... > caps the web menu to the room below a button the wrapped header pushed down
+AssertionError: expected '964px' to be '820px' // Object.is equality
+Expected: "820px"
+Received: "964px"
+ FAIL  ... > starts the native menu below a button the wrapped header pushed down
+AssertionError: expected '56px' to be '200px' // Object.is equality
+Expected: "200px"
+Received: "56px"
+ FAIL  ... > keeps the header clear of the side safe areas
+AssertionError: expected '16px' to be '40px' // Object.is equality
+Expected: "40px"
+Received: "16px"
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+Output:
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/header-edges-218
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:07:45
+   Duration  1.69s (tests 33%, import 33%, environment 23%, transform 10%, setup 1%, worker 1%)
+
+Related suites (site-header, review fixes, home, places journey, place page) after the fix:
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  6 passed (6)
+      Tests  106 passed (106)
+   Duration  17.59s (tests 56%, import 18%, environment 14%, transform 11%)
+
+The new E2E case in apps/app/e2e/language-menu.spec.ts was not run here;
+the E2E job of CI runs it.
+
+## Gap below the button
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × caps the web menu to the room below a button the wrapped header pushed down 68ms
+     × starts the native menu below a button the wrapped header pushed down 43ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > caps the web menu to the room below a button the wrapped header pushed down
+AssertionError: expected '820px' to be '816px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > starts the native menu below a button the wrapped header pushed down
+AssertionError: expected '200px' to be '204px' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Duration  2.30s (import 37%, environment 29%, tests 19%, transform 13%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Duration  2.12s (import 37%, environment 32%, tests 17%, transform 12%, setup 1%)
+
+## Round 7: review findings (Modal space, resize, least height)
+
+### RED run (test commit cb7028eb)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × places the native menu in the Modal's window, not the app's
+     × measures the button again when the window changes size while the menu is open
+     × keeps one option on screen when the button sits near the window's bottom
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > places the native menu in the Modal's window, not the app's
+AssertionError: expected '204px' to be '180px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > measures the button again when the window changes size while the menu is open
+AssertionError: expected '204px' to be '264px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one option on screen when the button sits near the window's bottom
+AssertionError: expected '184px' to be '152px' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+   Duration  3.03s (import 30%, tests 29%, environment 25%, transform 15%, setup 1%)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Duration  2.65s (import 34%, tests 26%, environment 23%, transform 15%, setup 1%)
+
+Related suites (site-header, review fixes, home, places journey, place page) after the fix:
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  6 passed (6)
+      Tests  109 passed (109)
+   Duration  25.81s (tests 61%, import 20%, environment 14%, transform 4%, worker 1%)
+
+Lint and typecheck for apps/app:
+Command: pnpm exec eslint apps/app/src/components/language-link.tsx apps/app/src/components/site-header-access.dom.test.tsx apps/app/e2e/language-menu.spec.ts
+Exit code: 0 (no output)
+Command: pnpm --dir apps/app typecheck
+Exit code: 0 (tsc --noEmit, no output)
+
+The corrected E2E case in apps/app/e2e/language-menu.spec.ts was not run
+here (Playwright was not run); the E2E job of CI runs it.
+
+## Round 8: the Modal is edge-to-edge, its onLayout caps the menu, web follows the clamp
+
+The DOM test "places the native menu in the Modal's window, not the app's"
+modeled a shared coordinate space the Fabric renderer does not have:
+measureInWindow is shadow-tree geometry (DOM.cpp:527-539), and a Modal is its
+own layout root. It is replaced by a test for the real design: the Modal gets
+the edge-to-edge window props, and a later onLayout with a smaller height
+lowers maxHeight. No other test is weakened.
+
+### RED run (test commit 9fd7f86f)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × gives the native Modal the edge-to-edge window and follows its later layout 93ms
+     × moves the web menu up by the amount the clamp took from the gap 98ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > gives the native Modal the edge-to-edge window and follows its later layout
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > moves the web menu up by the amount the clamp took from the gap
+AssertionError: expected '4px' to be '-28px' // Object.is equality
+
+Expected: "-28px"
+Received: "4px"
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Duration  4.09s (import 36%, tests 30%, environment 23%, transform 9%, setup 1%, worker 1%)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Duration  3.27s (tests 35%, import 32%, environment 26%, transform 6%, setup 1%, worker 1%)
+
+Related suites (site-header, review fixes, home, places journey, place page) after the fix:
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx apps/app/src/components/home.dom.test.tsx apps/app/src/components/places-journey.dom.test.tsx apps/app/src/components/place-page.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  6 passed (6)
+      Tests  110 passed (110)
+   Duration  11.70s (tests 61%, import 20%, environment 15%, transform 3%)
+
+Lint and typecheck for apps/app:
+Command: pnpm exec eslint apps/app/src/components/language-link.tsx apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 0 (no output)
+Command: pnpm --dir apps/app typecheck
+Exit code: 0 (tsc --noEmit, no output)
+
+Not checked on a device (also listed in spec.md): on iOS and Android, resize
+with the menu open, check the 4 dp gap, and scroll to the last language.
+
+## A button with no layout keeps the estimate
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 1
+     × keeps the one-row estimate when the button has no layout to measure 120ms
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps the one-row estimate when the button has no layout to measure
+AssertionError: expected '1016px' to be '964px' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Duration  4.09s (import 32%, environment 29%, tests 27%, transform 12%, setup 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Duration  3.45s (tests 33%, import 31%, environment 23%, transform 12%, setup 1%)
+
+## Round 9: a header re-layout at the same window size, and the menu's borders
+
+Two review points on eec63fbf: the menu did not measure again when the header
+laid out again at an unchanged window size, and the clamp kept MIN_HIT_TARGET
+for the outer menu although its two 1 px borders leave less inside.
+
+The staged red test first expected a -34 px margin next to a 46 px maxHeight.
+Those cannot both hold: the menu starts at 150, so the margin from the
+button's 180 px bottom is -30, and 200 - 150 - 4 = 46. The margin expectation
+was corrected to -30 before the red commit; it is stricter, not weaker.
+
+### RED run (test commit 39f80511)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+Exit code: 1
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/header-edges-218
+
+ ❯ |app| apps/app/src/components/site-header-access.dom.test.tsx (13 tests | 3 failed) 1296ms
+   ❯ header access (13)
+     × moves the web menu up by the amount the clamp took from the gap 87ms
+     × measures the button again when the header lays out again at the same window size 93ms
+     × keeps one option on screen when the button sits near the window's bottom 68ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > moves the web menu up by the amount the clamp took from the gap
+AssertionError: expected '-28px' to be '-30px' // Object.is equality
+
+Expected: "-30px"
+Received: "-28px"
+
+ ❯ apps/app/src/components/site-header-access.dom.test.tsx:243:34
+    241|     // The menu starts at 150, 30 px above the button's 180 px bottom;…
+    242|     // margin gives those 30 px back.
+    243|     expect(menu.style.marginTop).toBe("-30px");
+       |                                  ^
+    244|     // 200 (window) - 150 (menu top) - 4 (smallest bottom inset).
+    245|     expect(menu.style.maxHeight).toBe("46px");
+
+⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > measures the button again when the header lays out again at the same window size
+AssertionError: expected undefined to be defined
+ ❯ apps/app/src/components/site-header-access.dom.test.tsx:272:30
+    270|     await flushMeasurement();
+    271|     expect(byId("language-menu")!.style.maxHeight).toBe("816px");
+    272|     expect(env.headerLayout).toBeDefined();
+       |                              ^
+    273|     // The offline badge appeared or the navigation wrapped: the heade…
+    274|     // but the window kept its size.
+
+⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one option on screen when the button sits near the window's bottom
+AssertionError: expected '152px' to be '150px' // Object.is equality
+
+Expected: "150px"
+Received: "152px"
+
+ ❯ apps/app/src/components/site-header-access.dom.test.tsx:297:28
+    295|     // 200 (window) - 4 (smallest bottom inset) - 44 (one option) - 2 …
+    296|     // menu's two borders).
+    297|     expect(menu.style.top).toBe("150px");
+       |                            ^
+    298|     expect(menu.style.maxHeight).toBe("46px");
+    299|   });
+
+⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  3 failed | 33 passed (36)
+   Start at  21:33:40
+   Duration  5.36s (tests 35%, import 33%, environment 23%, transform 8%, setup 1%)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/header-edges-218
+
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+   Start at  21:37:48
+   Duration  6.11s (import 32%, tests 31%, environment 27%, transform 8%, worker 1%, setup 1%)
+
+Lint and typecheck:
+Command: pnpm exec eslint apps/app/src/components/language-link.tsx apps/app/src/components/site-header.tsx apps/app/src/components/site-header-access.dom.test.tsx
+Exit code: 0 (no output)
+Command: pnpm --dir apps/app typecheck
+Exit code: 0 (tsc --noEmit, no output)
+
+Not checked on a device (also listed in spec.md): on iOS and Android (also
+before Android 15), check the 4 dp gap with the status bar visible, then
+resize in split screen with the menu open and scroll to the last language.
+
+## Follow-up: the least height counts the list's top padding
+
+### RED run (tests first)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > moves the web menu up by the amount the clamp took from the gap
+AssertionError: expected '-30px' to be '-34px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one option on screen when the button sits near the window's bottom
+AssertionError: expected '150px' to be '146px' // Object.is equality
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 34 passed (36)
+
+### GREEN run (after the fix)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+
+## Follow-up: the browser case for a wrapped header (2026-12-31 UTC)
+
+First real run of the case, in CI at cb2111d1: red, before it reached the
+menu. 28 px text does not wrap the navigation at 768 px, so the setup was
+wrong, not the menu.
+
+  ✘  19 [chromium] apps/app/e2e/language-menu.spec.ts:29:1 the menu stays in the window when large text wraps the header (5.3s)
+    Expected: > 8
+    Received:   0
+
+Measured in Chromium at 768x320 (x, y, width, height):
+
+  text 28: navigation 115,4,577,44   button 700,4,52,44   menu 584,52,168,264
+  text 36: navigation 115,4,577,92   button 700,28,52,44  menu 584,76,168,240
+  text 44: navigation 115,4,577,108  button 700,36,52,44  menu 584,84,168,232
+
+The case now uses 44 px text and also checks that the menu starts below the
+button. Same application code, exported on a test computer:
+
+  ✓  1 [chromium] apps/app/e2e/language-menu.spec.ts:10:3 every language can be reached at 640x280 (920ms)
+  ✓  2 [chromium] apps/app/e2e/language-menu.spec.ts:10:3 every language can be reached at 320x256 (971ms)
+  ✓  3 [chromium] apps/app/e2e/language-menu.spec.ts:29:1 the menu stays in the window when large text wraps the header (931ms)
+  3 passed (4.1s)
