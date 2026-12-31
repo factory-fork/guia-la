@@ -41,6 +41,7 @@ export class Stopped extends Error {}
 
 interface Deployment {
   created_on: string;
+  annotations?: Record<string, string>;
   versions: { version_id: string }[];
 }
 interface Version {
@@ -361,6 +362,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     );
   }
   const report = join(root, "deploy.ndjson");
+  const message = `data-before:${bookmark} code:${commit.slice(0, 7)} edits:${editsBefore}`;
   try {
     await tools.cf(
       ["d1", "query", dbId, "--sql:file", sql],
@@ -377,12 +379,31 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
         "deploy",
         ...(launch.replaceSettings ? ["--force"] : []),
         "--message",
-        `data-before:${bookmark} code:${commit.slice(0, 7)} edits:${editsBefore}`,
+        message,
       ],
       { WRANGLER_OUTPUT_FILE_PATH: report },
       configDir,
     );
   } catch (error) {
+    // cf connects the domain last, so it can fail with this version online.
+    // The earlier data belongs under the earlier version only.
+    const isOnline = await currentDeployments(tools, name).then(
+      ([now]) => now?.annotations?.["workers/message"] === message,
+      (failure: unknown) =>
+        failure instanceof Error ? failure : new Error(String(failure)),
+    );
+    if (isOnline === true) {
+      tools.say(
+        `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again, or go back with: pnpm launch:back ${env}`,
+      );
+      throw error;
+    }
+    if (isOnline instanceof Error) {
+      tools.say(
+        `This command couldn't check which version of the ${env} site is online, so it didn't put the earlier data back: the database ${name} may have the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${isOnline.message}`,
+      );
+      throw error;
+    }
     // Putting the data back would undo work saved since the check above.
     const kept = await edited().then(
       (yes) =>
