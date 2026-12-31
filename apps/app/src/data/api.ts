@@ -16,6 +16,7 @@ import type {
 } from "@guia-la/contracts";
 
 import { apiBaseUrlFor, getAppConfig } from "@/config/runtime";
+import { API_READ_DEADLINE_MS } from "@/hooks/use-api-read";
 
 /**
  * The API of this build (spec mvp-cotijuba 3, 4): widget hosts read through
@@ -98,9 +99,16 @@ function requireFreshClient(): ApiClient {
  * offline worker never keeps it.
  */
 export async function readServerTime(): Promise<number> {
+  const asked = Date.now();
+  const began = performance.now();
   const result = await requireFreshClient().getMetaBuild();
   const time = Date.parse(answered(result).meta.generated_at);
-  serverTime = { time, date: Date.now(), steady: performance.now() };
+  const date = Date.now();
+  const steady = performance.now();
+  // The screens drop an answer that comes this late, or after a sleep: it says
+  // what time it was, not what time it is.
+  const late = Math.max(Math.abs(date - asked), steady - began);
+  if (late < API_READ_DEADLINE_MS) serverTime = { time, date, steady };
   return time;
 }
 

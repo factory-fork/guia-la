@@ -837,3 +837,23 @@ Exit code: 0
  Test Files  5 passed (5)
       Tests  164 passed (164)
    Duration  11.20s (transform 34%, tests 30%, import 24%, environment 11%, setup 1%, worker 1%)
+
+## 14. An answer about the time that comes too late (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+         × doesn't count on a time that took longer than the screen waits 19ms
+         × doesn't count on a time that arrived after the phone slept 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+ Test Files  1 failed (1)
+      Tests  2 failed | 63 passed (65)
+   Duration  1.08s (transform 34%, import 32%, tests 31%, setup 2%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data apps/app/src/hooks apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts apps/app/src/components/home.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  17 passed (17)
+      Tests  300 passed (300)
+   Duration  21.26s (tests 49%, import 24%, environment 17%, transform 9%)
