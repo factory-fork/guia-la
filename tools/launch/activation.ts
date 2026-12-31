@@ -12,15 +12,8 @@ export type WeatherActivation = typeof JOBS_OFF | typeof WEATHER_JOB;
  * Whether the test site and the live site ask a provider for a forecast. The
  * local site never does (worker-config.ts).
  *
- * `off` until the owner approves D-32 (planning/decisions.md), which stays
- * `proposed` for now: no provider is activated before that. With it off a
- * launch sends no cron and names no job, so nothing asks Open-Meteo, and the
- * API refuses the weather cron should one arrive.
- *
- * To turn the weather on, record the approval in the register first, then
- * name the provider here. The value is the API's own permission for the
- * weather job (WEATHER_JOB), so this one line moves all three at once: the
- * cron a launch sends, the setting the Worker entry checks, and the line the
- * launch shows the owner.
+ * D-32 approves Open-Meteo. WEATHER_JOB enables its hourly cron and names
+ * the job for the Worker and the launch confirmation. The local site stays off.
+ * To turn weather off, set this value to JOBS_OFF and launch again.
  */
-export const weatherActivation: WeatherActivation = JOBS_OFF;
+export const weatherActivation: WeatherActivation = WEATHER_JOB;
