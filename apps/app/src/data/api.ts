@@ -99,7 +99,25 @@ function requireFreshClient(): ApiClient {
  */
 export async function readServerTime(): Promise<number> {
   const result = await requireFreshClient().getMetaBuild();
-  return Date.parse(answered(result).meta.generated_at);
+  const time = Date.parse(answered(result).meta.generated_at);
+  serverTime = { time, date: Date.now(), steady: performance.now() };
+  return time;
+}
+
+/** The API's time when it was last read, and the phone's two counts then. */
+let serverTime: { time: number; date: number; steady: number } | null = null;
+
+/**
+ * The present instant by the API's clock, or by the phone's while that is
+ * unknown. The two counts part when the phone sleeps or its clock is changed:
+ * the API's time is then unknown again, as in hooks/use-server-clock.ts.
+ */
+function presentTime(): number {
+  const date = Date.now();
+  if (serverTime === null) return date;
+  const gone = performance.now() - serverTime.steady;
+  const parted = Math.abs(date - serverTime.date - gone) > 5_000;
+  return parted ? date : serverTime.time + gone;
 }
 
 /**
@@ -229,8 +247,9 @@ const SAVED_TIDES_MS = 4_700;
 /**
  * The newest tides in the browser's saved answers that are still valid. Never
  * asks the network. An expired one would replace the screen's "Try again" with
- * an answer that can't be used; the phone's clock is good enough to skip it,
- * and the screen still checks the validity itself.
+ * an answer that can't be used. The API's time decides that, and the phone's
+ * clock only while the API's time is unknown (SPEC.md 9), as on the screen,
+ * which still checks the validity itself.
  */
 async function savedTides(): Promise<ApiResult<TideData> | null> {
   const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
@@ -248,11 +267,12 @@ async function savedTides(): Promise<ApiResult<TideData> | null> {
     client.getTides(params, { details: "1" }),
     client.getTides(params, {}),
   ]);
+  const now = presentTime();
   let newest: Extract<ApiResult<TideData>, { ok: true }> | null = null;
   for (const result of found) {
     if (!result.ok) continue;
     const { generated_at, valid_until } = result.meta;
-    if (valid_until !== null && Date.parse(valid_until) <= Date.now()) continue;
+    if (valid_until !== null && Date.parse(valid_until) <= now) continue;
     if (
       newest === null ||
       Date.parse(generated_at) > Date.parse(newest.meta.generated_at)
