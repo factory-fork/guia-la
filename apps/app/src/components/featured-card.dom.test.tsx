@@ -1207,6 +1207,60 @@ describe("the movement from one featured card to the next", () => {
   /** Movements the browser was asked to draw and not yet asked to end. */
   const playing = () => played.filter(({ stopped }) => !stopped).length;
 
+  it("closes the card that is drawn large when two switches come before one drawing", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      // A busy phone reports two scroll positions, and React draws once.
+      await act(async () => {
+        for (const y of [260, 380]) {
+          page.scrollState.scrollTop = y;
+          page.scrollNode.dispatchEvent(new Event("scroll"));
+          vi.advanceTimersByTime(20);
+        }
+      });
+      expect(page.featured()).toBe(order[2]);
+      // The first card was the large one on the screen, so it has to close.
+      expect(heights(page, order[0]!)).toEqual([
+        largeHeight(order[0]!),
+        compactHeight(order[0]!),
+      ]);
+      expect(heights(page, order[2]!)).toEqual([
+        compactHeight(order[2]!),
+        largeHeight(order[2]!),
+      ]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("leaves no blank room when a moving card leaves the list", async () => {
+    const page = await mount();
+    try {
+      await page.typeSearch("praia");
+      const found = page.slugs();
+      await page.typeSearch("");
+      draw(page, new Map());
+      // Down the list until a card that the search below drops is opening.
+      let y = 500;
+      do {
+        y += 60;
+        played.length = 0;
+        await scroll(page, y);
+      } while (played.length === 0 || found.includes(page.featured()!));
+      const tall = page.scrollState.contentHeight;
+      await page.typeSearch("praia");
+      expect(page.slugs()).toEqual(found);
+      // The page is still scrolled, so another card than the first is large.
+      expect(page.featured()).not.toBe(page.slugs()[0]);
+      const column = page.scrollNode.firstElementChild as HTMLElement;
+      expect(parseFloat(column.style.minHeight)).toBeLessThanOrEqual(tall);
+    } finally {
+      page.unmount();
+    }
+  });
+
   it("goes on taking turns when a card is a fraction of a pixel wide", async () => {
     // The page is 411.43 px wide. The browser reports the list as 411 px and
     // a card as 379 px, and draws the card 379.43 px wide.
