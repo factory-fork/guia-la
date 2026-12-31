@@ -411,10 +411,18 @@ describe("PlacesList shared URL search", () => {
     try {
       await settle();
       expect(placeSlugs(handle.container)[0]).not.toBe(last.slug);
+      // A screen reader announces a change in a line that was already there.
+      const line = [
+        ...handle.container.querySelectorAll('[aria-live="polite"]'),
+      ].find((node) =>
+        node.textContent?.includes(t("places.count", { count: places.length })),
+      )!;
       await act(async () => {
         answerWhereYouAre(last.location);
         await whereStore.askWhereYouAre();
       });
+      expect(line.isConnected).toBe(true);
+      expect(line.textContent).toContain(t("places.nearestFirst"));
       expect(placeSlugs(handle.container)[0]).toBe(last.slug);
       expect(handle.container.textContent).toContain(t("places.nearestFirst"));
     } finally {

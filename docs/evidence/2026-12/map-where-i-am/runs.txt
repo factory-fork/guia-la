@@ -913,3 +913,13 @@ Green:
 
   Test Files  16 passed (16)
   Tests  191 passed (191)
+
+## Round 10: the new order is announced (sixth review)
+
+Red (places-shared-search and places-journey):
+
+  × puts the nearest first in a list that is already open 1445ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  AssertionError: expected '10 places' to contain 'Nearest first, from where you are.'
+  Test Files  1 failed | 1 passed (2)
+  Tests  1 failed | 27 passed (28)
