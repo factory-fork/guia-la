@@ -476,6 +476,22 @@ describe("PlacesMap", () => {
     expect(text()).not.toContain("widgets.places.whereIAmOutside");
   });
 
+  it("says when the visitor is on the map, only once it looked", async () => {
+    const position = { lat: -1.25, lng: -48.55 };
+    const drawing = <p>the drawn island</p>;
+    await open({ drawing, whereIAm: whereIAm({ status: "locating" }) });
+    expect(text()).not.toContain("widgets.places.whereIAmFound");
+    screen.rerender(page({ drawing, whereIAm: whereIAm({ position }) }));
+    const message = screen.container.querySelector(
+      '[data-testid="where-i-am-message"]',
+    );
+    expect(message?.textContent).toBe("widgets.places.whereIAmFound");
+    // The drawing that takes a lost map's place shows no mark.
+    act(() => map().onMapBlank?.());
+    expect(text()).toContain("the drawn island");
+    expect(text()).not.toContain("widgets.places.whereIAmFound");
+  });
+
   it("clears the old answer while it looks again, so a new one is announced", async () => {
     const position = { lat: -1.45, lng: -48.5 };
     await open({ whereIAm: whereIAm({ position }) });

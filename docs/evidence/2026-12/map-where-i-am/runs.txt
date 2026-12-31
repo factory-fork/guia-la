@@ -934,3 +934,13 @@ design. Its new test passes already:
 
   Test Files  16 passed (16)
   Tests  192 passed (192)
+
+## Round 11: success is announced too (bot review on the PR)
+
+Red:
+
+  AssertionError: expected '' to be 'widgets.places.whereIAmFound' // Object.is equality
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  × says when the visitor is on the map, only once it looked 82ms
+  Test Files  1 failed | 15 passed (16)
+  Tests  1 failed | 192 passed (193)
