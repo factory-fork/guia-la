@@ -192,6 +192,47 @@ test("the map lights the featured place as the list scrolls", async ({
   await expect(pin).toHaveAttribute("href", /\/en\/places\//);
 });
 
+test("a pointed card's pin is lit as well as the featured one", async ({
+  page,
+}) => {
+  await open(page, LIST, 1440);
+  const first = await featured(page);
+  await expect.poll(() => litPins(page)).toEqual([first]);
+  await page.getByTestId("place-praia-do-vento-leste").hover();
+  await expect
+    .poll(async () => (await litPins(page)).sort())
+    .toEqual([first, "praia-do-vento-leste"].sort());
+});
+
+test("with no map beside it the list is centered alone", async ({ page }) => {
+  await open(page, LIST, 1440);
+  await expect(page.getByTestId("still-map")).toBeVisible();
+  // As where the destination has no drawing.
+  await page
+    .getByTestId("still-map")
+    .evaluate((map) => map.closest('[data-map="aside"]')!.remove());
+  const card = (await cards(page))[0]!;
+  expect(Math.abs(card.x + card.width / 2 - 720)).toBeLessThan(2);
+});
+
+test("every row of kinds starts at the left at 768 px", async ({ page }) => {
+  await open(page, LIST, 768);
+  const chips = await page
+    .locator(
+      '[data-testid^="kind-"][role="radio"], [data-testid="filter-favorites"]',
+    )
+    .evaluateAll((found) =>
+      found.map((chip) => {
+        const { x, y } = chip.getBoundingClientRect();
+        return { x: Math.round(x), y: Math.round(y) };
+      }),
+    );
+  const rows = new Map<number, number>();
+  for (const { x, y } of chips) rows.set(y, Math.min(x, rows.get(y) ?? x));
+  expect(rows.size).toBeGreaterThan(1);
+  expect(new Set(rows.values()).size).toBe(1);
+});
+
 for (const [motion, duration] of [
   ["no-preference", "0.2s"],
   ["reduce", "0s"],
