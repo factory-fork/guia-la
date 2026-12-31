@@ -50,14 +50,21 @@
   `visitor={position}` and `visitorLabel={t("widgets.places.youAreHere")}` to
   `MapView`. Outside `bounds` it passes no visitor, so no mark is placed and
   the map does not move.
-- **Move, not just mark:** the widget remembers the answer count at the first
-  press made on this page and passes `move` (the answers since then) beside
-  `visitor`. So a press on another page or on an earlier visit, or a position
-  already known when this page opens, asks for no move here. Trying the street
-  map again starts the count over, so the new map repeats no old move.
-  Each increase of `move` is one move, also when the coordinates did not
-  change. Presses answered while the map's code is still loading are part of
-  that count: once the map is there it makes one move, to the latest position.
+- **Move, not just mark:** `locate` resolves to whether that press found the
+  visitor. The page that was pressed counts the presses that did and passes
+  the count as `move` beside `visitor`. So a position already known when the
+  page opens, or found for another map page (the app keeps earlier pages
+  mounted under the open one), is a mark and no move. The same coordinates
+  twice are still two moves.
+  - Presses answered while the map's code is still loading end in one move, to
+    the latest position, once the map is there.
+  - Trying the street map again starts the count over, so the new map repeats
+    no old move.
+  - A press answered while a place's page is open over the map moves the map
+    all the same: the visitor asked this map for it, and finds it there on the
+    way back.
+- **When the map gives up:** the list that takes its place has no button, but
+  it shows the same message, because the answer to a press may come later.
 
 ## 3. The visitor mark on the map adapter
 

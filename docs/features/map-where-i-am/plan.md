@@ -80,6 +80,20 @@ place it opened on.
    `VITEST_MAX_WORKERS=2`, `pnpm typecheck`, `pnpm exec eslint` on the changed
    files; both runs go to `docs/evidence/2026-12/map-where-i-am/runs.txt`.
 
+## Later rounds (browser runs and reviews)
+
+Each has its failing test committed first; `runs.txt` quotes the runs.
+
+- **Rounds 3 and 4 (real browser):** the mark gets its position before it is
+  added to the map; what the hook returns is read through
+  `useSyncExternalStore`, because the React Compiler keeps the result of a
+  plain call. `apps/app/e2e/map.spec.ts` checks that the mark is in the middle
+  after a press, a drag and a second press.
+- **Rounds 5 to 7 (reviews):** round 2's shared answer count is gone. It could
+  not tell which page a press was made on. `askWhereYouAre` resolves to
+  whether that press found the visitor, and `PlacesMap` counts its own
+  presses. The list that replaces a lost map shows the message too.
+
 ## Files that change
 
 - `docs/features/map-where-i-am/{intent.md,spec.md,plan.md}`
@@ -106,5 +120,5 @@ place it opened on.
 - A module-level store leaks between tests: every test resets it.
 - Missing locale keys fail `pnpm i18n:check`; placeholders must match.
 - The full suite is too heavy for this machine, so only the touched files,
-  typecheck, lint and the i18n check are run, and the e2e case is written but
-  not run here.
+  typecheck, lint and the i18n check are run there. The e2e case and the full
+  suite run on another computer and in CI.

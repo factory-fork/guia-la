@@ -867,3 +867,8 @@ nearby.test.ts, places-shared-search.dom.test.tsx):
 
 The new nearby.test.ts case (equally far places keep their order) passes
 already; it protects what the code does.
+
+Green, with the press reporting to its own page (the same files):
+
+  Test Files  16 passed (16)
+  Tests  187 passed (187)

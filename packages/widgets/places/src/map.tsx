@@ -35,9 +35,8 @@ export interface WhereIAm {
   canLocate: boolean;
   status: "idle" | "locating" | "refused" | "unavailable";
   position?: LatLng;
-  /** How many successful answers the store has given. */
-  answers?: number;
-  locate: () => void;
+  /** One press. Resolves to whether that press found the visitor. */
+  locate: () => Promise<boolean>;
 }
 
 export interface PlacesMapProps {
@@ -144,13 +143,10 @@ export function PlacesMap({
   // marked, and the map does not move there.
   const outside =
     whereIAm?.position !== undefined && !within(bounds, whereIAm.position);
-  // Only a press made on this page moves the map: a position known when it
-  // opens, or the late answer to a press on an earlier visit, is a mark. Each
-  // answer after the first press here is one move, even when the coordinates
-  // did not change.
-  const answers = whereIAm?.answers ?? 0;
-  const [countFrom, setCountFrom] = useState<number>();
-  const moves = countFrom === undefined ? 0 : answers - countFrom;
+  // Only a press made on this page moves the map, once, even when the
+  // coordinates did not change. A position known when it opens, or found for
+  // another page, is a mark.
+  const [moves, setMoves] = useState(0);
   const whereMessage =
     whereIAm?.status === "refused"
       ? t("widgets.places.whereIAmRefused")
@@ -159,6 +155,19 @@ export function PlacesMap({
         : outside
           ? t("widgets.places.whereIAmOutside")
           : "";
+
+  // Under the button, and in the list that takes a lost map's place: the
+  // answer to a press may come after the map gave up.
+  const whereResult = (
+    <Text
+      testID="where-i-am-message"
+      variant="bodySmall"
+      accessibilityLiveRegion="polite"
+      style={{ color: tokens.colors.textMuted }}
+    >
+      {whereMessage}
+    </Text>
+  );
 
   const place = places.find(({ slug }) => slug === selected);
   const actions = (target: MapPlace) => (
@@ -197,6 +206,7 @@ export function PlacesMap({
                   : "widgets.places.mapNotLoaded",
             )}
           </Text>
+          {whereIAm?.canLocate ? whereResult : null}
           {noMap ? null : (
             <Button
               variant="secondary"
@@ -209,9 +219,7 @@ export function PlacesMap({
                 setLost(false);
                 setAttempt((n) => n + 1);
                 // The new map starts with no move to repeat.
-                setCountFrom((from) =>
-                  from === undefined ? undefined : answers,
-                );
+                setMoves(0);
               }}
             />
           )}
@@ -254,18 +262,12 @@ export function PlacesMap({
             )}
             loading={whereIAm.status === "locating"}
             onPress={() => {
-              setCountFrom((from) => from ?? answers);
-              whereIAm.locate();
+              void whereIAm.locate().then((found) => {
+                if (found) setMoves((n) => n + 1);
+              });
             }}
           />
-          <Text
-            testID="where-i-am-message"
-            variant="bodySmall"
-            accessibilityLiveRegion="polite"
-            style={{ color: tokens.colors.textMuted }}
-          >
-            {whereMessage}
-          </Text>
+          {whereResult}
         </View>
       ) : null}
       <View

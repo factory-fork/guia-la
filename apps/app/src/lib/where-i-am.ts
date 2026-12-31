@@ -14,9 +14,6 @@ export interface WhereIAmState {
 const PERMISSION_DENIED = 1;
 
 let state: WhereIAmState = { status: "idle" };
-// Every successful answer, even the same place twice: the browser may answer
-// a new press from its cache, and that press still means "show me where I am".
-let answers = 0;
 const listeners = new Set<() => void>();
 
 function set(next: WhereIAmState): void {
@@ -35,17 +32,8 @@ export function getWhereIAm(): WhereIAmState {
   return state;
 }
 
-/**
- * How many successful answers the store has given. The position alone cannot
- * tell a new press from an old one when the coordinates are the same.
- */
-export function getWhereIAmAnswers(): number {
-  return answers;
-}
-
 /** Back to "I don't know": a reload, or the next test. */
 export function resetWhereIAm(): void {
-  answers = 0;
   set({ status: "idle" });
 }
 
@@ -57,28 +45,37 @@ export function canAskWhereYouAre(): boolean {
   return typeof navigator !== "undefined" && "geolocation" in navigator;
 }
 
-/** One position request per press; a press while waiting does nothing. */
-export function askWhereYouAre(): void {
-  if (state.status === "locating") return;
+/**
+ * One position request per press; a press while waiting does nothing. Says
+ * whether this press found the visitor, so that only the page that asked acts
+ * on it: other pages see the same position, but not whose press it was, nor a
+ * new answer with the same coordinates.
+ */
+export function askWhereYouAre(): Promise<boolean> {
+  if (state.status === "locating") return Promise.resolve(false);
   if (!canAskWhereYouAre()) {
     set({ position: state.position, status: "unavailable" });
-    return;
+    return Promise.resolve(false);
   }
   set({ position: state.position, status: "locating" });
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => {
-      answers += 1;
-      set({
-        status: "idle",
-        position: { lat: coords.latitude, lng: coords.longitude },
-      });
-    },
-    (error) =>
-      set({
-        // A failed press never loses a position already known.
-        position: getWhereIAm().position,
-        status: error.code === PERMISSION_DENIED ? "refused" : "unavailable",
-      }),
-    { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
-  );
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        set({
+          status: "idle",
+          position: { lat: coords.latitude, lng: coords.longitude },
+        });
+        resolve(true);
+      },
+      (error) => {
+        set({
+          // A failed press never loses a position already known.
+          position: getWhereIAm().position,
+          status: error.code === PERMISSION_DENIED ? "refused" : "unavailable",
+        });
+        resolve(false);
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  });
 }
