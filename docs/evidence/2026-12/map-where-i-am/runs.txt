@@ -766,3 +766,17 @@ Green, with the position set before addTo():
 
   Test Files  2 passed (2)
   Tests  56 passed (56)
+
+## Round 4: the map did not move in the real build (2026-12-31 UTC)
+
+The browser case now zooms in elsewhere first and measures the mark's distance
+from the middle of the map. Red, against the export of 97ce9ad3:
+
+  ✘  5 [chromium] apps/app/e2e/map.spec.ts:138:1 the visitor's position is marked on the map and the map moves to it (8.2s)
+    Expected: < 5
+    Received:   1151.0039096371481
+  1 failed
+  5 passed (15.5s)
+
+The React Compiler runs only in the app's build. It keeps the result of a
+plain call without inputs, so the hook read the count of answers once.
