@@ -37,7 +37,14 @@ const open = (drawing?: ReactNode, locate?: () => Promise<boolean>) =>
       t={(key) => key}
       onOpenPlace={vi.fn()}
       drawing={drawing}
-      whereIAm={locate && { canLocate: true, status: "idle", locate }}
+      whereIAm={
+        locate && {
+          canLocate: true,
+          status: "idle",
+          position: { lat: -1.25, lng: -48.55 },
+          locate,
+        }
+      }
     />,
   );
 
@@ -96,6 +103,8 @@ it("moves for a press that was answered before any map came", async () => {
     Promise.resolve(true),
   );
   await tap("whereIAm");
+  // There is no mark to speak of yet.
+  expect(container.textContent).not.toContain("whereIAmFound");
   act(() => vi.advanceTimersByTime(8_000));
   expect(container.textContent).toContain("the drawn island");
   signal.code = "here";

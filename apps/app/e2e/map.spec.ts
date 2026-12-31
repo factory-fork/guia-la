@@ -21,6 +21,7 @@ const catalog = JSON.parse(
       | "mapUnavailable"
       | "open"
       | "whereIAm"
+      | "whereIAmFound"
       | "youAreHere",
       string
     >;
@@ -156,16 +157,19 @@ test("the visitor's position is marked on the map and the map moves to it", asyn
     await page.waitForTimeout(600);
   }
   const mark = page.getByLabel(copy.youAreHere);
-  // The mark's distance from the middle of the map, in pixels.
+  // The mark's distance from the middle of the map, in pixels. The message
+  // above the map makes it a little shorter, so the map is measured each time.
   const distance = async () => {
     const at = (await mark.boundingBox())!;
+    const now = (await canvas.boundingBox())!;
     return Math.hypot(
-      at.x + at.width / 2 - box.x - box.width / 2,
-      at.y + at.height / 2 - box.y - box.height / 2,
+      at.x + at.width / 2 - now.x - now.width / 2,
+      at.y + at.height / 2 - now.y - now.height / 2,
     );
   };
   await button.click();
   await expect(mark).toBeAttached();
+  await expect(page.getByText(copy.whereIAmFound)).toBeVisible();
   await expect.poll(distance).toBeLessThan(5);
 
   // The visitor looks elsewhere, stays where they are and presses again.

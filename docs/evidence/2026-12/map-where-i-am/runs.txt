@@ -970,3 +970,32 @@ Green:
 
 The red run's third failure, in `save-offline.test.ts`, was a 5 s timeout on a
 busy computer. This change doesn't touch it, and it passes in the green run.
+
+## Round 13: the browser test measured the map only once
+
+CI at d7a996ff failed one browser test. The new message above the map makes the
+map 20 px shorter, so its middle moves by 10 px after the test had measured it.
+The mark itself stays in the middle. The test now measures the map each time,
+with the same 5 px limit, and also checks the message.
+
+`map.spec.ts` in Chromium on the real export of d7a996ff, old and new test:
+
+  1) [chromium] › apps/app/e2e/map.spec.ts:138:1 › the visitor's position is marked on the map and the map moves to it
+  Expected: < 5
+  Received:   10
+  1 failed
+  5 passed (14.9s)
+  == map measured each time
+  6 passed (10.6s)
+
+## Round 14: only a move a shown map received counts as made (review)
+
+Red:
+
+  AssertionError: expected +0 to be 1 // Object.is equality
+  AssertionError: expected 'widgets.places.whereIAmwidgets.places…' not to contain 'whereIAmFound'
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+  × keeps a move answered in the same instant the map gives up 75ms
+  × moves for a press that was answered before any map came 44ms
+  Test Files  2 failed | 14 passed (16)
+  Tests  2 failed | 194 passed (196)

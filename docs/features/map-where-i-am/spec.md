@@ -118,6 +118,6 @@
 
 - `packages/widgets/places/locales/{en,pt-BR,es,fr,nl,de}.json`:
   `whereIAm`, `whereIAmLocating`, `whereIAmRefused`, `whereIAmNotFound`,
-  `whereIAmOutside`, `youAreHere`.
+  `whereIAmFound`, `whereIAmOutside`, `youAreHere`.
 - `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json`: `places.nearestFirst`
   plus the two privacy bodies.
