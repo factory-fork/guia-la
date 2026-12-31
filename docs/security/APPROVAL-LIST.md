@@ -36,13 +36,10 @@
 - **Staging (D-32):** an agent may run `pnpm launch:test` for QA without asking each time. This standing yes covers item 11 for the `guia-la-test` Worker and its database only, with the made-up content the command ships, on the free plan, and with the sign-in already on the machine. It never covers `--content`, `launch:back`, the live site, a domain, or creating or changing a credential. Ask first when:
   - the `guia-la-test` Worker, or the `guia-la-test` or `guia-la-live` database, doesn't exist, because the command would create it;
   - staging holds content that the command didn't ship, because deploying replaces it;
-  - the branch adds or changes a file in `packages/db/drizzle/`;
+  - the branch adds, changes or removes a file in `packages/db/drizzle/`. Migrations already on `main` may run on staging;
   - the PR comes from a fork or from Dependabot, or the branch changes `tools/launch/`, any `package.json`, the lockfile or another dependency file.
 
-  The command runs the branch's code, its build included, on the machine with the owner's sign-in. So deploy only a head whose whole diff against `main` a D-24 senior reviewer has read, and whose review found nothing that reads credentials or the environment, or that reaches Cloudflare outside `tools/launch/`. Name that review on the PR.
-
-  To undo a deploy, run `pnpm launch:test` from `main`.
-- The OhMyBug hunt was removed by D-29 (owner, 2026-12-18); its Sakana replacement needs no approval.
+  The command runs the branch's code, its build included, on the machine with the owner's sign-in. So deploy only a head whose whole diff against `main` a D-24 senior reviewer has read, and whose review found nothing that reads credentials or the environment, or that reaches Cloudflare outside `tools/launch/`. Name that review on the PR. Deploy from a clean checkout of that exact head, and to undo, from a clean checkout of `main`.- The OhMyBug hunt was removed by D-29 (owner, 2026-12-18); its Sakana replacement needs no approval.
 - **Senior-agreement decisions (D-25, approved by the owner 2026-12-12):** a PR that meets the D-24 conditions except the single rule the chosen D-25 item lifts may also settle the questions listed in D-25 without a per-PR owner yes. Item (b) lifts only the D-24 stop-list entry "dependency or lockfile changes, including Dependabot PRs"; every other D-24 condition and stop-list entry still applies. Item (c) lifts only the red-first evidence condition, and only for work already merged to main; any new behavior change still needs a red test first. Item (d) allows dismissing a code-scanning alert only as a false positive with written evidence that the flagged code cannot be exploited or is not a real secret; a real secret or real vulnerability is never dismissed, including in test code, and a real secret goes to the owner (item 2). It never covers approval-list items 1-6, 8, 10, 11 and 13, visual judgment, weakening any check or correct test, edits to this file, D-24, D-25, ADR-0026, ADR-0027 or the AGENTS.md auto-merge section, or decision status changes. Unresolved questions go to `docs/human-todo.md`.
 
 ## Secrets policy
