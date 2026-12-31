@@ -169,6 +169,7 @@ export {
   onBarRing,
   PageColumn,
   PhoneOnly,
+  placesMarks,
   textWidth,
   WrapGrid,
   WrapRow,

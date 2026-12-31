@@ -6,8 +6,10 @@ import type { CategoryId, DestinationData, Locale } from "@guia-la/core";
 import {
   Heading,
   MIN_HIT_TARGET,
+  placesMarks,
   Text,
   TextInput,
+  textWidth,
   useTheme,
 } from "@guia-la/ui";
 
@@ -61,6 +63,7 @@ export function PlacesTop({
         <LanguageLink locale={locale} variant="link" />
       </View>
       <View
+        {...textWidth}
         role="navigation"
         aria-label={t("places.views")}
         style={{
@@ -189,6 +192,7 @@ export function KindChips({
       : t("places.favorites");
   return (
     <ScrollView
+      {...placesMarks.kinds}
       horizontal
       keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}

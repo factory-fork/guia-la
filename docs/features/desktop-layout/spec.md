@@ -21,3 +21,17 @@
   break.
 - **i18n:** no new strings.
 - **Flags:** none found against SPEC.md or the decisions.
+
+## Part 3: the places list and its map
+
+- From 768 px the list is a grid. Every card has its photo on top, then kind,
+  name, summary and heart. No card is featured by scrolling.
+- From 1024 px the destination's drawn map stays beside the list. Pointing at a
+  card, or focusing it, makes its dot larger. A destination with no drawing has
+  no map there: loading the street map would contact OpenFreeMap before the
+  visitor opens a map, which the privacy page does not allow for.
+- Search and the kinds wrap, at the page's width.
+- The map page, the empty and saved states and the privacy page keep to the
+  shared widths.
+- The exported HTML is right at every width before the code runs.
+- On a phone the list looks, behaves and sounds as before.

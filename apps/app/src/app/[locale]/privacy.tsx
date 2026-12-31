@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Locale } from "@guia-la/core";
-import { Heading, Text, useTheme } from "@guia-la/ui";
+import { Heading, PageColumn, Text, useTheme } from "@guia-la/ui";
 
 import { NotFoundView } from "@/components/not-found-view";
 import { Screen } from "@/components/screen";
@@ -98,30 +98,30 @@ function PrivacyContent() {
   );
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={{
-          gap: tokens.spacing.lg,
-          padding: tokens.spacing.xl,
-        }}
-      >
-        <Heading level={1}>{t("privacy.title")}</Heading>
-        {contact ? section("corrections") : null}
-        {["notDone", "host", "map", "phone"].map(section)}
-        {contact ? ["email", "people", "rights"].map(section) : null}
-        <Text variant="caption" style={{ color: tokens.colors.textMuted }}>
-          {t("privacy.changed", {
-            date: new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(
-              CHANGED_ON,
-            ),
-          })}
-        </Text>
-        <Link href={`/${locale}/places`} asChild>
-          <Pressable style={linkTargetStyle(tokens)}>
-            <Text variant="label" style={{ color: tokens.colors.primary }}>
-              {t("common.backToList")}
-            </Text>
-          </Pressable>
-        </Link>
+      <ScrollView contentContainerStyle={{ padding: tokens.spacing.xl }}>
+        <PageColumn
+          width="text"
+          style={{ maxWidth: "100%", gap: tokens.spacing.lg }}
+        >
+          <Heading level={1}>{t("privacy.title")}</Heading>
+          {contact ? section("corrections") : null}
+          {["notDone", "host", "map", "phone"].map(section)}
+          {contact ? ["email", "people", "rights"].map(section) : null}
+          <Text variant="caption" style={{ color: tokens.colors.textMuted }}>
+            {t("privacy.changed", {
+              date: new Intl.DateTimeFormat(locale, {
+                dateStyle: "long",
+              }).format(CHANGED_ON),
+            })}
+          </Text>
+          <Link href={`/${locale}/places`} asChild>
+            <Pressable style={linkTargetStyle(tokens)}>
+              <Text variant="label" style={{ color: tokens.colors.primary }}>
+                {t("common.backToList")}
+              </Text>
+            </Pressable>
+          </Link>
+        </PageColumn>
       </ScrollView>
     </Screen>
   );

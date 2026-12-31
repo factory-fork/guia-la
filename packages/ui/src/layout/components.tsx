@@ -168,3 +168,19 @@ export const onBarRing = data({ ring: "bar" });
 
 /** Spread on a view of running text: it keeps the lines easy to read. */
 export const textWidth = data({ text: "true" });
+
+/** Spread on the parts of the places list and map that layoutCss arranges. */
+export const placesMarks = {
+  /** One place of the list. */
+  card: data({ card: "card" }),
+  /** The summary a phone's compact card holds for wide screens only. */
+  summary: data({ card: "summary" }),
+  /** The box of the cards and the lines around them. */
+  list: data({ card: "list" }),
+  /** The list page, which puts the map beside the list. */
+  page: data({ card: "page" }),
+  /** The map beside the list. */
+  aside: data({ map: "aside" }),
+  /** A sideways row of chips that wraps from `medium`. */
+  kinds: data({ wrap: "kinds" }),
+};
