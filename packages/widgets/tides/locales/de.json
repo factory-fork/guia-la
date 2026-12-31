@@ -32,8 +32,7 @@
       },
       "weather": {
         "title": "Wetter",
-        "unavailable": "Wetter ist noch nicht verfügbar",
-        "noSource": "Es ist keine freigegebene Wetterquelle angebunden, daher werden keine Bedingungen angezeigt."
+        "link": "Wetter ansehen"
       },
       "next": {
         "rising": "Steigt bis",

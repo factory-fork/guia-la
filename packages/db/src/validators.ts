@@ -29,6 +29,142 @@ export const tidePointsSchema = z
     "points must be strictly increasing in time",
   );
 
+/**
+ * Shape of weather_forecasts.payload (issue #228): our own shape, never the
+ * provider's. The adapter reshapes an answer into this before it is stored.
+ */
+export type WeatherPayload = {
+  /** One entry per forecast hour, oldest first. At most 192. */
+  hours: {
+    /**
+     * UTC epoch ms on a whole hour. The entry holds the values of the hour
+     * that STARTS at `at`: the provider labels rain and UV with the hour's
+     * end, and the adapter shifts those.
+     */
+    at: number;
+    /** °C. */
+    temp_c: number;
+    /** Apparent temperature, °C. */
+    feels_c: number;
+    /** Relative humidity, percent. */
+    humidity: number;
+    wind_kmh: number;
+    /** Direction the wind comes FROM, in degrees: 0 and 360 are north. */
+    wind_deg: number;
+    /** The WMO weather code. */
+    code: number;
+    /** Chance of rain, percent. */
+    rain_chance: number;
+    /** UV index. */
+    uv: number;
+  }[];
+  /** One entry per forecast day, oldest first. At most 8. */
+  days: {
+    /** Local calendar date, YYYY-MM-DD, in the destination's zone. */
+    date: string;
+    /** UTC epoch ms. */
+    sunrise: number;
+    /** UTC epoch ms. */
+    sunset: number;
+  }[];
+};
+
+/**
+ * A UTC instant as the store holds it (isInstant, schema/columns.ts): a whole
+ * positive epoch-ms number. The upper bound is the largest a Date holds.
+ */
+const instantSchema = z.number().int().min(1).max(8.64e15);
+
+/**
+ * Shape of weather_forecasts.payload, strict at every level: our own shape,
+ * never the provider's, and every number bounded. The bounds catch impossible
+ * values such as kelvin temperatures and out-of-range sentinels; they do not
+ * establish units (88 as Fahrenheit fits temp_c, and a wind in m/s fits
+ * wind_kmh), so the adapter must check the units the provider reports. A bad
+ * answer never replaces the last good forecast.
+ */
+export const weatherPayloadSchema: z.ZodType<WeatherPayload> = z.strictObject({
+  hours: z
+    .array(
+      z.strictObject({
+        // A whole hour, never ten minutes past one.
+        at: instantSchema.refine(
+          (at) => at % 3_600_000 === 0,
+          "a whole UTC hour",
+        ),
+        // -90..90 °C still holds the coldest and the hottest air ever
+        // measured; a kelvin value is outside.
+        temp_c: z.number().min(-90).max(90),
+        feels_c: z.number().min(-90).max(90),
+        humidity: z.number().int().min(0).max(100),
+        // 0..500 km/h: no real wind reaches the top, an out-of-range value
+        // such as a sentinel lies beyond it.
+        wind_kmh: z.number().min(0).max(500),
+        // 0 and 360 are both north.
+        wind_deg: z.number().int().min(0).max(360),
+        // The WMO weather codes run 0..99.
+        code: z.number().int().min(0).max(99),
+        rain_chance: z.number().int().min(0).max(100),
+        // 0..50: the index's top class starts at 11, and no real index
+        // reaches 50.
+        uv: z.number().min(0).max(50),
+      }),
+    )
+    .min(1)
+    .max(192)
+    .refine(
+      (hours) =>
+        hours.every((h, i) => i === 0 || h.at > (hours[i - 1]?.at ?? 0)),
+      "hours must be strictly increasing, oldest first",
+    ),
+  days: z
+    .array(
+      z
+        .strictObject({
+          // A real calendar date: 2026-02-30 is refused.
+          date: z.iso.date(),
+          // Any whole instant, not only whole hours: 05:58 is a real sunrise.
+          sunrise: instantSchema,
+          sunset: instantSchema,
+        })
+        .superRefine((d, ctx) => {
+          if (d.sunrise >= d.sunset) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["sunset"],
+              message: "sunrise must be before sunset",
+            });
+          }
+          // Near this date's UTC midnight (a day's sun stays within it, and
+          // the destination is at most a few hours off UTC); epoch seconds
+          // are millions of hours away.
+          const midnight = Date.parse(`${d.date}T00:00:00Z`);
+          for (const field of ["sunrise", "sunset"] as const) {
+            if (Math.abs(d[field] - midnight) > 36 * 3_600_000) {
+              ctx.addIssue({
+                code: "custom",
+                path: [field],
+                message: `${field} must be within 36 hours of ${d.date}'s UTC midnight`,
+              });
+            }
+          }
+        }),
+    )
+    .min(1)
+    .max(8)
+    .refine(
+      (days) =>
+        days.every((d, i) => i === 0 || d.date > (days[i - 1]?.date ?? "")),
+      "days must be strictly increasing, oldest first",
+    ),
+});
+
+/**
+ * weather.store refused a forecast that is not in the shape above. A class of
+ * its own, so that the weather job can tell it from a failing database.
+ */
+export class InvalidForecastError extends RangeError {}
+
 /** A real IANA zone, as the runtime's ICU knows it. */
 export const ianaZoneSchema = z.string().refine((zone) => {
   try {

@@ -1,24 +1,55 @@
-import { Card, Heading, Text, useTheme } from "@guia-la/ui";
+import { Card, Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import { Platform, Pressable } from "react-native";
 
 import type { Translate } from "./tides-panel";
 
 /**
- * Weather in v1 (08-4b): no approved weather source and no weather ingestion
- * exist (Phase 07 ingests tides only; provider worksheet in
- * docs/spikes/08-upstream-providers.md), so the card only says that weather
- * is unavailable and why. It takes no data and can never show a value.
+ * The way to the app's weather page. The widget may not import app code, so
+ * the host says where the page is.
  */
-export function WeatherCard({ t }: { t: Translate }) {
+export interface WeatherLink {
+  /** The page's address in the visitor's language. */
+  href: string;
+  /** Opens the page in a phone app, which has no anchors. */
+  onOpen: () => void;
+}
+
+/**
+ * A pointer to the weather page (issue #228), beside the tides. It takes no
+ * forecast, so it can never show an old or a wrong value.
+ */
+export function WeatherCard({
+  t,
+  weather,
+}: {
+  t: Translate;
+  weather: WeatherLink;
+}) {
   const { tokens } = useTheme();
+  const target =
+    Platform.OS === "web"
+      ? { href: weather.href }
+      : { onPress: weather.onOpen };
   return (
     <Card style={{ gap: tokens.spacing.xs }}>
       <Heading level={2} size={3}>
         {t("widgets.tides.weather.title")}
       </Heading>
-      <Text variant="body">{t("widgets.tides.weather.unavailable")}</Text>
-      <Text variant="bodySmall" style={{ color: tokens.colors.textMuted }}>
-        {t("widgets.tides.weather.noSource")}
-      </Text>
+      <Pressable
+        role="link"
+        {...target}
+        style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
+      >
+        <Text
+          variant="label"
+          style={{
+            color: tokens.colors.primary,
+            textDecorationLine: "underline",
+          }}
+        >
+          {t("widgets.tides.weather.link")}
+        </Text>
+      </Pressable>
     </Card>
   );
 }

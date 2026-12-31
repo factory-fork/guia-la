@@ -34,10 +34,10 @@ export function barLocale(pathname: string): Locale | null {
   return isLocale(first) ? first : null;
 }
 
-/** The link that the page belongs to. The tides open from the home page. */
+/** The link that the page belongs to. The tides and the weather open from home. */
 export function activeItem(pathname: string): IconName | null {
   const path = `/${pathname.split("/").slice(2).join("/")}`.replace(/\/$/, "");
-  if (path === "" || path === "/widgets/tides") return "today";
+  if (["", "/widgets/tides", "/weather"].includes(path)) return "today";
   if (path === "/widgets/places" || /^\/places(\/|$)/.test(path)) {
     return "places";
   }

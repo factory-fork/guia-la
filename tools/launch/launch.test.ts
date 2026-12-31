@@ -15,21 +15,57 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { MAX_EXCEPTIONS } from "../../apps/api/src/boats";
+import worker from "../../apps/api/src/index";
+import {
+  JOBS_OFF,
+  TIDE_INGEST_CRON,
+  TIDE_JOB,
+  WEATHER_CRON,
+  WEATHER_JOB,
+} from "../../apps/api/src/ingest/cron";
+import recorded from "../../apps/api/test/fixtures/open-meteo-forecast.json" with { type: "json" };
 import {
   MAX_BOAT_EXCEPTIONS,
   parseCheckedContent,
   type CheckedContent,
 } from "../../packages/contracts/src/checked-content";
 import { CATEGORY_IDS, UI_LOCALES } from "../../packages/core/src/index";
+import { applyMigrations } from "../../packages/db/src/migrate";
+import { seedDestination } from "../../packages/db/src/test-support";
+import { createTestD1 } from "../../packages/testing/src/d1";
+import type { WeatherActivation } from "./activation.ts";
 import { checkSite } from "./check-site";
 import { contentSql, editedSql, literal } from "./content-sql";
 import { startLocalSite, type LocalSite } from "./local-site";
 import { sampleContent } from "./sample-content";
 import { headersFile, prepareSite } from "./site";
-import { repoRoot, workerConfig } from "./worker-config";
+import { repoRoot, workerConfig, type LaunchEnv } from "./worker-config";
+
+// The weather is off in the repository (tools/launch/activation.ts) until the
+// owner approves D-32. The tests that need it on switch it here and put it
+// back afterwards; every other test sees the committed setting, off.
+const activation = vi.hoisted(() => ({
+  weather: "off" as WeatherActivation,
+}));
+vi.mock("./activation.ts", async (load) => ({
+  ...(await load<typeof import("./activation.ts")>()),
+  // Read each time a module asks, so a test can switch it.
+  get weatherActivation() {
+    return activation.weather;
+  },
+}));
 
 const scratch = mkdtempSync(join(tmpdir(), "launch-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -61,7 +97,10 @@ function exportDir(): string {
   for (const { slug } of sample().places) {
     page(`pt-BR/places/${slug}.html`, `lugar${script("[slug]-abc123")}`);
   }
-  for (const locale of UI_LOCALES) page(`${locale}/privacy.html`, "privacy");
+  for (const locale of UI_LOCALES) {
+    page(`${locale}/privacy.html`, "privacy");
+    page(`${locale}/weather.html`, "weather");
+  }
   page("pt-BR/places/sem-codigo.html", `lugar${script("[slug]-gone")}`);
   page("+not-found.html", "not found");
   page("_sitemap.html", "route list");
@@ -347,17 +386,232 @@ describe("workerConfig", () => {
       "name",
       "observability",
       "preview_urls",
+      "triggers",
+      "vars",
       "workers_dev",
     ]);
   });
+});
 
-  it("starts no scheduled work: the API's own would load made-up tides", () => {
-    // apps/api/src/scheduled.ts runs on a cron trigger only, and its one
-    // provider is the synthetic fixture.
-    for (const env of ["local", "test", "live"] as const) {
-      expect(workerConfig({ ...settings, env })).not.toHaveProperty("triggers");
+describe("the scheduled work of a launch", () => {
+  const SITES = ["local", "test", "live"] as const;
+  const ONLINE = ["test", "live"] as const;
+  const OFF: WeatherActivation = JOBS_OFF;
+  const ON: WeatherActivation = WEATHER_JOB;
+
+  // The real settings of each site, as `pnpm launch:*` writes them.
+  const launched = (env: LaunchEnv) => {
+    const config = workerConfig({
+      env,
+      siteDir: "/site",
+      databaseId: "id",
+      build: { commit: "abc", builtAt: "2026-12-28T00:00:00.000Z" },
+    });
+    const { triggers, vars } = config as {
+      triggers: { crons: string[] };
+      vars: Record<string, string>;
+    };
+    return {
+      crons: triggers.crons,
+      vars,
+      text: JSON.stringify(config),
+    };
+  };
+  const weatherIs = (state: WeatherActivation) => {
+    activation.weather = state;
+  };
+
+  let db: ReturnType<typeof createTestD1>;
+  let asked: string[];
+  let said: string[];
+  beforeEach(async () => {
+    // The recorded answer is a forecast for the week that holds this day.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.parse("2026-12-31T03:00:00Z"),
+    });
+    db = createTestD1();
+    await applyMigrations(db);
+    await seedDestination(db, {
+      id: "cotijuba",
+      slug: "cotijuba",
+      name: "Cotijuba",
+      defaultLocale: "pt-BR",
+      locales: ["pt-BR"],
+      timeZone: "America/Belem",
+    });
+    db.resetInvocation();
+    asked = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      asked.push(new URL(input instanceof Request ? input.url : input).origin);
+      return Response.json(recorded.answer);
+    });
+    said = [];
+    vi.spyOn(console, "log").mockImplementation((line) => {
+      said.push(String(line));
+    });
+  });
+  afterEach(() => {
+    weatherIs(OFF);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const rows = async (table: string) =>
+    (await db.prepare(`SELECT * FROM ${table}`).all()).results;
+  /**
+   * One cron event, handled as Cloudflare would with these settings. The
+   * made-up tides cover this day, so a tide job that did run would show.
+   */
+  const fire = (cron: string, vars: Record<string, string>) =>
+    worker.scheduled(
+      { cron, scheduledTime: Date.parse("2026-12-31T03:00:00Z") },
+      { ...vars, DB: db },
+    );
+  const expectNoTides = async () => {
+    expect(await rows("tide_observations")).toEqual([]);
+    expect(await rows("tide_fetch_status")).toEqual([]);
+  };
+  /** No provider was asked and no table of either job has a row. */
+  const expectNothingHappened = async () => {
+    expect(asked).toEqual([]);
+    expect(await rows("weather_forecasts")).toEqual([]);
+    await expectNoTides();
+  };
+  const lines = () => said.map((line) => JSON.parse(line) as unknown);
+  const refused = (cron: string) => ({
+    event: "scheduled_job_refused",
+    cron,
+  });
+
+  it("keeps the weather off while D-32 is proposed", async () => {
+    // The committed setting, apart from the switch the other tests use.
+    const { weatherActivation: committed } =
+      await vi.importActual<typeof import("./activation.ts")>(
+        "./activation.ts",
+      );
+    const register = readFileSync(
+      join(repoRoot, "planning/decisions.md"),
+      "utf8",
+    );
+    const row =
+      register.split("\n").find((line) => line.startsWith("| D-32 |")) ?? "";
+    // The third cell of the row: `proposed` today, `approved (owner, the
+    // day)` once the owner decides. A row that can't be read approves nothing.
+    const status = row.split("|")[3]?.trim() ?? "";
+    if (status.startsWith("approved")) return;
+    expect(committed).toBe(OFF);
+  });
+
+  it.each(ONLINE)(
+    "%s: with the weather off, a launch sends no cron and names no job",
+    (env) => {
+      const { crons, vars } = launched(env);
+      // The empty list goes with every deploy: Wrangler sends it as "remove
+      // all", which takes away a cron that an earlier launch left.
+      expect(crons).toEqual([]);
+      expect(vars.SCHEDULED_JOBS).toBe(OFF);
+    },
+  );
+
+  it.each(ONLINE)(
+    "%s: with the weather on, the only scheduled work is the hourly weather",
+    (env) => {
+      weatherIs(ON);
+      const { crons, vars } = launched(env);
+      expect(WEATHER_CRON).toBe("17 * * * *");
+      expect(crons).toEqual([WEATHER_CRON]);
+      expect(crons).not.toContain(TIDE_INGEST_CRON);
+      expect(vars.SCHEDULED_JOBS).toBe(WEATHER_JOB);
+    },
+  );
+
+  it("local: no scheduled work, with the weather on or off", () => {
+    for (const state of [OFF, ON]) {
+      weatherIs(state);
+      const { crons, vars } = launched("local");
+      expect(crons).toEqual([]);
+      expect(vars.SCHEDULED_JOBS).toBe(OFF);
     }
   });
+
+  it.each(ONLINE)(
+    "%s: with the weather on, its scheduled work stores a forecast and no tides",
+    async (env) => {
+      weatherIs(ON);
+      const { crons, vars } = launched(env);
+      // Without a cron the loop below would prove nothing.
+      expect(crons).not.toEqual([]);
+      for (const cron of crons) await fire(cron, vars);
+      expect(asked).toEqual(crons.map(() => "https://api.open-meteo.com"));
+      expect(await rows("weather_forecasts")).toMatchObject([
+        { destination_id: "cotijuba", source: "open-meteo", status: "ok" },
+      ]);
+      await expectNoTides();
+    },
+  );
+
+  // A weather cron can outlive the weather being on. The cron isn't part of
+  // a version: a launch with the weather off asks Cloudflare to remove it,
+  // but going back to an earlier version keeps it. So the event can still
+  // reach a version whose settings name no job, and those settings refuse it.
+  it.each(ONLINE)(
+    "%s: a weather event that outlives the weather being on is refused: nothing is asked or written",
+    async (env) => {
+      // The cron an earlier launch set, while the weather was on.
+      weatherIs(ON);
+      expect(launched(env).crons).toEqual([WEATHER_CRON]);
+      weatherIs(OFF);
+      const { crons, vars } = launched(env);
+      expect(crons).toEqual([]);
+      await expect(fire(WEATHER_CRON, vars)).resolves.toEqual([]);
+      await expectNothingHappened();
+      expect(lines()).toEqual([refused(WEATHER_CRON)]);
+    },
+  );
+
+  it("a weather event at a version from before the weather, which sets nothing, is refused on any site", async () => {
+    await expect(fire(WEATHER_CRON, {})).resolves.toEqual([]);
+    await expectNothingHappened();
+    expect(lines()).toEqual([refused(WEATHER_CRON)]);
+  });
+
+  // The API's own tide job loads made-up tides (its provider is a fixture).
+  // Should its cron ever reach a launched site, the settings still refuse it.
+  it.each(SITES)(
+    "%s: refuses the made-up tides as scheduled work, even when their cron fires",
+    async (env) => {
+      // With the weather on too: one job's value never opens another job's.
+      for (const state of [OFF, ON]) {
+        weatherIs(state);
+        await expect(
+          fire(TIDE_INGEST_CRON, launched(env).vars),
+        ).resolves.toEqual([]);
+      }
+      await expectNothingHappened();
+      expect(lines()).toEqual([
+        refused(TIDE_INGEST_CRON),
+        refused(TIDE_INGEST_CRON),
+      ]);
+    },
+  );
+
+  // The tide job's value is for a developer's own machine and the tests only.
+  it.each(SITES)(
+    "%s: no launch names the tide job or sends its cron, with the weather on or off",
+    (env) => {
+      for (const state of [OFF, ON]) {
+        weatherIs(state);
+        const { crons, vars, text } = launched(env);
+        expect(vars.SCHEDULED_JOBS).not.toBe(TIDE_JOB);
+        expect(crons).not.toContain(TIDE_INGEST_CRON);
+        // The whole configuration, not only the two fields above.
+        expect(text).not.toContain(TIDE_JOB);
+        expect(text).not.toContain(TIDE_INGEST_CRON);
+      }
+    },
+  );
 });
 
 describe("the site and the API in one Worker", () => {
@@ -490,6 +744,14 @@ describe("the site and the API in one Worker", () => {
     );
   });
 
+  it("answers that there is no forecast before the first fetch, and makes none up", async () => {
+    const res = await get("/v1/destinations/cotijuba/weather");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      data: { data_available: false, reason: "no_forecast" },
+    });
+  });
+
   it("answers no editor route, because no editor sign-in is set up", async () => {
     expect((await get("/v1/admin/whoami")).status).toBe(401);
   });
@@ -500,7 +762,15 @@ describe("the site and the API in one Worker", () => {
   });
 
   it("passes the check a launch ends with", async () => {
-    await checkSite(site.origin, { commit: "local", content });
+    const asked = vi.spyOn(globalThis, "fetch");
+    try {
+      await checkSite(site.origin, { commit: "local", content });
+      expect(asked.mock.calls.map(([url]) => url)).toContain(
+        `${site.origin}/v1/destinations/cotijuba/weather`,
+      );
+    } finally {
+      asked.mockRestore();
+    }
   });
 
   it("fails that check when the version, a page or an entry is missing", async () => {

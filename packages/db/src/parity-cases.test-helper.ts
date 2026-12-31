@@ -23,8 +23,9 @@ function check(condition: unknown, message: string): asserts condition {
 async function setup(db: D1Like) {
   await applyMigrations(db as never);
   const ab = await seedAB(db);
-  // Wrangler applies migrations outside any Worker invocation; on the Vitest
-  // stand-in, reset before the parity case body runs (workerd ignores this).
+  // Migrations and the seed run outside any Worker invocation, so the case's
+  // own statements start with the whole per-invocation budget. Only the
+  // node:sqlite stand-in counts invocations; on workerd this is a no-op.
   (db as { resetInvocation?: () => void }).resetInvocation?.();
   return {
     ab,
@@ -106,6 +107,8 @@ export const parityCaseNames: string[] = [
   "repository: a superseded tide write leaves both tables unchanged",
   "repository: a same-key refresh clears a seeded failure",
   "repository: an equal replay preserves a seeded failure",
+  "repository: a weather store and a weather failure stay in their destination",
+  "repository: an older weather fetch or failure never replaces a newer one",
   "repository: the cost meter counts a mapped read and a batch write",
   "repository: raw() refuses a write and a quoted output name before D1 runs them",
 ];
@@ -766,6 +769,142 @@ export const repositoryParityCases: {
       check(
         status.lastAttemptAt.getTime() === AB_NOW,
         "the equal replay moved last_attempt_at",
+      );
+    },
+  },
+  {
+    // Issue #228. Proves on workerd too that the conditional upsert writes
+    // its own destination's row only: the conflict target and the owner
+    // predicate are both destination_id.
+    name: "repository: a weather store and a weather failure stay in their destination",
+    async run(db) {
+      const { a, b } = await setup(db);
+      // Newer than the seeded row's forecast AND its last attempt (AB_NOW +
+      // 60 s), so the result does not depend on how the store orders a late
+      // success against a newer failure.
+      const fetchedAt = AB_NOW + 120_000;
+      const stored = await a.weather.store({
+        source: "prov",
+        fetchedAt,
+        payload: {
+          hours: [AB_NOW, AB_NOW + 3_600_000].map((at) => ({
+            at,
+            temp_c: 31,
+            feels_c: 36,
+            humidity: 74,
+            wind_kmh: 14,
+            wind_deg: 90,
+            code: 2,
+            rain_chance: 10,
+            uv: 5.5,
+          })),
+          days: [
+            {
+              date: "2026-12-06",
+              sunrise: Date.UTC(2026, 11, 6, 8, 58),
+              sunset: Date.UTC(2026, 11, 6, 21, 15),
+            },
+          ],
+        },
+      });
+      check(stored === "stored", "the first weather write was not stored");
+      const own = await a.weather.get();
+      check(
+        own !== null && own.status === "ok" && own.failureReason === null,
+        "A's weather row is not ok after the write",
+      );
+      const bBefore = JSON.stringify(await b.weather.get());
+      check(bBefore.includes("seed-b"), "B's seeded weather row is gone");
+      await a.weather.recordFailure({
+        source: "prov",
+        attemptAt: AB_NOW + 130_000,
+        reason: "timeout",
+      });
+      const failed = await a.weather.get();
+      check(
+        failed !== null &&
+          failed.status === "failed" &&
+          failed.failureReason === "timeout" &&
+          failed.fetchedAt?.getTime() === fetchedAt &&
+          JSON.stringify(failed.payload) === JSON.stringify(own?.payload),
+        "A's failure did not keep its last good forecast",
+      );
+      check(
+        JSON.stringify(await b.weather.get()) === bBefore,
+        "A's weather writes changed B's row",
+      );
+    },
+  },
+  {
+    // Issue #228. The guards are in the upserts' WHERE clauses, so they hold
+    // on real D1 as on the stand-in.
+    name: "repository: an older weather fetch or failure never replaces a newer one",
+    async run(db) {
+      const { a } = await setup(db);
+      const forecast = (temp_c: number) => ({
+        hours: [
+          {
+            at: AB_NOW,
+            temp_c,
+            feels_c: temp_c + 4,
+            humidity: 74,
+            wind_kmh: 14,
+            wind_deg: 90,
+            code: 2,
+            rain_chance: 10,
+            uv: 5.5,
+          },
+        ],
+        days: [
+          {
+            date: "2026-12-06",
+            sunrise: Date.UTC(2026, 11, 6, 8, 58),
+            sunset: Date.UTC(2026, 11, 6, 21, 15),
+          },
+        ],
+      });
+      const newer = await a.weather.store({
+        source: "prov",
+        fetchedAt: AB_NOW + 10_000,
+        payload: forecast(29),
+      });
+      check(newer === "stored", "the newer weather fetch was not stored");
+      const before = JSON.stringify(await a.weather.get());
+      const late = await a.weather.store({
+        source: "prov",
+        fetchedAt: AB_NOW + 1,
+        payload: forecast(31),
+      });
+      check(late === "superseded", "the older weather fetch was stored");
+      check(
+        JSON.stringify(await a.weather.get()) === before,
+        "the older weather fetch changed the row",
+      );
+      await a.weather.recordFailure({
+        source: "prov",
+        attemptAt: AB_NOW + 1,
+        reason: "timeout",
+      });
+      check(
+        JSON.stringify(await a.weather.get()) === before,
+        "the older weather failure changed the row",
+      );
+      // A newer failure is recorded and leaves the forecast alone. Newer
+      // than the seeded attempt too (AB_NOW + 60 s): see the case above.
+      await a.weather.recordFailure({
+        source: "prov",
+        attemptAt: AB_NOW + 70_000,
+        reason: "timeout",
+      });
+      const failed = await a.weather.get();
+      check(
+        failed !== null &&
+          failed.status === "failed" &&
+          failed.failureReason === "timeout" &&
+          failed.lastAttemptAt.getTime() === AB_NOW + 70_000 &&
+          failed.fetchedAt?.getTime() === AB_NOW + 10_000 &&
+          JSON.stringify(failed.payload) === JSON.stringify(forecast(29)),
+        "the newer weather failure did not keep the last good forecast",
       );
     },
   },

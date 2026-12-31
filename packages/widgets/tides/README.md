@@ -22,8 +22,10 @@ Tides and weather for a destination (Phase 08, units 08-4a and 08-4b).
 - **Loading:** a read that has not settled after `TIDE_DEADLINE_MS` (5 s)
   becomes an error with retry (legacy #60). The shared AsyncState of 08-8a
   replaces this local deadline.
-- **Weather:** `WeatherCard` takes no data. No weather feed is approved or
-  ingested in v1, so it only says that weather is unavailable.
+- **Weather:** `WeatherCard` is a title and a link to the app's weather page.
+  It takes no forecast. The host passes the page's address and, for phone
+  apps, the way to open it (`weather` on `TidesScreen`); without them there
+  is no card.
 
 ## Config schema
 
@@ -32,7 +34,7 @@ None yet. Per-widget freshness thresholds arrive with 08-9.
 ## Offline policy
 
 Not cached in this unit. 08-6w adds snapshots: an expired curve stays
-suppressed offline and weather stays unavailable.
+suppressed offline, and the weather card stays a link.
 
 ## Route wiring
 
