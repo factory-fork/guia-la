@@ -727,6 +727,41 @@ describe("tide reader", () => {
         expect(await settled(4_900)).toBeUndefined();
       });
 
+      it.each([
+        [
+          "took longer than the screen waits",
+          "2026-12-24T12:00:00.000Z",
+          6_000,
+        ],
+        ["arrived after the phone slept", META.generated_at, 1_000],
+      ])("doesn't count on a time that %s", async (_name, phone, ms) => {
+        vi.setSystemTime(phone);
+        fetchMock.mockReset();
+        fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+        fetchMock.mockImplementationOnce(
+          () =>
+            new Promise<Response>((resolve) => {
+              setTimeout(
+                () =>
+                  resolve(
+                    answer({
+                      commit: "0123456",
+                      builtAt: "2026-12-23T11:00:00.000Z",
+                      migrationHash: "synthetic",
+                    }),
+                  ),
+                ms,
+              );
+            }),
+        );
+        const time = readServerTime();
+        vi.setSystemTime("2026-12-24T12:00:00.000Z");
+        await vi.advanceTimersByTimeAsync(ms);
+        expect(await time).toBe(Date.parse(META.generated_at));
+
+        expect(await settled(4_900)).toBeUndefined();
+      });
+
       it("doesn't count on that time after the phone slept", async () => {
         vi.setSystemTime(META.generated_at);
         await readServerTime();
