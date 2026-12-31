@@ -823,3 +823,14 @@ places-shared-search.dom.test.tsx):
 
   Test Files  14 passed (14)
   Tests  173 passed (173)
+
+## Round 6: a retry before the late answer (second review by gpt-6.2-sol)
+
+Red (packages/widgets/places/src/map.test.tsx, packages/map):
+
+  × asks for no move when an earlier visit's answer comes after a retry 238ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL  |packages| packages/widgets/places/src/map.test.tsx > PlacesMap > asks for no move when an earlier visit's answer comes after a retry
+  AssertionError: expected 1 to be +0 // Object.is equality
+  Test Files  1 failed | 6 passed (7)
+  Tests  1 failed | 123 passed (124)

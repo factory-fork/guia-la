@@ -300,6 +300,24 @@ describe("PlacesMap", () => {
     expect(map().move).toBe(1);
   });
 
+  it("asks for no move when an earlier visit's answer comes after a retry", async () => {
+    const drawing = <p>the drawn island</p>;
+    const position = { lat: -1.25, lng: -48.55 };
+    await open({ drawing, whereIAm: whereIAm({ status: "locating" }) });
+    act(() => map().onMapBlank?.());
+    view.props = undefined;
+    press("widgets.places.mapRetry");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(view.props).toBeDefined();
+    });
+    screen.rerender(
+      page({ drawing, whereIAm: whereIAm({ position, answers: 1 }) }),
+    );
+    expect(map().visitor).toEqual(position);
+    expect(map().move).toBe(0);
+  });
+
   it("keeps the move of a press made before the map was there", async () => {
     screen = renderWithTheme(page({ whereIAm: whereIAm() }));
     // The button is up before the map's code has loaded.
