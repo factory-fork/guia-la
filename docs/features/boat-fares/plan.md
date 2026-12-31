@@ -53,6 +53,10 @@ Baseline on committed tests: 2 failed, 112 passed (missing replay header and mis
 
 One timer serves an episode, keyed by the input. A page that is hidden or offline asks nothing: a read that fell due then is made once on the return, and the budget is never started over. Prices still go at their deadline on a hidden page.
 
+Reconnects follow the same growing delays, even when nothing is stale: with no saved answer and refreshes that fail, the first return reads at once and later ones share one read after 30, 60 and then every 120 seconds.
+
 `boat-retry.dom.test.tsx` covers this, with the 503 and slow cases through the real `tools/offline/sw.js`, client and reader.
 
 Red, with the hook as committed before this change: `boat-recovery.dom.test.tsx` 2 failed (the timetable is shown, the new price never comes), `boat-retry.dom.test.tsx` 9 failed, 5 passed. Green, with it: 2 and 14 passed.
+
+The corrected `boat-recovery.dom.test.tsx`, run on the tree of 5d2850eb (before the recovery hook), fails in both the 503 and the slow case at its last assertion only: the timetable is shown without fares and `"weekday":222` never comes. The reconnect test in `boat-retry.dom.test.tsx` failed in both cases before the shared delay (one read for each reconnect) and passes with it.

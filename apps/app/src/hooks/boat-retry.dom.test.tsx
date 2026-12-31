@@ -284,6 +284,41 @@ describe("retry budget", () => {
     view.unmount();
   });
 
+  it.each([
+    ["an initial error", () => Promise.reject(new Error("down")), "error"],
+    ["a live answer", () => Promise.resolve(route()), "14:00"],
+  ])(
+    "limits reconnects after %s when refreshes fail and nothing is saved",
+    async (_, first, shown) => {
+      const starts: number[] = [];
+      const read = vi.fn(() => {
+        starts.push(performance.now());
+        return starts.length === 1
+          ? first()
+          : Promise.reject<Route>(new Error("down"));
+      });
+      const view = renderWithTheme(<Probe read={read} />);
+      await advance(0);
+      const opened = performance.now();
+      for (let elapsed = 0; elapsed < 400_000; elapsed += 1_000) {
+        connect(false);
+        connect(true);
+        connect(true);
+        await advance(0);
+        await advance(1_000);
+      }
+      // The first return reads at once; the next ones wait and share a read.
+      expect(starts.slice(1).map((at) => at - opened)).toEqual([
+        0, 30_000, 90_000, 210_000, 330_000,
+      ]);
+      expect(view.container.textContent).toContain(shown);
+      // The last return is still owed one read, and then nothing is.
+      await advance(3_600_000);
+      expect(read).toHaveBeenCalledTimes(7);
+      view.unmount();
+    },
+  );
+
   it("keeps the retry budget and last read across focus changes", async () => {
     const read = vi.fn(async () => saved());
     const view = renderWithTheme(<Probe read={read} />);
