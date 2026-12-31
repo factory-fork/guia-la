@@ -484,4 +484,43 @@ describe("a page that is hidden, offline or left", () => {
     expect(old).toHaveBeenCalledTimes(2);
     view.unmount();
   });
+
+  it("resumes after a hidden expiry on another route without an extra read", async () => {
+    const old = vi.fn(async () => priced(1111, 1_000));
+    const next = vi.fn(async () => priced(2222, 60_000));
+    const view = renderWithTheme(<Probe read={old} input="a" />);
+    await advance(0);
+    show(false);
+    await advance(1_000);
+    expect(old).toHaveBeenCalledTimes(1);
+    view.rerender(<Probe read={next} input="b" />);
+    await advance(0);
+    expect(next).toHaveBeenCalledTimes(1);
+    show(true);
+    await advance(0);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(view.container.textContent).toContain("2222");
+    view.unmount();
+  });
+
+  it("reads at once on the first reconnect after replacing a just-refreshed route", async () => {
+    const old = vi.fn(async () => saved());
+    const next = vi
+      .fn<() => Promise<Route>>()
+      .mockResolvedValueOnce(priced(2222, 60_000))
+      .mockResolvedValueOnce(priced(3333, 60_000));
+    const view = renderWithTheme(<Probe read={old} input="a" />);
+    await advance(0);
+    await advance(15_000);
+    expect(old).toHaveBeenCalledTimes(2);
+    view.rerender(<Probe read={next} input="b" />);
+    await advance(0);
+    expect(next).toHaveBeenCalledTimes(1);
+    connect(false);
+    connect(true);
+    await advance(0);
+    expect(next).toHaveBeenCalledTimes(2);
+    expect(view.container.textContent).toContain("3333");
+    view.unmount();
+  });
 });

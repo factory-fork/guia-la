@@ -67,6 +67,8 @@ export function usePriceRecovery(
   useEffect(
     () => () => {
       owed.current = false;
+      immediate.current = false;
+      last.current = -Infinity;
     },
     [input],
   );
