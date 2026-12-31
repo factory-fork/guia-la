@@ -645,3 +645,290 @@ test.describe("touchscreen", () => {
     expect(await writesOf(page)).toEqual([]);
   });
 });
+
+/**
+ * Issue #284: the switch itself, frame by frame. The closing and the opening
+ * card move on one clock: what one gives, the other takes, so the rest of the
+ * page keeps within the limits it has at a switch.
+ */
+
+/** One frame of the page while a card opens or closes. */
+type Step = {
+  /** When the frame was drawn. */
+  at: number;
+  y: number;
+  end: number;
+  /** From the top of the page, so the scroll itself does not count. */
+  above: number;
+  below: number;
+  cards: {
+    slug: string;
+    large: boolean;
+    top: number;
+    bottom: number;
+    /** How wide the photo is drawn. */
+    photo: number;
+    /** How visible the summary is; null while the card has none. */
+    shown: number | null;
+  }[];
+};
+
+/** Notes every frame of the page until `stepsOf` stops it. */
+async function watchMove(page: Page) {
+  await listOf(page).evaluate((list) => {
+    const steps: Step[] = [];
+    let live = true;
+    const look = () => {
+      const y = list.scrollTop;
+      const place = (id: string) =>
+        list.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+          .top + y;
+      steps.push({
+        at: performance.now(),
+        y,
+        end: list.scrollHeight - list.clientHeight,
+        above: place("places-search"),
+        below: place("save-offline"),
+        cards: Array.from(
+          list.querySelectorAll<HTMLElement>('[data-testid^="place-"]'),
+          (link) => {
+            const box = link.parentElement!.getBoundingClientRect();
+            const summary = link.querySelector('[data-testid^="summary-"]');
+            return {
+              slug: link.dataset.testid!.replace("place-", ""),
+              large: link.querySelector('[aria-level="2"]') !== null,
+              top: box.top + y,
+              bottom: box.bottom + y,
+              photo: link.querySelector("img")!.getBoundingClientRect().width,
+              shown: summary ? Number(getComputedStyle(summary).opacity) : null,
+            };
+          },
+        ),
+      });
+      if (live) requestAnimationFrame(look);
+    };
+    Object.assign(window, {
+      moveSteps: steps,
+      stopMove: () => void (live = false),
+    });
+    look();
+  });
+}
+
+const stepsOf = (page: Page) =>
+  page.evaluate(() => {
+    const own = window as unknown as {
+      moveSteps: Step[];
+      stopMove: () => void;
+    };
+    own.stopMove();
+    return own.moveSteps;
+  });
+
+/** Turns the wheel by `step` until another card is large. */
+async function nextCard(page: Page, step: number) {
+  const box = (await listOf(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const before = largeOf(await read(page));
+  for (let turn = 0; turn < 60; turn += 1) {
+    await page.mouse.wheel(0, step);
+    if (largeOf(await read(page))[0] !== before[0]) return;
+  }
+  expect(largeOf(await read(page))).not.toEqual(before);
+}
+
+/** The frames of one switch: from the last one before it to the last of all. */
+function switchFrames(steps: Step[], closing: string): Step[] {
+  const first = steps.findIndex(
+    (step) => !step.cards.find(({ slug }) => slug === closing)!.large,
+  );
+  expect(first, "no frame shows the switch").toBeGreaterThan(0);
+  return steps.slice(first - 1);
+}
+
+const cardIn = (step: Step, slug: string) =>
+  step.cards.find(({ slug: own }) => own === slug)!;
+const heightIn = (step: Step, slug: string) => {
+  const { top, bottom } = cardIn(step, slug);
+  return bottom - top;
+};
+
+/** One switch, as it has to look in every frame. `grows` is the opening card. */
+function expectMovement(steps: Step[], closing: string, opening: string) {
+  const run = switchFrames(steps, closing);
+  const first = run[0]!;
+  const last = run.at(-1)!;
+  for (const frame of run) {
+    // One card at a time, and the page never gets shorter.
+    expect(frame.cards.filter(({ large }) => large)).toHaveLength(1);
+    expect(frame.end).toBeGreaterThanOrEqual(first.end - ROUNDING);
+  }
+  for (const [slug, up] of [
+    [closing, false],
+    [opening, true],
+  ] as const) {
+    const own = run.map((frame) => heightIn(frame, slug));
+    const [from, to] = [own[0]!, own.at(-1)!];
+    expect(Math.abs(from - to), `${slug}: the two layouts`).toBeGreaterThan(
+      100,
+    );
+    // Several sizes between the two layouts, and each step one way only.
+    const between = own.filter((height) =>
+      up
+        ? height > from + ROUNDING && height < to - ROUNDING
+        : height < from - ROUNDING && height > to + ROUNDING,
+    );
+    expect(
+      new Set(between).size,
+      `${slug}: sizes in between`,
+    ).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < own.length; i += 1) {
+      expect(
+        (own[i]! - own[i - 1]!) * (up ? 1 : -1),
+        `${slug}: one way`,
+      ).toBeGreaterThanOrEqual(-ROUNDING);
+    }
+    // The photo goes from its old box to its new one the same way.
+    const photo = run.map((frame) => cardIn(frame, slug).photo);
+    for (let i = 1; i < photo.length; i += 1) {
+      expect(
+        (photo[i]! - photo[i - 1]!) * (up ? 1 : -1),
+      ).toBeGreaterThanOrEqual(-ROUNDING);
+    }
+    expect(new Set(photo).size, `${slug}: photo sizes`).toBeGreaterThanOrEqual(
+      3,
+    );
+    // The summary fades in or out.
+    const shown = run.flatMap((frame) => {
+      const value = cardIn(frame, slug).shown;
+      return value === null ? [] : [value];
+    });
+    expect(
+      shown.some((value) => value > 0 && value < 1),
+      `${slug}: fade`,
+    ).toBe(true);
+  }
+  expect(cardIn(last, opening).shown).toBe(1);
+  // Outside the two cards nothing moves further than at a switch.
+  const keeps = (place: (frame: Step) => number) => {
+    for (const frame of run) {
+      expect(Math.abs(place(frame) - place(first))).toBeLessThanOrEqual(
+        OUTSIDE,
+      );
+      expect(Math.abs(place(frame) - place(last))).toBeLessThanOrEqual(OUTSIDE);
+    }
+  };
+  keeps(({ above }) => above);
+  keeps(({ below }) => below);
+  for (const { slug } of first.cards) {
+    if (slug === closing || slug === opening) continue;
+    keeps((frame) => cardIn(frame, slug).top);
+    keeps((frame) => cardIn(frame, slug).bottom);
+  }
+}
+
+test("a switch is one movement, down and up, in every frame", async ({
+  page,
+}) => {
+  const order = await open(page);
+  // The same link and image nodes as before: nothing is drawn again.
+  await listOf(page).evaluate((list) => {
+    for (const node of list.querySelectorAll('[data-testid^="place-"], img')) {
+      Object.assign(node, { kept: true });
+    }
+  });
+  await watchMove(page);
+  await nextCard(page, SLOW_STEP);
+  await stillness(page);
+  expectMovement(await stepsOf(page), order[0]!, order[1]!);
+  await watchMove(page);
+  await nextCard(page, -SLOW_STEP);
+  await stillness(page);
+  expectMovement(await stepsOf(page), order[1]!, order[0]!);
+  const kept = await listOf(page).evaluate(
+    (list) =>
+      [...list.querySelectorAll('[data-testid^="place-"], img')].filter(
+        (node) => !(node as unknown as { kept?: true }).kept,
+      ).length,
+  );
+  expect(kept).toBe(0);
+});
+
+test("a fast flick ends with one large card and none half open", async ({
+  page,
+}) => {
+  const order = await open(page);
+  const box = (await listOf(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const sizes = async () =>
+    (await read(page)).cards.map(({ top, bottom }) => bottom - top);
+  const start = await sizes();
+  const tallest = Math.max(...start.slice(1)) + ROUNDING;
+  for (const [way, large] of [
+    [1, order.at(-1)!],
+    [-1, order[0]!],
+  ] as const) {
+    await page.mouse.wheel(0, way * 10_000);
+    await stillness(page);
+    const settled = await sizes();
+    expect(largeOf(await read(page))).toEqual([large]);
+    // Some frames later nothing moves any more, and no card stayed half open.
+    await page.waitForTimeout(400);
+    expect(await sizes()).toEqual(settled);
+    for (const [index, height] of settled.entries()) {
+      if (order[index] === large) continue;
+      // The first card was large at the start, so it has no closed height to
+      // compare with. It must be no taller than the tallest closed card.
+      if (index === 0) expect(height).toBeLessThanOrEqual(tallest);
+      else {
+        expect(Math.abs(height - start[index]!)).toBeLessThanOrEqual(ROUNDING);
+      }
+    }
+  }
+});
+
+test.describe("reduced motion, frame by frame", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("changes the large card in one step", async ({ page }) => {
+    const order = await open(page);
+    await watchMove(page);
+    await nextCard(page, SLOW_STEP);
+    await stillness(page);
+    const run = switchFrames(await stepsOf(page), order[0]!);
+    for (const slug of [order[0]!, order[1]!]) {
+      const own = run.map((frame) => heightIn(frame, slug));
+      const [from, to] = [own[0]!, own.at(-1)!];
+      expect(Math.abs(from - to)).toBeGreaterThan(100);
+      expect(own.filter((height) => height !== from && height !== to)).toEqual(
+        [],
+      );
+    }
+  });
+});
+
+test("frame times of one switch with the CPU four times slower", async ({
+  page,
+}) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const order = await open(page);
+  await watchMove(page);
+  await nextCard(page, SLOW_STEP);
+  await stillness(page);
+  const run = switchFrames(await stepsOf(page), order[0]!);
+  const closed = heightIn(run.at(-1)!, order[0]!);
+  const moving = run.filter(
+    (frame) => Math.abs(heightIn(frame, order[0]!) - closed) > 0.5,
+  );
+  const drawn = run.slice(
+    run.indexOf(moving[0]!),
+    run.indexOf(moving.at(-1)!) + 2,
+  );
+  const gaps = drawn.slice(1).map((frame, i) => frame.at - drawn[i]!.at);
+  const sorted = [...gaps].sort((a, b) => a - b);
+  console.log(
+    `CPU 4x: one switch drawn in ${gaps.length} frames, ${Math.round(gaps.reduce((sum, gap) => sum + gap, 0))} ms; frame median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, worst ${sorted.at(-1)!.toFixed(1)} ms`,
+  );
+  expect(largeOf(await read(page))).toEqual([order[1]!]);
+});

@@ -9,9 +9,14 @@
   3. The list keeps its order. Tapping a card still opens its place page.
   4. Scrolling down and up works on touchscreens and desktop. No `scrollTop`
      writes, no flicker, no forced stop of the scroll.
-  5. Keyboard users can reach the same details; focus stays stable and
-     reduced-motion preferences are respected (no size animation needs no
-     special case).
+  5. Keyboard users can reach the same details and focus stays stable. On the
+     web the change between two cards is one timed movement of about 280 ms
+     (issue #284, asked for by the owner): what one card gives, the other
+     takes. The change is instant, as before, in the phone apps, with reduced
+     motion on, when a mouse points at a card, when the keyboard made it (so
+     the page scrolls to the card's final size), for another list (search,
+     kind, saved), for another width, and on a page that scrolls less than
+     `leastRange`.
   6. Static HTML and the page before JavaScript wakes up look as today: first
      card featured, every place link present.
   7. No new dependency, no hardcoded user-facing string.
@@ -85,7 +90,20 @@ At a switch two neighbouring cards trade their room in place:
    grows by that difference once.
 6. The browser's own scroll anchoring is off (`overflow-anchor: none` on the
    scrolling list), so it cannot move the page a second time.
-7. There is no size animation, so reduced motion needs no special case.
+7. The movement between the two cards (issue #284) keeps every point above.
+   Both cards move on one clock and one easing (`lib/card-movement.ts`), so
+   in each frame the room they take together is what it was at the start,
+   give or take the difference of their `(large - compact)` heights: at most
+   16 px in the fixtures, inside the 20 px of point 2, halfway too. Only the
+   two cards are drawn differently; no scroll offset is written. The photo,
+   the name and the badge travel from their old box to their new one and the
+   summary fades in and out. A switch during a movement starts from what is
+   drawn at that moment, and every movement ends at the layout React drew.
+   Which card is featured stays a choice of `pickFeatured` over compact
+   heights: a card in movement reports no size, and the page's height is
+   read as if every card stood still (`use-featured-card.ts`), so nothing
+   drawn halfway can move a border. Without the browser's `Element.animate`
+   the change is instant.
 
 ## Lists that are short or change
 

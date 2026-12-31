@@ -823,3 +823,348 @@ describe("places list that fits without scrolling", () => {
     }
   });
 });
+
+/**
+ * The movement from one featured card to the next (issue #284). happy-dom
+ * draws nothing, so each part of a card gets the box a browser would give it,
+ * and the browser's own `animate` is replaced by a list of what was asked.
+ *
+ * Failure class served: a card that snaps from one layout to the other, a
+ * movement that starts from where the card was before an earlier one ended,
+ * a size drawn halfway that moves the borders, or movement where the visitor
+ * asked for none.
+ */
+describe("the movement from one featured card to the next", () => {
+  type Box = { left: number; top: number; width: number; height: number };
+  /** What the browser was asked to draw between two frames of one element. */
+  type Played = {
+    element: Element;
+    frames: Record<string, string | number>[];
+    options: { duration: number; easing: string };
+  };
+  /** A node's box and the styles that have no class, as a browser gives them. */
+  type Part = { box: Box; style: Record<string, string> };
+
+  const fileMedia = window.matchMedia;
+  const real = {
+    rect: Element.prototype.getBoundingClientRect,
+    style: window.getComputedStyle,
+  };
+  let played: Played[];
+  let part: ((node: Element) => Part | null) | undefined;
+  /** Errors thrown inside a handler: happy-dom reports them, it does not fail. */
+  const errors: string[] = [];
+  const onError = (event: ErrorEvent) => {
+    errors.push(`${event.message}: ${String(event.error)}`.slice(0, 300));
+  };
+
+  const px = (value: string | number) => Number.parseFloat(String(value));
+  const mix = (from: number, to: number, t: number) => from + (to - from) * t;
+  const mixBox = (from: Box, to: Box, t: number): Box => ({
+    left: mix(from.left, to.left, t),
+    top: mix(from.top, to.top, t),
+    width: mix(from.width, to.width, t),
+    height: mix(from.height, to.height, t),
+  });
+
+  beforeEach(() => {
+    played = [];
+    part = undefined;
+    errors.length = 0;
+    window.addEventListener("error", onError);
+    // This file's page has reduced motion on; a visitor who did not ask for
+    // it gets the movement.
+    window.matchMedia = ((query: string) => {
+      const list = fileMedia(query);
+      return /prefers-reduced-motion/.test(query)
+        ? { ...list, matches: false }
+        : list;
+    }) as typeof window.matchMedia;
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      value(
+        this: Element,
+        frames: Record<string, string | number>[],
+        options: { duration: number; easing: string },
+      ) {
+        const animation = {
+          onfinish: null as (() => void) | null,
+          cancel() {},
+        };
+        played.push({ element: this, frames, options });
+        return animation;
+      },
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const found = part?.(this);
+        return found
+          ? new DOMRect(
+              found.box.left,
+              found.box.top,
+              found.box.width,
+              found.box.height,
+            )
+          : real.rect.call(this);
+      },
+    );
+    // happy-dom's own declaration takes no property of ours, so a part of a
+    // card answers with the few a browser would resolve for it.
+    vi.spyOn(window, "getComputedStyle").mockImplementation((node) => {
+      const style = part?.(node)?.style;
+      return style
+        ? (style as unknown as CSSStyleDeclaration)
+        : real.style.call(window, node);
+    });
+  });
+
+  afterEach(() => {
+    window.removeEventListener("error", onError);
+    vi.restoreAllMocks();
+    delete (Element.prototype as { animate?: unknown }).animate;
+    window.matchMedia = fileMedia;
+    expect(errors).toEqual([]);
+  });
+
+  /**
+   * Lets a browser draw the cards of `page`. A part has the box of its
+   * layout, or, for a slug in `middle`, part of the way to the other one.
+   */
+  function draw(page: Page, middle: Map<string, number>) {
+    part = (node) => {
+      const card = page
+        .cards()
+        .find(
+          ({ link, outer }) =>
+            link === node || outer === node || link.contains(node),
+        );
+      if (!card) return null;
+      // A large card of `middle` is drawn part of the way to its layout.
+      const t = card.large ? (middle.get(card.slug) ?? 1) : 0;
+      const compact = compactHeight(card.slug);
+      const large = largeHeight(card.slug);
+      const top = card.outer.offsetTop;
+      const block = card.link.querySelector("img")?.nextElementSibling;
+      let box: Box;
+      let style: Record<string, string> = {};
+      if (node === card.outer) {
+        box = {
+          left: 0,
+          top,
+          width: 358,
+          height: mix(compact, large, t),
+        };
+        style = {
+          marginLeft: `${mix(8, 0, t)}px`,
+          marginRight: `${mix(8, 0, t)}px`,
+        };
+      } else if (node === card.link) {
+        box = {
+          left: 0,
+          top,
+          width: 358,
+          height: mix(compact, large, t),
+        };
+      } else if (node.tagName === "IMG") {
+        box = mixBox(
+          { left: 236, top: 0, width: 122, height: compact },
+          { left: 0, top: 0, width: 358, height: 260 },
+          t,
+        );
+      } else if (node.getAttribute("role") === "heading") {
+        box = mixBox(
+          { left: 12, top: compact / 2 - 12, width: 200, height: 25 },
+          { left: 12, top: 272, width: 300, height: 30 },
+          t,
+        );
+        style = {
+          fontSize: `${mix(19, 24, t)}px`,
+          lineHeight: `${mix(25, 30, t)}px`,
+        };
+      } else if (node === block) {
+        box = mixBox(
+          { left: 0, top: 0, width: 236, height: compact },
+          { left: 0, top: 260, width: 358, height: large - 260 },
+          t,
+        );
+      } else if (node.parentElement === block) {
+        box = mixBox(
+          { left: 12, top: 60, width: 300, height: 0 },
+          { left: 12, top: 320, width: 334, height: 48 },
+          t,
+        );
+        style = { marginTop: `${mix(-8, 0, t)}px`, opacity: `${t}` };
+      } else {
+        return null;
+      }
+      return { box: { ...box, top: top + box.top }, style };
+    };
+  }
+
+  const cardOf = (page: Page, slug: string) =>
+    page.cards().find(({ slug: own }) => own === slug)!;
+  /** What was asked of the parts of one card. */
+  const asked = (page: Page, slug: string) =>
+    played.filter(({ element }) => cardOf(page, slug).outer.contains(element));
+  /** The heights one card's own box was drawn at, or none. */
+  const heights = (page: Page, slug: string) =>
+    asked(page, slug)
+      .filter(({ element }) => element === cardOf(page, slug).outer)
+      .flatMap(({ frames }) => frames.map(({ height }) => px(height)));
+  /** Scrolls without the layout rounds of `scrollTo`, as a frame would. */
+  const scroll = async (page: Page, y: number) => {
+    page.scrollState.scrollTop = y;
+    await act(async () => {
+      page.scrollNode.dispatchEvent(new Event("scroll"));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+  };
+
+  it("moves the closing and the opening card on one clock when the visitor scrolls", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      // The first border of this page is at 257 px, the second at 377 px.
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      const closing = asked(page, order[0]!);
+      const opening = asked(page, order[1]!);
+      expect(closing.length).toBeGreaterThan(0);
+      expect(opening.length).toBeGreaterThan(0);
+      // No other card is asked to move.
+      expect(played).toHaveLength(closing.length + opening.length);
+      // Every part of both cards takes the same time in the same way.
+      const clocks = new Set(
+        played.map(({ options }) => `${options.duration} ${options.easing}`),
+      );
+      expect(clocks.size).toBe(1);
+      const { duration } = played[0]!.options;
+      expect(duration).toBeGreaterThanOrEqual(200);
+      expect(duration).toBeLessThanOrEqual(400);
+      // Each card gives what the other takes: its size for the other one.
+      expect(heights(page, order[0]!)).toEqual([
+        largeHeight(order[0]!),
+        compactHeight(order[0]!),
+      ]);
+      expect(heights(page, order[1]!)).toEqual([
+        compactHeight(order[1]!),
+        largeHeight(order[1]!),
+      ]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("starts a switch during a movement from what is drawn", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      const middle = new Map<string, number>();
+      draw(page, middle);
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      // The second card is part of the way open when the next border passes.
+      middle.set(order[1]!, 0.75);
+      await scroll(page, 380);
+      expect(page.featured()).toBe(order[2]);
+      const [first, second] = order;
+      expect(heights(page, second!)).toEqual([
+        compactHeight(second!),
+        largeHeight(second!),
+        mix(compactHeight(second!), largeHeight(second!), 0.75),
+        compactHeight(second!),
+      ]);
+      const photo = asked(page, second!)
+        .filter(({ element }) => element.tagName === "IMG")
+        .at(-1)!
+        .frames.map(({ width }) => px(width));
+      expect(photo).toEqual([mix(122, 358, 0.75), 122]);
+      // The card that was closing starts again with them, from where it is:
+      // on one clock the three together keep their room. (This stub draws a
+      // closing card closed.)
+      expect(heights(page, first!)).toEqual([
+        largeHeight(first!),
+        compactHeight(first!),
+        compactHeight(first!),
+        compactHeight(first!),
+      ]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("keeps the choice to settled sizes while a card is moving", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      await scroll(page, 380);
+      expect(page.featured()).toBe(order[2]);
+      // The browser reports the second card as drawn, halfway: 180 px tall.
+      const closing = cardOf(page, order[1]!).outer;
+      await act(async () => {
+        setBox(closing, {
+          top: closing.offsetTop,
+          left: 16,
+          width: 358,
+          height: 180,
+        });
+        layout.trigger();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      // 108 px compact, it holds the third card open until the visitor goes on.
+      await scroll(page, 400);
+      expect(page.featured()).toBe(order[2]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("changes at once with reduced motion", async () => {
+    window.matchMedia = fileMedia;
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      expect(played).toHaveLength(0);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("changes at once when the keyboard focuses a card", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      act(() => {
+        focusWithKeyboard(page.link(order[2]!));
+      });
+      await page.advanceFrame();
+      expect(page.featured()).toBe(order[2]);
+      expect(played).toHaveLength(0);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("changes at once for another list", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      played.length = 0;
+      await page.typeSearch("praia");
+      expect(page.slugs().length).toBeLessThan(order.length);
+      expect(page.largeSlugs()).toHaveLength(1);
+      expect(played).toHaveLength(0);
+    } finally {
+      page.unmount();
+    }
+  });
+});

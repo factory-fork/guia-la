@@ -12,7 +12,12 @@
   ScrollView, the list View and each card. Its tests are beside it.
 - `apps/app/src/components/place-card.tsx` — passes `onLayout`, `onFocus` and
   `onPointerEnter` to its outer View, and draws the picture in one place of the
-  tree, so a switch keeps the same link and image.
+  tree, so a switch keeps the same link and image. Since issue #284 it also
+  gives the movement two refs, and a card that is closing keeps its summary
+  until its movement ends.
+- `apps/app/src/lib/card-movement.ts` and `apps/app/src/hooks/use-card-movement.ts`
+  — the movement between the two cards (issue #284): the frames from one
+  layout to the other, and the hook that measures a card and plays them.
 - `apps/app/src/components/featured-card.dom.test.tsx` — the page's DOM tests.
 - `apps/app/src/app/[locale]/places/index.tsx` — wiring only: call the hook and
   spread its props. Do not copy #264, #262 or #263 and do not touch
@@ -60,7 +65,9 @@
 - The choice depends only on scroll offset, compact card positions and a page
   range that does not change with the featured card, never on drawn positions,
   so a switch cannot cause another switch.
-- No size animation, so reduced motion needs no special case.
+- Since issue #284 the two cards move (see "How the cards move" below). A
+  card in movement reports no size, and the page's height is read as if
+  every card stood still, so the choice still sees settled sizes only.
 
 ## How the hook measures and chooses
 
@@ -117,6 +124,37 @@
   a touchscreen the page always scrolls far enough, so pointing is off.
 - Phones skip the keyboard part: it needs browser calls.
 
+## How the cards move (issue #284)
+
+- **When:** a switch made by scrolling, on the web, with motion allowed and
+  `Element.animate` present. Pointing with a mouse, another list, another
+  width, the keyboard and reduced motion change at once, as before. So does a
+  page that scrolls less than `leastRange`, the room each card gets on a
+  touchscreen: there one movement runs into the next, and cards that move
+  under a resting mouse change what it points at. The tests for a range of
+  1 px and of 250 px failed without this rule.
+- **From where:** the hook asks both cards how they are drawn just before the
+  choice changes. Halfway through an earlier movement that is a box between
+  the two layouts, so a switch during a movement does not jump.
+- **How:** React draws the new layout, and before the browser paints, each
+  card moves its own box, its link, the photo, the text block, the name and
+  the summary from where they were to where React put them. Every part of
+  both cards takes 280 ms with one easing, so what one card gives the other
+  takes in the same frame. The photo box changes size with the picture cut to
+  fill it, so it is never squashed. The link keeps the card's height, so the
+  card stays clickable while it moves.
+- **To where:** to the layout React drew. When the movement ends the browser's
+  animation is dropped and nothing else is left on the card.
+- **Sizes:** a card in movement reports no size to the hook. When it starts
+  moving it tells the hook the height it settles at, and that is stored as
+  its compact height. The page's height is read as if every moving card
+  stood still. So the choice never sees a size drawn halfway.
+- **Interrupted:** a new switch stops the movements of its two cards where
+  they are and starts again from there. A third card that is still closing
+  starts again with them, or the room of the three together would change. A
+  change at once ends every movement. Another list or width stops every
+  movement.
+
 ## Tests that prove it
 
 `apps/app/src/lib/featured-card.test.ts`:
@@ -152,7 +190,15 @@ after a taller card made a fitting page scroll. The first card reporting 200 px
 between offsets 310 and 311. A list with other cards, measured in both orders; a
 list that shares cards, with a size only for the new one; sizes that reach the
 handlers of the list before; cards that get another width; a wider window
-without any new size; Tab and a press with `matches` throwing.
+without any new size; Tab and a press with `matches` throwing. Since issue
+#284: the page keeps the height it settles at while cards are moving, and a
+card's size counts again only once it is still.
+
+`featured-card.dom.test.tsx`, "the movement from one featured card to the
+next": a switch by scrolling asks the closing and the opening card to move on
+one clock and no other card; a switch during a movement starts from what is
+drawn; a size reported halfway does not change the choice; reduced motion,
+the keyboard and another list ask for no movement.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 the first card before any scroll; wheel, finger, Tab, reduced motion and filtered
@@ -167,7 +213,12 @@ that scrolls one px. The whole list at 1280 x 800, after a resize from 800 to 14
 and after a phone is turned from 430 x 932 to 932 x 430. A kind picked and
 dropped on a scrolled page, without a further scroll. The wheel with the mouse resting over the cards, on pages
 that scroll 90 and 250 px, keeps the list order down and up. It prints the
-movement at each switch.
+movement at each switch. Since issue #284 it also takes one switch down and
+one up frame by frame (several sizes between the two layouts, each step one
+way, the search field and the panel within 20 px in every frame, the summary
+fading), a fast flick that ends with one large card and none half open, the
+change in one step with reduced motion, and it prints the frame times of one
+switch with the CPU four times slower.
 
 Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 
@@ -212,7 +263,11 @@ Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
   does not scroll: one more special rule, and the page would still jump.
 - Letting the mouse point on every page shorter than `leastRange`: cards that
   the wheel moved under a resting mouse opened out of order.
-- Animating card size: unnecessary and would need a reduced-motion branch.
+- Animating card size: left out at first, as unnecessary and as it would need
+  a reduced-motion branch. The owner then asked for the change to move
+  (issue #284), so on the web the two cards now move over about 280 ms.
+  Requirement 5 and position guarantee 7 of the spec say how that keeps the
+  page around them still and the choice on settled sizes.
 - Scrolling the last card up to the reading position: fights the visitor's
   scroll; borders capped to the page end make it reachable instead.
 - Adding a dependency or using a virtualization library: static HTML must keep
