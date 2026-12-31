@@ -329,6 +329,26 @@ describe("tides screen with data", () => {
     }
   });
 
+  it("after a day that ends high with nothing ahead says the water falls", async () => {
+    // The 14:35 high is made the day's last tide.
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    if (!day.data.data_available) throw new Error("fixture is available");
+    const endsHigh = {
+      ...day,
+      data: { ...day.data, points: day.data.points.slice(0, 3) },
+    } as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => endsHigh, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "22:00 widgets.tides.next.nowFalling",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("prefers tomorrow's turn to the opposite of the last tide", async () => {
     // The day ends low and tomorrow's first tide is a low too: it falls.
     const lowTomorrow = {
