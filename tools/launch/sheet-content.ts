@@ -3,11 +3,16 @@
 // read is left out and named; nothing is guessed.
 import {
   CATEGORY_IDS,
+  isBlank,
   PLACE_OFFERS,
   WEEKDAYS,
 } from "../../packages/core/src/index.ts";
 import type { PlaceOffer, Weekday } from "../../packages/core/src/index.ts";
-import { servicePhoneSchema } from "../../packages/contracts/src/local-service.ts";
+import { checkedPlaceSchema } from "../../packages/contracts/src/checked-content.ts";
+import {
+  driverPriceSchema,
+  servicePhoneSchema,
+} from "../../packages/contracts/src/local-service.ts";
 import type { Workbook } from "./xlsx.ts";
 
 export interface FromSheet {
@@ -49,7 +54,8 @@ function date(text: string): string | undefined {
   }
   if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
   const serial = Number(value);
-  if (serial > 2_958_465) return undefined; // after the year 9999
+  // After the year 9999. A clock on its last day is still that day.
+  if (Math.floor(serial) > 2_958_465) return undefined;
   // Day 1 is 1900-01-01. Excel counts a 29 February 1900 that never was.
   const day = new Date(
     Date.UTC(1899, 11, serial < 60 ? 31 : 30) + Math.floor(serial) * 86_400_000,
@@ -104,6 +110,8 @@ const licence = (link: string) =>
 
 interface Tab {
   name: string;
+  /** The headings by which the columns are found: the ones this command reads. */
+  headings: string[];
   /** The letter of the column whose row 1 says this. */
   column(heading: string): string;
   /** The rows from 4 on, where the data starts: its number and its cells. */
@@ -127,15 +135,40 @@ function tab(workbook: Workbook, name: string, headings: string[]): Tab {
   }
   return {
     name,
+    headings,
     column: (heading) => columns.get(key(heading)) ?? "",
     rows: [...sheet].filter(([number]) => number >= 4),
   };
 }
 
 interface Lists {
-  left: string[];
+  /** Why each row is left out, with its row's number so the lines can follow the rows. */
+  left: [number, string][];
   notes: string[];
 }
+
+/** A tab's lines in the order of its rows. */
+function lines({ left }: Lists): string[] {
+  return left.sort(([one], [other]) => one - other).map(([, line]) => line);
+}
+
+/** What a spreadsheet shows in a cell whose formula went wrong. */
+const ERRORS = [
+  "#DIV/0!",
+  "#N/A",
+  "#NAME?",
+  "#NULL!",
+  "#NUM!",
+  "#REF!",
+  "#VALUE!",
+  "#ERROR!",
+  "#SPILL!",
+  "#CALC!",
+];
+
+/** Text the owner is shown again, unless it may hold someone's phone number. */
+const shown = (text: string) =>
+  text.replace(/\D/g, "").length < 6 ? text : "a number";
 
 interface Ready {
   /** The row's number in the spreadsheet, and the name that names it. */
@@ -150,18 +183,41 @@ interface Ready {
 }
 
 /**
- * The Ready rows of a tab, by the column that names them. A row with another
- * status is left out with that status; a row with no name isn't looked at.
+ * The Ready rows of a tab, by the column that names them. A row that says
+ * Ready with no name, or with an error in a cell this command reads, is left
+ * out and named. A row with another status is left out with that status; one
+ * with no name isn't looked at.
  */
 function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
   const list: Ready[] = [];
   for (const [number, row] of tab.rows) {
     const name = (row[tab.column(nameHeading)] ?? "").trim();
-    if (name === "") continue;
     const status = row[tab.column("Status")] ?? "";
-    const at = `${tab.name} row ${number}, ${name}`;
+    if (name === "") {
+      if (status === "Ready") {
+        const line = `${tab.name} row ${number}: it has no ${nameHeading}`;
+        out.left.push([number, line]);
+      }
+      continue;
+    }
+    const at = `${tab.name} row ${number}, ${shown(name)}`;
     if (status !== "Ready") {
-      out.left.push(`${at}: ${shown(status) || "no status"}`);
+      out.left.push([number, `${at}: ${shown(status) || "no status"}`]);
+      continue;
+    }
+    // What the Notes say never reaches the content, so an error there is nothing.
+    const error = tab.headings
+      .filter((heading) => heading !== "Notes")
+      .map(
+        (heading) =>
+          [heading, (row[tab.column(heading)] ?? "").trim()] as const,
+      )
+      .find(([, text]) => ERRORS.includes(text));
+    if (error) {
+      out.left.push([
+        number,
+        `${at}: its "${error[0]}" cell holds the error ${error[1]}`,
+      ]);
       continue;
     }
     list.push({
@@ -169,7 +225,7 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
       name,
       get: (heading) => row[tab.column(heading)] ?? "",
       left: (reason) => {
-        out.left.push(`${at}: ${reason}`);
+        out.left.push([number, `${at}: ${reason}`]);
         return [] as never[];
       },
       note: (reason) => out.notes.push(`${at}: ${reason}`),
@@ -177,10 +233,6 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
   }
   return list;
 }
-
-/** Text the owner is shown again, unless it may hold someone's phone number. */
-const shown = (text: string) =>
-  text.replace(/\D/g, "").length < 6 ? text : "a number";
 
 const EDGE = { before: "(?<![\\p{L}\\p{N}])", after: "(?![\\p{L}\\p{N}])" };
 
@@ -242,6 +294,22 @@ function offers(text: string): PlaceOffer[] {
 const UNCHECKED = wholeWord(["confirmar", "conferir", "pendente"]);
 const ASKS_TO_CONFIRM = wholeWord(["confirmar", "confirme", "conferir"]);
 
+/** A text that says what there isn't ("sem banheiro") tells nothing about what there is. */
+const DENIES = wholeWord([
+  "sem",
+  "nao",
+  "nem",
+  "nenhum",
+  "nenhuma",
+  "nunca",
+  "falta",
+  "exceto",
+]);
+
+/** An http or https link, as the contract for a place or a boat takes it. */
+const isWebLink = (text: string) =>
+  checkedPlaceSchema.shape.sourceUrl.safeParse(text).success;
+
 const PLACE_HEADINGS = [
   "Name",
   "Status",
@@ -288,18 +356,37 @@ function places(
     if (!onIsland(where)) return left("its location isn't on the island");
     const checkedAt = date(get("Checked on"));
     if (!checkedAt) return left('"Checked on" isn\'t a date');
+    // What a launch needs of each place, before the row takes its slug.
+    const description = get("Description").trim();
+    if (isBlank(description)) return left("its Description is empty");
+    const who = get("Who confirmed it").trim();
+    if (isBlank(who)) return left('"Who confirmed it" is empty');
+    const link = get("Page or map link").trim();
+    if (!isWebLink(link)) {
+      return left(
+        link === ""
+          ? '"Page or map link" is empty'
+          : `its "Page or map link" "${shown(link)}" isn't an http or https link`,
+      );
+    }
     taken.set(slug, number);
     names.add(name);
 
     const unchecked = (text: string) => UNCHECKED.test(plain(text));
     const how = get("How to get there").trim();
     const there = get("What's there").trim();
-    const offered = there !== "" && !unchecked(there) ? offers(there) : [];
+    const denied = DENIES.test(plain(there));
+    const offered =
+      there !== "" && !unchecked(there) && !denied ? offers(there) : [];
     if (how !== "" && unchecked(how)) {
       note('"How to get there" is left out: it is not checked yet');
     }
     if (there !== "" && unchecked(there)) {
       note('"What\'s there" is left out: it is not checked yet');
+    } else if (denied) {
+      note(
+        "\"What's there\" says what there isn't, so it has no offers. Write only what there is",
+      );
     } else if (there !== "" && offered.length === 0) {
       note(`nothing in "What's there" is known, so it has no offers: ${there}`);
     }
@@ -307,7 +394,6 @@ function places(
     if (ASKS_TO_CONFIRM.test(plain(get("Notes")))) {
       note("its Notes still ask to confirm something");
     }
-    const link = get("Page or map link").trim();
     return [
       {
         slug,
@@ -316,7 +402,7 @@ function places(
         content: {
           "pt-BR": {
             name,
-            summary: get("Description").trim(),
+            summary: description,
             machineTranslated: false,
           },
         },
@@ -324,7 +410,7 @@ function places(
         ...(how !== "" && !unchecked(how)
           ? { howToGetThere: { "pt-BR": how } }
           : {}),
-        source: get("Who confirmed it").trim(),
+        source: who,
         sourceUrl: link,
         checkedAt,
         license: licence(link),
@@ -479,20 +565,13 @@ const NO_PAGE = "https://cotiju.app/";
 
 function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
   const taken = new Map<string, number>();
+  // The row that keeps each route, operator and start date: the site keeps
+  // one timetable for the three of them.
+  const timetables = new Map<string, number>();
   return ready(tab, "From", out).flatMap((row) => {
     const { get, name, number, left, note } = row;
     const to = get("To").trim();
     const operator = get("Operator").trim();
-    // Two boats can run one route. The operator then tells their slugs apart.
-    let slug = slugify(`${name} ${to}`);
-    if (taken.has(slug)) slug = slugify(`${name} ${to} ${operator}`);
-    const first = taken.get(slug);
-    if (slug === "") {
-      return left("its names have no letter or digit, so it has no slug");
-    }
-    if (first !== undefined) {
-      return left(`its slug is the same as row ${first}'s, which is kept`);
-    }
     const days: Weekday[] = [];
     for (const [day, heading] of DAYS) {
       const tick = get(heading).trim();
@@ -538,9 +617,41 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
       validUntil,
     );
     if (problem) return left(problem);
-    taken.set(slug, number);
-
+    // What a launch needs of each boat, before the row takes its slug.
+    if (isBlank(to)) return left("its To is empty");
+    if (isBlank(operator)) return left("its Operator is empty");
+    const who = get("Who confirmed it").trim();
+    if (isBlank(who)) return left('"Who confirmed it" is empty');
     const link = get("Page or map link").trim();
+    if (link !== "" && !isWebLink(link)) {
+      return left(
+        `its "Page or map link" "${shown(link)}" isn't an http or https link`,
+      );
+    }
+    const timetable = JSON.stringify([name, to, operator, validFrom]);
+    const same = timetables.get(timetable);
+    if (same !== undefined) {
+      return left(
+        `its route, operator and start date are the same as row ${same}'s, which is kept`,
+      );
+    }
+    // Two boats can run one route. The operator then tells their slugs apart,
+    // and the start date two timetables of one operator.
+    const full = slugify(`${name} ${to} ${operator} ${validFrom}`);
+    let slug =
+      [
+        slugify(`${name} ${to}`),
+        slugify(`${name} ${to} ${operator}`),
+        full,
+      ].find((option) => !taken.has(option)) ?? full;
+    if (slug === "") {
+      return left("its names have no letter or digit, so it has no slug");
+    }
+    // Two names that a slug writes the same way get a number at the end.
+    for (let n = 2; taken.has(slug); n++) slug = `${full}-${n}`;
+    taken.set(slug, number);
+    timetables.set(timetable, number);
+
     if (link === "")
       note(`its page or map link is empty, so the file says ${NO_PAGE}`);
     return [
@@ -554,7 +665,7 @@ function boats(tab: Tab, out: Lists): Record<string, unknown>[] {
         exceptions: list,
         validFrom,
         validUntil,
-        source: get("Who confirmed it").trim(),
+        source: who,
         sourceUrl: link || NO_PAGE,
         checkedAt,
         license: licence(link),
@@ -649,6 +760,25 @@ function payments(text: string): string[] {
     ([, payment]) => payment,
   );
 }
+
+/**
+ * A phone number as the file writes it, with its country's code. Without
+ * "+", 10 or 11 digits are Brazil's, and 12 or 13 digits that start with 55
+ * have the code already. After "+55" there must be 10 or 11 digits. A number
+ * with another country's code stays as it is.
+ */
+function phone(text: string): string | undefined {
+  const digits = text.replaceAll(/\D/g, "");
+  const local = (count: string) => count.length === 10 || count.length === 11;
+  if (!text.startsWith("+")) {
+    if (local(digits)) return `+55 ${text}`;
+    return digits.length >= 12 && digits.length <= 13 && digits.startsWith("55")
+      ? `+${text}`
+      : undefined;
+  }
+  if (!text.startsWith("+55")) return text;
+  return local(digits.slice(2)) ? text : undefined;
+}
 const SERVICE_HEADINGS = [
   "Driver's name",
   "Status",
@@ -670,6 +800,10 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
   const taken = new Map<string, number>();
   return ready(tab, "Driver's name", out).flatMap((row) => {
     const { get, name, number, left, note } = row;
+    // A name that holds a number may be a phone number in the wrong column.
+    if (shown(name) !== name) {
+      return left("their name holds a number, so the driver stays out");
+    }
     const slug = slugify(name);
     const first = taken.get(slug);
     if (slug === "") {
@@ -690,9 +824,8 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
     }
     // What is said about a driver never holds their number, so a number that
     // can't be read is only named.
-    const written = get("Phone").trim();
-    const phone = written.startsWith("+") ? written : `+55 ${written}`;
-    if (!servicePhoneSchema.safeParse(phone).success) {
+    const line = phone(get("Phone").trim());
+    if (!line || !servicePhoneSchema.safeParse(line).success) {
       return left(
         "their Phone can't be read. Write the number with its area code",
       );
@@ -715,16 +848,24 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
     }
     const cost = get("Starting price").trim();
     const from = cost === "" ? undefined : price(cost);
+    // The contract says how much a starting price may be.
+    const allowed =
+      from !== undefined && driverPriceSchema.safeParse(from).success;
     if (cost !== "" && from === undefined) {
       note(
         '"Starting price" is left out: it can\'t be read. Write it like "R$ 15" or "A partir de R$ 12,50"',
       );
+    } else if (from !== undefined && !allowed) {
+      note('"Starting price" is left out: it is more than the site allows');
     }
     const howToPay = get("How to pay").trim();
-    const paid = payments(howToPay);
+    const denied = DENIES.test(plain(howToPay));
+    const paid = denied ? [] : payments(howToPay);
     if (howToPay !== "" && paid.length === 0) {
       note(
-        '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
+        denied
+          ? '"How to pay" says what there isn\'t, so it has no payments. Write only what there is'
+          : '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
       );
     }
     const area = get("Where they go").trim();
@@ -733,7 +874,7 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
         slug,
         name,
         vehicle,
-        phone,
+        phone: line,
         whatsapp: whatsapp === "1",
         consent: {
           consentedAt: askedOn,
@@ -742,7 +883,7 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
         },
         ...(working ? { hours: working } : {}),
         ...(area !== "" ? { area } : {}),
-        ...(from !== undefined ? { priceFrom: from } : {}),
+        ...(allowed ? { priceFrom: from } : {}),
         payments: paid,
         source: "Informado pelo condutor",
         sourceUrl: ASKED_ON_PAGE,
@@ -767,24 +908,16 @@ const BY_HAND =
  * and says what keeps it out otherwise. A photo shows no recognizable person,
  * has the day its author agreed in writing, and names a place in the content.
  */
-function photoRows(tab: Tab, places: string[], left: string[]): void {
-  for (const [number, row] of tab.rows) {
-    const place = (row[tab.column("Place")] ?? "").trim();
-    if (place === "") continue;
-    const status = row[tab.column("Status")] ?? "";
-    const at = `Photos row ${number}, ${place}`;
-    if (status !== "Ready") {
-      left.push(`${at}: ${status || "no status"}`);
-    } else if (row[tab.column("No recognizable person")]?.trim() !== "1") {
-      left.push(
-        `${at}: "No recognizable person" isn't ticked, so the photo stays out`,
-      );
-    } else if (!date(row[tab.column("Permission on")] ?? "")) {
-      left.push(`${at}: "Permission on" isn't a date, so the photo stays out`);
-    } else if (!places.includes(place)) {
-      left.push(`${at}: no place in the file has this name`);
+function photoRows(tab: Tab, places: string[], lists: Lists): void {
+  for (const { get, name, left: out } of ready(tab, "Place", lists)) {
+    if (get("No recognizable person").trim() !== "1") {
+      out('"No recognizable person" isn\'t ticked, so the photo stays out');
+    } else if (!date(get("Permission on"))) {
+      out('"Permission on" isn\'t a date, so the photo stays out');
+    } else if (!places.includes(name)) {
+      out("no place in the file has this name");
     } else {
-      left.push(`${at}: ${BY_HAND}`);
+      out(BY_HAND);
     }
   }
 }
@@ -805,12 +938,18 @@ export function contentFromSheet(workbook: Workbook): FromSheet {
       'the Start tab has no "Name, a role or organization" row in column A, with an "Email" row under it',
     );
   }
-  const name = start.get(who[0])?.B?.trim();
-  const address = start.get(email[0])?.B?.trim();
+  // An error in one of these cells counts as empty.
+  const value = (row: number) => {
+    const text = (start.get(row)?.B ?? "").trim();
+    return ERRORS.includes(text) ? "" : text;
+  };
+  const name = value(who[0]);
+  const address = value(email[0]);
 
   const placeOut: Lists = { left: [], notes: [] };
   const boatOut: Lists = { left: [], notes: [] };
   const serviceOut: Lists = { left: [], notes: [] };
+  const photoOut: Lists = { left: [], notes: [] };
   const names = new Set<string>();
   const placeList = places(
     tab(workbook, "Places", PLACE_HEADINGS),
@@ -822,8 +961,7 @@ export function contentFromSheet(workbook: Workbook): FromSheet {
     tab(workbook, "Moto-taxi", SERVICE_HEADINGS),
     serviceOut,
   );
-  const photos: string[] = [];
-  photoRows(tab(workbook, "Photos", PHOTO_HEADINGS), [...names], photos);
+  photoRows(tab(workbook, "Photos", PHOTO_HEADINGS), [...names], photoOut);
 
   return {
     content: {
@@ -833,7 +971,12 @@ export function contentFromSheet(workbook: Workbook): FromSheet {
       boats: boatList,
       services: serviceList,
     },
-    left: [...placeOut.left, ...boatOut.left, ...serviceOut.left, ...photos],
+    left: [
+      ...lines(placeOut),
+      ...lines(boatOut),
+      ...lines(serviceOut),
+      ...lines(photoOut),
+    ],
     notes: [...placeOut.notes, ...boatOut.notes, ...serviceOut.notes],
   };
 }

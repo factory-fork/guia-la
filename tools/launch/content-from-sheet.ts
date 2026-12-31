@@ -5,10 +5,11 @@
 // (docs/runbooks/launch.md, section 2). The file is still the record, so the
 // one that was there is kept beside the new one.
 import {
+  constants,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -71,6 +72,12 @@ function shown(path: string, where: string): string {
   return from !== "" && !from.startsWith("..") ? from : path;
 }
 
+/** A path as it can be pasted into a shell: between quotes when a character of it needs that. */
+function quoted(path: string): string {
+  const safe = /^[\w@+.,:=/-]+$/.test(path) && !path.startsWith("~");
+  return safe ? path : `'${path.replaceAll("'", "'\\''")}'`;
+}
+
 /** "1 place", "2 boats", "1 moto-taxi". */
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -124,12 +131,22 @@ async function main(args: string[]): Promise<void> {
 
   mkdirSync(dirname(out), { recursive: true });
   if (existsSync(out) && readFileSync(out, "utf8") !== text) {
-    const time = new Date().toISOString().replaceAll(":", "-");
-    const kept = join(
-      dirname(out),
-      `${basename(out, extname(out))}-${time}${extname(out)}`,
-    );
-    renameSync(out, kept);
+    const stem = `${basename(out, extname(out))}-${new Date()
+      .toISOString()
+      .replaceAll(":", "-")}`;
+    const extension = extname(out);
+    let kept = join(dirname(out), `${stem}${extension}`);
+    // The copy never replaces a file that is there, so two runs in one
+    // millisecond each keep their own. The second takes a number.
+    for (let n = 2; ; n++) {
+      try {
+        copyFileSync(out, kept, constants.COPYFILE_EXCL);
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        kept = join(dirname(out), `${stem}-${n}${extension}`);
+      }
+    }
     console.log(`\nThe file that was there is kept as ${shown(kept, where)}`);
   }
   writeFileSync(out, text);
@@ -149,7 +166,7 @@ async function main(args: string[]): Promise<void> {
   const parsed = parseCheckedContent(content, "pt-BR");
   if (parsed.ok) {
     console.log(
-      `\nLook at it on your own computer first:\n\n    pnpm launch:local --content ${shown(out, where)}`,
+      `\nLook at it on your own computer first:\n\n    pnpm launch:local --content ${quoted(shown(out, where))}`,
     );
   } else {
     console.log("\nA launch refuses this file until this is fixed:");

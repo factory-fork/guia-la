@@ -149,10 +149,20 @@ function readSheet(xml: string, strings: string[]): Sheet {
 /** The tabs of an .xlsx file: tab name -> row number -> column letter -> text. */
 export function readWorkbook(bytes: Buffer): Workbook {
   const files = unzip(bytes);
-  const shared = files.get("xl/sharedStrings.xml") ?? "";
-  const strings = [...shared.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(
-    (item) => runs(item[1] ?? ""),
-  );
+  // A self-closing <si/> is one empty string: the ones after it keep their numbers.
+  const strings = [
+    ...(files.get("xl/sharedStrings.xml") ?? "").matchAll(
+      /<si\b[^>]*\/>|<si\b[^>]*>([\s\S]*?)<\/si>/g,
+    ),
+  ].map((item) => runs(item[1] ?? ""));
+  const book = files.get("xl/workbook.xml") ?? "";
+  // Excel can count its days from 1904. Read as from 1900, each would be another day.
+  const properties = /<workbookPr\b[^>]*>/.exec(book)?.[0] ?? "";
+  if (/^(?:1|true|on)$/i.test(attribute(properties, "date1904"))) {
+    throw new Error(
+      "its dates are counted from 1904. Save it with the 1900 date system",
+    );
+  }
   // A relationship's target is relative to xl/, or absolute from the archive's root.
   const targets = new Map<string, string>();
   for (const [tag] of (files.get("xl/_rels/workbook.xml.rels") ?? "").matchAll(
@@ -162,9 +172,7 @@ export function readWorkbook(bytes: Buffer): Workbook {
     targets.set(attribute(tag, "Id"), `xl/${target}`);
   }
   const workbook: Workbook = new Map();
-  for (const [tag] of (files.get("xl/workbook.xml") ?? "").matchAll(
-    /<sheet\b[^>]*>/g,
-  )) {
+  for (const [tag] of book.matchAll(/<sheet\b[^>]*>/g)) {
     const sheet = files.get(targets.get(attribute(tag, "r:id")) ?? "") ?? "";
     workbook.set(decode(attribute(tag, "name")), readSheet(sheet, strings));
   }

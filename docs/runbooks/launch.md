@@ -39,14 +39,14 @@ The weather is the only thing that runs on a schedule. The API also has a job th
 
 The live site takes one JSON file with everything a visitor reads. Keep it outside git, for example in `tools/launch/content/launch.json`, which git ignores. It is also the record of where each entry came from and who agreed to it, so keep a backup.
 
-To write that file from the spreadsheet, give a link that anyone can open, or a copy saved as .xlsx. Put your spreadsheet's link in the place of this one, and keep the quotes:
+To write that file from the spreadsheet, give a link that anyone can open, or a copy saved as .xlsx. A sheet with drivers' names or phone numbers should not be open to anyone with the link. Download it as .xlsx (File > Download > Microsoft Excel) and give that file instead. Put your spreadsheet's link in the place of this one, and keep the quotes:
 
     pnpm launch:content 'https://docs.google.com/spreadsheets/d/ID/edit'
     pnpm launch:content planilha.xlsx --out tools/launch/content/launch.json
 
 It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It adds no photo: it lists each one for you to add by hand.
 
-The spreadsheet isn't the record: the file is. Keep a backup of each file you launch. Google must let anyone with the link see the spreadsheet. If it doesn't, download it as .xlsx (File > Download > Microsoft Excel) and give that file.
+The spreadsheet isn't the record: the file is. Keep a backup of each file you launch. To read a link, the command needs Google to let anyone with the link see the spreadsheet. If it doesn't, download it as .xlsx (File > Download > Microsoft Excel) and give that file.
 
 ```json
 {
@@ -105,7 +105,7 @@ The spreadsheet isn't the record: the file is. Keep a backup of each file you la
   - `howToGetThere` and `tips` hold text per language. When either field is used, it needs `pt-BR`; a missing language falls back to Portuguese with the "showing original" label.
 - Visitors see `source`, `license`, `checkedAt` and each photo's `credit`. They don't see `permissionOn`, the day the photo's author agreed in writing.
 - Photos go in a folder named `photos` beside the file, at most two for each place. The command refuses a photo that still holds camera data, because that can say where it was taken, and one heavier than 500 KB, because visitors open it on a weak signal.
-- `services` holds the moto-taxi drivers, one entry each. They are people, not stands (D-31), so an entry has no position. It needs `slug`, `name`, `vehicle` (`moto` or `motorrete`), `phone` and `consent`: `consentedAt` (the day of the yes), `recordedBy` (a role, not a name) and `scope`. `whatsapp`, `hours`, `area`, `priceFrom` (in reais) and `payments` (`cash`, `pix`, `card`) are for what the driver told you; leave out the rest. The consent stays in your file: it never goes to the site or its database. If a driver wants to leave, remove the whole entry and launch the live site again, and the test site too if it ever held the entry. Don't use `launch:back` after that, because an earlier version would bring them back.
+- `services` holds the moto-taxi drivers, one entry each. They are people, not stands (D-31), so an entry has no position. It needs `slug`, `name`, `vehicle` (`moto` or `motorrete`), `phone` and `consent`: `consentedAt` (the day of the yes), `recordedBy` (a role, not a name) and `scope`. `whatsapp`, `hours`, `area`, `priceFrom` (in reais) and `payments` (`cash`, `pix`, `card`) are for what the driver told you; leave out the rest. The consent stays in your file: it never goes to the site or its database. If a driver wants to leave, remove the whole entry and launch the live site again, and the test site too if it ever held the entry. Untick "Said yes" for them in the spreadsheet too, or the next conversion puts them back. Look at the new file before a launch. Don't use `launch:back` after that, because an earlier version would bring them back.
 - `boats` and `services` can stay empty. Their fields are in `packages/contracts/src/checked-content.ts`, and the command names any field that is wrong.
 
 Before you add someone's text or photo, get their permission in writing (D-11). They can send this message, with the parts in brackets filled in:
@@ -114,7 +114,7 @@ Before you add someone's text or photo, get their permission in writing (D-11). 
 
 Keep the message with the content file. If they take the permission back, remove the item and launch the live site again, and the test site too if it ever held the item.
 
-Before you add a driver, ask them (D-31), for example: "Posso colocar seu nome e telefone no guia cotiju.app?" A simple yes is enough, spoken or by message. Note the day in the content file. If a driver wants to leave, remove the entry and launch the live site again, and the test site too if it ever held the entry.
+Before you add a driver, ask them (D-31), for example: "Posso colocar seu nome e telefone no guia cotiju.app?" A simple yes is enough, spoken or by message. Note the day in the content file. If a driver wants to leave, remove the entry and launch the live site again, and the test site too if it ever held the entry. Untick "Said yes" for them in the spreadsheet too, or the next conversion puts them back. Look at the new file before a launch.
 
 `Direitos reservados` tells visitors that nobody else may reuse the content. An entry from another source shows that source's own terms instead.
 
