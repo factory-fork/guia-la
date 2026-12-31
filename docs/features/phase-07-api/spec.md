@@ -191,7 +191,7 @@
    only suggestion state and write no `content_audit` row. Contact fields on
    `local_services` publish only when `contact_consent` and
    `publish_contact` are both true
-   ([APPROVAL-LIST.md:38-41](../../security/APPROVAL-LIST.md#L38)). Unknown
+   ([approval list, privacy baseline](../../security/APPROVAL-LIST.md#privacy-baseline-lgpd)). Unknown
    fields in a body are rejected, not ignored.
 
    **Mutation integrity.** A place's `destination_id` never changes after
@@ -323,7 +323,7 @@
 
 - Authorization is server-side on every protected route. Role plus
   destination is checked per request; there is no session to forge.
-- Logs contain no editor email or hash, token, secret or visitor data ([APPROVAL-LIST.md:36](../../security/APPROVAL-LIST.md#L36)).
+- Logs contain no editor email or hash, token, secret or visitor data ([approval list, secrets policy](../../security/APPROVAL-LIST.md#secrets-policy)).
 - Error envelopes do not distinguish "exists in another destination" from
   "does not exist".
 - Fixtures stay synthetic; Serra and Cotijuba rows carry `source: "synthetic"`
