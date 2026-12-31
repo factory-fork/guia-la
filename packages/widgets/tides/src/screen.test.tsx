@@ -349,8 +349,9 @@ describe("tides screen with data", () => {
     }
   });
 
-  it("prefers tomorrow's turn to the opposite of the last tide", async () => {
-    // The day ends low and tomorrow's first tide is a low too: it falls.
+  it("says only now when the table leaves out the tide between today and tomorrow", async () => {
+    // The day ends low and tomorrow's first tide is a low too: a high that the
+    // table doesn't have lies between them, so the direction isn't known.
     const lowTomorrow = {
       ...tableDayWithNextDay,
       data: {
@@ -369,7 +370,30 @@ describe("tides screen with data", () => {
     try {
       await settle();
       expect(nowLine(view.container)?.textContent).toBe(
-        "22:00 widgets.tides.next.nowFalling",
+        "22:00 widgets.tides.next.nowOnly",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("says only now between two tides of the same turn", async () => {
+    // The 08:20 low is left out: a high at 02:10, and the next one at 14:35.
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    if (!day.data.data_available) throw new Error("fixture is available");
+    const gap = {
+      ...day,
+      data: {
+        ...day.data,
+        points: day.data.points.filter((p) => p.local_time !== "08:20"),
+      },
+    } as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-14T06:00:00Z"));
+    const view = render(async () => gap, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "03:00 widgets.tides.next.nowOnly",
       );
     } finally {
       view.unmount();
