@@ -27,10 +27,10 @@ Most urgent, it holds finished work:
 
 Quick decisions, each a comment or a click:
 
-- [ ] **1. Merge [#134](https://github.com/luandro/guia-la/pull/134) (D-29).**
+- [x] **1. Merge [#134](https://github.com/luandro/guia-la/pull/134) (D-29).**
       It replaces the OhMyBug review step with a Sakana review and lets a third
       senior settle a deadlock. It edits stop-list files, so an agent cannot
-      merge it. A yes in chat is enough (D-33).
+      merge it. (merged 2026-12-25, aff29b9d)
       Unblocks: agents stop needing `SKIP_BUGHUNT=1`.
 - [ ] **2. Make the Fast gate a required check.** GitHub, Settings, Branches,
       `main`, required status checks: add "Fast gate". Today only "Secret scan
