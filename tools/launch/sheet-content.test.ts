@@ -1,5 +1,5 @@
 // The spreadsheet as the content file. Every name, place and number here is made up.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   checkedPlaceSchema,
@@ -150,8 +150,21 @@ type File = {
   services: Record<string, unknown>[];
 };
 
-const read = (tabs: Record<string, Sheet> = {}) => {
-  const { content, ...said } = contentFromSheet(workbook(tabs));
+/** The day each test runs on, so that none depends on the real date. */
+const TODAY = "2026-12-31";
+
+/**
+ * The file and its lists as read on `today`. It is TODAY unless a test asks
+ * for the real day, in Belém, with `null`.
+ */
+const read = (
+  tabs: Record<string, Sheet> = {},
+  today: string | null = TODAY,
+) => {
+  const { content, ...said } = contentFromSheet(
+    workbook(tabs),
+    today ?? undefined,
+  );
   return { file: content as File, ...said };
 };
 
@@ -282,9 +295,12 @@ describe("places", () => {
   });
 
   it("read a date from an Excel number or from text", () => {
+    // Two of these days are after TODAY, and "Checked on" may not be.
     const checked = (text: string) =>
-      read({ Places: table(PLACE_HEADINGS, place({ "Checked on": text })) })
-        .file.places[0]?.checkedAt;
+      read(
+        { Places: table(PLACE_HEADINGS, place({ "Checked on": text })) },
+        "9999-12-31",
+      ).file.places[0]?.checkedAt;
     expect(checked("46384.0")).toBe("2026-12-28");
     expect(checked("46388")).toBe("2027-01-01");
     expect(checked("2027-03-15")).toBe("2027-03-15");
@@ -336,7 +352,8 @@ describe("places", () => {
     expect(left).toEqual([
       "Places row 5, Cachoeira de exemplo: Draft",
       'Places row 6, Mirante de exemplo: its Type "viewpoint" isn\'t one of: beach, restaurant, stay, waterfall, trail, culture, attraction, service',
-      'Places row 7, Pier de exemplo: its Location "perto do trapiche" can\'t be read. Write it as "lat, lng"',
+      // A location is a pair of long numbers, so the cell is never repeated.
+      'Places row 7, Pier de exemplo: its Location can\'t be read. Write it as "lat, lng"',
       "Places row 8, Longe de exemplo: its location isn't on the island",
       'Places row 9, Sítio de exemplo: "Checked on" isn\'t a date',
       "Places row 10, Praia de exemplo: its slug is the same as row 4's, which is kept",
@@ -450,6 +467,82 @@ describe("places", () => {
     expect(notes).toEqual([]);
   });
 
+  it.each([
+    "fechado",
+    "fechada",
+    "fechados",
+    "fechadas",
+    "em obras",
+    "interditado",
+    "interditada",
+    "desativado",
+    "desativada",
+    "quebrado",
+    "quebrada",
+    "em reforma",
+  ])('reads "%s" in "What\'s there" as a denial', (word) => {
+    const { file, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "What's there": `Bar, sombra, ${word}` }),
+      ),
+    });
+    expect(file.places[0]).not.toHaveProperty("offers");
+    expect(notes).toEqual([
+      "Places row 4, Praia de exemplo: \"What's there\" says what there isn't, so it has no offers. Write only what there is",
+    ]);
+  });
+
+  it('still reads "Bar que fecha às 18h, sombra" as drinks and shade', () => {
+    // "Fecha" and "obra" are other words: only what is closed is a denial.
+    const { file, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({
+          "What's there": "Bar que fecha às 18h, sombra e loja de obras",
+        }),
+      ),
+    });
+    expect(file.places[0]?.offers).toEqual(["drinks", "shade"]);
+    expect(notes).toEqual([]);
+  });
+
+  it.each([
+    ["Name", "Praia de exemplo, a confirmar"],
+    ["Description", "Uma praia de exemplo, a confirmar."],
+    ["Who confirmed it", "Associação de exemplo, a confirmar"],
+  ])(
+    'leaves out a place whose "%s" still has to be confirmed',
+    (heading, text) => {
+      const { file, left, notes } = read({
+        Places: table(PLACE_HEADINGS, place({ [heading]: text })),
+      });
+      expect(file.places).toEqual([]);
+      expect(left).toEqual([
+        `Places row 4, ${heading === "Name" ? text : "Praia de exemplo"}: its "${heading}" isn't checked yet, so the place stays out`,
+      ]);
+      expect(notes).toEqual([]);
+    },
+  );
+
+  it.each(["What's there", "How to get there"])(
+    'leaves the "%s" of a place out when it still has to be confirmed',
+    (heading) => {
+      const field = heading === "What's there" ? "offers" : "howToGetThere";
+      const { file, notes } = read({
+        Places: table(
+          PLACE_HEADINGS,
+          place({ [heading]: "Bar e sombra, a confirmar" }),
+        ),
+      });
+      expect(file.places[0]).toMatchObject({ slug: "praia-de-exemplo" });
+      expect(file.places[0]).not.toHaveProperty(field);
+      expect(notes).toEqual([
+        `Places row 4, Praia de exemplo: "${heading}" is left out: it is not checked yet`,
+      ]);
+    },
+  );
+
   it("leave out a place without the text and the link it needs, and keep its slug free", () => {
     const { file, left } = read({
       Places: table(
@@ -491,6 +584,32 @@ describe("places", () => {
       expect(file.places).toHaveLength(taken ? 1 : 0);
     },
   );
+
+  it.each([
+    "https://www.openstreetmap.org/way/1",
+    "https://openstreetmap.org/node/2",
+    "https://osm.org/way/1",
+    "https://www.osm.org/way/1",
+    "http://OSM.ORG/go/0ABC",
+  ])('gives a place linked to "%s" the OpenStreetMap licence', (link) => {
+    const { file } = read({
+      Places: table(PLACE_HEADINGS, place({ "Page or map link": link })),
+    });
+    expect(file.places[0]?.license).toBe(
+      "© colaboradores do OpenStreetMap (ODbL)",
+    );
+  });
+
+  it.each([
+    "https://example.org/osm.org/way/1",
+    "https://osm.org.br/way/1",
+    "https://myosm.org/way/1",
+  ])('gives a place linked to "%s" reserved rights', (link) => {
+    const { file } = read({
+      Places: table(PLACE_HEADINGS, place({ "Page or map link": link })),
+    });
+    expect(file.places[0]?.license).toBe("Direitos reservados");
+  });
 });
 /** A Ready boat with nothing wrong with it. */
 const boat = (cells: Record<string, string> = {}) => ({
@@ -549,6 +668,116 @@ describe("boats", () => {
       { date: "2027-01-01", kind: "added", departures: ["08:00", "10:00"] },
       { date: "2027-01-02", kind: "cancelled" },
     ]);
+  });
+
+  describe("an exception with times", () => {
+    const adds = (entry: string) =>
+      `Boats row 4, Belém (exemplo): its exception "${entry}" adds to the usual times, which still run that day. To replace them, write "25 Dec: no boats; 25 Dec: 08:00, 10:00"`;
+
+    it("is named in a note when the boat runs that day", () => {
+      // 25 December 2026 is a Friday, and the boat runs on Fridays.
+      const { file, notes } = read({
+        Boats: table(
+          BOAT_HEADINGS,
+          boat({ Exceptions: "25 Dec: 08:00, 10:00" }),
+        ),
+      });
+      expect(file.boats[0]?.exceptions).toEqual([
+        { date: "2026-12-25", kind: "added", departures: ["08:00", "10:00"] },
+      ]);
+      expect(notes).toEqual([adds("25 Dec: 08:00, 10:00")]);
+    });
+
+    it("is named once for each entry", () => {
+      const { notes } = read({
+        Boats: table(
+          BOAT_HEADINGS,
+          boat({ Exceptions: "25 Dec: 08:00, 10:00; 1 Jan 2027: 10:00" }),
+        ),
+      });
+      expect(notes).toEqual([
+        adds("25 Dec: 08:00, 10:00"),
+        adds("1 Jan 2027: 10:00"),
+      ]);
+    });
+
+    it("needs no note when the same day also says no boats", () => {
+      const { file, notes } = read({
+        Boats: table(
+          BOAT_HEADINGS,
+          boat({ Exceptions: "25 Dec: no boats; 25 Dec: 08:00, 10:00" }),
+        ),
+      });
+      expect(file.boats[0]?.exceptions).toEqual([
+        { date: "2026-12-25", kind: "cancelled" },
+        { date: "2026-12-25", kind: "added", departures: ["08:00", "10:00"] },
+      ]);
+      expect(notes).toEqual([]);
+    });
+
+    it("needs no note on a day the boat doesn't run", () => {
+      // 26 December 2026 is a Saturday, and the boat doesn't run on Saturdays.
+      const { file, notes } = read({
+        Boats: table(
+          BOAT_HEADINGS,
+          boat({ Exceptions: "26 Dec: 08:00, 10:00" }),
+        ),
+      });
+      expect(file.boats[0]?.exceptions).toEqual([
+        { date: "2026-12-26", kind: "added", departures: ["08:00", "10:00"] },
+      ]);
+      expect(notes).toEqual([]);
+    });
+  });
+
+  it.each([
+    ["From", "Belém (exemplo), a confirmar", "Belém (exemplo), a confirmar"],
+    ["To", "Cotijuba (exemplo), a confirmar", "Belém (exemplo)"],
+    ["Operator", "Barco de exemplo, pendente", "Belém (exemplo)"],
+    ["Departure times", "11:00, 7:00, verificar", "Belém (exemplo)"],
+    [
+      "Who confirmed it",
+      "Associação de exemplo, a confirmar",
+      "Belém (exemplo)",
+    ],
+  ])(
+    'leaves out a boat whose "%s" still has to be confirmed',
+    (heading, text, name) => {
+      const { file, left, notes } = read({
+        Boats: table(BOAT_HEADINGS, boat({ [heading]: text })),
+      });
+      expect(file.boats).toEqual([]);
+      expect(left).toEqual([
+        `Boats row 4, ${name}: its "${heading}" isn't checked yet, so the boat stays out`,
+      ]);
+      expect(notes).toEqual([]);
+    },
+  );
+
+  it("leaves a boat's Exceptions out when they still have to be confirmed", () => {
+    const { file, left, notes } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Exceptions: "25 Dec: no boats, verificar" }),
+      ),
+    });
+    expect(file.boats[0]?.exceptions).toEqual([]);
+    expect(left).toEqual([]);
+    expect(notes).toEqual([
+      'Boats row 4, Belém (exemplo): "Exceptions" is left out: it is not checked yet',
+    ]);
+  });
+
+  it("gives a boat linked to osm.org the OpenStreetMap licence", () => {
+    const { file } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ "Page or map link": "https://www.osm.org/way/1" }),
+      ),
+    });
+    expect(file.boats[0]?.license).toBe(
+      "© colaboradores do OpenStreetMap (ODbL)",
+    );
   });
 
   it("say when a boat has no page or map link, and give it cotiju.app", () => {
@@ -956,6 +1185,92 @@ describe("moto-taxis", () => {
     ]);
     expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
   });
+
+  // No real line has the area code 00.
+  it('leaves out a "Where they go" that holds a number, without repeating it', () => {
+    const { file, left, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "Where they go": "Ligar antes: 00 00000-0001" }),
+      ),
+    });
+    expect(file.services[0]).not.toHaveProperty("area");
+    expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "Where they go" is left out: it holds a number',
+    ]);
+    expect(JSON.stringify([left, notes])).not.toMatch(/0{3,}/);
+  });
+
+  it('leaves out a "Where they go" longer than the site allows', () => {
+    const sheet = (area: string) => ({
+      Places: table(PLACE_HEADINGS, place()),
+      "Moto-taxi": table(SERVICE_HEADINGS, driver({ "Where they go": area })),
+    });
+    const fits = read(sheet("a".repeat(120)));
+    expect(fits.file.services[0]?.area).toHaveLength(120);
+    expect(fits.notes).toEqual([]);
+    const long = read(sheet("a".repeat(121)));
+    expect(long.file.services[0]).not.toHaveProperty("area");
+    expect(long.notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "Where they go" is left out: it is longer than the site allows',
+    ]);
+    // One long text used to make a launch refuse the whole file.
+    expect(parseCheckedContent(long.file, "pt-BR")).toMatchObject({ ok: true });
+  });
+
+  it("leaves a driver out whose name still has to be confirmed", () => {
+    const { file, left, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "Driver's name": "Condutor de exemplo, a confirmar" }),
+      ),
+    });
+    expect(file.services).toEqual([]);
+    expect(left).toEqual([
+      "Moto-taxi row 4, Condutor de exemplo, a confirmar: their \"Driver's name\" isn't checked yet, so the driver stays out",
+    ]);
+    expect(notes).toEqual([]);
+  });
+
+  it("leaves each of a driver's unchecked texts out, with a note", () => {
+    const { file, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({
+          "Days and hours": "Seg a sáb, 7h às 18h30, verificar",
+          "Where they go": "A ilha toda, confirmar",
+          "Starting price": "R$ 15, a confirmar",
+          "How to pay": "Pix, pendente",
+        }),
+      ),
+    });
+    expect(file.services[0]).toMatchObject({
+      slug: "condutor-de-exemplo",
+      payments: [],
+    });
+    for (const field of ["hours", "area", "priceFrom"]) {
+      expect(file.services[0]).not.toHaveProperty(field);
+    }
+    const at = 'Moto-taxi row 4, Condutor de exemplo: "';
+    expect(notes).toEqual(
+      ["Days and hours", "Where they go", "Starting price", "How to pay"].map(
+        (heading) => `${at}${heading}" is left out: it is not checked yet`,
+      ),
+    );
+  });
+
+  it.each([
+    ["Vila R$ 20, centro R$ 10", 10],
+    ["Vila R$ 20, centro R$ 10,50", 10.5],
+    ["R$ 20 e R$ 20", 20],
+    ["R$ 0, R$ 12,50", 12.5],
+    ["Centro R$ 15, vila R$ 1.2.3", undefined],
+  ])(
+    'reads "%s" as the starting price %s, the lowest amount',
+    (text, amount) => {
+      expect(drivers({ "Starting price": text })?.priceFrom).toBe(amount);
+    },
+  );
 });
 
 describe("photos", () => {
@@ -1076,8 +1391,10 @@ describe("values that are easy to misread", () => {
 
   it("reads a date with a clock on the last day of 9999", () => {
     const checked = (text: string) =>
-      read({ Places: table(PLACE_HEADINGS, place({ "Checked on": text })) })
-        .file.places[0]?.checkedAt;
+      read(
+        { Places: table(PLACE_HEADINGS, place({ "Checked on": text })) },
+        "9999-12-31",
+      ).file.places[0]?.checkedAt;
     expect(checked("2958465.5")).toBe("9999-12-31");
     // The day after is past the end of the calendar a date may have.
     expect(checked("2958466")).toBeUndefined();
@@ -1094,6 +1411,45 @@ describe("values that are easy to misread", () => {
     });
     expect(left).toHaveLength(2);
     expect(left.join()).not.toMatch(/0{3,}/);
+  });
+
+  it('never repeats a Type, a Location, a "What\'s there", a day cell or an exception that holds a number', () => {
+    // No real line has the area code 00.
+    const number = "00 00000-0003";
+    const { left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ Type: number }),
+        // A location that can't be read is often a pair of long numbers.
+        place({ Name: "Pier de exemplo", Location: `-1.24, -48.${number}` }),
+        place({
+          Name: "Outra praia de exemplo",
+          "What's there": `Pedalinhos, ${number}`,
+        }),
+      ),
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Sun: number }),
+        boat({ Exceptions: `25 Dec: no boats ${number}` }),
+        boat({ Exceptions: `25 Dec: ${number}`, "Valid until": "2027-12-31" }),
+        // Its day is wrong too, but what it says of the day can't be read.
+        boat({ Exceptions: `25 Dec 2027: no boats ${number}` }),
+      ),
+    });
+    const unreadable =
+      'its exception "a number" can\'t be read. Write "25 Dec: no boats" or "25 Dec: 08:00, 10:00"';
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: its Type "a number" isn\'t one of: beach, restaurant, stay, waterfall, trail, culture, attraction, service',
+      'Places row 5, Pier de exemplo: its Location can\'t be read. Write it as "lat, lng"',
+      'Boats row 4, Belém (exemplo): its Sun cell says "a number": tick it with 1 or leave 0',
+      `Boats row 5, Belém (exemplo): ${unreadable}`,
+      `Boats row 6, Belém (exemplo): ${unreadable}`,
+      `Boats row 7, Belém (exemplo): ${unreadable}`,
+    ]);
+    expect(notes).toEqual([
+      'Places row 6, Outra praia de exemplo: nothing in "What\'s there" is known, so it has no offers: a number',
+    ]);
+    expect(JSON.stringify([left, notes])).not.toMatch(/0{3,}/);
   });
 
   it.each([
@@ -1114,11 +1470,26 @@ describe("values that are easy to misread", () => {
     const { file, left } = read({
       Boats: table(
         BOAT_HEADINGS,
-        boat({ Exceptions: "25 Dec 2027: no boats" }),
+        // An entry with its year, and one with times, have six digits or more.
+        boat({ Exceptions: "25 Dec 2027: 08:00, 10:00" }),
       ),
     });
     expect(file.boats).toEqual([]);
-    expect(left.join()).toContain("is outside 2026-12-01 to 2027-03-31");
+    expect(left).toEqual([
+      'Boats row 4, Belém (exemplo): its exception "25 Dec 2027: 08:00, 10:00" is outside 2026-12-01 to 2027-03-31',
+    ]);
+  });
+
+  it("names an exception that isn't a day of the calendar, when it reads as a day and its times", () => {
+    const { left } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Exceptions: "31 Apr 2027: no boats" }),
+      ),
+    });
+    expect(left).toEqual([
+      'Boats row 4, Belém (exemplo): its exception "31 Apr 2027: no boats" isn\'t a day of the calendar',
+    ]);
   });
 
   it("keeps the departures in the example of an exception with its year", () => {
@@ -1146,5 +1517,177 @@ describe("values that are easy to misread", () => {
     expect(left).toEqual([
       'Places row 4, Praia de exemplo: "Checked on" isn\'t a date',
     ]);
+  });
+});
+
+describe("text that still has to be confirmed", () => {
+  it.each([
+    "confirmar",
+    "Confirme",
+    "CONFERIR",
+    "verificar",
+    "Verifique",
+    "Pendente",
+  ])('reads the whole word "%s" in a cell that would be published', (word) => {
+    const { file, left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ Description: `Uma praia de exemplo, ${word}.` }),
+      ),
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Operator: `Barco de exemplo, ${word}` }),
+      ),
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "How to pay": `Pix e dinheiro, ${word}` }),
+      ),
+    });
+    expect([file.places, file.boats]).toEqual([[], []]);
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: its "Description" isn\'t checked yet, so the place stays out',
+      'Boats row 4, Belém (exemplo): its "Operator" isn\'t checked yet, so the boat stays out',
+    ]);
+    expect(file.services[0]).toMatchObject({
+      slug: "condutor-de-exemplo",
+      payments: [],
+    });
+    expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is left out: it is not checked yet',
+    ]);
+  });
+
+  it.each([
+    "confirmada",
+    "confirmado",
+    "verificado",
+    "conferencia",
+    "pendentes",
+  ])('reads "%s" as another word, so nothing is left out', (word) => {
+    const { file, left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ Description: `Uma praia ${word} pela associação.` }),
+      ),
+    });
+    expect(file.places).toHaveLength(1);
+    expect([left, notes]).toEqual([[], []]);
+  });
+
+  it("keeps the note of the Notes as it was, for the words it always had", () => {
+    const notes = (Notes: string) =>
+      read({ Places: table(PLACE_HEADINGS, place({ Notes })) }).notes;
+    expect(notes("Confirmar o preço")).toEqual([
+      "Places row 4, Praia de exemplo: its Notes still ask to confirm something",
+    ]);
+    expect(notes("Preço pendente")).toEqual([]);
+  });
+});
+
+describe("rows 2 and 3", () => {
+  const move = (tab: string, row: number) =>
+    `${tab} row ${row}: it says Ready, but data starts at row 4, so move it down`;
+
+  it("are listed when one says Ready, and never used", () => {
+    // Row 2 of each tab holds a whole row, and row 3 only a status.
+    const places = table(PLACE_HEADINGS, place());
+    places.set(2, places.get(4) ?? {});
+    places.set(3, { B: "Ready" });
+    const boats = table(BOAT_HEADINGS, boat());
+    boats.set(2, boats.get(4) ?? {});
+    const { file, left, notes } = read({ Places: places, Boats: boats });
+    expect(file.places.map((row) => row.slug)).toEqual(["praia-de-exemplo"]);
+    expect(file.boats.map((row) => row.slug)).toEqual([
+      "belem-exemplo-cotijuba-exemplo",
+    ]);
+    expect(left).toEqual([
+      move("Places", 2),
+      move("Places", 3),
+      move("Boats", 2),
+    ]);
+    expect(notes).toEqual([]);
+  });
+
+  it("are passed over in silence when they say something else", () => {
+    const places = table(PLACE_HEADINGS, place());
+    places.set(3, { B: "Draft" });
+    expect(read({ Places: places }).left).toEqual([]);
+  });
+});
+
+describe("a day after today", () => {
+  const after = (heading: string) =>
+    `"${heading}" (2027-01-01) is after today (${TODAY})`;
+
+  it("keeps out a place, a boat, a driver and a photo, each with the reason", () => {
+    const { file, left } = read({
+      // Row 5 is the place the photo is of.
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "Checked on": "2027-01-01" }),
+        place(),
+      ),
+      Boats: table(BOAT_HEADINGS, boat({ "Checked on": "2027-01-01" })),
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "Asked on": "2027-01-01" }),
+      ),
+      Photos: table(PHOTO_HEADINGS, {
+        Place: "Praia de exemplo",
+        Status: "Ready",
+        "Permission on": "2027-01-01",
+        "No recognizable person": "1",
+      }),
+    });
+    // The place the photo is of stays in: it was checked in time.
+    expect(file.places.map((row) => row.slug)).toEqual(["praia-de-exemplo"]);
+    expect([file.boats, file.services]).toEqual([[], []]);
+    expect(left).toEqual([
+      `Places row 4, Praia de exemplo: ${after("Checked on")}`,
+      `Boats row 4, Belém (exemplo): ${after("Checked on")}`,
+      `Moto-taxi row 4, Condutor de exemplo: ${after("Asked on")}`,
+      `Photos row 4, Praia de exemplo: ${after("Permission on")}, so the photo stays out`,
+    ]);
+  });
+
+  it("takes the day from the test, so a day that is today is fine", () => {
+    const { file, left } = read(
+      { Places: table(PLACE_HEADINGS, place({ "Checked on": "2027-01-01" })) },
+      "2027-01-01",
+    );
+    expect(file.places).toHaveLength(1);
+    expect(left).toEqual([]);
+  });
+
+  it("leaves a boat's Valid from and Valid until alone", () => {
+    const { file, left } = read({
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ "Valid from": "2027-06-01", "Valid until": "2027-09-01" }),
+      ),
+    });
+    expect(file.boats[0]).toMatchObject({
+      validFrom: "2027-06-01",
+      validUntil: "2027-09-01",
+    });
+    expect(left).toEqual([]);
+  });
+
+  it("counts today in Belém, whatever this computer's clock says", () => {
+    // 02:00 UTC on 1 January is still 23:00 on 31 December in Belém.
+    const tabs = {
+      Places: table(PLACE_HEADINGS, place({ "Checked on": "2027-01-01" })),
+    };
+    vi.useFakeTimers({ now: new Date("2027-01-01T02:00:00Z") });
+    try {
+      expect(read(tabs, null).left).toEqual([
+        `Places row 4, Praia de exemplo: ${after("Checked on")}`,
+      ]);
+      // At 03:00 UTC it is midnight on 1 January in Belém.
+      vi.setSystemTime(new Date("2027-01-01T03:00:00Z"));
+      expect(read(tabs, null).file.places).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

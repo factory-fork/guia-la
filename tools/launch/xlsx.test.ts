@@ -120,11 +120,43 @@ describe("readWorkbook", () => {
       A: "Praia <de> exemplo café &lt;",
       B: "Bom & dia",
     });
-    expect(places?.get(2)).toEqual({ A: "46384.0", B: "1", C: "0" });
+    expect(places?.get(2)).toEqual({ A: "46384", B: "1", C: "0" });
     expect(places?.get(3)).toEqual({ B: "Result", C: "2" });
     expect(places?.has(4)).toBe(false);
     expect(places?.get(5)).toEqual({ A: "Cançota ", B: "ab\nc" });
     expect(tabs.get("Bar & Café")?.get(1)).toEqual({ A: "-1.24" });
+  });
+
+  // No real line has the area code 00.
+  it.each([
+    ["1.0", "1"],
+    ["46384.0", "46384"],
+    ["5500000000001.0", "5500000000001"],
+    ["9.00000001E9", "9000000010"],
+    ["1e3", "1000"],
+    ["46384.5", "46384.5"],
+    ["-1.24", "-1.24"],
+    ["2", "2"],
+  ])('reads the number "%s" in a plain cell as "%s"', (written, read) => {
+    const sheet = `<worksheet><sheetData><row r="4"><c r="A4"><v>${written}</v></c></row></sheetData></worksheet>`;
+    expect(
+      readWorkbook(workbook([["Places", sheet]]))
+        .get("Places")
+        ?.get(4),
+    ).toEqual({ A: read });
+  });
+
+  it("leaves the text of a text cell as it is, even when it looks like a number", () => {
+    const sheet =
+      '<worksheet><sheetData><row r="4"><c r="A4" t="s"><v>0</v></c><c r="B4" t="inlineStr"><is><t>9.00000001E9</t></is></c><c r="C4" t="str"><f>A1&amp;" more"</f><v>1.0</v></c></row></sheetData></worksheet>';
+    const tabs = readWorkbook(
+      workbook([["Moto-taxi", sheet]], "<sst><si><t>1.0</t></si></sst>"),
+    );
+    expect(tabs.get("Moto-taxi")?.get(4)).toEqual({
+      A: "1.0",
+      B: "9.00000001E9",
+      C: "1.0",
+    });
   });
 
   it("reads a file with no shared strings", () => {

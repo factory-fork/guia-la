@@ -63,8 +63,12 @@ function zip(files: [string, string][]): Buffer {
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-/** One row: text cells, and tick cells where the value is true or false. */
-function row(number: number, cells: Record<string, string | boolean>): string {
+/** One row: text cells, tick cells where the value is true or false, and then `stored`. */
+function row(
+  number: number,
+  cells: Record<string, string | boolean>,
+  stored = "",
+): string {
   const each = Object.entries(cells)
     .map(([letter, value]) =>
       typeof value === "boolean"
@@ -72,8 +76,11 @@ function row(number: number, cells: Record<string, string | boolean>): string {
         : `<c r="${letter}${number}" t="inlineStr"><is><t>${escape(value)}</t></is></c>`,
     )
     .join("");
-  return `<row r="${number}">${each}</row>`;
+  return `<row r="${number}">${each}${stored}</row>`;
 }
+
+/** A cell that holds a number, as a sheet stores it: `text` is what sits between <v> and </v>. */
+const number = (at: string, text: string) => `<c r="${at}"><v>${text}</v></c>`;
 
 /** Each heading under its column letter. They're written between "|" to stay short. */
 const letters = (headings: string) =>
@@ -356,6 +363,45 @@ globalThis.Date = class extends Real {
     expect(said).toContain(
       "Wrote sem-fonte/launch.json: 0 places, 0 boats and 0 moto-taxis.",
     );
+  });
+
+  it("reads a tick and a phone number that the sheet stores as numbers", () => {
+    // No real line has the area code 00.
+    const file = join(scratch, "numeros.xlsx");
+    const [headings] = OTHER_TABS["Moto-taxi"] ?? [];
+    writeFileSync(
+      file,
+      spreadsheet({
+        Start: START_FULL,
+        Places: places(),
+        Boats: OTHER_TABS.Boats,
+        "Moto-taxi": [
+          headings ?? "",
+          row(
+            4,
+            {
+              A: "Condutor de exemplo",
+              B: "Ready",
+              C: "Moto",
+              G: "2026-12-18",
+            },
+            number("D4", "5500000000001.0") +
+              number("E4", "1.0") +
+              number("F4", "1"),
+          ),
+        ],
+        Photos: OTHER_TABS.Photos,
+      }),
+    );
+    const { code, said } = run([file, "--out", "numeros/launch.json"]);
+    expect(code).toBe(0);
+    expect(said).toContain(
+      "Wrote numeros/launch.json: 1 place, 0 boats and 1 moto-taxi.",
+    );
+    expect(written("numeros/launch.json").services[0]).toMatchObject({
+      phone: "+5500000000001",
+      whatsapp: true,
+    });
   });
 
   it("says one line, and no stack, when it can't read the spreadsheet", () => {
