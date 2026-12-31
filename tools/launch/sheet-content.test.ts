@@ -5,10 +5,16 @@ import {
   checkedPlaceSchema,
   parseCheckedContent,
 } from "../../packages/contracts/src/checked-content";
+import { MAX_PLACE_PHOTOS } from "../../packages/core/src/index";
 import { contentFromSheet } from "./sheet-content";
+import { MAX_PHOTO_BYTES } from "./site-content";
 import type { Sheet, Workbook } from "./xlsx";
 
-const letter = (number: number) => String.fromCharCode(64 + number);
+/** A number as a column's letter: 1 is A and 27 is AA. */
+const letter = (number: number): string => {
+  const last = String.fromCharCode(65 + ((number - 1) % 26));
+  return number > 26 ? letter(Math.floor((number - 1) / 26)) + last : last;
+};
 
 /** A tab whose row 1 holds its headings. The rows given start at row 4. */
 function table(headings: string[], ...rows: Record<string, string>[]): Sheet {
@@ -91,6 +97,22 @@ const PHOTO_HEADINGS = [
   "Permission on",
   "No recognizable person",
 ];
+/** The columns the owner adds to the Photos tab later. */
+const MORE_PHOTOS = [...PHOTO_HEADINGS, "License", "Page link"];
+/**
+ * The columns the owner adds to the Boats tab later. The tab keeps the ones
+ * it always had: only the headings are added, from one list to the next.
+ */
+const PRICES = [
+  ...BOAT_HEADINGS,
+  "Weekday price",
+  "Saturday price",
+  "Sunday price",
+  "Holiday price",
+];
+const HOLIDAYS = [...PRICES, "Holidays", "All holidays listed"];
+/** Every column a boat may add later. */
+const EXTRAS = [...HOLIDAYS, "Boat kind", "Crossing minutes", "How to pay"];
 /** What a spreadsheet shows in a cell whose formula went wrong. */
 const ERRORS = [
   "#DIV/0!",
@@ -155,17 +177,109 @@ const TODAY = "2026-12-31";
 
 /**
  * The file and its lists as read on `today`. It is TODAY unless a test asks
- * for the real day, in Belém, with `null`.
+ * for the real day, in Belém, with `null`. `photos` is the owner's photos
+ * folder, with what a test puts in it by file name, or a stand-in for it.
  */
 const read = (
   tabs: Record<string, Sheet> = {},
   today: string | null = TODAY,
+  photos: Record<string, Buffer> | ((name: string) => Buffer | undefined) = {},
 ) => {
+  const readPhoto =
+    typeof photos === "function" ? photos : (name: string) => photos[name];
   const { content, ...said } = contentFromSheet(
     workbook(tabs),
     today ?? undefined,
+    readPhoto,
   );
   return { file: content as File, ...said };
+};
+
+// The starts of images, as an image file begins: only what says its size.
+const bytes = (values: number[]) => Buffer.from(values);
+
+/** A number as 2 or 4 bytes, the big end first ("be") or the little end first ("le"). */
+function size(value: number, length: 2 | 4, end: "be" | "le"): Buffer {
+  const at = Buffer.alloc(length);
+  if (length === 2) {
+    if (end === "be") at.writeUInt16BE(value);
+    else at.writeUInt16LE(value);
+  } else if (end === "be") at.writeUInt32BE(value);
+  else at.writeUInt32LE(value);
+  return at;
+}
+
+/** The start of a JPEG `width` by `height`: what says it is a JFIF file, and its frame header. */
+const jpeg = (width: number, height: number) =>
+  Buffer.concat([
+    bytes([0xff, 0xd8]),
+    bytes([0xff, 0xe0, 0, 16]),
+    Buffer.from("JFIF\0", "latin1"),
+    Buffer.alloc(9),
+    bytes([0xff, 0xc0, 0, 17, 8]),
+    size(height, 2, "be"),
+    size(width, 2, "be"),
+    Buffer.alloc(10),
+  ]);
+
+/** A PNG `width` by `height`: its signature and its header chunk. */
+const png = (width: number, height: number) =>
+  Buffer.concat([
+    bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    size(13, 4, "be"),
+    Buffer.from("IHDR", "latin1"),
+    size(width, 4, "be"),
+    size(height, 4, "be"),
+    bytes([8, 2, 0, 0, 0]),
+    Buffer.alloc(4),
+  ]);
+
+/** One chunk of a WebP: its four letters, how much it holds, and that. */
+const chunk = (type: string, ...data: Buffer[]) => {
+  const held = Buffer.concat(data);
+  return Buffer.concat([
+    Buffer.from(type, "latin1"),
+    size(held.length, 4, "le"),
+    held,
+  ]);
+};
+const webp = (...chunks: Buffer[]) => {
+  const body = Buffer.concat([Buffer.from("WEBP", "latin1"), ...chunks]);
+  return Buffer.concat([
+    Buffer.from("RIFF", "latin1"),
+    size(body.length, 4, "le"),
+    body,
+  ]);
+};
+
+/** A WebP `width` by `height` that loses some detail to be smaller. */
+const webpLossy = (width: number, height: number) =>
+  webp(
+    chunk(
+      "VP8 ",
+      bytes([0x10, 0x02, 0x00, 0x9d, 0x01, 0x2a]),
+      size(width, 2, "le"),
+      size(height, 2, "le"),
+    ),
+  );
+
+/** A WebP `width` by `height` that keeps every colour. Each is written as one less. */
+const webpLossless = (width: number, height: number) => {
+  // After the 0x2f that says it is this kind: 14 bits of width, then 14 of height.
+  const bits = Buffer.alloc(5);
+  bits[0] = 0x2f;
+  bits.writeUInt32LE((width - 1) | ((height - 1) << 14), 1);
+  return webp(chunk("VP8L", bits, Buffer.alloc(2)));
+};
+
+/** A WebP `width` by `height` with a longer header, which says more than its picture. */
+const webpExtended = (width: number, height: number) => {
+  const less = (value: number) =>
+    bytes([value & 0xff, (value >> 8) & 0xff, (value >> 16) & 0xff]);
+  return webp(
+    chunk("VP8X", Buffer.alloc(4), less(width - 1), less(height - 1)),
+    chunk("ICCP", Buffer.from("a made-up profile", "latin1")),
+  );
 };
 
 describe("contentFromSheet", () => {
@@ -328,6 +442,70 @@ describe("places", () => {
       "Places row 4, Pousada de exemplo: its Notes still ask to confirm something",
     ]);
     expect(JSON.stringify([file, notes])).not.toContain("preço");
+  });
+
+  // The owner adds the Tips column later: a tab without it works as before.
+  const TIPS = [...PLACE_HEADINGS, "Tips"];
+
+  it('read "Tips" as a place\'s tips, and say when they hold a number', () => {
+    const { file, left, notes } = read({
+      Places: table(
+        TIPS,
+        place({ Tips: " Leve água e protetor solar. " }),
+        place({
+          Name: "Pier de exemplo",
+          Type: "service",
+          Tips: "Ligar antes: 91 00000-0001",
+        }),
+      ),
+    });
+    expect(file.places.map((row) => row.tips)).toEqual([
+      { "pt-BR": "Leve água e protetor solar." },
+      { "pt-BR": "Ligar antes: 91 00000-0001" },
+    ]);
+    expect(left).toEqual([]);
+    expect(notes).toEqual([
+      'Places row 5, Pier de exemplo: "Tips" holds a number that visitors will see, so check that its owner agreed',
+    ]);
+    expect(notes.join()).not.toContain("00000");
+    expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
+  });
+
+  it('leave out "Tips" that still have to be checked, with a note', () => {
+    const { file, notes } = read({
+      Places: table(
+        TIPS,
+        place({
+          Tips: "Leve água, horário a confirmar",
+          "How to get there": "De barco, pendente",
+        }),
+      ),
+    });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect(file.places[0]).not.toHaveProperty("howToGetThere");
+    expect(notes).toEqual([
+      'Places row 4, Praia de exemplo: "How to get there" is left out: it is not checked yet',
+      'Places row 4, Praia de exemplo: "Tips" is left out: it is not checked yet',
+    ]);
+  });
+
+  it('leave out a Ready place with an error in its "Tips" cell, naming the column and the error', () => {
+    const { file, left } = read({
+      Places: table(TIPS, place({ Tips: "#REF!" })),
+    });
+    expect(file.places).toEqual([]);
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: its "Tips" cell holds the error #REF!',
+    ]);
+  });
+
+  it("read no Tips, and no note, from a tab that has no such column", () => {
+    // What sits under a heading the tab doesn't have is never looked at.
+    const { file, left, notes } = read({
+      Places: table(PLACE_HEADINGS, place({ Tips: "Leve água, a confirmar" })),
+    });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect([left, notes]).toEqual([[], []]);
   });
 
   it("name each row they leave out, with the reason", () => {
@@ -985,6 +1163,473 @@ describe("boats", () => {
         'its exception "25 Dec: no boats" is in two years from 2026-12-01 to 2027-12-31. Write the year, as "25 Dec 2027: no boats"',
     ]);
   });
+
+  it('reads a "Departure times" cell that holds one time as a sheet stores it in a number cell', () => {
+    const departures = (written: string) =>
+      read({
+        Boats: table(BOAT_HEADINGS, boat({ "Departure times": written })),
+      }).file.boats[0]?.departures;
+    // A part of a day: 0.2916666666666667 of it is 07:00.
+    expect(departures("0.2916666666666667")).toEqual(["07:00"]);
+    expect(departures("0.5")).toEqual(["12:00"]);
+    expect(departures("0.7125")).toEqual(["17:06"]);
+    expect(departures("0.9993055555555556")).toEqual(["23:59"]);
+    // A whole day or more is no time of day.
+    expect(departures("1")).toBeUndefined();
+    expect(departures("1.5")).toBeUndefined();
+  });
+
+  // The owner adds these columns later: a tab without them works as before.
+  describe("the columns the owner adds later", () => {
+    /** The first boat of a tab with `headings`, read on TODAY. */
+    const one = (headings: string[], cells: Record<string, string> = {}) =>
+      read({ Boats: table(headings, boat(cells)) }).file.boats[0];
+    const at = "Boats row 4, Belém (exemplo): ";
+    const fares = (rates: Record<string, number>) => ({
+      rates,
+      source: "Associação de exemplo",
+      checkedAt: "2026-12-20",
+      validUntil: "2027-03-31",
+    });
+    const NO_SAILING_PRICE =
+      'the site shows its price list, but no price on each sailing, until "Holidays" is filled in and "All holidays listed" is ticked';
+
+    it.each([
+      ["R$ 14,00", 1400],
+      ["R$14", 1400],
+      ["14,00", 1400],
+      ["14", 1400],
+      ["14,5", 1450],
+      // What a number cell holds.
+      ["14.5", 1450],
+      ["R$ 0,07", 7],
+    ])(
+      'reads "%s" as %s centavos, with who confirmed it, when and until when',
+      (written, centavos) => {
+        expect(one(PRICES, { "Weekday price": written })?.fares).toEqual(
+          fares({ weekday: centavos }),
+        );
+      },
+    );
+
+    it("keep only the prices that are filled in, and write no fares without one", () => {
+      expect(
+        one(PRICES, {
+          "Saturday price": "15",
+          "Sunday price": "R$ 16,00",
+          "Holiday price": "20",
+        })?.fares,
+      ).toEqual(fares({ saturday: 1500, sunday: 1600, holiday: 2000 }));
+      // The cells are empty, or the tab has none of the columns.
+      expect(one(PRICES)).not.toHaveProperty("fares");
+      expect(one(BOAT_HEADINGS, { "Weekday price": "14" })).not.toHaveProperty(
+        "fares",
+      );
+    });
+
+    it.each([
+      ["R$ 14,00 e R$ 20,00", "two amounts"],
+      ["R$ 1.200", "a thousands separator"],
+      ["14,333", "a third of a cent"],
+      ["grátis", "a word"],
+      ["14 reais", "a word after the amount"],
+      ["0", "zero"],
+      ["R$ 0,00", "zero after R$"],
+      ["0.0", "zero as a number cell"],
+      ["-5", "below zero"],
+      ["US$ 14", "another currency"],
+      // No real line has this number: none starts with 0 after its area code.
+      ["91 00000-0001", "a phone number"],
+    ])(
+      'leaves out a price of "%s" (%s) with a note, and keeps the boat and its other prices',
+      (written) => {
+        const { file, left, notes } = read({
+          Boats: table(
+            HOLIDAYS,
+            boat({
+              "Weekday price": written,
+              "Saturday price": "15",
+              Holidays: "25 Dec",
+              "All holidays listed": "1",
+            }),
+          ),
+        });
+        expect(file.boats[0]?.fares).toEqual({
+          ...fares({ saturday: 1500 }),
+          holidayDates: ["2026-12-25"],
+          holidayCoverage: { from: "2026-12-01", until: "2027-03-31" },
+        });
+        expect(left).toEqual([]);
+        expect(notes).toEqual([
+          `${at}"Weekday price" is left out: it isn't one amount above zero. Write it like "R$ 14,00", "14,00" or 14.5`,
+        ]);
+        expect(notes.join()).not.toContain("00000");
+      },
+    );
+
+    it.each(["R$ 14,00, a confirmar", "14, pendente", "?"])(
+      'leaves out a price that still has to be checked: "%s"',
+      (written) => {
+        const { file, notes } = read({
+          Boats: table(
+            HOLIDAYS,
+            boat({
+              "Weekday price": written,
+              Holidays: "25 Dec",
+              "All holidays listed": "1",
+            }),
+          ),
+        });
+        expect(file.boats[0]).not.toHaveProperty("fares");
+        expect(notes).toEqual([
+          `${at}"Weekday price" is left out: it is not checked yet`,
+        ]);
+      },
+    );
+
+    it.each([
+      ["25 Dec", "2026-12-25"],
+      ["25 DEZ", "2026-12-25"],
+      ["1 janeiro", "2027-01-01"],
+      ["25 Dec 2026", "2026-12-25"],
+      ["2026-12-25", "2026-12-25"],
+      ["46381", "2026-12-25"],
+      // A date cell with a clock on it.
+      ["46381.5", "2026-12-25"],
+    ])('reads "%s" as the holiday %s', (written, day) => {
+      expect(
+        one(HOLIDAYS, { "Weekday price": "14", Holidays: written })?.fares
+          ?.holidayDates,
+      ).toEqual([day]);
+    });
+
+    it("read the holidays sorted and once each, in the year that falls inside the timetable's dates", () => {
+      expect(
+        one(HOLIDAYS, {
+          "Weekday price": "14",
+          Holidays: "25 Dec 2026\n1 Jan; 46381.0, 2027-01-01",
+        })?.fares,
+      ).toEqual({
+        ...fares({ weekday: 1400 }),
+        holidayDates: ["2026-12-25", "2027-01-01"],
+      });
+    });
+
+    const unreadable = (entry: string) =>
+      `its holiday "${entry}" can't be read. Write "25 Dec", "25 Dec 2026" or 2026-12-25`;
+    it.each([
+      ["Natal", unreadable("Natal")],
+      ["25/12", unreadable("25/12")],
+      ["29 Feb", 'its holiday "29 Feb" is outside 2026-12-01 to 2027-03-31'],
+      ["31 Apr 2027", 'its holiday "31 Apr 2027" isn\'t a day of the calendar'],
+      ["2027-02-29", 'its holiday "2027-02-29" isn\'t a day of the calendar'],
+      [
+        "25 Dec 2027",
+        'its holiday "25 Dec 2027" is outside 2026-12-01 to 2027-03-31',
+      ],
+      // A date cell from before the timetable: 46023 is 2026-01-01.
+      ["46023", 'its holiday "46023" is outside 2026-12-01 to 2027-03-31'],
+      // A number of six digits that reads as a day, far from the timetable.
+      ["912345", 'its holiday "a number" is outside 2026-12-01 to 2027-03-31'],
+      // No real line has this number: none starts with 0 after its area code.
+      ["91 00000-0001", unreadable("a number")],
+      ["5591000000001", unreadable("a number")],
+    ])(
+      'leaves out the holidays and the coverage of a boat when one is "%s", with a note',
+      (written, reason) => {
+        const { file, left, notes } = read({
+          Boats: table(
+            HOLIDAYS,
+            boat({
+              "Weekday price": "14",
+              "Holiday price": "20",
+              Holidays: written,
+              "All holidays listed": "1",
+            }),
+          ),
+        });
+        // The prices stay: the site shows the list.
+        expect(file.boats[0]?.fares).toEqual(
+          fares({ weekday: 1400, holiday: 2000 }),
+        );
+        expect(left).toEqual([]);
+        expect(notes).toEqual([`${at}${reason}`, `${at}${NO_SAILING_PRICE}`]);
+        expect(notes.join()).not.toContain("00000");
+      },
+    );
+
+    it("asks for the year of a holiday that falls in two years of the timetable", () => {
+      const { file, notes } = read({
+        Boats: table(
+          HOLIDAYS,
+          boat({
+            "Weekday price": "14",
+            Holidays: "25 Dec; 1 Jan",
+            "Valid until": "2027-12-31",
+          }),
+        ),
+      });
+      // Its Valid until is the one the fares run out on.
+      expect(file.boats[0]?.fares).toEqual({
+        ...fares({ weekday: 1400 }),
+        validUntil: "2027-12-31",
+      });
+      expect(notes).toEqual([
+        `${at}its holiday "25 Dec" is in two years from 2026-12-01 to 2027-12-31. Write the year, as "25 Dec 2027"`,
+        `${at}${NO_SAILING_PRICE}`,
+      ]);
+    });
+
+    const withPrices = (cells: Record<string, string>) =>
+      one(HOLIDAYS, {
+        "Weekday price": "14",
+        Holidays: "25 Dec",
+        ...cells,
+      })?.fares;
+
+    it('adds the coverage only when "All holidays listed" is ticked and a holiday is read', () => {
+      expect(withPrices({ "All holidays listed": "1" })).toEqual({
+        ...fares({ weekday: 1400 }),
+        holidayDates: ["2026-12-25"],
+        holidayCoverage: { from: "2026-12-01", until: "2027-03-31" },
+      });
+      // Not ticked, ticked with a zero, or ticked when no holiday is read.
+      for (const cells of [
+        {},
+        { "All holidays listed": "0" },
+        { "All holidays listed": "1", Holidays: "" },
+        { "All holidays listed": "1", Holidays: "Natal" },
+      ]) {
+        expect(withPrices(cells)).not.toHaveProperty("holidayCoverage");
+      }
+    });
+
+    it('reads "All holidays listed" as ticked only by a 1, and says what else it says', () => {
+      const { file, notes } = read({
+        Boats: table(
+          HOLIDAYS,
+          boat({
+            "Weekday price": "14",
+            Holidays: "25 Dec",
+            "All holidays listed": "yes",
+          }),
+        ),
+      });
+      expect(file.boats[0]?.fares).not.toHaveProperty("holidayCoverage");
+      expect(notes).toEqual([
+        `${at}"All holidays listed" says "yes": tick it with 1 or leave it empty`,
+        `${at}${NO_SAILING_PRICE}`,
+      ]);
+    });
+
+    it("says when the site shows the price list but no price on each sailing", () => {
+      const notes = (cells: Record<string, string>) =>
+        read({ Boats: table(HOLIDAYS, boat(cells)) }).notes;
+      // With a holiday and the tick the site can price each sailing.
+      expect(
+        notes({
+          "Weekday price": "14",
+          Holidays: "25 Dec",
+          "All holidays listed": "1",
+        }),
+      ).toEqual([]);
+      // No holidays, no tick, or neither.
+      expect(notes({ "Weekday price": "14" })).toEqual([
+        `${at}${NO_SAILING_PRICE}`,
+      ]);
+      expect(notes({ "Weekday price": "14", Holidays: "25 Dec" })).toEqual([
+        `${at}${NO_SAILING_PRICE}`,
+      ]);
+      expect(
+        notes({ "Weekday price": "14", "All holidays listed": "1" }),
+      ).toEqual([`${at}${NO_SAILING_PRICE}`]);
+      // Without a price there is no price list, so there is nothing to say.
+      expect(notes({ Holidays: "25 Dec" })).toEqual([]);
+    });
+
+    it("leaves the prices out when the timetable ends before the day it was checked", () => {
+      // The contract refuses a fare that expires before it was checked.
+      const { file, notes } = read(
+        {
+          Boats: table(
+            PRICES,
+            boat({ "Weekday price": "14", "Checked on": "2027-04-01" }),
+          ),
+        },
+        "2027-04-02",
+      );
+      expect(file.boats[0]).not.toHaveProperty("fares");
+      expect(notes).toEqual([
+        `${at}its Valid until (2027-03-31) is before today (2027-04-02), so the site shows no departures`,
+        `${at}its prices are left out: its Valid until (2027-03-31) is before its Checked on (2027-04-01)`,
+      ]);
+    });
+
+    it.each([
+      ["regular", "regular"],
+      ["Regular", "regular"],
+      ["normal", "regular"],
+      ["Normal", "regular"],
+      ["fast", "fast"],
+      ["rápido", "fast"],
+      ["Rapida", "fast"],
+      [" RÁPIDA ", "fast"],
+    ])('reads "%s" as a %s boat', (written, kind) => {
+      expect(one(EXTRAS, { "Boat kind": written })?.kind).toBe(kind);
+    });
+
+    it.each(["lancha", "fast boat", "0"])(
+      'leaves out a "Boat kind" of "%s", with a note',
+      (written) => {
+        const { file, notes } = read({
+          Boats: table(EXTRAS, boat({ "Boat kind": written })),
+        });
+        expect(file.boats[0]).not.toHaveProperty("kind");
+        expect(notes).toEqual([
+          `${at}"Boat kind" is left out: "${written}" isn't regular or fast`,
+        ]);
+      },
+    );
+
+    it("leaves out a boat kind that still has to be checked, with a note", () => {
+      const { file, notes } = read({
+        Boats: table(EXTRAS, boat({ "Boat kind": "rápido, a confirmar" })),
+      });
+      expect(file.boats[0]).not.toHaveProperty("kind");
+      expect(notes).toEqual([
+        `${at}"Boat kind" is left out: it is not checked yet`,
+      ]);
+    });
+
+    it.each([
+      ["45", 45],
+      ["045", 45],
+    ])('reads "%s" as %s minutes of crossing', (written, minutes) => {
+      expect(
+        one(EXTRAS, { "Crossing minutes": written })?.crossingMinutes,
+      ).toBe(minutes);
+    });
+
+    it.each(["0", "-5", "45.5", "45 min", "99999999999999999999"])(
+      'leaves out "%s" as a crossing time, with a note',
+      (written) => {
+        const { file, notes } = read({
+          Boats: table(EXTRAS, boat({ "Crossing minutes": written })),
+        });
+        expect(file.boats[0]).not.toHaveProperty("crossingMinutes");
+        expect(notes).toEqual([
+          `${at}"Crossing minutes" is left out: it isn't a whole number of minutes above zero. Write it like 45`,
+        ]);
+        expect(notes.join()).not.toContain("99999999");
+      },
+    );
+
+    it.each([
+      ["Dinheiro e Pix", ["cash", "pix"], '"How to pay" is read as: cash, pix'],
+      [
+        "Dinheiro, cartão ou vale",
+        ["cash", "card"],
+        '"How to pay" is read as: cash, card',
+      ],
+      [
+        "Não aceita cartão, nem Pix",
+        undefined,
+        '"How to pay" says what there isn\'t, so it has no payments. Write only what there is',
+      ],
+      [
+        "Vale transporte",
+        undefined,
+        '"How to pay" names none of dinheiro, pix or cartão, so it has no payments',
+      ],
+      [
+        "Pix, pendente",
+        undefined,
+        '"How to pay" is left out: it is not checked yet',
+      ],
+      [
+        "Aceita Pix?",
+        undefined,
+        '"How to pay" is left out: it is not checked yet',
+      ],
+      ["", undefined, undefined],
+    ])(
+      'reads a boat\'s "How to pay" of "%s" as the drivers\' column is read',
+      (written, payments, note) => {
+        const { file, left, notes } = read({
+          Boats: table(EXTRAS, boat({ "How to pay": written })),
+        });
+        // What can't be read is left out; the boat stays.
+        expect(file.boats[0]).toMatchObject({
+          slug: "belem-exemplo-cotijuba-exemplo",
+        });
+        if (payments) expect(file.boats[0]?.payments).toEqual(payments);
+        else expect(file.boats[0]).not.toHaveProperty("payments");
+        expect(left).toEqual([]);
+        expect(notes).toEqual(note ? [`${at}${note}`] : []);
+      },
+    );
+
+    it("leaves out a Ready boat with an error in one of these cells, naming the column and the error", () => {
+      const { file, left } = read({
+        Boats: table(HOLIDAYS, boat({ "Saturday price": "#VALUE!" })),
+      });
+      expect(file.boats).toEqual([]);
+      expect(left).toEqual([
+        `${at}its "Saturday price" cell holds the error #VALUE!`,
+      ]);
+    });
+
+    it("writes a boat with every one of them as a file a launch accepts", () => {
+      const { file, left, notes } = read({
+        // A file needs a place.
+        Places: table(PLACE_HEADINGS, place()),
+        Boats: table(
+          EXTRAS,
+          boat({
+            "Weekday price": "R$ 14,00",
+            "Saturday price": "15",
+            "Sunday price": "16,50",
+            "Holiday price": "20",
+            Holidays: "25 Dec 2026; 1 Jan",
+            "All holidays listed": "1",
+            "Boat kind": "rápido",
+            "Crossing minutes": "45",
+            "How to pay": "Dinheiro e Pix",
+          }),
+        ),
+      });
+      expect(file.boats[0]).toEqual({
+        slug: "belem-exemplo-cotijuba-exemplo",
+        from: "Belém (exemplo)",
+        to: "Cotijuba (exemplo)",
+        operator: "Barco de exemplo",
+        days: ["mon", "wed", "fri", "sun"],
+        departures: ["07:00", "11:00"],
+        exceptions: [],
+        validFrom: "2026-12-01",
+        validUntil: "2027-03-31",
+        source: "Associação de exemplo",
+        sourceUrl: "https://example.org/barcos",
+        checkedAt: "2026-12-20",
+        license: "Direitos reservados",
+        kind: "fast",
+        crossingMinutes: 45,
+        payments: ["cash", "pix"],
+        fares: {
+          rates: { weekday: 1400, saturday: 1500, sunday: 1650, holiday: 2000 },
+          source: "Associação de exemplo",
+          checkedAt: "2026-12-20",
+          validUntil: "2027-03-31",
+          holidayDates: ["2026-12-25", "2027-01-01"],
+          holidayCoverage: { from: "2026-12-01", until: "2027-03-31" },
+        },
+      });
+      // As for a driver, the note says what "How to pay" was read as.
+      expect(left).toEqual([]);
+      expect(notes).toEqual([`${at}"How to pay" is read as: cash, pix`]);
+      expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
+    });
+  });
 });
 /** A Ready driver who said yes. No real line has this number: none starts with 0 after its area code. */
 const driver = (cells: Record<string, string> = {}) => ({
@@ -1418,16 +2063,44 @@ describe("photos", () => {
     "No recognizable person": "1",
     ...cells,
   });
-  const byHand =
-    "photos aren't loaded by this command yet: add it to the file by hand (docs/runbooks/launch.md)";
+  const at = "Photos row 4, Praia de exemplo: ";
+  /** The place and the Ready photo of it, in a spreadsheet. */
+  const sheet = (cells: Record<string, string> = {}) => ({
+    Places: table(PLACE_HEADINGS, place()),
+    Photos: table(PHOTO_HEADINGS, photo(cells)),
+  });
+  const beach = jpeg(640, 480);
+  /** What the file says of the photo above. */
+  const loaded = {
+    file: "praia-de-exemplo-1.jpg",
+    width: 640,
+    height: 480,
+    alt: { "pt-BR": "A praia" },
+    credit: "Fotógrafa de exemplo",
+    license: "Direitos reservados",
+    checkedAt: "2026-12-19",
+    permissionOn: "2026-12-19",
+  };
 
-  it("say that a photo a visitor could see has to be added by hand", () => {
-    const { file, left } = read({
-      Places: table(PLACE_HEADINGS, place()),
-      Photos: table(PHOTO_HEADINGS, photo()),
+  it("load a photo a visitor could see, from the owner's file and under a clean name", () => {
+    const { file, left, notes, copies } = read(sheet(), TODAY, {
+      "praia-de-exemplo.jpg": beach,
     });
-    expect(file.places).toHaveLength(1);
-    expect(left).toEqual([`Photos row 4, Praia de exemplo: ${byHand}`]);
+    expect(file.places[0]?.photos).toEqual([loaded]);
+    // The owner's file is copied under the clean name, never moved.
+    expect(copies).toEqual([
+      { from: "praia-de-exemplo.jpg", file: "praia-de-exemplo-1.jpg" },
+    ]);
+    expect([left, notes]).toEqual([[], []]);
+    expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
+  });
+
+  it("loads no photo when it isn't given the photos folder", () => {
+    const { left, copies } = contentFromSheet(workbook(sheet()));
+    expect(copies).toEqual([]);
+    expect(left).toEqual([
+      `${at}there's no file named "praia-de-exemplo.jpg" in the folder photos beside the content file, so the photo stays out. Put it there`,
+    ]);
   });
 
   it("say what keeps each other photo out", () => {
@@ -1467,6 +2140,370 @@ describe("photos", () => {
       'Photos row 5, #N/A: its "Place" cell holds the error #N/A',
       "Photos row 6, Praia de exemplo: Draft",
     ]);
+  });
+
+  it("leaves out a Ready photo with an error in a column added later, naming the column and the error", () => {
+    const { left } = read({
+      Places: table(PLACE_HEADINGS, place()),
+      Photos: table(
+        MORE_PHOTOS,
+        photo({ "What it shows": "#NAME?" }),
+        photo({ "Author's credit": "#REF!" }),
+        photo({ License: "#VALUE!" }),
+        photo({ "Page link": "#N/A" }),
+      ),
+    });
+    expect(left).toEqual([
+      `${at}its "What it shows" cell holds the error #NAME?`,
+      'Photos row 5, Praia de exemplo: its "Author\'s credit" cell holds the error #REF!',
+      'Photos row 6, Praia de exemplo: its "License" cell holds the error #VALUE!',
+      'Photos row 7, Praia de exemplo: its "Page link" cell holds the error #N/A',
+    ]);
+  });
+
+  it.each([
+    ["praia.jpg", jpeg(3000, 2000), 3000, 2000, "praia-de-exemplo-1.jpg"],
+    // The ending of the clean name is in lower case.
+    ["PRAIA.JPG", jpeg(640, 480), 640, 480, "praia-de-exemplo-1.jpg"],
+    ["praia.jpeg", jpeg(101, 57), 101, 57, "praia-de-exemplo-1.jpeg"],
+    ["praia.png", png(800, 600), 800, 600, "praia-de-exemplo-1.png"],
+    ["praia.webp", webpLossy(300, 150), 300, 150, "praia-de-exemplo-1.webp"],
+    [
+      "praia.webp",
+      webpLossless(1234, 777),
+      1234,
+      777,
+      "praia-de-exemplo-1.webp",
+    ],
+    [
+      "praia.webp",
+      webpExtended(1920, 1081),
+      1920,
+      1081,
+      "praia-de-exemplo-1.webp",
+    ],
+  ])(
+    'reads the width and height of "%s" from the start of the file',
+    (fileName, image, width, height, file) => {
+      const { file: content } = read(sheet({ "File name": fileName }), TODAY, {
+        [fileName]: image,
+      });
+      expect(content.places[0]?.photos?.[0]).toMatchObject({
+        file,
+        width,
+        height,
+      });
+    },
+  );
+
+  it("leaves out a photo whose file isn't in the photos folder, and says where it goes", () => {
+    const { file, left, copies } = read(sheet());
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(copies).toEqual([]);
+    expect(left).toEqual([
+      `${at}there's no file named "praia-de-exemplo.jpg" in the folder photos beside the content file, so the photo stays out. Put it there`,
+    ]);
+  });
+
+  it("never shows a number in the name of a photo's file", () => {
+    // No real line has this number: none starts with 0 after its area code.
+    const { left } = read(sheet({ "File name": "91 00000-0001.jpg" }));
+    expect(left).toEqual([
+      `${at}there's no file named "a number" in the folder photos beside the content file, so the photo stays out. Put it there`,
+    ]);
+  });
+
+  it.each(["", " "])(
+    'leaves out a photo whose "File name" is "%s"',
+    (fileName) => {
+      const { file, left } = read(sheet({ "File name": fileName }), TODAY, {
+        "praia-de-exemplo.jpg": beach,
+      });
+      expect(file.places[0]).not.toHaveProperty("photos");
+      expect(left).toEqual([
+        `${at}its "File name" is empty, so the photo stays out. Write there the name of the photo's file, which goes in the folder photos beside the content file`,
+      ]);
+    },
+  );
+
+  it.each([
+    "fotos/praia.jpg",
+    "fotos\\praia.jpg",
+    "../praia.jpg",
+    "praia..jpg",
+  ])('refuses a "File name" of "%s", without reading any file', (fileName) => {
+    const readPhoto = vi.fn(() => beach);
+    const { file, left } = read(
+      sheet({ "File name": fileName }),
+      TODAY,
+      readPhoto,
+    );
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(readPhoto).not.toHaveBeenCalled();
+    expect(left).toEqual([
+      `${at}its "File name" "${fileName}" isn't a plain file name, so the photo stays out. Write only the file's name`,
+    ]);
+  });
+
+  it.each(["praia.heic", "praia.gif", "praia"])(
+    'leaves out a photo whose file is "%s", which the site doesn\'t show, without reading it',
+    (fileName) => {
+      const readPhoto = vi.fn(() => beach);
+      const { file, left } = read(
+        sheet({ "File name": fileName }),
+        TODAY,
+        readPhoto,
+      );
+      expect(file.places[0]).not.toHaveProperty("photos");
+      expect(readPhoto).not.toHaveBeenCalled();
+      expect(left).toEqual([
+        `${at}its "File name" "${fileName}" isn't a JPEG, PNG or WebP, so the photo stays out. Save the photo as one of those`,
+      ]);
+    },
+  );
+
+  // The same checks the site build makes of a photo, each with how to fix it.
+  it.each([
+    [
+      "a PNG named as a JPEG",
+      () => png(640, 480),
+      "isn't a .jpg image",
+      "Save it again as that kind of image, or give the file the name of what it is",
+    ],
+    [
+      "camera data",
+      () => Buffer.concat([beach, Buffer.from("Exif\0\0", "latin1")]),
+      "still holds camera data, which can say where and when it was taken",
+      "Save a copy without it",
+    ],
+    [
+      "more than the site takes",
+      () => Buffer.concat([beach, Buffer.alloc(MAX_PHOTO_BYTES)]),
+      "has 501 KB",
+      "Save a smaller copy, up to 500 KB",
+    ],
+  ])(
+    "leaves out a photo with %s, saying how to fix it",
+    (_what, image, wrong, fix) => {
+      const { file, left, copies } = read(sheet(), TODAY, {
+        "praia-de-exemplo.jpg": image(),
+      });
+      expect(file.places[0]).not.toHaveProperty("photos");
+      expect(copies).toEqual([]);
+      expect(left).toEqual([
+        `${at}its file "praia-de-exemplo.jpg" ${wrong}, so the photo stays out. ${fix}`,
+      ]);
+    },
+  );
+
+  it("takes a photo of exactly the weight the site allows", () => {
+    const full = Buffer.concat([
+      beach,
+      Buffer.alloc(MAX_PHOTO_BYTES - beach.length),
+    ]);
+    const { file, left } = read(sheet(), TODAY, {
+      "praia-de-exemplo.jpg": full,
+    });
+    expect(file.places[0]?.photos?.[0]).toMatchObject({
+      width: 640,
+      height: 480,
+    });
+    expect(left).toEqual([]);
+  });
+
+  // Each file is named after the kind of image it is: that check comes first.
+  it.each([
+    [
+      "a JPEG with no frame header",
+      "praia.jpg",
+      () =>
+        Buffer.concat([
+          bytes([0xff, 0xd8, 0xff]),
+          Buffer.from("JPEG", "latin1"),
+        ]),
+    ],
+    // A size of zero is no size a browser can show.
+    ["a JPEG that says it is 0 wide", "praia.jpg", () => jpeg(0, 480)],
+    ["a PNG that says it is 0 wide", "praia.png", () => png(0, 480)],
+    [
+      "a WebP with no picture in its first chunk",
+      "praia.webp",
+      () => webp(chunk("ICCP", Buffer.from("a made-up profile", "latin1"))),
+    ],
+  ])(
+    "leaves out %s: its width and height can't be read",
+    (_what, fileName, image) => {
+      const { file, left, copies } = read(
+        sheet({ "File name": fileName }),
+        TODAY,
+        {
+          [fileName]: image(),
+        },
+      );
+      expect(file.places[0]).not.toHaveProperty("photos");
+      expect(copies).toEqual([]);
+      expect(left).toEqual([
+        `${at}its file "${fileName}" has no width and height that can be read, so the photo stays out. Save it again as a JPEG, PNG or WebP`,
+      ]);
+    },
+  );
+
+  it.each([
+    ["What it shows", "", `"What it shows" is empty, so the photo stays out`],
+    [
+      "What it shows",
+      "A praia, a confirmar",
+      `its "What it shows" isn't checked yet, so the photo stays out`,
+    ],
+    [
+      "What it shows",
+      "Praia, ligar para 91 00000-0001",
+      `"What it shows" holds a number, so the photo stays out`,
+    ],
+    [
+      "Author's credit",
+      " ",
+      `"Author's credit" is empty, so the photo stays out`,
+    ],
+    [
+      "Author's credit",
+      "Fotógrafa de exemplo, pendente",
+      `its "Author's credit" isn't checked yet, so the photo stays out`,
+    ],
+    [
+      "Author's credit",
+      "Maria de exemplo, 91 00000-0001",
+      `"Author's credit" holds a number, so the photo stays out`,
+    ],
+  ])('leaves out a photo whose "%s" says "%s"', (heading, text, reason) => {
+    const { file, left, copies } = read(sheet({ [heading]: text }), TODAY, {
+      "praia-de-exemplo.jpg": beach,
+    });
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(copies).toEqual([]);
+    expect(left).toEqual([`${at}${reason}`]);
+    expect(left.join()).not.toMatch(/0{3,}/);
+  });
+
+  it("takes the photo's License and Page link, and says when the link isn't one", () => {
+    const taken = (cells: Record<string, string>, headings = MORE_PHOTOS) =>
+      read(
+        {
+          Places: table(PLACE_HEADINGS, place()),
+          Photos: table(headings, photo(cells)),
+        },
+        TODAY,
+        { "praia-de-exemplo.jpg": beach },
+      );
+    const both = taken({
+      License: "CC BY 4.0",
+      "Page link": "https://example.org/foto",
+    });
+    expect(both.file.places[0]?.photos?.[0]).toEqual({
+      ...loaded,
+      license: "CC BY 4.0",
+      sourceUrl: "https://example.org/foto",
+    });
+    expect([both.left, both.notes]).toEqual([[], []]);
+    // An empty License, or no such column, keeps the rights reserved.
+    expect(taken({ License: " " }).file.places[0]?.photos?.[0]).toEqual(loaded);
+    // A link that isn't http or https is left out with a note; an empty one says nothing.
+    const notALink = taken({ "Page link": "example.org/foto" });
+    expect(notALink.file.places[0]?.photos?.[0]).toEqual(loaded);
+    expect(notALink.notes).toEqual([
+      `${at}its "Page link" "example.org/foto" isn't an http or https link, so the photo has no link in the file`,
+    ]);
+    expect(taken({ "Page link": "" }).notes).toEqual([]);
+  });
+
+  it("keeps at most the photos a place shows, in the order of its rows", () => {
+    const oneMore = Array.from(
+      { length: MAX_PLACE_PHOTOS + 1 },
+      (_, n) => n + 1,
+    );
+    const { file, left, copies } = read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(
+          PHOTO_HEADINGS,
+          ...oneMore.map((n) =>
+            photo({
+              "File name": `praia${n}.jpg`,
+              "What it shows": `A foto ${n}`,
+            }),
+          ),
+        ),
+      },
+      TODAY,
+      Object.fromEntries(oneMore.map((n) => [`praia${n}.jpg`, jpeg(n, 2)])),
+    );
+    expect(file.places[0]?.photos?.map((row) => [row.file, row.width])).toEqual(
+      oneMore.slice(0, -1).map((n) => [`praia-de-exemplo-${n}.jpg`, n]),
+    );
+    expect(copies).toHaveLength(MAX_PLACE_PHOTOS);
+    expect(left).toEqual([
+      `Photos row ${4 + MAX_PLACE_PHOTOS}, Praia de exemplo: this place already has ${MAX_PLACE_PHOTOS} photos, the most the site shows, so the photo stays out`,
+    ]);
+  });
+
+  it("gives each photo its own number, and never takes the name of a file with other content", () => {
+    const second = jpeg(800, 600);
+    const two = (files: Record<string, Buffer>) =>
+      read(
+        {
+          Places: table(PLACE_HEADINGS, place()),
+          Photos: table(
+            PHOTO_HEADINGS,
+            photo({ "File name": "praia.jpg" }),
+            photo({
+              "File name": "outra.jpg",
+              "What it shows": "Outra foto",
+            }),
+          ),
+        },
+        TODAY,
+        files,
+      );
+    // From an earlier run: a file with other content under the first name.
+    const earlier = { "praia-de-exemplo-1.jpg": jpeg(1, 1) };
+    const mine = { "praia.jpg": beach, "outra.jpg": second, ...earlier };
+    const first = two(mine);
+    expect(first.file.places[0]?.photos?.map((row) => row.file)).toEqual([
+      "praia-de-exemplo-2.jpg",
+      "praia-de-exemplo-3.jpg",
+    ]);
+    expect(first.copies).toEqual([
+      { from: "praia.jpg", file: "praia-de-exemplo-2.jpg" },
+      { from: "outra.jpg", file: "praia-de-exemplo-3.jpg" },
+    ]);
+    // With the copies in the folder and nothing else changed, the file is the
+    // same and there is nothing to copy.
+    const after = {
+      "praia-de-exemplo-2.jpg": beach,
+      "praia-de-exemplo-3.jpg": second,
+    };
+    const again = two({ ...mine, ...after });
+    expect(again.file).toEqual(first.file);
+    expect(again.copies).toEqual([]);
+    // A new picture under the owner's same name takes the next free number.
+    const newer = two({ ...mine, ...after, "praia.jpg": jpeg(1024, 768) });
+    expect(newer.file.places[0]?.photos?.map((row) => row.file)).toEqual([
+      "praia-de-exemplo-4.jpg",
+      "praia-de-exemplo-3.jpg",
+    ]);
+    expect(newer.copies).toEqual([
+      { from: "praia.jpg", file: "praia-de-exemplo-4.jpg" },
+    ]);
+  });
+
+  it("takes a photo the owner already named as the clean name is, with nothing to copy", () => {
+    const { file, copies } = read(
+      sheet({ "File name": "praia-de-exemplo-1.jpg" }),
+      TODAY,
+      { "praia-de-exemplo-1.jpg": beach },
+    );
+    expect(file.places[0]?.photos).toEqual([loaded]);
+    expect(copies).toEqual([]);
   });
 });
 

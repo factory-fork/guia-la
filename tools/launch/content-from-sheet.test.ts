@@ -5,6 +5,7 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -213,7 +214,7 @@ describe("pnpm launch:content with an .xlsx file", () => {
     const { code, said } = run([planilha(), "--out", "out/launch.json"]);
     expect(code).toBe(0);
     expect(said).toContain(
-      "Wrote out/launch.json: 1 place, 0 boats and 0 moto-taxis.",
+      "Wrote out/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
     );
     expect(said).toContain(
       "Left out:\n- Places row 5, Mirante de exemplo: Draft",
@@ -363,7 +364,7 @@ globalThis.Date = class extends Real {
       'Left out:\n- Places row 4, Praia de exemplo: "Who confirmed it" is empty\n',
     );
     expect(said).toContain(
-      "Wrote sem-fonte/launch.json: 0 places, 0 boats and 0 moto-taxis.",
+      "Wrote sem-fonte/launch.json: 0 places, 0 boats, 0 moto-taxis and 0 photos.",
     );
   });
 
@@ -398,7 +399,7 @@ globalThis.Date = class extends Real {
     const { code, said } = run([file, "--out", "numeros/launch.json"]);
     expect(code).toBe(0);
     expect(said).toContain(
-      "Wrote numeros/launch.json: 1 place, 0 boats and 1 moto-taxi.",
+      "Wrote numeros/launch.json: 1 place, 0 boats, 1 moto-taxi and 0 photos.",
     );
     expect(written("numeros/launch.json").services[0]).toMatchObject({
       phone: "+5591000000001",
@@ -466,6 +467,139 @@ globalThis.Date = class extends Real {
     );
     expect(existsSync(file)).toBe(false);
   });
+
+  // The start of a JPEG 640 by 480, as a photo file begins.
+  const beach = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]),
+    Buffer.from("JFIF\0", "latin1"),
+    Buffer.alloc(9),
+    Buffer.from([0xff, 0xc0, 0, 17, 8, 0x01, 0xe0, 0x02, 0x80]),
+    Buffer.alloc(10),
+  ]);
+  /**
+   * A spreadsheet whose Photos tab has one Ready photo of the place. `tabs`
+   * replace or add to the others, and `without` names the ones left out.
+   */
+  function withPhoto(
+    tabs: Record<string, string[]> = {},
+    without: string[] = [],
+  ): string {
+    const all: Record<string, string[]> = {
+      Start: START_FULL,
+      Places: places(),
+      ...OTHER_TABS,
+      Photos: [
+        row(
+          1,
+          letters(
+            "Place|Status|File name|What it shows|Author's credit|Permission on|No recognizable person",
+          ),
+        ),
+        row(4, {
+          A: "Praia de exemplo",
+          B: "Ready",
+          C: "praia-de-exemplo.jpg",
+          D: "A praia",
+          E: "Fotógrafa de exemplo",
+          F: "2026-12-19",
+          G: "1",
+        }),
+      ],
+      ...tabs,
+    };
+    for (const name of without) delete all[name];
+    const path = join(scratch, "com-foto.xlsx");
+    writeFileSync(path, spreadsheet(all));
+    return path;
+  }
+
+  it("copies each photo into the photos folder under its clean name, and counts the photos", () => {
+    mkdirSync(out("fotos/photos"), { recursive: true });
+    writeFileSync(out("fotos/photos/praia-de-exemplo.jpg"), beach);
+    const first = run([withPhoto(), "--out", "fotos/launch.json"]);
+    expect(first.code).toBe(0);
+    expect(first.said).toContain(
+      "Wrote fotos/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(written("fotos/launch.json").places[0].photos).toEqual([
+      {
+        file: "praia-de-exemplo-1.jpg",
+        width: 640,
+        height: 480,
+        alt: { "pt-BR": "A praia" },
+        credit: "Fotógrafa de exemplo",
+        license: "Direitos reservados",
+        checkedAt: "2026-12-19",
+        permissionOn: "2026-12-19",
+      },
+    ]);
+    // The owner's file is still there, copied and never moved.
+    const files = ["praia-de-exemplo-1.jpg", "praia-de-exemplo.jpg"];
+    expect(readdirSync(out("fotos/photos")).sort()).toEqual(files);
+    expect(
+      readFileSync(out("fotos/photos/praia-de-exemplo-1.jpg")).equals(beach),
+    ).toBe(true);
+    // With nothing changed, the file is the same and nothing new is copied.
+    const again = run([withPhoto(), "--out", "fotos/launch.json"]);
+    expect(again.said).toContain(
+      "Wrote fotos/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(readdirSync(out("fotos/photos")).sort()).toEqual(files);
+  });
+
+  it("leaves out a photo whose file isn't in the photos folder, naming the row", () => {
+    const { code, said } = run([withPhoto(), "--out", "sem-foto/launch.json"]);
+    expect(code).toBe(0);
+    expect(said).toContain(
+      "Wrote sem-foto/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
+    );
+    // After the draft place, which is left out too.
+    expect(said).toContain(
+      '- Places row 5, Mirante de exemplo: Draft\n- Photos row 4, Praia de exemplo: there\'s no file named "praia-de-exemplo.jpg" in the folder photos beside the content file, so the photo stays out. Put it there\n',
+    );
+    expect(written("sem-foto/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+    // No folder is made for photos that aren't used.
+    expect(existsSync(out("sem-foto/photos"))).toBe(false);
+  });
+
+  it("copies no photo when it fails before it writes the content file", () => {
+    mkdirSync(out("sem-aba/photos"), { recursive: true });
+    writeFileSync(out("sem-aba/photos/praia-de-exemplo.jpg"), beach);
+    // The spreadsheet has no Boats tab, so the command stops before it writes.
+    const { code, said } = run([
+      withPhoto({}, ["Boats"]),
+      "--out",
+      "sem-aba/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said.trim()).toBe("the spreadsheet has no Boats tab");
+    expect(readdirSync(out("sem-aba/photos"))).toEqual([
+      "praia-de-exemplo.jpg",
+    ]);
+    expect(existsSync(out("sem-aba/launch.json"))).toBe(false);
+  });
+
+  it("copies the photos of a file a launch refuses, because the file names them", () => {
+    // The Start tab is empty: the file is written, and the launch refuses it.
+    mkdirSync(out("recusa-foto/photos"), { recursive: true });
+    writeFileSync(out("recusa-foto/photos/praia-de-exemplo.jpg"), beach);
+    const { code, said } = run([
+      withPhoto({ Start: START("", "") }),
+      "--out",
+      "recusa-foto/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said).toContain(
+      "Wrote recusa-foto/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(said).toContain("A launch refuses this file until this is fixed:");
+    expect(readdirSync(out("recusa-foto/photos")).sort()).toEqual([
+      "praia-de-exemplo-1.jpg",
+      "praia-de-exemplo.jpg",
+    ]);
+  });
 });
 
 describe("pnpm launch:content with a Google Sheets link", () => {
@@ -497,7 +631,7 @@ describe("pnpm launch:content with a Google Sheets link", () => {
       "fetched https://docs.google.com/spreadsheets/d/1PlanilhaDeExemplo0000000000/export?format=xlsx",
     );
     expect(said).toContain(
-      "Wrote google/launch.json: 1 place, 0 boats and 0 moto-taxis.",
+      "Wrote google/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
     );
     expect(written("google/launch.json").places[0].offers).toEqual([
       "drinks",
