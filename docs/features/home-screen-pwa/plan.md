@@ -50,7 +50,22 @@
 - `apps/app/src/app/{+html.tsx,_layout.tsx}`
 - `apps/app/src/lib/{install-prompt.ts,install-prompt.test.ts,offline-worker.ts,offline-worker.dom.test.ts}`
 - `apps/app/src/components/{install-banner.tsx,update-banner.tsx,pwa-banners.dom.test.tsx}`
+- `apps/app/e2e/install-banner.spec.ts` (added for issue #285)
 - `apps/app/src/i18n/locales/{en,pt-BR,es,fr,nl,de}.json`
+
+## Fix for issue #285
+
+The built app runs React Compiler, which the unit tests do not.
+
+- The install mode is the `useSyncExternalStore` snapshot itself, so React
+  reads it again after each notification. `getInstallPromptVersion` and its
+  counter are gone.
+- "Add" and "Not now" remove the popup. If the focus was inside it, it moves to
+  the current page's link in the bottom bar, or in the header on a wide screen
+  (the first link there on a page without one, such as the privacy page),
+  before the popup goes and without delaying `prompt()`. A popup that closes by
+  itself does not move the focus.
+- `apps/app/e2e/install-banner.spec.ts` covers both against the built site.
 
 ## Risks
 
