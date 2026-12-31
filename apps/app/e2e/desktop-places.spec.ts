@@ -103,6 +103,12 @@ for (const width of WIDE) {
       expect(search.width).toBeGreaterThan(Math.min(width, 1200) - 40);
       expect(search.width).toBeLessThanOrEqual(1200);
       expect(await sideways(page)).toBe(0);
+      // A chip stays one line high beside chips that wrapped.
+      const chip = (await page
+        .getByTestId("filter-favorites")
+        .last()
+        .boundingBox())!;
+      expect(chip.height).toBe(box.height);
     }
   });
 }
@@ -137,8 +143,17 @@ for (const width of [1024, 1440]) {
     );
     await list(page).evaluate((root) => void (root.scrollTop = 900));
     await expect
-      .poll(async () => (await map.boundingBox())!.y)
+      // Under the header, where the list begins.
+      .poll(
+        async () =>
+          (await map.boundingBox())!.y - (await list(page).boundingBox())!.y,
+      )
       .toBeLessThan(40);
+    // Round, as the cards beside it.
+    await expect(map.locator("> div").first()).toHaveCSS(
+      "border-top-left-radius",
+      "28px",
+    );
     const stuck = (await map.boundingBox())!;
     expect(stuck.y).toBeGreaterThanOrEqual(0);
     expect(stuck.y + stuck.height).toBeLessThanOrEqual(HEIGHT);
@@ -148,6 +163,7 @@ for (const width of [1024, 1440]) {
 test("pointing at a card lights its dot on the map", async ({ page }) => {
   await open(page, LIST, 1440);
   const dot = page.getByTestId("dot-praia-do-vento-leste");
+  await expect(dot).toHaveAttribute("href", "/en/places/praia-do-vento-leste");
   const size = async () => (await dot.locator("> div").boundingBox())!.width;
   const plain = await size();
   await page.getByTestId("place-praia-do-vento-leste").hover();
@@ -210,9 +226,10 @@ test("a list with nothing to show reads well on a wide screen", async ({
   page,
 }) => {
   await open(page, `${LIST}?saved=1`, 1440);
-  const clear = page.getByRole("button", { name: /clear/i });
+  const clear = page.getByRole("button", { name: "Show all the places" });
   await expect(clear).toBeVisible();
-  expect((await clear.boundingBox())!.width).toBeLessThanOrEqual(640);
+  // As wide as its words, like the button under it.
+  expect((await clear.boundingBox())!.width).toBeLessThanOrEqual(360);
   const save = (await page.getByTestId("save-offline").boundingBox())!;
   expect(save.width).toBeLessThanOrEqual(640);
   expect(await sideways(page)).toBe(0);
