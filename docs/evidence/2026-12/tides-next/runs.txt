@@ -757,3 +757,29 @@ browser's own HTTP cache has expired. The page is read 7 seconds after opening.
 - With this change: "Rising until 12:53", "Tides for Dec 31, 2026", the whole table.
 In both cases the page asked the network once: /v1/destinations/cotijuba/tides?details=1
 A first run is not counted: the HTTP cache still held the answer, so no request left the browser.
+
+## 11. Saved tides never beat a usable answer (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks for tides that the worker can save, not for the ones already saved 155ms
+       × shows an answer that still arrives just before the screen gives up 267ms
+       × doesn't open a saved answer that has expired: the screen can still ask again 35ms
+       × leaves the saved answers alone for a read that has to save one 13ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to match object { Object (meta) }
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected "vi.fn()" to be called with arguments: [ { saved: false } ]
+ Test Files  2 failed (2)
+      Tests  4 failed | 68 passed (72)
+   Duration  11.00s (transform 34%, environment 29%, tests 19%, import 15%, setup 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx apps/app/src/components/home.dom.test.tsx tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1, on a laptop at load 50 to 110: one test of home.dom.test.tsx, "shows the
+fare source and dates independently of the timetable", passed its 5 s limit
+(TestTimeoutError). That file does not run this code: it replaces the reader.
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 199 passed (200)

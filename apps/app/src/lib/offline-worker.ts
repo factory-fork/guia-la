@@ -207,7 +207,7 @@ async function keepAnswers(locale: Locale): Promise<void> {
   if (!api.hasApi()) return;
   const answers = await Promise.allSettled([
     api.readBoatSchedules(),
-    api.readTides(),
+    api.readTides({ saved: false }),
     api.listLocalServices(locale),
   ]);
   // Without a signal just now: the next screen tries again.
