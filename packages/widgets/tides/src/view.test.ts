@@ -318,6 +318,62 @@ describe("toTidesView around 21:00 local and the validity edges", () => {
     }
   });
 
+  it("keeps a table's next-day tide around 21:00 local", () => {
+    const random = seeded(278);
+    for (let i = 0; i < 500; i++) {
+      const offset = Math.round((random() * 2 - 1) * 90 * 60_000);
+      const now = new Date(nineLocal + offset);
+      expect(
+        toTidesView(tableDayWithNextDay, now),
+        now.toISOString(),
+      ).toMatchObject({
+        kind: "table",
+        localDate: "2027-01-14",
+        nextDayTide: { at: "2027-01-15T05:10:00.000Z", localTime: "02:10" },
+      });
+    }
+  });
+
+  it("keeps a table's next-day tide until the answer ends, and never from then on", () => {
+    const random = seeded(227);
+    const start = Date.parse("2027-01-14T12:00:00Z");
+    const window = 24 * 60 * 60_000;
+    const base = tableDayWithNextDay as Available;
+    for (let i = 0; i < 500; i++) {
+      const series = start + Math.round(random() * window);
+      const answer = start + Math.round(random() * window);
+      const end = Math.min(series, answer);
+      const nudge = [-1000, -1, 0, 1, 1000][i % 5] ?? 0;
+      const view = toTidesView(
+        {
+          ...base,
+          data: {
+            ...base.data,
+            series: {
+              ...SERIES,
+              valid_until: new Date(series).toISOString(),
+            },
+          } as Available["data"],
+          meta: { ...base.meta, valid_until: new Date(answer).toISOString() },
+        },
+        new Date(end + nudge),
+      );
+      const label = JSON.stringify({ series, answer, nudge });
+      if (nudge < 0) {
+        expect(view, label).toMatchObject({
+          kind: "table",
+          nextDayTide: { at: "2027-01-15T05:10:00.000Z" },
+        });
+      } else {
+        expect(view, label).toMatchObject({
+          kind: "unavailable",
+          reason: "expired",
+        });
+        expect(view, label).not.toHaveProperty("nextDayTide");
+      }
+    }
+  });
+
   it("never decides availability from the series start: the server picks the day", () => {
     // The route only answers a day inside the series, so valid_from is the
     // server's edge. Around it the client shows the answer as sent and its

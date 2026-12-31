@@ -45,6 +45,18 @@ const resolve = (
   malformed = 0,
 ) => resolveTideDay({ at: iso(at), zone, series: s, statuses: st, malformed });
 
+/** Generated cases that are the same in every run (as in the widget's tests). */
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = state;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 describe("resolveTideDay: the local day", () => {
   it("returns only the points inside the local day, half-open at both ends", () => {
     const r = resolve("2026-12-06T12:00:00Z", [series()]);
@@ -498,6 +510,68 @@ describe("resolveTideDay: a published table", () => {
     const r = resolve("2027-04-30T12:00:00-03:00", [table({ points })], []);
     expect(r.available && r.localDate).toBe("2027-04-30");
     expect((r as { nextDayTide?: unknown }).nextDayTide).toBeUndefined();
+  });
+
+  // SPEC.md 9: property tests around 21:00 local and the validity edges.
+  describe("the next day's tide, in generated cases", () => {
+    const HOUR = 3_600_000;
+    // Four tides on every local day of April, so that a wrong date always has
+    // a tide to give.
+    const points = Array.from({ length: 30 * 4 }, (_, i) => ({
+      at: ms("2027-04-01T00:30:00-03:00") + i * 6 * HOUR,
+      heightM: 1 + (i % 2),
+    }));
+    const nextTideAt = (at: number, over: Partial<Series> = {}) => {
+      const r = resolveTideDay({
+        at: new Date(at),
+        zone: BELEM,
+        series: [table({ points, ...over })],
+        statuses: [],
+        malformed: 0,
+      });
+      if (!r.available) throw new Error("expected available");
+      return { localDate: r.localDate, at: r.nextDayTide?.at };
+    };
+
+    it("belongs to the next local day at any instant around 21:00 local", () => {
+      const random = seeded(278);
+      for (let i = 0; i < 60; i++) {
+        const day = Math.floor(random() * 29);
+        const nineLocal = ms("2027-04-01T21:00:00-03:00") + day * 24 * HOUR;
+        const at = nineLocal + Math.round((random() * 2 - 1) * 1.5 * HOUR);
+        expect(nextTideAt(at), new Date(at).toISOString()).toEqual({
+          localDate: `2027-04-${String(day + 1).padStart(2, "0")}`,
+          at: ms("2027-04-02T00:30:00-03:00") + day * 24 * HOUR,
+        });
+      }
+    });
+
+    it("is there exactly when the table covers that whole day", () => {
+      const random = seeded(62);
+      const dayStart = ms("2027-04-14T00:00:00-03:00");
+      const nextDayEnd = dayStart + 48 * HOUR;
+      const edges = [-24 * HOUR, -HOUR, -1001, -1000, -999, -1, 0, 1, HOUR];
+      for (let i = 0; i < 60; i++) {
+        const at = dayStart + Math.floor(random() * (24 * HOUR - 2000));
+        const edge = edges[i % edges.length] ?? 0;
+        const validUntil = new Date(nextDayEnd + edge);
+        // The start decides whether today is covered, never the next day.
+        const validFrom = new Date(
+          dayStart - (random() < 0.5 ? 0 : Math.floor(random() * 48 * HOUR)),
+        );
+        const label = JSON.stringify({ at, edge, validFrom });
+        expect(nextTideAt(at, { validFrom, validUntil }).at, label).toBe(
+          edge >= -1000 ? ms("2027-04-15T00:30:00-03:00") : undefined,
+        );
+      }
+    });
+
+    it("is not given for a day that the table covers only in part", () => {
+      const validFrom = iso("2027-04-14T03:00:00.001Z");
+      expect(() =>
+        nextTideAt(ms("2027-04-14T21:00:00-03:00"), { validFrom }),
+      ).toThrow("expected available");
+    });
   });
 
   it("leaves the samples of a curve as they were", () => {

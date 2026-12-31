@@ -809,3 +809,31 @@ Exit code: 0
  Test Files  2 passed (2)
       Tests  73 passed (73)
    Duration  3.10s (environment 45%, tests 24%, import 21%, transform 7%, worker 2%, setup 1%)
+
+## 13. A wrong phone clock, 21:00 local and the validity edges (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+         × opens the valid tides on a phone whose clock is a day fast 55ms
+         × skips the expired tides on a phone whose clock is a day slow 36ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to match object { ok: true }
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+ Test Files  1 failed (1)
+      Tests  2 failed | 61 passed (63)
+   Duration  2.90s (tests 43%, import 41%, transform 14%, setup 1%, worker 1%)
+
+The generated cases for the next day's tide (apps/api/test/tides.test.ts and
+packages/widgets/tides/src/view.test.ts) passed at once: they cover code that was
+already right. Two faults put into apps/api/src/tides.ts by hand, and taken out
+again, made the API's cases fail: the next date counted from the UTC date (2 failed),
+and a table that ends 1.001 seconds before the next day does taken as covering it
+(1 failed).
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/api/test/tides.test.ts packages/widgets/tides/src/view.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  5 passed (5)
+      Tests  164 passed (164)
+   Duration  11.20s (transform 34%, tests 30%, import 24%, environment 11%, setup 1%, worker 1%)

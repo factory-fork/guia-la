@@ -688,6 +688,54 @@ describe("tide reader", () => {
       expect(await settled(4_900)).toMatchObject({ ok: true });
     });
 
+    describe("after the API said what time it is", () => {
+      const endsAt = "2026-12-24T03:00:00.000Z";
+      beforeEach(async () => {
+        saved.set(
+          TIDES,
+          Response.json({
+            data: TIDE_DAY,
+            meta: { ...META, valid_until: endsAt },
+          }),
+        );
+        fetchMock.mockResolvedValueOnce(
+          answer({
+            commit: "0123456",
+            builtAt: "2026-12-23T11:00:00.000Z",
+            migrationHash: "synthetic",
+          }),
+        );
+      });
+
+      it.each([
+        ["a day fast", "2026-12-24T12:00:00.000Z"],
+        ["right", META.generated_at],
+      ])(
+        "opens the valid tides on a phone whose clock is %s",
+        async (_name, phone) => {
+          vi.setSystemTime(phone);
+          await readServerTime();
+          expect(await settled(4_900)).toMatchObject({ ok: true });
+        },
+      );
+
+      it("skips the expired tides on a phone whose clock is a day slow", async () => {
+        vi.setSystemTime("2026-12-22T12:00:00.000Z");
+        await readServerTime();
+        // 15 hours from the API's noon to the end of the answer.
+        await vi.advanceTimersByTimeAsync(15 * 3_600_000);
+        expect(await settled(4_900)).toBeUndefined();
+      });
+
+      it("doesn't count on that time after the phone slept", async () => {
+        vi.setSystemTime(META.generated_at);
+        await readServerTime();
+        // The date goes on while a phone sleeps; the other count may not.
+        vi.setSystemTime("2026-12-24T12:00:00.000Z");
+        expect(await settled(4_900)).toBeUndefined();
+      });
+    });
+
     it("leaves the saved answers alone for a read that has to save one", async () => {
       const readToSave: (options: { saved: boolean }) => Promise<unknown> =
         readTides;
