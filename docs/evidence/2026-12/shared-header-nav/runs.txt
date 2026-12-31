@@ -487,3 +487,15 @@ Exit code: 0 (tsc --noEmit, no output)
 Not checked on a device (also listed in spec.md): on iOS and Android (also
 before Android 15), check the 4 dp gap with the status bar visible, then
 resize in split screen with the menu open and scroll to the last language.
+
+## Follow-up: the least height counts the list's top padding
+
+### RED run (tests first)
+Command: pnpm exec vitest run apps/app/src/components/site-header-access.dom.test.tsx apps/app/src/components/site-header.dom.test.tsx apps/app/src/components/site-header-review-fixes.dom.test.tsx --maxWorkers=2
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > moves the web menu up by the amount the clamp took from the gap
+AssertionError: expected '-30px' to be '-34px' // Object.is equality
+ FAIL  |app| apps/app/src/components/site-header-access.dom.test.tsx > header access > keeps one option on screen when the button sits near the window's bottom
+AssertionError: expected '150px' to be '146px' // Object.is equality
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 34 passed (36)

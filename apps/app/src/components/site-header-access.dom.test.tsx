@@ -238,11 +238,11 @@ describe("header access", () => {
     await act(async () => byId("language-link")!.click());
     await flushMeasurement();
     const menu = byId("language-menu")!;
-    // The menu starts at 150, 30 px above the button's 180 px bottom; the
+    // The menu starts at 146, 34 px above the button's 180 px bottom; the
     // margin gives those 30 px back.
-    expect(menu.style.marginTop).toBe("-30px");
-    // 200 (window) - 150 (menu top) - 4 (smallest bottom inset).
-    expect(menu.style.maxHeight).toBe("46px");
+    expect(menu.style.marginTop).toBe("-34px");
+    // 200 (window) - 146 (menu top) - 4 (smallest bottom inset).
+    expect(menu.style.maxHeight).toBe("50px");
   });
 
   it("measures the button again when the window changes size while the menu is open", async () => {
@@ -294,8 +294,8 @@ describe("header access", () => {
     const menu = byId("language-menu")!;
     // 200 (window) - 4 (smallest bottom inset) - 44 (one option) - 2 (the
     // menu's two borders).
-    expect(menu.style.top).toBe("150px");
-    expect(menu.style.maxHeight).toBe("46px");
+    expect(menu.style.top).toBe("146px");
+    expect(menu.style.maxHeight).toBe("50px");
   });
 
   it("keeps the header clear of the side safe areas", async () => {
