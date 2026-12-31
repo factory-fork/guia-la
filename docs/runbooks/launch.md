@@ -190,8 +190,8 @@ It brings back the version that was online before, with the places, boats and mo
 | "A Worker secret changed since that version was online" | If the older version works with today's secrets, run the same command again with `--with-todays-secrets`. Otherwise launch the version you want. If the message says that the site now has the older data, note the bookmark it names first: running the command again drops work saved since |
 | "is online, but:" and a list | The site is up with those problems. `pnpm launch:back` brings back the version before, unless that one holds something withdrawn (see "Going back") |
 | "doesn't show version … yet" | Wait a minute and open the address. If it still shows the old version, run the command again |
-| "is online with the new content, but the launch didn't finish" | The new version answers visitors, but a later step failed, usually connecting the domain. Read the error under it, then run the same command again, or go back with `pnpm launch:back` |
-| "couldn't check which version" | Cloudflare didn't answer. The database may have the new content, and the message names the bookmark of the earlier data. Open the site to see which version is online, then run the command again |
+| "is online with the new content, but the launch didn't finish" | The new version answers visitors, but a later step failed, usually connecting the domain. Read the error under it, then run the same command again, or go back with `pnpm launch:back live` (or `test`) |
+| "can't tell which version" | Cloudflare didn't answer, or what is online changed during the launch. The database may have the new content, and the message names the bookmark of the earlier data. Open the site to see which version is online, then run the command again |
 | "The new version didn't go online" | The site is as it was, unless the message says that the earlier data wasn't put back: then the database has the new content, and the message names the bookmark of the earlier data. Read the error under it, then run the command again |
 | "Editors have worked in the database" | The content file no longer holds everything, so the command loads nothing |
 

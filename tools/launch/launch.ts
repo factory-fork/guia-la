@@ -6,6 +6,9 @@
 //   pnpm launch:live --content <file> [--domain <domain>]
 //   pnpm launch:back test|live             bring back the version before
 //
+// When Cloudflare refuses, the command names the flag for a new run:
+// --replace-settings (launch) or --with-todays-secrets (launch:back).
+//
 // Each one says what it will change and waits for a yes.
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";

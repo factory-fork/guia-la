@@ -273,8 +273,13 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   const validated = await account(tools);
   // From here on every cf child goes to that account, and to no other.
   tools = boundTo(tools, validated);
+  let before = new Set<string>();
   const refuseSplit = async () => {
-    const [now] = await currentDeployments(tools, name);
+    const deployments = await currentDeployments(tools, name);
+    const [now] = deployments;
+    before = new Set(
+      deployments.flatMap((d) => d.versions.map((v) => v.version_id)),
+    );
     if ((now?.versions?.length ?? 0) > 1) {
       throw new Stopped(
         `The ${env} site has a traffic split between versions. Resolve the split in Cloudflare before launching, so a launch cannot overwrite the split with a 100% rollout.`,
@@ -386,21 +391,28 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     );
   } catch (error) {
     // cf connects the domain last, so it can fail with this version online.
-    // The earlier data belongs under the earlier version only.
-    const isOnline = await currentDeployments(tools, name).then(
-      ([now]) => now?.annotations?.["workers/message"] === message,
-      (failure: unknown) =>
-        failure instanceof Error ? failure : new Error(String(failure)),
-    );
-    if (isOnline === true) {
+    // The earlier data belongs under the earlier version only, so it goes back
+    // only when every version online was already there before the launch.
+    let unsure = "";
+    let isOnline = false;
+    try {
+      const [now] = await currentDeployments(tools, name);
+      isOnline = now?.annotations?.["workers/message"] === message;
+      if (now?.versions.some((v) => !before.has(v.version_id))) {
+        unsure = "A version that wasn't there before this launch is online.";
+      }
+    } catch (failure) {
+      unsure = failure instanceof Error ? failure.message : String(failure);
+    }
+    if (isOnline) {
       tools.say(
         `The new version of the ${env} site is online with the new content, but the launch didn't finish. Read the error, then run the same command again, or go back with: pnpm launch:back ${env}`,
       );
       throw error;
     }
-    if (isOnline instanceof Error) {
+    if (unsure) {
       tools.say(
-        `This command couldn't check which version of the ${env} site is online, so it didn't put the earlier data back: the database ${name} may have the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${isOnline.message}`,
+        `This command can't tell which version of the ${env} site is online, so it didn't put the earlier data back: the database ${name} may have the new content. The data from before is at the Time Travel bookmark ${bookmark} for 7 days on the free plan.\n${unsure}`,
       );
       throw error;
     }
