@@ -88,15 +88,14 @@ A change that a visitor can see or use is tried on Cloudflare before it merges
    branch: that moves the head that you tried.
 4. Say what you could not try there, and why. That doesn't replace the proof: a
    changed flow without it, such as one that exists only in the phone apps,
-   isn't merged. Ask the owner what
-   to do.
+   isn't merged. Ask the owner what to do.
 
 Any push makes the proof old: do it again at the new head. Staging holds one
 version at a time and only made-up content. Say on the PR when you take it, and
 put `main` back when you finish. The
 [approval list](../security/APPROVAL-LIST.md#standing-exceptions) says when to
-ask the owner before you deploy there, for example for a branch with a new
-database migration or a PR from a fork.
+ask the owner before you deploy there, for example for a PR from a fork. For a
+branch that touches a database migration, the owner runs the deploy.
 
 A PR that changes nothing a visitor can see or use writes `QA proof: not needed` and why.
 
