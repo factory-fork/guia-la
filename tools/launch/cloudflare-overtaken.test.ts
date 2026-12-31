@@ -108,6 +108,100 @@ describe("a launch or a return that something overtakes", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("creates and migrates nothing when what is online changed while the launch looked for the databases", async () => {
+    const test = "guia-la-test";
+    await launch("a", sample());
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const commands: string[] = [];
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        commands.push(args.slice(0, 2).join(" "));
+        const out = await tools.cf(args, env, cwd);
+        if (args[0] === "d1" && args[1] === "list") {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+          // The live database is missing, so this launch would create it.
+          return JSON.stringify(
+            (JSON.parse(out) as { name: string }[]).filter(
+              (db) => db.name === test,
+            ),
+          );
+        }
+        return out;
+      },
+    };
+    await expect(launch("b", sample(), overtaken)).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(commands).toContain("d1 list");
+    expect(commands).not.toContain("d1 create");
+    expect(commands).not.toContain("d1 migrations");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("migrates nothing when what is online changed while the launch created a database", async () => {
+    const test = "guia-la-test";
+    await launch("a", sample());
+    cloudflare.databases.delete("guia-la-live");
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const commands: string[] = [];
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        commands.push(args.slice(0, 2).join(" "));
+        const out = await tools.cf(args, env, cwd);
+        if (args[1] === "create") {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+        }
+        return out;
+      },
+    };
+    await expect(launch("b", sample(), overtaken)).rejects.toThrow(
+      "changed while this command was waiting",
+    );
+    expect(commands).toContain("d1 create");
+    expect(commands).not.toContain("d1 migrations");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("changes nothing, and asks nothing more, when it can't look again before a restore", async () => {
+    await launch("a", sample());
+    await launch("b", sample());
+    let looked = false;
+    let questions = 0;
+    const commands: string[] = [];
+    const away: Tools = {
+      ...tools,
+      confirm: async () => {
+        questions += 1;
+        return true;
+      },
+      cf: async (args, env, cwd) => {
+        commands.push(args.slice(0, 3).join(" "));
+        if (looked && args[1] === "deployments" && args[2] === "list") {
+          looked = false;
+          throw new Error("Cloudflare is away");
+        }
+        const out = await tools.cf(args, env, cwd);
+        if (args[0] === "d1" && args[1] === "list") looked = true;
+        return out;
+      },
+    };
+    await expect(goBack(away, "test")).rejects.toThrow("Cloudflare is away");
+    expect(questions).toBe(1);
+    expect(commands).not.toContain("d1 time-travel restore");
+    expect(commands).not.toContain("workers deployments create");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("puts nothing online over a return that finished while the content loaded", async () => {
     const test = "guia-la-test";
     const all = sample();
