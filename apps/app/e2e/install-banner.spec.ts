@@ -216,6 +216,20 @@ test.describe("Android", () => {
     });
   }
 
+  test("on a page without a link of its own, focus moves to the first link", async ({
+    page,
+  }) => {
+    await showOffer(page, "accepted");
+    await goByBar(page, "places", "/en/places");
+    await page.goto("/en/privacy");
+    await recorded(page, "/en/privacy");
+    await offerInstall(page, "accepted");
+
+    await pressWithKeyboard(page, dismiss(page));
+
+    await expect(page.locator('[data-testid^="bar-"]').first()).toBeFocused();
+  });
+
   test("a popup closed by the app being installed leaves focus alone", async ({
     page,
   }) => {
