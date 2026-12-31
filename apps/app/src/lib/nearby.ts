@@ -31,6 +31,15 @@ export function nearby<T extends Pick<Place, "id" | "location">>(
  * for lists that wrap a place instead of being one. The given list is left
  * as it was; without a position the caller keeps its own order.
  */
+export function nearestFirst<T extends Pick<Place, "location">>(
+  position: Point,
+  items: readonly T[],
+): T[];
+export function nearestFirst<T>(
+  position: Point,
+  items: readonly T[],
+  at: (item: T) => Point,
+): T[];
 export function nearestFirst<T>(
   position: Point,
   items: readonly T[],

@@ -834,3 +834,8 @@ Red (packages/widgets/places/src/map.test.tsx, packages/map):
   AssertionError: expected 1 to be +0 // Object.is equality
   Test Files  1 failed | 6 passed (7)
   Tests  1 failed | 123 passed (124)
+
+Green (the files above, nearby.test.ts and places-shared-search.dom.test.tsx):
+
+  Test Files  15 passed (15)
+  Tests  177 passed (177)

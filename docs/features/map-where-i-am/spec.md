@@ -54,9 +54,10 @@
   press made on this page and passes `move` (the answers since then) beside
   `visitor`. So a press on another page or on an earlier visit, or a position
   already known when this page opens, asks for no move here. Trying the street
-  map again starts the count over, so the new map repeats no old move. Each increase of `move` is one move, also when the
-  coordinates did not change. A press made while the map's code is still
-  loading is part of that count, so the map moves once it is there.
+  map again starts the count over, so the new map repeats no old move.
+  Each increase of `move` is one move, also when the coordinates did not
+  change. Presses answered while the map's code is still loading are part of
+  that count: once the map is there it makes one move, to the latest position.
 
 ## 3. The visitor mark on the map adapter
 

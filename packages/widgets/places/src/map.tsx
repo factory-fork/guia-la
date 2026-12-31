@@ -209,7 +209,9 @@ export function PlacesMap({
                 setLost(false);
                 setAttempt((n) => n + 1);
                 // The new map starts with no move to repeat.
-                setCountFrom(answers);
+                setCountFrom((from) =>
+                  from === undefined ? undefined : answers,
+                );
               }}
             />
           )}
