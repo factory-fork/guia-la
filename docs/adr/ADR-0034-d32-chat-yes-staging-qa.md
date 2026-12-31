@@ -28,7 +28,7 @@ The owner decides in chat, and then has to repeat the decision as a GitHub comme
 
 (c) A change that a visitor can see or use needs QA proof before it merges: tried on Cloudflare at the PR's head, on the PR's web preview or on the staging site, with screenshots or a recording on the PR.
 
-(d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it without asking each time, and undoes that by deploying `main` again. The limits are in the staging exception of the [approval list](../security/APPROVAL-LIST.md#standing-exceptions). This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
+(d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it without asking each time, and puts the version on `main` back the same way. The limits are in the staging exception of the [approval list](../security/APPROVAL-LIST.md#standing-exceptions). This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
 
 ## Evidence
 
