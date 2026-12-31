@@ -781,6 +781,11 @@ describe("what may be stored (legacy #65)", () => {
         days: [{ departures: [{ local_time: "10:00" }] }],
       },
     });
+    const savedResponse = await worker.request(url);
+    expect(savedResponse?.headers.get("X-Guia-Saved-Route")).toBe("1");
+    net.online = true;
+    const liveResponse = await worker.request(url);
+    expect(liveResponse?.headers.get("X-Guia-Saved-Route")).toBeNull();
   });
 
   it("keeps a public answer, asked for without credentials", async () => {
