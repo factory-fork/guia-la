@@ -597,6 +597,132 @@ describe("tide reader", () => {
       expect(urls()).toEqual([TIDES + "?details=1"]);
     });
   });
+
+  // The previous offline worker gives up on a stalled connection only when it
+  // saved the very address it is asked for. It never saved the one with
+  // details=1, so the page looks at the saved answers itself, before the
+  // screen gives up at 5 seconds.
+  describe("when the connection stalls", () => {
+    const TIDES = "https://api.example.test/v1/destinations/cotijuba/tides";
+    const saved = new Map<string, Response>();
+    const madeAt = (generated_at: string, data: TideData = TIDE_DAY) =>
+      Response.json({ data, meta: { ...META, generated_at } });
+    const settled = async (ms: number) => {
+      const onSettled = vi.fn();
+      const read = readTides();
+      void read.then(onSettled);
+      await vi.advanceTimersByTimeAsync(ms);
+      return onSettled.mock.calls[0]?.[0] as unknown;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      saved.clear();
+      vi.stubGlobal("caches", {
+        match: vi.fn((url: string) => Promise.resolve(saved.get(url)?.clone())),
+      });
+      fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("opens the answer that the previous release saved, before the screen gives up", async () => {
+      saved.set(TIDES, madeAt("2026-12-23T09:00:00.000Z"));
+
+      expect(await settled(4_900)).toMatchObject({ ok: true, data: TIDE_DAY });
+      // No second request on a connection that is already too slow.
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the newest answer when both addresses are saved", async () => {
+      const newest = "2026-12-23T11:00:00.000Z";
+      saved.set(TIDES, madeAt("2026-12-23T09:00:00.000Z"));
+      saved.set(TIDES + "?details=1", madeAt(newest));
+      expect(await settled(4_900)).toMatchObject({
+        meta: { generated_at: newest },
+      });
+
+      saved.set(TIDES, madeAt("2026-12-23T11:30:00.000Z"));
+      expect(await settled(4_900)).toMatchObject({
+        meta: { generated_at: "2026-12-23T11:30:00.000Z" },
+      });
+    });
+
+    it("gives the network the time that the offline worker gives it", async () => {
+      saved.set(TIDES, madeAt("2026-12-23T09:00:00.000Z"));
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => resolve(answer(TIDE_DAY)), 4_100);
+          }),
+      );
+
+      expect(await settled(4_900)).toMatchObject({
+        meta: { generated_at: META.generated_at },
+      });
+    });
+
+    it("shows an answer that still arrives just before the screen gives up", async () => {
+      saved.set(TIDES, madeAt("2026-12-23T09:00:00.000Z"));
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => resolve(answer(TIDE_DAY)), 4_600);
+          }),
+      );
+
+      expect(await settled(4_900)).toMatchObject({
+        meta: { generated_at: META.generated_at },
+      });
+    });
+
+    it("doesn't open a saved answer that has expired: the screen can still ask again", async () => {
+      vi.setSystemTime("2026-12-24T03:00:00.000Z");
+      const until = (valid_until: string) =>
+        Response.json({ data: TIDE_DAY, meta: { ...META, valid_until } });
+      saved.set(TIDES, until("2026-12-24T03:00:00.000Z"));
+      expect(await settled(4_900)).toBeUndefined();
+
+      saved.set(TIDES, until("2026-12-25T03:00:00.000Z"));
+      expect(await settled(4_900)).toMatchObject({ ok: true });
+    });
+
+    it("leaves the saved answers alone for a read that has to save one", async () => {
+      const readToSave: (options: { saved: boolean }) => Promise<unknown> =
+        readTides;
+      saved.set(TIDES, madeAt("2026-12-23T09:00:00.000Z"));
+      const onSettled = vi.fn();
+      void readToSave({ saved: false }).then(onSettled);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(onSettled).not.toHaveBeenCalled();
+    });
+
+    it("keeps waiting for the network when nothing usable is saved", async () => {
+      saved.set(TIDES, new Response("not json"));
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => resolve(answer(TIDE_DAY)), 6_000);
+          }),
+      );
+
+      expect(await settled(6_100)).toMatchObject({ ok: true, data: TIDE_DAY });
+    });
+
+    it("keeps waiting where the browser has no saved answers to read", async () => {
+      vi.stubGlobal("caches", undefined);
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => resolve(answer(TIDE_DAY)), 6_000);
+          }),
+      );
+
+      expect(await settled(6_100)).toMatchObject({ ok: true, data: TIDE_DAY });
+    });
+  });
 });
 
 describe("weather reader", () => {

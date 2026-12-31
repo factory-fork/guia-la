@@ -727,3 +727,85 @@ Exit code: 0
  Test Files  1 passed (1)
       Tests  58 passed (58)
    Duration  3.91s (tests 46%, import 45%, transform 8%)
+
+## 10. A stalled connection opens the saved tides, under the previous worker too
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+       × opens the answer that the previous release saved, before the screen gives up 45ms
+       × opens the newest answer when both addresses are saved 13ms
+AssertionError: expected undefined to match object { ok: true, data: { …(7) } }
+ Test Files  1 failed (1)
+      Tests  2 failed | 54 passed (56)
+   Duration  2.85s (transform 39%, import 32%, tests 27%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  4 passed (4)
+      Tests  138 passed (138)
+   Duration  14.98s (transform 32%, tests 31%, import 27%, environment 9%)
+
+### Browser run (Chromium, Pixel 7 profile, on the NUC, 2026-12-31)
+The export and the local API of a4790549, with the 2027 tide table moved back a
+year, behind a small proxy that serves the previous worker
+(tools/offline/fixtures/previous-sw.js) and never answers a tides request once
+the connection "stalls". Only the plain tides address is saved, and the
+browser's own HTTP cache has expired. The page is read 7 seconds after opening.
+- The page can't read the saved answers (as before this change): "Could not load tides", "Try again".
+- With this change: "Rising until 12:53", "Tides for Dec 31, 2026", the whole table.
+In both cases the page asked the network once: /v1/destinations/cotijuba/tides?details=1
+A first run is not counted: the HTTP cache still held the answer, so no request left the browser.
+
+## 11. A usable answer comes before the saved tides, until 4.7 seconds (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks for tides that the worker can save, not for the ones already saved 155ms
+       × shows an answer that still arrives just before the screen gives up 267ms
+       × doesn't open a saved answer that has expired: the screen can still ask again 35ms
+       × leaves the saved answers alone for a read that has to save one 13ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to match object { Object (meta) }
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected "vi.fn()" to be called with arguments: [ { saved: false } ]
+ Test Files  2 failed (2)
+      Tests  4 failed | 68 passed (72)
+   Duration  11.00s (transform 34%, environment 29%, tests 19%, import 15%, setup 1%)
+
+### First run after the fix
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx apps/app/src/components/home.dom.test.tsx tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1, on a laptop at load 50 to 110: one test of home.dom.test.tsx, "shows the
+fare source and dates independently of the timetable", took longer than its 5 s limit
+(TestTimeoutError). That file does not run this code: it replaces the reader.
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 199 passed (200)
+
+### GREEN run
+Command: the same, on the same code, once the laptop was less busy
+Exit code: 0
+ Test Files  5 passed (5)
+      Tests  200 passed (200)
+   Duration  51.58s (tests 61%, import 19%, transform 10%, environment 8%, worker 1%)
+
+## 12. A tide read that never answers doesn't block later tries (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks again on a later screen when the tides never answer 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Duration  7.71s (environment 42%, transform 27%, tests 15%, worker 7%, setup 6%, import 3%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  2 passed (2)
+      Tests  73 passed (73)
+   Duration  3.10s (environment 45%, tests 24%, import 21%, transform 7%, worker 2%, setup 1%)

@@ -197,8 +197,73 @@ function timeFares<T>(
  * An API that refuses the key (an open tab after a rollback) or does not
  * answer at all (the previous offline worker only saved the plain address)
  * is asked once more without it, and that answer is returned whole.
+ *
+ * On a stalled connection the saved answer opens. The offline worker does that
+ * after 4 seconds, but the previous one only for the plain address, so the
+ * page looks for itself just before the screen gives up at 5. `saved: false`
+ * leaves that out, for a read whose purpose is to save a new answer.
  */
-export async function readTides(): Promise<ApiResult<TideData>> {
+export async function readTides({ saved = true } = {}): Promise<
+  ApiResult<TideData>
+> {
+  const asked = askTides();
+  if (!saved) return asked;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SAVED_TIDES_MS);
+  });
+  try {
+    const first = await Promise.race([asked, slow.then(savedTides)]);
+    return first ?? (await asked);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * As late as leaves time to read the saved answer before the tide screen's 5
+ * seconds: until then the network's own answer still comes first.
+ */
+const SAVED_TIDES_MS = 4_700;
+
+/**
+ * The newest tides in the browser's saved answers that are still valid. Never
+ * asks the network. An expired one would replace the screen's "Try again" with
+ * an answer that can't be used; the phone's clock is good enough to skip it,
+ * and the screen still checks the validity itself.
+ */
+async function savedTides(): Promise<ApiResult<TideData> | null> {
+  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
+  if (baseUrl === null || typeof caches === "undefined") return null;
+  const client = createClient({
+    baseUrl,
+    fetch: async (url) => {
+      const saved = await caches.match(url);
+      if (!saved) throw new Error("no saved tides");
+      return saved;
+    },
+  });
+  const params = { slug: getAppConfig().destinationId };
+  const found = await Promise.all([
+    client.getTides(params, { details: "1" }),
+    client.getTides(params, {}),
+  ]);
+  let newest: Extract<ApiResult<TideData>, { ok: true }> | null = null;
+  for (const result of found) {
+    if (!result.ok) continue;
+    const { generated_at, valid_until } = result.meta;
+    if (valid_until !== null && Date.parse(valid_until) <= Date.now()) continue;
+    if (
+      newest === null ||
+      Date.parse(generated_at) > Date.parse(newest.meta.generated_at)
+    ) {
+      newest = result;
+    }
+  }
+  return newest;
+}
+
+async function askTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
   const params = { slug: getAppConfig().destinationId };
   let result = await client.getTides(params, { details: "1" });
