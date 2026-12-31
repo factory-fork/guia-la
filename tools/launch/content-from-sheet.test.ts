@@ -218,7 +218,9 @@ describe("pnpm launch:content with an .xlsx file", () => {
     expect(said).toContain(
       "Left out:\n- Places row 5, Mirante de exemplo: Draft",
     );
-    expect(said).toContain("Look at these:\n- nothing");
+    expect(said).toContain(
+      'Look at these:\n- Places row 4, Praia de exemplo: "What\'s there" is read as: drinks, shade. The cell says: Bar e sombra',
+    );
     expect(said).toContain("pnpm launch:local --content out/launch.json");
     expect(said).not.toContain("    at ");
     const file = written("out/launch.json");
@@ -366,7 +368,7 @@ globalThis.Date = class extends Real {
   });
 
   it("reads a tick and a phone number that the sheet stores as numbers", () => {
-    // No real line has the area code 00.
+    // No real line has this number: none starts with 0 after its area code.
     const file = join(scratch, "numeros.xlsx");
     const [headings] = OTHER_TABS["Moto-taxi"] ?? [];
     writeFileSync(
@@ -385,7 +387,7 @@ globalThis.Date = class extends Real {
               C: "Moto",
               G: "2026-12-18",
             },
-            number("D4", "5500000000001.0") +
+            number("D4", "5591000000001.0") +
               number("E4", "1.0") +
               number("F4", "1"),
           ),
@@ -399,7 +401,7 @@ globalThis.Date = class extends Real {
       "Wrote numeros/launch.json: 1 place, 0 boats and 1 moto-taxi.",
     );
     expect(written("numeros/launch.json").services[0]).toMatchObject({
-      phone: "+5500000000001",
+      phone: "+5591000000001",
       whatsapp: true,
     });
   });

@@ -406,7 +406,10 @@ describe("places", () => {
         `Places row 4, Praia de exemplo: nothing in "What's there" is known, so it has no offers: ${whatsThere}`,
       ]);
     } else {
-      expect(notes).toEqual([]);
+      // The site shows the ids, not the text, so the text is shown beside them.
+      expect(notes).toEqual([
+        `Places row 4, Praia de exemplo: "What's there" is read as: ${offers.join(", ")}. The cell says: ${whatsThere}`,
+      ]);
     }
   });
 
@@ -464,7 +467,10 @@ describe("places", () => {
       ["drinks", "shade"],
       ["drinks", "shade"],
     ]);
-    expect(notes).toEqual([]);
+    expect(notes).toEqual([
+      'Places row 4, Praia de exemplo: "What\'s there" is read as: drinks, shade. The cell says: Bar e sombra',
+      'Places row 5, Sempre de exemplo: "What\'s there" is read as: drinks, shade. The cell says: Semana inteira, bar e sombra',
+    ]);
   });
 
   it.each([
@@ -473,12 +479,20 @@ describe("places", () => {
     "fechados",
     "fechadas",
     "em obras",
+    "em manutenção",
+    "em construção",
     "interditado",
     "interditada",
+    "interditados",
+    "interditadas",
     "desativado",
     "desativada",
+    "desativados",
+    "desativadas",
     "quebrado",
     "quebrada",
+    "quebrados",
+    "quebradas",
     "em reforma",
   ])('reads "%s" in "What\'s there" as a denial', (word) => {
     const { file, notes } = read({
@@ -504,7 +518,9 @@ describe("places", () => {
       ),
     });
     expect(file.places[0]?.offers).toEqual(["drinks", "shade"]);
-    expect(notes).toEqual([]);
+    expect(notes).toEqual([
+      'Places row 4, Praia de exemplo: "What\'s there" is read as: drinks, shade. The cell says: Bar que fecha às 18h, sombra e loja de obras',
+    ]);
   });
 
   it.each([
@@ -542,6 +558,19 @@ describe("places", () => {
       ]);
     },
   );
+
+  it('leaves the "What\'s there" of a place out when it asks something', () => {
+    const { file, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "What's there": "Bar e sombra, tem chuveiro?" }),
+      ),
+    });
+    expect(file.places[0]).not.toHaveProperty("offers");
+    expect(notes).toEqual([
+      'Places row 4, Praia de exemplo: "What\'s there" is left out: it is not checked yet',
+    ]);
+  });
 
   it("leave out a place without the text and the link it needs, and keep its slug free", () => {
     const { file, left } = read({
@@ -735,6 +764,7 @@ describe("boats", () => {
     ["To", "Cotijuba (exemplo), a confirmar", "Belém (exemplo)"],
     ["Operator", "Barco de exemplo, pendente", "Belém (exemplo)"],
     ["Departure times", "11:00, 7:00, verificar", "Belém (exemplo)"],
+    ["Exceptions", "25 Dec: no boats, verificar", "Belém (exemplo)"],
     [
       "Who confirmed it",
       "Associação de exemplo, a confirmar",
@@ -754,18 +784,21 @@ describe("boats", () => {
     },
   );
 
-  it("leaves a boat's Exceptions out when they still have to be confirmed", () => {
+  it("leaves out a boat whose Exceptions still have to be confirmed, with the entry that is confirmed", () => {
+    // Published with no exception, the boat would sail on the day it says no boats.
     const { file, left, notes } = read({
       Boats: table(
         BOAT_HEADINGS,
-        boat({ Exceptions: "25 Dec: no boats, verificar" }),
+        boat({
+          Exceptions: "25 Dec: no boats; 1 Jan: 08:00, 10:00, verificar",
+        }),
       ),
     });
-    expect(file.boats[0]?.exceptions).toEqual([]);
-    expect(left).toEqual([]);
-    expect(notes).toEqual([
-      'Boats row 4, Belém (exemplo): "Exceptions" is left out: it is not checked yet',
+    expect(file.boats).toEqual([]);
+    expect(left).toEqual([
+      'Boats row 4, Belém (exemplo): its "Exceptions" isn\'t checked yet, so the boat stays out',
     ]);
+    expect(notes).toEqual([]);
   });
 
   it("gives a boat linked to osm.org the OpenStreetMap licence", () => {
@@ -953,12 +986,12 @@ describe("boats", () => {
     ]);
   });
 });
-/** A Ready driver who said yes. No real line has the area code 00. */
+/** A Ready driver who said yes. No real line has this number: none starts with 0 after its area code. */
 const driver = (cells: Record<string, string> = {}) => ({
   "Driver's name": "Condutor de exemplo",
   Status: "Ready",
   Vehicle: "Moto",
-  Phone: "00 00000-0001",
+  Phone: "91 00000-0001",
   WhatsApp: "1",
   "Said yes": "1",
   "Asked on": "2026-12-18",
@@ -979,7 +1012,7 @@ describe("moto-taxis", () => {
       slug: "condutor-de-exemplo",
       name: "Condutor de exemplo",
       vehicle: "moto",
-      phone: "+55 00 00000-0001",
+      phone: "+55 91 00000-0001",
       whatsapp: true,
       consent: {
         consentedAt: "2026-12-18",
@@ -1032,9 +1065,9 @@ describe("moto-taxis", () => {
 
   it("keep a number that already has its country's code, and read a price", () => {
     expect(
-      drivers({ Phone: "+55 00 00000-0001", "Starting price": "R$ 12,50" }),
+      drivers({ Phone: "+55 91 00000-0001", "Starting price": "R$ 12,50" }),
     ).toMatchObject({
-      phone: "+55 00 00000-0001",
+      phone: "+55 91 00000-0001",
       priceFrom: 12.5,
     });
   });
@@ -1076,6 +1109,7 @@ describe("moto-taxis", () => {
       'Moto-taxi row 9, Sexto de exemplo: their Vehicle "bicicleta" isn\'t moto or motorrete',
     ]);
     expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, pix',
       "Moto-taxi row 10, Sétimo de exemplo: \"WhatsApp\" isn't a tick, so the file says the number isn't on WhatsApp",
       'Moto-taxi row 10, Sétimo de exemplo: "Days and hours" is left out: it can\'t be read. Write it like "Seg a sáb, 7h às 18h30"',
       'Moto-taxi row 10, Sétimo de exemplo: "Starting price" is left out: it can\'t be read. Write it like "R$ 15" or "A partir de R$ 12,50"',
@@ -1114,17 +1148,18 @@ describe("moto-taxis", () => {
     expect(notes).toEqual([]);
   });
 
-  // No real line has the area code 00.
+  // No real line has these numbers: none starts with 0 after its area code,
+  // and a mobile's other eight digits never started with 0 either.
   it.each([
-    ["00 00000-0001", "+55 00 00000-0001"],
-    ["00 90000-0001", "+55 00 90000-0001"],
+    ["91 00000-0001", "+55 91 00000-0001"],
+    ["91 90000-0001", "+55 91 90000-0001"],
   ])('reads "%s", 10 or 11 digits without "+", as "%s"', (written, phone) => {
     expect(drivers({ Phone: written })?.phone).toBe(phone);
   });
 
   it.each([
-    ["55 00 00000-0001", "+55 00 00000-0001"],
-    ["55 00 90000-0001", "+55 00 90000-0001"],
+    ["55 91 00000-0001", "+55 91 00000-0001"],
+    ["55 91 90000-0001", "+55 91 90000-0001"],
   ])(
     'reads "%s", 12 or 13 digits without "+" that start with 55, as "%s"',
     (written, phone) => {
@@ -1132,7 +1167,7 @@ describe("moto-taxis", () => {
     },
   );
 
-  it.each(["0000-0001", "00 0000-001", "00 0 0000-00001", "00 00 00000-0000"])(
+  it.each(["0000-0001", "91 0000-001", "91 0 0000-00001", "91 00 00000-0000"])(
     'leaves out "%s": without "+" it is no Brazilian number',
     (written) => {
       const { file, left } = read({
@@ -1145,15 +1180,42 @@ describe("moto-taxis", () => {
     },
   );
 
-  it.each(["+55 00 00000-0001", "+55 00 90000-0001"])(
+  it.each(["091 0000-0001", "0800 000 0001"])(
+    'leaves out "%s": without "+" its digits start with 0, so it is no Brazilian number',
+    (written) => {
+      const { file, left } = read({
+        "Moto-taxi": table(SERVICE_HEADINGS, driver({ Phone: written })),
+      });
+      expect(file.services).toEqual([]);
+      expect(left).toEqual([
+        "Moto-taxi row 4, Condutor de exemplo: their Phone can't be read. Write the number with its area code",
+      ]);
+    },
+  );
+
+  it.each(["+55 91 00000-0001", "+55 91 90000-0001"])(
     'keeps "%s": 10 or 11 digits after its 55',
     (written) => {
       expect(drivers({ Phone: written })?.phone).toBe(written);
     },
   );
 
-  it.each(["+55 00 0000-001", "+55 00 00 0000-0001", "+55 00 00 00000-0000"])(
+  it.each(["+55 91 0000-001", "+55 91 00 0000-0001", "+55 91 00 00000-0000"])(
     'leaves out "%s": not 10 or 11 digits after its 55',
+    (written) => {
+      const { file, left } = read({
+        "Moto-taxi": table(SERVICE_HEADINGS, driver({ Phone: written })),
+      });
+      expect(file.services).toEqual([]);
+      expect(left).toEqual([
+        "Moto-taxi row 4, Condutor de exemplo: their Phone can't be read. Write the number with its area code",
+      ]);
+    },
+  );
+
+  // The first has the "+", the second has only its 55, and the third is a free call.
+  it.each(["+55 00 00000-0001", "55 00 00000-0001", "+55 0800 000 0001"])(
+    'leaves out "%s": its digits start with 0 after the 55',
     (written) => {
       const { file, left } = read({
         "Moto-taxi": table(SERVICE_HEADINGS, driver({ Phone: written })),
@@ -1182,21 +1244,23 @@ describe("moto-taxis", () => {
     expect(file.services[0]).not.toHaveProperty("priceFrom");
     expect(notes).toEqual([
       'Moto-taxi row 4, Condutor de exemplo: "Starting price" is left out: it is more than the site allows',
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, pix',
     ]);
     expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
   });
 
-  // No real line has the area code 00.
+  // No real line has this number: none starts with 0 after its area code.
   it('leaves out a "Where they go" that holds a number, without repeating it', () => {
     const { file, left, notes } = read({
       "Moto-taxi": table(
         SERVICE_HEADINGS,
-        driver({ "Where they go": "Ligar antes: 00 00000-0001" }),
+        driver({ "Where they go": "Ligar antes: 91 00000-0001" }),
       ),
     });
     expect(file.services[0]).not.toHaveProperty("area");
     expect(notes).toEqual([
       'Moto-taxi row 4, Condutor de exemplo: "Where they go" is left out: it holds a number',
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, pix',
     ]);
     expect(JSON.stringify([left, notes])).not.toMatch(/0{3,}/);
   });
@@ -1206,13 +1270,16 @@ describe("moto-taxis", () => {
       Places: table(PLACE_HEADINGS, place()),
       "Moto-taxi": table(SERVICE_HEADINGS, driver({ "Where they go": area })),
     });
+    const paid =
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, pix';
     const fits = read(sheet("a".repeat(120)));
     expect(fits.file.services[0]?.area).toHaveLength(120);
-    expect(fits.notes).toEqual([]);
+    expect(fits.notes).toEqual([paid]);
     const long = read(sheet("a".repeat(121)));
     expect(long.file.services[0]).not.toHaveProperty("area");
     expect(long.notes).toEqual([
       'Moto-taxi row 4, Condutor de exemplo: "Where they go" is left out: it is longer than the site allows',
+      paid,
     ]);
     // One long text used to make a launch refuse the whole file.
     expect(parseCheckedContent(long.file, "pt-BR")).toMatchObject({ ok: true });
@@ -1257,6 +1324,67 @@ describe("moto-taxis", () => {
         (heading) => `${at}${heading}" is left out: it is not checked yet`,
       ),
     );
+  });
+
+  it('leaves the "Starting price" of a driver out when it asks something', () => {
+    const { file, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "Starting price": "R$ 15?" }),
+      ),
+    });
+    expect(file.services[0]).not.toHaveProperty("priceFrom");
+    expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "Starting price" is left out: it is not checked yet',
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, pix',
+    ]);
+  });
+
+  it('leaves the "How to pay" of a driver out when it asks something', () => {
+    const { file, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "How to pay": "Aceita Pix?" }),
+      ),
+    });
+    expect(file.services[0]).toMatchObject({
+      slug: "condutor-de-exemplo",
+      payments: [],
+    });
+    expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is left out: it is not checked yet',
+    ]);
+  });
+
+  it('says what "How to pay" is read as, without repeating the cell', () => {
+    const { file, notes } = read({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "How to pay": "Dinheiro, cartão ou vale" }),
+      ),
+    });
+    expect(file.services[0]?.payments).toEqual(["cash", "card"]);
+    expect(notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "How to pay" is read as: cash, card',
+    ]);
+  });
+
+  it('says what "Starting price" is read as when the cell names more than one amount', () => {
+    const sheet = (cost: string) => ({
+      "Moto-taxi": table(
+        SERVICE_HEADINGS,
+        driver({ "Starting price": cost, "How to pay": "" }),
+      ),
+    });
+    const several = read(sheet("Vila R$ 20, centro R$ 10,50"));
+    expect(several.file.services[0]).toMatchObject({ priceFrom: 10.5 });
+    expect(several.notes).toEqual([
+      'Moto-taxi row 4, Condutor de exemplo: "Starting price" is read as R$ 10,50',
+    ]);
+    // One amount is all the site shows, so there is nothing to compare it with.
+    const one = read(sheet("A partir de R$ 10,50"));
+    expect(one.file.services[0]).toMatchObject({ priceFrom: 10.5 });
+    expect(one.notes).toEqual([]);
   });
 
   it.each([
@@ -1338,7 +1466,7 @@ describe("photos", () => {
 
 describe("values that are easy to misread", () => {
   it("never shows a name that holds a number", () => {
-    const number = "+55 00 00000-0003";
+    const number = "+55 91 00000-0003";
     const { left } = read({
       Places: table(PLACE_HEADINGS, place({ Name: number, Type: "viewpoint" })),
       Boats: table(BOAT_HEADINGS, boat({ From: number, Sun: "yes" })),
@@ -1401,7 +1529,7 @@ describe("values that are easy to misread", () => {
   });
 
   it("never repeats a number pasted into a driver's Status or Vehicle", () => {
-    const number = "+55 00 00000-0003";
+    const number = "+55 91 00000-0003";
     const { left } = read({
       "Moto-taxi": table(
         SERVICE_HEADINGS,
@@ -1414,8 +1542,8 @@ describe("values that are easy to misread", () => {
   });
 
   it('never repeats a Type, a Location, a "What\'s there", a day cell or an exception that holds a number', () => {
-    // No real line has the area code 00.
-    const number = "00 00000-0003";
+    // No real line has this number: none starts with 0 after its area code.
+    const number = "91 00000-0003";
     const { left, notes } = read({
       Places: table(
         PLACE_HEADINGS,
@@ -1425,6 +1553,10 @@ describe("values that are easy to misread", () => {
         place({
           Name: "Outra praia de exemplo",
           "What's there": `Pedalinhos, ${number}`,
+        }),
+        place({
+          Name: "Mais uma praia de exemplo",
+          "What's there": `Bar, ${number}`,
         }),
       ),
       Boats: table(
@@ -1448,8 +1580,63 @@ describe("values that are easy to misread", () => {
     ]);
     expect(notes).toEqual([
       'Places row 6, Outra praia de exemplo: nothing in "What\'s there" is known, so it has no offers: a number',
+      'Places row 7, Mais uma praia de exemplo: "What\'s there" is read as: drinks. The cell says: a number',
     ]);
     expect(JSON.stringify([left, notes])).not.toMatch(/0{3,}/);
+  });
+
+  it('leaves out a place and a boat whose "Who confirmed it" holds a number, without showing it', () => {
+    const who = "Maria de exemplo, 91 00000-0001";
+    const { file, left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "Who confirmed it": who }),
+        place(),
+      ),
+      Boats: table(BOAT_HEADINGS, boat({ "Who confirmed it": who }), boat()),
+    });
+    // Each second row takes the slug that the first would have had.
+    expect(file.places.map((row) => row.slug)).toEqual(["praia-de-exemplo"]);
+    expect(file.boats.map((row) => row.slug)).toEqual([
+      "belem-exemplo-cotijuba-exemplo",
+    ]);
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: "Who confirmed it" holds a number, so the place stays out',
+      'Boats row 4, Belém (exemplo): "Who confirmed it" holds a number, so the boat stays out',
+    ]);
+    expect(notes).toEqual([]);
+    expect(JSON.stringify([file, left, notes])).not.toMatch(/0{3,}/);
+  });
+
+  it("keeps a boat's Operator, a place's Description and \"How to get there\" that hold a number, and say so", () => {
+    const number = "91 00000-0001";
+    const { file, left, notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({
+          Description: `Ligar para ${number}`,
+          "How to get there": `Ligar para ${number}`,
+        }),
+      ),
+      Boats: table(
+        BOAT_HEADINGS,
+        boat({ Operator: `Lancha de exemplo, ${number}` }),
+      ),
+    });
+    expect(file.places[0]).toMatchObject({
+      content: { "pt-BR": { summary: `Ligar para ${number}` } },
+      howToGetThere: { "pt-BR": `Ligar para ${number}` },
+    });
+    expect(file.boats[0]?.operator).toBe(`Lancha de exemplo, ${number}`);
+    expect(left).toEqual([]);
+    const will =
+      '" holds a number that visitors will see, so check that its owner agreed';
+    expect(notes).toEqual([
+      `Places row 4, Praia de exemplo: "Description${will}`,
+      `Places row 4, Praia de exemplo: "How to get there${will}`,
+      `Boats row 4, Belém (exemplo): "Operator${will}`,
+    ]);
+    expect(notes.join()).not.toContain(number);
   });
 
   it.each([
@@ -1528,6 +1715,8 @@ describe("text that still has to be confirmed", () => {
     "verificar",
     "Verifique",
     "Pendente",
+    "Pendentes",
+    "a definir",
   ])('reads the whole word "%s" in a cell that would be published', (word) => {
     const { file, left, notes } = read({
       Places: table(
@@ -1557,20 +1746,33 @@ describe("text that still has to be confirmed", () => {
     ]);
   });
 
-  it.each([
-    "confirmada",
-    "confirmado",
-    "verificado",
-    "conferencia",
-    "pendentes",
-  ])('reads "%s" as another word, so nothing is left out', (word) => {
+  it.each(["confirmada", "confirmado", "verificado", "conferencia"])(
+    'reads "%s" as another word, so nothing is left out',
+    (word) => {
+      const { file, left, notes } = read({
+        Places: table(
+          PLACE_HEADINGS,
+          place({ Description: `Uma praia ${word} pela associação.` }),
+        ),
+      });
+      expect(file.places).toHaveLength(1);
+      expect([left, notes]).toEqual([[], []]);
+    },
+  );
+
+  it('reads a "?" in any other cell as nothing that still has to be confirmed', () => {
     const { file, left, notes } = read({
       Places: table(
         PLACE_HEADINGS,
-        place({ Description: `Uma praia ${word} pela associação.` }),
+        place({
+          Description: "Uma praia de exemplo? Sim.",
+          "How to get there": "De barco? Sim.",
+        }),
       ),
     });
-    expect(file.places).toHaveLength(1);
+    expect(file.places[0]).toMatchObject({
+      howToGetThere: { "pt-BR": "De barco? Sim." },
+    });
     expect([left, notes]).toEqual([[], []]);
   });
 
@@ -1671,6 +1873,23 @@ describe("a day after today", () => {
       validUntil: "2027-09-01",
     });
     expect(left).toEqual([]);
+  });
+
+  it("notes when a boat's Valid until is before today, so the site shows no departures", () => {
+    const until = (day: string) =>
+      read({
+        Boats: table(BOAT_HEADINGS, boat({ "Valid until": day })),
+      });
+    // The last day still has its departures, so it isn't past.
+    const today = until(TODAY);
+    expect(today.file.boats).toHaveLength(1);
+    expect([today.left, today.notes]).toEqual([[], []]);
+    const past = until("2026-12-30");
+    expect(past.file.boats[0]).toMatchObject({ validUntil: "2026-12-30" });
+    expect(past.left).toEqual([]);
+    expect(past.notes).toEqual([
+      "Boats row 4, Belém (exemplo): its Valid until (2026-12-30) is before today (2026-12-31), so the site shows no departures",
+    ]);
   });
 
   it("counts today in Belém, whatever this computer's clock says", () => {
