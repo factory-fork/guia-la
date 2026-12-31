@@ -58,6 +58,12 @@ it("asks for the boats, tides and services once the worker can keep them", async
   expect(read.listLocalServices).toHaveBeenCalledWith("pt-BR");
 });
 
+it("asks for tides that the worker can save, not for the ones already saved", async () => {
+  worker.controller = {};
+  await keep("en");
+  expect(read.readTides).toHaveBeenCalledWith({ saved: false });
+});
+
 it("asks once for each language, however many screens are opened", async () => {
   worker.controller = {};
   await keep("en");
