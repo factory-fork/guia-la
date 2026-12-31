@@ -58,6 +58,11 @@ async function serveBoats(page: Page): Promise<void> {
         route_from: from,
         route_to: to,
         operator: "Synthetic",
+        // Asked with provenance, the app takes no departure without it.
+        source: "Synthetic",
+        source_url: "https://example.invalid/boats",
+        checked_at: iso(now),
+        license: "CC0 1.0",
         departs_at: iso(at),
         local_date: iso(at - 3 * HOUR).slice(0, 10),
         local_time: iso(at - 3 * HOUR).slice(11, 16),
@@ -77,7 +82,8 @@ async function serveBoats(page: Page): Promise<void> {
             sail(5, "Cotijuba", "Icoaraci"),
           ],
         }
-      : {};
+      : // The server's time comes from the envelope of the build answer.
+        { commit: "e2e", builtAt: "unknown", migrationHash: "unknown" };
     return route.fulfill({ json: { data, meta: meta() } });
   });
   // Added last, so it is asked first.
@@ -226,6 +232,28 @@ test("a place from 1024 px: the picture beside the text, and it stays", async ({
   expect(bottom(stays)).toBeLessThanOrEqual(HEIGHT);
 });
 
+test("from 768 px a place's picture is round on all four corners", async ({
+  page,
+}) => {
+  for (const width of [768, 1024]) {
+    await open(page, PLACE, width);
+    const radii = await page
+      .getByTestId("place-cover")
+      .locator("img")
+      .first()
+      .evaluate((img) => {
+        const style = getComputedStyle(img);
+        return [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomRightRadius,
+          style.borderBottomLeftRadius,
+        ];
+      });
+    expect(radii, `${width}`).toEqual(["28px", "28px", "28px", "28px"]);
+  }
+});
+
 test("running text and pages keep to their widths", async ({ page }) => {
   for (const width of WIDTHS) {
     await open(page, PLACE, width);
@@ -275,6 +303,8 @@ async function tabStops(page: Page) {
 }
 
 test("Tab goes the way the page reads", async ({ page }) => {
+  // Six page loads and a key press for every stop.
+  test.slow();
   await serveBoats(page);
   for (const path of [HOME, PLACE]) {
     for (const width of [768, 1024, 1440]) {
