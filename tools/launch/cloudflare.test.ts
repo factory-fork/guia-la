@@ -901,6 +901,80 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("puts no data back when other traffic replaced the version from before", async () => {
+    const live = "guia-la-live";
+    const all = sample({ sample: false });
+    const fewer = sample({ sample: false, places: all.places.slice(2) });
+    const put = (t: Tools, content: CheckedContent, domain?: string) =>
+      putOnline(t, { env: "live", content, commit: "a", domain });
+    await put(tools, all);
+    const deployments = () => cloudflare.scripts.get(live)!.deployments;
+    // The new version goes online, its domain fails, and someone splits the
+    // traffic before this command looks at what is online.
+    const splitting: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        try {
+          return await tools.cf(args, env, cwd);
+        } catch (error) {
+          if (args[0] === "deploy") {
+            const [before, after] = deployments().slice(-2);
+            deployments().push({
+              ...after!,
+              id: "split",
+              annotations: {},
+              versions: [before!, after!].map((d) => ({
+                version_id: d.versions[0]!.version_id,
+                percentage: 50,
+              })),
+            });
+          }
+          throw error;
+        }
+      },
+    };
+    cloudflare.refuseDomains = true;
+    await expect(put(splitting, fewer, "example.org")).rejects.toThrow(
+      "Domain refused for a test",
+    );
+    expect(deployments().at(-1)?.id).toBe("split");
+    expect(places(live)).toBe(fewer.places.length);
+    expect(said.at(-1)).toMatch(/bookmark [0-9a-f-]+/);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("keeps the data of a first launch that went online without its message", async () => {
+    const live = "guia-la-live";
+    const content = sample({ sample: false });
+    const unnamed: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        try {
+          return await tools.cf(args, env, cwd);
+        } catch (error) {
+          for (const d of cloudflare.scripts.get(live)?.deployments ?? []) {
+            d.annotations = {};
+          }
+          throw error;
+        }
+      },
+    };
+    cloudflare.refuseDomains = true;
+    await expect(
+      putOnline(unnamed, {
+        env: "live",
+        content,
+        commit: "a",
+        domain: "example.org",
+      }),
+    ).rejects.toThrow("Domain refused for a test");
+    expect(cloudflare.scripts.get(live)?.deployments).toHaveLength(1);
+    expect(places(live)).toBe(content.places.length);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("puts no data back when it can't tell which version is online", async () => {
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
