@@ -47,7 +47,6 @@ const mark = (name: string) => `[data-layout="${name}"]`;
  * the grid. The drawn map beside it is for `wide` screens only.
  */
 const placesCss = () => [
-  `html [data-map="aside"] { display: none; }`,
   from(
     LAYOUT.medium,
     `html [data-card="card"] { margin-left: 0 !important; margin-right: 0 !important; border-radius: 28px !important; }
@@ -72,7 +71,7 @@ html [data-testid="places-map-card"] > * { max-width: ${LAYOUT.text}px; }`,
     `html [data-card="page"] { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); column-gap: ${LAYOUT.gap}px; }
 html [data-card="page"] > * { grid-column: 1 / -1; min-width: 0; }
 html [data-card="page"] > [data-card="list"] { grid-column: 1; }
-html [data-card="page"] > [data-map="aside"] { display: flex; grid-column: 2; align-self: start; padding-right: 16px; }`,
+html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }`,
   ),
 ];
 

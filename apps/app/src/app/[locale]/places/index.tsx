@@ -300,7 +300,12 @@ function Places({
           </WrapGrid>
           {/* Web only: the native apps have no stylesheet to hide it. */}
           {Platform.OS === "web" && drawnMap ? (
-            <Column sticky {...placesMarks.aside}>
+            <Column
+              sticky
+              {...placesMarks.aside}
+              // Shown by layoutCss, beside the list.
+              style={{ display: "none" }}
+            >
               <StillMap
                 map={drawnMap}
                 name={destination.name}
