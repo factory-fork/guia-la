@@ -110,7 +110,9 @@ function cellText(body: string, type: string, strings: string[]): string {
       : decode(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "");
   const text =
     type === "s"
-      ? (strings[Number(raw)] ?? "")
+      ? raw.trim() === ""
+        ? ""
+        : (strings[Number(raw)] ?? "")
       : type === "b"
         ? raw.trim() === "1"
           ? "1"

@@ -49,6 +49,7 @@ function date(text: string): string | undefined {
   }
   if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
   const serial = Number(value);
+  if (serial > 2_958_465) return undefined; // after the year 9999
   // Day 1 is 1900-01-01. Excel counts a 29 February 1900 that never was.
   const day = new Date(
     Date.UTC(1899, 11, serial < 60 ? 31 : 30) + Math.floor(serial) * 86_400_000,
@@ -73,11 +74,7 @@ function time(text: string): string | undefined {
 
 /** A clock as a driver says it: "7h", "18h30" or "08:00", as "07:00". */
 function clock(text: string): string | undefined {
-  const match = /^(\d{1,2})(?:(?::|h)(\d{2})?)?$/.exec(text);
-  if (!match || Number(group(match, 1)) > 23 || Number(group(match, 2)) > 59) {
-    return undefined;
-  }
-  return `${group(match, 1).padStart(2, "0")}:${group(match, 2) || "00"}`;
+  return time(text.replace(/^(\d{1,2})h$/, "$1:00").replace("h", ":"));
 }
 
 type Spot = { lat: number; lng: number };
@@ -164,7 +161,7 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
     const status = row[tab.column("Status")] ?? "";
     const at = `${tab.name} row ${number}, ${name}`;
     if (status !== "Ready") {
-      out.left.push(`${at}: ${status || "no status"}`);
+      out.left.push(`${at}: ${shown(status) || "no status"}`);
       continue;
     }
     list.push({
@@ -180,6 +177,10 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
   }
   return list;
 }
+
+/** Text the owner is shown again, unless it may hold someone's phone number. */
+const shown = (text: string) =>
+  text.replace(/\D/g, "").length < 6 ? text : "a number";
 
 const EDGE = { before: "(?<![\\p{L}\\p{N}])", after: "(?![\\p{L}\\p{N}])" };
 
@@ -408,6 +409,11 @@ function exceptions(
           `its exception "${written}" isn't a day of the calendar`,
         );
       }
+      if (date < from || date > until) {
+        return problem(
+          `its exception "${written}" is outside ${from} to ${until}`,
+        );
+      }
     } else {
       const inside: string[] = [];
       for (
@@ -431,7 +437,7 @@ function exceptions(
       }
       if (inside.length > 1) {
         return problem(
-          `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${inside.at(-1)?.slice(0, 4)}: no boats"`,
+          `its exception "${written}" is in two years from ${from} to ${until}. Write the year, as "${dayAndMonth} ${inside.at(-1)?.slice(0, 4)}: ${group(match, 4)}"`,
         );
       }
       const [only] = inside;
@@ -612,10 +618,16 @@ function hours(text: string): Record<string, unknown> | undefined {
   return { days, from, until };
 }
 
-/** The first amount in reais a text names: "R$ 15", "R$ 12,50". */
+/** The first amount in reais a text names: "R$ 15", "R$ 12,50", "R$ 1.200,50". */
 function price(text: string): number | undefined {
-  for (const [written = ""] of text.matchAll(/R\$\s*(\d+(?:[.,]\d+)?)/gi)) {
-    const amount = Number(written.replace("R$", "").trim().replace(",", "."));
+  for (const [, written = ""] of text.matchAll(/R\$\s*(\d[\d.,]*)/gi)) {
+    const said = written.replace(/[.,]+$/, "");
+    const amount = /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(said)
+      ? Number(said.replaceAll(".", "").replace(",", "."))
+      : /^\d+\.\d{1,2}$/.test(said)
+        ? Number(said)
+        : undefined;
+    if (amount === undefined) return undefined;
     if (amount > 0) return amount;
   }
   return undefined;
@@ -674,7 +686,7 @@ function services(tab: Tab, out: Lists): Record<string, unknown>[] {
     if (!askedOn) return left('"Asked on" isn\'t a date');
     const vehicle = get("Vehicle").trim().toLowerCase();
     if (vehicle !== "moto" && vehicle !== "motorrete") {
-      return left(`their Vehicle "${vehicle}" isn't moto or motorrete`);
+      return left(`their Vehicle "${shown(vehicle)}" isn't moto or motorrete`);
     }
     // What is said about a driver never holds their number, so a number that
     // can't be read is only named.

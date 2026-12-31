@@ -39,9 +39,9 @@ The weather is the only thing that runs on a schedule. The API also has a job th
 
 The live site takes one JSON file with everything a visitor reads. Keep it outside git, for example in `tools/launch/content/launch.json`, which git ignores. It is also the record of where each entry came from and who agreed to it, so keep a backup.
 
-To write that file from the spreadsheet, give a link that anyone can open, or a copy saved as .xlsx:
+To write that file from the spreadsheet, give a link that anyone can open, or a copy saved as .xlsx. Put your spreadsheet's link in the place of this one, and keep the quotes:
 
-    pnpm launch:content https://docs.google.com/spreadsheets/d/<id>/edit
+    pnpm launch:content 'https://docs.google.com/spreadsheets/d/ID/edit'
     pnpm launch:content planilha.xlsx --out tools/launch/content/launch.json
 
 It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It adds no photo: it lists each one for you to add by hand.
