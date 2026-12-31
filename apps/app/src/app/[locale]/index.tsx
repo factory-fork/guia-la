@@ -28,6 +28,8 @@ import {
   WrapGrid,
   WrapRow,
   WrapStrip,
+  marks,
+  padTop,
 } from "@guia-la/ui";
 
 import { DrawnMap } from "@/components/drawn-map";
@@ -196,6 +198,9 @@ function Guide({
     </View>
   );
   const river = "transport" in widgets;
+  // The island with a river is the one with a forecast, and a build with no
+  // API never gets one.
+  const forecastPlace = river && hasApi();
   return (
     <ScrollView testID="home">
       <PageColumn>
@@ -230,6 +235,10 @@ function Guide({
                     hour={ready.hour}
                     now={ready.now}
                   />
+                ) : forecastPlace ? (
+                  // The forecast's place beside the river, so that the river
+                  // keeps its width. On a phone it has no height.
+                  <View testID="weather-slot" />
                 ) : null}
               </WrapRow>
             </Column>
@@ -356,7 +365,7 @@ function River({
   return (
     <Band
       testID="river"
-      {...onBarRing}
+      {...marks(onBarRing, padTop)}
       style={{ gap: spacing.lg, minHeight: 220 }}
     >
       {boats.status === "loading" ? (
@@ -371,6 +380,7 @@ function River({
           </Text>
           {boats.error.kind === "unavailable" ? null : (
             <Pressable
+              {...hoverFeedback("link")}
               accessibilityRole="button"
               onPress={retry}
               style={linkTargetStyle(tokens)}

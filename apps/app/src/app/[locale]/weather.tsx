@@ -145,42 +145,46 @@ function WeatherContent() {
                 ) : null}
               </WeatherSky>
             </Column>
-            {ready ? (
-              // Its own background: the exported page is light, and keeps that
-              // under what is added later on a phone set to dark.
+            {ready || weather.status === "loading" ? (
+              // It holds its place while the forecast loads, so the sky does
+              // not change width.
               <Column>
-                <View
-                  style={{
-                    gap: spacing.xl,
-                    padding: spacing.lg,
-                    backgroundColor: tokens.colors.background,
-                  }}
-                >
-                  <WeatherHours
-                    hour={ready.hour}
-                    hours={ready.data.hours}
-                    now={ready.now}
-                    timeZone={timeZone}
-                    locale={locale}
-                    t={t}
-                  />
-                  <WeatherTiles hour={ready.hour} locale={locale} t={t} />
-                  {day ? (
-                    <WeatherSun
-                      day={day}
+                {ready ? (
+                  // Its own background: the exported page is light, and keeps
+                  // that under what is added later on a phone set to dark.
+                  <View
+                    style={{
+                      gap: spacing.xl,
+                      padding: spacing.lg,
+                      backgroundColor: tokens.colors.background,
+                    }}
+                  >
+                    <WeatherHours
+                      hour={ready.hour}
+                      hours={ready.data.hours}
                       now={ready.now}
                       timeZone={timeZone}
                       locale={locale}
                       t={t}
                     />
-                  ) : null}
-                  <WeatherDays
-                    days={daysAhead(ready.data.days, ready.now, timeZone)}
-                    locale={locale}
-                    t={t}
-                  />
-                  <WeatherSource weather={ready.data} />
-                </View>
+                    <WeatherTiles hour={ready.hour} locale={locale} t={t} />
+                    {day ? (
+                      <WeatherSun
+                        day={day}
+                        now={ready.now}
+                        timeZone={timeZone}
+                        locale={locale}
+                        t={t}
+                      />
+                    ) : null}
+                    <WeatherDays
+                      days={daysAhead(ready.data.days, ready.now, timeZone)}
+                      locale={locale}
+                      t={t}
+                    />
+                    <WeatherSource weather={ready.data} />
+                  </View>
+                ) : null}
               </Column>
             ) : null}
           </Columns>

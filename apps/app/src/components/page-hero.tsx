@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
-import { Heading, useTheme } from "@guia-la/ui";
+import { Heading, useTheme, heroMark, PhoneOnly } from "@guia-la/ui";
 
 import { BackButton } from "@/components/back-button";
 import { LanguageLink } from "@/components/language-link";
@@ -36,6 +36,7 @@ export function PageHero({
   return (
     <View
       testID="page-hero"
+      {...heroMark}
       style={drawing ? { width: "100%", aspectRatio: RATIO } : null}
     >
       {drawing ? (
@@ -47,7 +48,8 @@ export function PageHero({
         />
       ) : null}
       {drawing && sheet ? (
-        <View
+        // From medium the drawing stands alone, with no page coming up over it.
+        <PhoneOnly
           style={{
             position: "absolute",
             bottom: 0,

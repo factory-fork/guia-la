@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
-import { Text, useTheme } from "@guia-la/ui";
+import { Text, useTheme, hoverFeedback, roundedWide } from "@guia-la/ui";
 
 import { Picture } from "@/components/picture";
 import { coverUri } from "@/components/place-photos";
@@ -57,7 +57,11 @@ export function DrawnMap({
   const locale = i18n.language as Locale;
   const pier = map.pier ? spotOn(map, map.pier) : null;
   return (
-    <View testID="drawn-map" style={{ width: "100%", aspectRatio: map.ratio }}>
+    <View
+      testID="drawn-map"
+      {...roundedWide}
+      style={{ width: "100%", aspectRatio: map.ratio }}
+    >
       <Picture
         source={map.drawing}
 
@@ -99,6 +103,7 @@ export function DrawnMap({
           >
             <Pressable
               testID={`pin-${place.slug}`}
+              {...hoverFeedback("card")}
               style={{
                 position: "absolute",
                 left: `${Math.min(1 - SHORE, Math.max(SHORE, x)) * 100}%`,

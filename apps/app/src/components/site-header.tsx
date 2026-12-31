@@ -10,6 +10,8 @@ import {
   PageColumn,
   Text,
   useTheme,
+  headerColumn,
+  hoverFeedback,
 } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
@@ -71,6 +73,7 @@ export function SiteHeader() {
       }}
     >
       <PageColumn
+        {...headerColumn}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -79,6 +82,7 @@ export function SiteHeader() {
       >
         <Link href={`/${locale}` as Href} asChild>
           <Pressable
+            {...hoverFeedback("link")}
             style={{
               flex: isWide ? undefined : 1,
               flexShrink: 1,
@@ -120,6 +124,7 @@ export function SiteHeader() {
                 <Link key={id} href={`/${locale}${path}` as Href} asChild>
                   <Pressable
                     testID={`bar-${id}`}
+                    {...hoverFeedback("card")}
                     aria-current={on ? "page" : undefined}
                     accessibilityState={{ selected: on }}
                     style={{

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import { MIN_HIT_TARGET, Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { Picture } from "@/components/picture";
@@ -55,6 +55,7 @@ export function StillMap({
             >
               <Pressable
                 testID={`dot-${place.slug}`}
+                {...hoverFeedback("card")}
                 accessibilityLabel={
                   resolveContent(place, locale, defaultLocale).name
                 }

@@ -1,4 +1,6 @@
-# Plan: desktop layout, part 1 (issue #286)
+# Plan: desktop layout (issue #286)
+
+## Part 1: shared widths, home and a place's page
 
 - **Files that change:**
   - `packages/ui/src/layout/` (new), `packages/ui/src/index.ts`,
@@ -20,3 +22,22 @@
 - **Rejected options:** `useWindowDimensions` for the layout (the page would
   jump after it loads); a separate stylesheet file (one more request, and one
   more file for the offline copy).
+
+## Part 2: boats, tides, weather and moto-taxi
+
+- **Files that change:** `apps/app/src/widget-hosts/` (boats, tides),
+  `packages/widgets/` (tides, transport, local-services),
+  `apps/app/src/app/[locale]/weather.tsx` and the weather components.
+- **Splits:** boats, tides and weather from 1024; moto-taxi from 768.
+- **Tests that prove it:** `apps/app/e2e/desktop-widgets.spec.ts`.
+
+## Review fixes
+
+- Rings in the language menu and on photo buttons, the forecast's place on
+  home and weather, hover feedback, the strip's gaps, and the shared
+  stylesheet styling only its own marks.
+- **Tests that prove it:** `apps/app/e2e/desktop-review.spec.ts`,
+  `packages/ui/src/layout/layout.test.tsx`,
+  `apps/app/src/components/place-photos.dom.test.tsx`.
+- **Left out:** both navigations in the exported page. It needs
+  `apps/app/src/components/site-header.dom.test.tsx` to change.

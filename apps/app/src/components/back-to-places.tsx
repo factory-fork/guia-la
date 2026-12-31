@@ -2,7 +2,7 @@ import { Link } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
-import { Text, useTheme } from "@guia-la/ui";
+import { Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { linkTargetStyle } from "@/lib/link-target-style";
 
@@ -25,7 +25,11 @@ export function BackToPlaces({
     // in a browser and blank the page.
     <View style={{ paddingHorizontal: tokens.spacing.lg }}>
       <Link href={`/${locale}/places`} asChild>
-        <Pressable testID="back-to-places" style={linkTargetStyle(tokens)}>
+        <Pressable
+          testID="back-to-places"
+          {...hoverFeedback("link")}
+          style={linkTargetStyle(tokens)}
+        >
           <Text variant="label" style={{ color: tokens.colors.primary }}>
             {t("common.backToList")}
           </Text>
