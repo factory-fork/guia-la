@@ -14,7 +14,7 @@
   `onPointerEnter` to its outer View, and draws the picture in one place of the
   tree, so a switch keeps the same link and image. Since issue #284 it also
   gives the movement two refs, and a card that is closing keeps its summary
-  until its movement ends.
+  until its movement ends, hidden from assistive technology all that time.
 - `apps/app/src/lib/card-movement.ts` and `apps/app/src/hooks/use-card-movement.ts`
   — the movement between the two cards (issue #284): the frames from one
   layout to the other, and the hook that measures a card and plays them.
@@ -146,14 +146,27 @@
 - **To where:** to the layout React drew. When the movement ends the browser's
   animation is dropped and nothing else is left on the card.
 - **Sizes:** a card in movement reports no size to the hook. When it starts
-  moving it tells the hook the height it settles at, and that is stored as
-  its compact height. The page's height is read as if every moving card
-  stood still. So the choice never sees a size drawn halfway.
+  moving it tells the hook the width and height it settles at, and the
+  height is stored as its compact height. Both are in whole px, as the
+  browser reports a card in a layout event (`offsetWidth` and
+  `offsetHeight`), never a rect, which can be a fraction of a pixel: a size
+  of that other kind made every known height look out of date, and on a
+  page 411.43 px wide the list stopped after its second card. Both are read
+  before the animation starts, because from then on the browser gives the
+  size of the first frame. The page's height is read as if every moving
+  card stood still. The settled sizes are whole and the rects are not, so
+  that sum can be half a pixel short for each moving card, three at most;
+  it is rounded up. So the choice never sees a size drawn halfway.
 - **Interrupted:** a new switch stops the movements of its two cards where
   they are and starts again from there. A third card that is still closing
   starts again with them, or the room of the three together would change. A
-  change at once ends every movement. Another list or width stops every
-  movement.
+  change at once ends every movement. So does the keyboard, before the
+  page scrolls to the card, also when the focused card stays the featured
+  one: the page then sees the card at the size it settles at. Another list
+  or width stops every movement. A move is played once. When the width
+  changes mid-movement, the card reports the size it has now instead of
+  playing the old move again: its report at the new width came while it
+  still counted as moving, and nothing reports it again.
 
 ## Tests that prove it
 
@@ -198,7 +211,14 @@ card's size counts again only once it is still.
 next": a switch by scrolling asks the closing and the opening card to move on
 one clock and no other card; a switch during a movement starts from what is
 drawn; a size reported halfway does not change the choice; reduced motion,
-the keyboard and another list ask for no movement.
+the keyboard and another list ask for no movement. A page a fraction of a
+pixel wide goes on taking turns; the size a card settles at is the whole-px
+one the browser reports (the border of the third card is at 377 px, not
+377.4); another width during a movement asks for no movement and the list
+goes on taking turns; the keyboard focusing the card that is opening ends
+every movement before the page brings it into view; the summary of a closing
+card is hidden from assistive technology, and the link and the image of the
+card are the same nodes.
 
 `apps/app/e2e/places-scroll.spec.ts`: the real export in Chromium at 390 x 844:
 the first card before any scroll; wheel, finger, Tab, reduced motion and filtered
@@ -218,7 +238,12 @@ one up frame by frame (several sizes between the two layouts, each step one
 way, the search field and the panel within 20 px in every frame, the summary
 fading), a fast flick that ends with one large card and none half open, the
 change in one step with reduced motion, and it prints the frame times of one
-switch with the CPU four times slower.
+switch with the CPU four times slower. A page 411.43 px wide (its root is
+forced to that width) takes all its turns down and up. With the movements
+ten times slower: Tab onto a card that is still opening ends its movement
+before the page brings it into view, another width during a movement asks
+the browser for no movement again, and the summary of a closing card is not
+in the name of its link.
 
 Existing gates: `./scripts/check.sh` and the app E2E/a11y steps that apply.
 

@@ -70,7 +70,9 @@ export function PlaceCard({
     gap: spacing.xs,
   });
   // A card that is closing keeps its summary for the movement. Until the
-  // movement starts it is not shown and takes no room.
+  // movement starts it is not shown and takes no room. All that time it is
+  // hidden from assistive technology too: what is not shown must not be
+  // read in the name of the link.
   const closing = move !== undefined && !large;
   const locale = i18n.language as Locale;
   const content = resolveContent(place, locale, defaultLocale);
@@ -134,6 +136,7 @@ export function PlaceCard({
               <Text
                 testID={`summary-${place.slug}`}
                 variant="body"
+                aria-hidden={closing ? true : undefined}
                 style={
                   large
                     ? { color: colors.onBar }

@@ -106,6 +106,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   /**
    * Compact heights by place, right for one width of the cards. They outlive a
    * list: a card that stays keeps its size and is not reported again.
+   *
+   * All of them are in whole px, as the browser reports a card in a layout
+   * event, and so is the width they are kept for. A rect can be a fraction of
+   * a pixel: a size of that kind makes every other one look out of date here,
+   * and the cards that were not reported again are never known again.
    */
   const compact = useRef({ width: 0, heights: new Map<string, number>() });
   /**
@@ -138,6 +143,9 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const readers = useRef<Record<number, () => Drawn | null>>({});
   /** The movements asked of the cards, by index, until each one is still. */
   const [moves, setMoves] = useState<Record<number, Offer>>({});
+  /** Ends every movement at once: each card shows where React put it. */
+  const endMoves = () =>
+    setMoves((now) => (Object.keys(now).length === 0 ? now : {}));
   /** Width of the scroll box as last reported; another one ends a movement. */
   const [width, setWidth] = useState(0);
   /** Reduced motion as last drawn; the handlers read it between renders. */
@@ -153,7 +161,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     for (const { node, height: settles } of moving.current.values()) {
       height += settles - node.getBoundingClientRect().height;
     }
-    return height;
+    // The rects are fractions of a pixel and a settled size is whole px, so
+    // the sum can be half a pixel short for each moving card, three at most.
+    // Rounding it up gives back at most one pixel of that.
+    return moving.current.size > 0 ? Math.ceil(height) : height;
   };
 
   /**
@@ -190,7 +201,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     }));
     // The movements asked for so far belong to the choice before this one.
     if (cause === "layout" || !CAN_MOVE || lessMotion.current) {
-      setMoves({});
+      endMoves();
       return;
     }
     // Every card starts from what is drawn now, halfway or not. A third card
@@ -234,7 +245,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     for (const [at, first] of drawnNow) {
       // One card that cannot be read makes the whole switch instant.
       if (!first) {
-        setMoves({});
+        endMoves();
         return;
       }
       next[at] = offer(at, first);
@@ -348,6 +359,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const card = event.currentTarget as unknown as HTMLElement;
     const hold: Hold = { y: undefined };
     held.current = hold;
+    // One frame from now the page scrolls to the card at the size it settles
+    // at. So every movement ends first, also when the focus keeps the same
+    // card and the choice below changes nothing.
+    endMoves();
     feature(index);
     // By the next frame the card is open and the browser has scrolled to it.
     requestAnimationFrame(() => {
