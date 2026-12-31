@@ -233,6 +233,10 @@ type Page = {
   scrollTo: (y: number) => Promise<void>;
   scrollToEnd: () => Promise<void>;
   maxScroll: () => number;
+  /** Width of the cards' box, in the whole px the browser reports them. */
+  cardWidth: () => number;
+  /** The scroll box gets another width, and the cards 32 px less. */
+  resize: (width: number) => Promise<void>;
   scrollState: {
     contentHeight: number;
     scrollTop: number;
@@ -285,8 +289,8 @@ async function mount(
   const listBottom = options.listBottom ?? LIST_BOTTOM;
   const belowList = options.belowList ?? BELOW_LIST;
   const viewportHeight = options.viewportHeight ?? VIEWPORT_HEIGHT;
-  const viewportWidth = options.viewportWidth ?? VIEWPORT_WIDTH;
-  const cardWidth = viewportWidth - 32;
+  let viewportWidth = options.viewportWidth ?? VIEWPORT_WIDTH;
+  let cardWidth = viewportWidth - 32;
 
   harness.state.params = { ...params };
   const handle = renderWithTheme(<PlacesList />);
@@ -494,6 +498,12 @@ async function mount(
     scrollTo,
     scrollToEnd,
     maxScroll,
+    cardWidth: () => cardWidth,
+    resize: async (width: number) => {
+      viewportWidth = width;
+      cardWidth = width - 32;
+      await syncLayout();
+    },
     scrollState,
     scrollToSpy,
     scrollSpy,
@@ -831,8 +841,11 @@ describe("places list that fits without scrolling", () => {
  *
  * Failure class served: a card that snaps from one layout to the other, a
  * movement that starts from where the card was before an earlier one ended,
- * a size drawn halfway that moves the borders, or movement where the visitor
- * asked for none.
+ * a size drawn halfway that moves the borders, movement where the visitor
+ * asked for none, a settled size of another kind than the browser reports
+ * (so the list stops taking turns), a movement that starts again at another
+ * width or under the keyboard, or the summary of a closing card that a screen
+ * reader still reads.
  */
 describe("the movement from one featured card to the next", () => {
   type Box = { left: number; top: number; width: number; height: number };
@@ -841,6 +854,8 @@ describe("the movement from one featured card to the next", () => {
     element: Element;
     frames: Record<string, string | number>[];
     options: { duration: number; easing: string };
+    /** The browser was asked to end it before it ended by itself. */
+    stopped: boolean;
   };
   /** A node's box and the styles that have no class, as a browser gives them. */
   type Part = { box: Box; style: Record<string, string> };
@@ -887,12 +902,14 @@ describe("the movement from one featured card to the next", () => {
         frames: Record<string, string | number>[],
         options: { duration: number; easing: string },
       ) {
-        const animation = {
+        const ask: Played = { element: this, frames, options, stopped: false };
+        played.push(ask);
+        return {
           onfinish: null as (() => void) | null,
-          cancel() {},
+          cancel() {
+            ask.stopped = true;
+          },
         };
-        played.push({ element: this, frames, options });
-        return animation;
       },
     });
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -929,9 +946,15 @@ describe("the movement from one featured card to the next", () => {
   /**
    * Lets a browser draw the cards of `page`. A part has the box of its
    * layout, or, for a slug in `middle`, part of the way to the other one.
+   * The browser reports a card in whole pixels; it is drawn `wider` px wider
+   * and `taller` px taller than that, as on a page a fraction of a pixel wide.
    */
-  function draw(page: Page, middle: Map<string, number>) {
-    part = (node) => {
+  function draw(
+    page: Page,
+    middle: Map<string, number>,
+    { wider = 0, taller = 0 }: { wider?: number; taller?: number } = {},
+  ) {
+    const look = (node: Element): Part | null => {
       const card = page
         .cards()
         .find(
@@ -945,14 +968,15 @@ describe("the movement from one featured card to the next", () => {
       const large = largeHeight(card.slug);
       const top = card.outer.offsetTop;
       const block = card.link.querySelector("img")?.nextElementSibling;
+      const width = page.cardWidth() + wider;
       let box: Box;
       let style: Record<string, string> = {};
       if (node === card.outer) {
         box = {
           left: 0,
           top,
-          width: 358,
-          height: mix(compact, large, t),
+          width,
+          height: mix(compact, large, t) + taller,
         };
         style = {
           marginLeft: `${mix(8, 0, t)}px`,
@@ -962,8 +986,8 @@ describe("the movement from one featured card to the next", () => {
         box = {
           left: 0,
           top,
-          width: 358,
-          height: mix(compact, large, t),
+          width,
+          height: mix(compact, large, t) + taller,
         };
       } else if (node.tagName === "IMG") {
         box = mixBox(
@@ -999,6 +1023,18 @@ describe("the movement from one featured card to the next", () => {
       }
       return { box: { ...box, top: top + box.top }, style };
     };
+    part = look;
+    // The browser reports a card in whole pixels, rounded from what it draws.
+    for (const { outer } of page.cards()) {
+      Object.defineProperty(outer, "offsetWidth", {
+        configurable: true,
+        get: () => Math.round(look(outer)!.box.width),
+      });
+      Object.defineProperty(outer, "offsetHeight", {
+        configurable: true,
+        get: () => Math.round(look(outer)!.box.height),
+      });
+    }
   }
 
   const cardOf = (page: Page, slug: string) =>
@@ -1163,6 +1199,145 @@ describe("the movement from one featured card to the next", () => {
       expect(page.slugs().length).toBeLessThan(order.length);
       expect(page.largeSlugs()).toHaveLength(1);
       expect(played).toHaveLength(0);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  /** Movements the browser was asked to draw and not yet asked to end. */
+  const playing = () => played.filter(({ stopped }) => !stopped).length;
+
+  it("goes on taking turns when a card is a fraction of a pixel wide", async () => {
+    // The page is 411.43 px wide. The browser reports the list as 411 px and
+    // a card as 379 px, and draws the card 379.43 px wide.
+    const page = await mount({}, { viewportWidth: 411 });
+    try {
+      const order = page.slugs();
+      draw(page, new Map(), { wider: 0.43 });
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      await scroll(page, 380);
+      expect(page.featured()).toBe(order[2]);
+      await scroll(page, 0);
+      expect(page.featured()).toBe(order[0]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("keeps the size a card settles at in whole pixels, as the browser reports it", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      // Every card is drawn 0.4 px taller than the browser reports it.
+      draw(page, new Map(), { taller: 0.4 });
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      await scroll(page, 0);
+      expect(page.featured()).toBe(order[0]);
+      // The second card closed and the browser did not report it again, so
+      // what it settled at stands for it: 108 px, which puts the border of
+      // the third card at 377 px. Drawn, the card is 108.4 px, and the
+      // border would be at 377.4 px.
+      await scroll(page, 377.2);
+      expect(page.featured()).toBe(order[2]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("ends a movement at another width, and does not start the old one again", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      const before = played.length;
+      expect(before).toBeGreaterThan(0);
+      played.length = 0;
+      // The window gets wider while both cards move, and the cards with it.
+      await page.resize(VIEWPORT_WIDTH + 100);
+      expect(played).toHaveLength(0);
+      // The list knows the size each card has now, so it goes on taking turns.
+      await scroll(page, 0);
+      expect(page.featured()).toBe(order[0]);
+      // The next switch moves its two cards from the layouts they have now.
+      played.length = 0;
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      expect(heights(page, order[1]!)).toEqual([
+        compactHeight(order[1]!),
+        largeHeight(order[1]!),
+      ]);
+      expect(heights(page, order[0]!)).toEqual([
+        largeHeight(order[0]!),
+        compactHeight(order[0]!),
+      ]);
+      expect(asked(page, order[2]!)).toEqual([]);
+      await scroll(page, 380);
+      expect(page.featured()).toBe(order[2]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("ends every movement when the keyboard focuses the card that is opening", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      const moves = played.length;
+      expect(moves).toBeGreaterThan(0);
+      /** Movements still playing when the page brings the card into view. */
+      let atScroll = -1;
+      vi.spyOn(
+        cardOf(page, order[1]!).outer,
+        "scrollIntoView",
+      ).mockImplementation(() => void (atScroll = playing()));
+      act(() => {
+        focusWithKeyboard(page.link(order[1]!));
+      });
+      // The choice is the same, and still both cards stop where they are.
+      expect(playing()).toBe(0);
+      await page.advanceFrame();
+      // Nothing moves again, and the page sees the card where React put it.
+      expect(played).toHaveLength(moves);
+      expect(atScroll).toBe(0);
+      expect(page.featured()).toBe(order[1]);
+      expect(page.largeSlugs()).toEqual([order[1]]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("hides the summary of a closing card from a screen reader, and draws nothing again", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      const closing = order[0]!;
+      const link = page.link(closing);
+      const outer = link.parentElement!;
+      /** The image and the links of the card. */
+      const nodes = () => [...outer.querySelectorAll("img, a")];
+      const before = nodes();
+      await scroll(page, 260);
+      expect(page.featured()).toBe(order[1]);
+      // The summary stays for the movement. It is not shown, so it is not
+      // read either.
+      const summary = page.byId(`summary-${closing}`);
+      expect(link.contains(summary)).toBe(true);
+      expect(summary.getAttribute("aria-hidden")).toBe("true");
+      // The card that opens is read with its summary.
+      expect(
+        page.byId(`summary-${order[1]!}`).getAttribute("aria-hidden"),
+      ).toBeNull();
+      // Same image, same link, and no other.
+      expect(page.link(closing)).toBe(link);
+      expect(nodes()).toEqual(before);
     } finally {
       page.unmount();
     }

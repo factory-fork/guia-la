@@ -932,3 +932,265 @@ test("frame times of one switch with the CPU four times slower", async ({
   );
   expect(largeOf(await read(page))).toEqual([order[1]!]);
 });
+
+/**
+ * Issue #284, second round: a page a fraction of a pixel wide, and what has
+ * to hold while a card is still moving.
+ */
+
+/** What a page notes of the movements the browser is asked for. */
+type Movements = {
+  /** How many times slower each one is than a visitor gets it. */
+  times: number;
+  /** How many were asked for inside the list since the page opened. */
+  started: number;
+};
+
+/**
+ * Makes every movement `times` as slow as a visitor gets it, and counts the
+ * movements asked for. The number is read when a movement starts, so that a
+ * key or a resize can land inside one.
+ */
+async function slowMovements(page: Page, times: number) {
+  await page.evaluate((times) => {
+    const own = window as unknown as Movements & {
+      slowed?: typeof Element.prototype.animate;
+    };
+    own.times = times;
+    if (own.slowed) return;
+    own.started = 0;
+    const animate = Element.prototype.animate;
+    own.slowed = function (
+      this: Element,
+      frames: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      if (this.closest('[data-testid="places-list"]')) own.started += 1;
+      const longer =
+        typeof options === "number"
+          ? options * own.times
+          : {
+              ...options,
+              duration: Number(options?.duration ?? 0) * own.times,
+            };
+      return animate.call(this, frames, longer);
+    };
+    Element.prototype.animate = own.slowed;
+  }, times);
+}
+
+const started = (page: Page) =>
+  page.evaluate(() => (window as unknown as Movements).started);
+
+/** Height of one card's own box, as it is drawn now. */
+const heightOf = (page: Page, slug: string) =>
+  listOf(page).evaluate((list, slug) => {
+    const link = list.querySelector<HTMLElement>(
+      `[data-testid="place-${slug}"]`,
+    )!;
+    return link.parentElement!.getBoundingClientRect().height;
+  }, slug);
+
+/** Every frame until no card has changed its size for 20 of them. */
+const sizesStill = (page: Page) =>
+  listOf(page).evaluate(async (list) => {
+    const sizes = () =>
+      Array.from(
+        list.querySelectorAll<HTMLElement>('[data-testid^="place-"]'),
+        (link) => link.parentElement!.getBoundingClientRect().height,
+      ).join();
+    let last = sizes();
+    for (let still = 0; still < 20;) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      const now = sizes();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
+
+test("the whole list takes turns on a page a fraction of a pixel wide", async ({
+  page,
+}) => {
+  test.slow();
+  // Wider than the page, so that nothing scrolls sideways.
+  await page.setViewportSize({ width: 430, height: 844 });
+  // The page is 411.43 px wide from the moment it has a root.
+  await page.addInitScript(() => {
+    const force = () => {
+      document.documentElement.style.width = "411.43px";
+    };
+    if (document.documentElement) {
+      force();
+      return;
+    }
+    new MutationObserver((_, watching) => {
+      if (!document.documentElement) return;
+      watching.disconnect();
+      force();
+    }).observe(document, { childList: true });
+  });
+  const order = await open(page);
+  expect(order).toEqual(slugs);
+  const widths = await listOf(page).evaluate((list) => {
+    const card = list.querySelector<HTMLElement>(
+      '[data-testid^="place-"]',
+    )!.parentElement!;
+    return {
+      list: list.getBoundingClientRect().width,
+      drawn: card.getBoundingClientRect().width,
+      reported: card.offsetWidth,
+    };
+  });
+  // A card is drawn a fraction of a pixel wide. The browser reports it in
+  // whole pixels.
+  expect(widths.list).toBeCloseTo(411.43, 1);
+  expect(widths.drawn).toBeCloseTo(379.43, 1);
+  expect(widths.reported).toBe(379);
+  await downAndUp(page, order, SLOW_STEP);
+});
+
+/** What the page noted about the focus on a card (see the test below). */
+type Watching = { focusedAt: number; shown: number[] };
+
+test("Tab onto a card that is still opening ends its movement first", async ({
+  page,
+}) => {
+  test.slow();
+  const order = await open(page);
+  const list = (await listOf(page).boundingBox())!;
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+  // The focus stands on the button before the link of the third card.
+  await page.getByTestId("places-search").focus();
+  for (let i = 0; (await focused()) !== `favorite-${order[1]}`; i += 1) {
+    expect(i).toBeLessThan(40);
+    await page.keyboard.press("Tab");
+  }
+  /** Turns the wheel until `slug` is the large card. */
+  const wheelUntil = async (slug: string) => {
+    for (let turn = 0; largeOf(await read(page))[0] !== slug; turn += 1) {
+      expect(turn).toBeLessThan(120);
+      await page.mouse.wheel(0, SLOW_STEP);
+    }
+  };
+  await page.mouse.move(list.x + list.width / 2, list.y + list.height / 2);
+  // The hold of the focused card lets go on the way. The list goes back to
+  // its first card and on to the second, at the speed a visitor gets.
+  await wheelUntil(order[0]!);
+  await wheelUntil(order[1]!);
+  await sizesStill(page);
+  // From here ten times slower, so that Tab lands while the third card is
+  // still opening.
+  await slowMovements(page, 10);
+  const opening = order[2]!;
+  const compact = await heightOf(page, opening);
+  await watchMove(page);
+  // Notes when the link of the third card gets the focus, and the size of
+  // every card the page brings into view.
+  await page.evaluate(() => {
+    const own = window as unknown as Watching;
+    own.focusedAt = Number.NaN;
+    own.shown = [];
+    const intoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...args) {
+      own.shown.push(this.getBoundingClientRect().height);
+      return intoView.apply(this, args);
+    };
+  });
+  await page.getByTestId(`place-${opening}`).evaluate((link) => {
+    link.addEventListener("focus", () => {
+      (window as unknown as Watching).focusedAt = performance.now();
+    });
+  });
+  await wheelUntil(opening);
+  // Tab reaches the card on its way from one layout to the other.
+  await expect
+    .poll(() => heightOf(page, opening))
+    .toBeGreaterThan(compact + 40);
+  await page.keyboard.press("Tab");
+  await sizesStill(page);
+  expect(await focused()).toBe(`place-${opening}`);
+  expect(largeOf(await read(page))).toEqual([opening]);
+  const steps = await stepsOf(page);
+  const last = steps.at(-1)!;
+  const watched = await page.evaluate(() => {
+    const { focusedAt, shown } = window as unknown as Watching;
+    return { focusedAt, shown };
+  });
+  // The focus came before the last frames were drawn.
+  expect(watched.focusedAt).not.toBeNaN();
+  const after = steps.filter((step) => step.at >= watched.focusedAt);
+  expect(after.length).toBeGreaterThan(0);
+  // From the first frame after it, no card is drawn between its two layouts.
+  for (const step of after) {
+    for (const { slug } of last.cards) {
+      const moved = Math.abs(heightIn(step, slug) - heightIn(last, slug));
+      expect(moved).toBeLessThanOrEqual(ROUNDING);
+    }
+  }
+  // The page brought the card into view at the size it settles at.
+  expect(watched.shown.at(-1)!).toBeCloseTo(heightIn(last, opening), 0);
+});
+
+test("another width during a movement ends it, and does not start it again", async ({
+  page,
+}) => {
+  test.slow();
+  // A wide window: the cards keep their width when it gets wider still.
+  await page.setViewportSize({ width: 800, height: 800 });
+  const order = await open(page);
+  await slowMovements(page, 10);
+  const before = await read(page);
+  const closing = order[0]!;
+  const tall = before.cards[0]!.bottom - before.cards[0]!.top;
+  await watchMove(page);
+  await nextCard(page, SLOW_STEP);
+  // The first card is part of its way closed when the window gets wider.
+  await expect.poll(() => heightOf(page, closing)).toBeLessThan(tall - 100);
+  const asked = await started(page);
+  expect(asked).toBeGreaterThan(0);
+  const mark = await page.evaluate(() => performance.now());
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await expect
+    .poll(() => listOf(page).evaluate((list) => list.clientWidth))
+    .toBe(1400);
+  await sizesStill(page);
+  // The browser is asked for no movement again: the old one is not played a
+  // second time. From the resize on, the closing card never gets taller.
+  expect(await started(page)).toBe(asked);
+  for (const step of (await stepsOf(page)).filter(({ at }) => at >= mark)) {
+    expect(heightIn(step, closing)).toBeLessThanOrEqual(tall - 100 + ROUNDING);
+  }
+  // The card is closed for good, and the list goes on taking turns.
+  expect(largeOf(await read(page))).toEqual([order[1]!]);
+  await slowMovements(page, 1);
+  await wheel(page, -1, STEP, 1 / 2);
+  await downAndUp(page, order, STEP, 1 / 2, OUTSIDE_WIDE);
+});
+
+test("a screen reader does not read the summary of a card that is closing", async ({
+  page,
+}) => {
+  test.slow();
+  const order = await open(page);
+  await slowMovements(page, 10);
+  await nextCard(page, SLOW_STEP);
+  const closing = page.getByTestId(`place-${order[0]}`);
+  const opening = page.getByTestId(`place-${order[1]}`);
+  const summaryOf = (card: ReturnType<typeof page.getByTestId>) =>
+    card.locator('[data-testid^="summary-"]');
+  // Both cards keep their summary for the movement.
+  await expect(summaryOf(closing)).toHaveCount(1);
+  await expect(summaryOf(opening)).toHaveCount(1);
+  const closedText = await summaryOf(closing).evaluate(
+    (node) => node.textContent ?? "",
+  );
+  const openText = await summaryOf(opening).evaluate(
+    (node) => node.textContent ?? "",
+  );
+  expect(closedText.length).toBeGreaterThan(20);
+  // The summary is read in the name of the link of the card that opens. On
+  // the card that closes it is not shown, and so not read either.
+  expect(await opening.ariaSnapshot()).toContain(openText);
+  expect(await closing.ariaSnapshot()).not.toContain(closedText);
+});
