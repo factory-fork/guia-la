@@ -1083,6 +1083,55 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("puts no data back under another launch that finished in the meantime, also with --replace-settings", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    const deployments = () => cloudflare.scripts.get(test)!.deployments;
+    const overtaken: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        if (args[0] === "deploy") throw new Error("Cloudflare is away");
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("--sql:file")) {
+          deployments().push({
+            ...deployments().at(-1)!,
+            id: "other",
+            versions: [{ version_id: "other-launch", percentage: 100 }],
+          });
+        }
+        return out;
+      },
+    };
+    await expect(
+      putOnline(overtaken, {
+        env: "test",
+        content: fewer,
+        commit: "b",
+        replaceSettings: true,
+      }),
+    ).rejects.toThrow("Cloudflare is away");
+    expect(places(test)).toBe(fewer.places.length);
+    expect(said.at(-1)).not.toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
+  it("offers no way back when a first launch went online but didn't finish", async () => {
+    cloudflare.refuseDomains = true;
+    await expect(
+      putOnline(tools, {
+        env: "live",
+        content: sample({ sample: false }),
+        commit: "a",
+        domain: "example.org",
+      }),
+    ).rejects.toThrow("Domain refused for a test");
+    expect(said.at(-1)).toContain("is online");
+    expect(said.at(-1)).not.toContain("launch:back");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   it("puts no data back when it can't tell which version is online", async () => {
     const all = sample();
     const fewer = sample({ places: all.places.slice(2) });
