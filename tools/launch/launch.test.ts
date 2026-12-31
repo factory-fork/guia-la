@@ -509,7 +509,7 @@ describe("the scheduled work of a launch", () => {
     (env) => {
       const { crons, vars } = launched(env);
       // The empty list goes with every deploy: Wrangler sends it as "remove
-      // all", which takes away a cron that an earlier launch left.
+      // all", which takes no cron away: cf drops it (cloudflare.test.ts).
       expect(crons).toEqual([]);
       expect(vars.SCHEDULED_JOBS).toBe(OFF);
     },

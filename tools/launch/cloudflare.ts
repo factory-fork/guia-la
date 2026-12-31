@@ -49,6 +49,7 @@ export interface Tools {
 export class Stopped extends Error {}
 
 interface Deployment {
+  id: string;
   created_on: string;
   annotations?: Record<string, string>;
   versions: { version_id: string }[];
@@ -264,6 +265,23 @@ async function currentDeployments(
   }
 }
 
+/**
+ * A yes is about what was online when the question was asked. Look again after
+ * it, and stop if another launch, return or split came in between.
+ */
+async function refuseChange(
+  tools: Tools,
+  env: OnlineEnv,
+  asked: string | undefined,
+): Promise<void> {
+  const [now] = await currentDeployments(tools, nameFor(env));
+  if (now?.id !== asked) {
+    throw new Stopped(
+      `What is online on the ${env} site changed while this command was waiting${(now?.versions.length ?? 0) > 1 ? ", and there is a traffic split now" : ""}. This command changed neither its version nor its content. Run it again to see what is online now.`,
+    );
+  }
+}
+
 export interface Launch {
   env: OnlineEnv;
   content: CheckedContent;
@@ -284,6 +302,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
   tools = boundTo(tools, validated);
   let before: Set<string> | undefined;
   let onlineBefore: string[] = [];
+  let asked: string | undefined;
   const refuseSplit = async () => {
     const deployments = await currentDeployments(tools, name);
     const [now] = deployments;
@@ -292,6 +311,7 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
       const ids = (d: Deployment) => d.versions.map((v) => v.version_id);
       before = new Set(deployments.flatMap(ids));
       onlineBefore = now ? ids(now) : [];
+      asked = now?.id;
     }
     if ((now?.versions?.length ?? 0) > 1) {
       throw new Stopped(
@@ -379,6 +399,15 @@ export async function putOnline(tools: Tools, launch: Launch): Promise<string> {
     throw new Stopped(
       `Editors have worked in the database ${name}, and loading the content file would undo their changes. Nothing was loaded.`,
     );
+  }
+  // After the bookmark, so that it holds the data of the version asked about.
+  try {
+    await refuseChange(tools, env, asked);
+  } catch (error) {
+    tools.say(
+      `Nothing was loaded: this command left the ${env} site as it was.`,
+    );
+    throw error;
   }
   const report = join(root, "deploy.ndjson");
   const message = `data-before:${bookmark} code:${commit.slice(0, 7)} edits:${editsBefore}`;
@@ -581,6 +610,7 @@ export async function goBack(
   if (!(await tools.confirm("Go back?"))) {
     throw new Stopped("Stopped. Nothing changed on Cloudflare.");
   }
+  await refuseChange(tools, env, currentDeployment?.id);
   // The data goes first, because this step can be repeated: if either half
   // fails, the version online stays the one that says what to bring back.
   let dataIsBack = false;

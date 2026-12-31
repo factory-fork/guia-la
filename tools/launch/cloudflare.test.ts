@@ -571,6 +571,40 @@ describe("putting a version online and going back", () => {
     expect(cloudflare.unknown).toEqual([]);
   }, 240_000);
 
+  it("puts the data back when a split starts while the content loads", async () => {
+    const test = "guia-la-test";
+    const all = sample();
+    const fewer = sample({ places: all.places.slice(2) });
+    await launch("a", all);
+    await launch("b", fewer);
+    const script = cloudflare.scripts.get(test)!;
+    // After this command's last look, so only cf itself can refuse it.
+    const racing: Tools = {
+      ...tools,
+      cf: async (args, env, cwd) => {
+        const out = await tools.cf(args, env, cwd);
+        if (args.includes("--sql:file")) {
+          script.deployments.push({
+            ...script.deployments.at(-1)!,
+            id: "split",
+            annotations: {},
+            versions: script.versions.slice(0, 2).map((v) => ({
+              version_id: v.id,
+              percentage: 50,
+            })),
+          });
+        }
+        return out;
+      },
+    };
+    await expect(launch("c", all, racing)).rejects.toThrow("cf deploy");
+    expect(script.deployments.at(-1)?.id).toBe("split");
+    expect(script.versions).toHaveLength(2);
+    expect(places(test)).toBe(fewer.places.length);
+    expect(said.at(-1)).toContain("as it was");
+    expect(cloudflare.unknown).toEqual([]);
+  }, 240_000);
+
   // Neither command waits for a second answer halfway: it puts everything back
   // and names the flag for a new run, which checks everything again.
   it("goes back over a changed Worker secret only with its flag", async () => {
