@@ -6,6 +6,7 @@ import {
   Column,
   Columns,
   FitColumn,
+  inset,
   PageColumn,
   WrapGrid,
   WrapStrip,
@@ -113,5 +114,17 @@ describe("layout components", () => {
     expect(html(createElement(FitColumn, { ratio: 0.5 }))).toMatch(
       /--fit-ratio:\s*0\.5/,
     );
+  });
+
+  it("gives the ratio without a unit, so CSS can multiply it", () => {
+    expect(html(createElement(FitColumn, { ratio: 0.5 }))).toMatch(
+      /--fit-ratio:\s*0\.5(?!px)/,
+    );
+  });
+
+  it("keeps a caller's own marks beside its own", () => {
+    const out = html(createElement(Columns, inset));
+    expect(out).toContain('data-inset="true"');
+    expect(out).toContain('data-layout="columns-medium"');
   });
 });

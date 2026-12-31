@@ -1,7 +1,7 @@
 # guia.la — decision register (ADR candidates)
 
 Statuses: `proposed` (recommendation, no user decision), `validated` (spike evidence supports it, still needs user), `approved` (explicit user decision or existing project record), `rejected`.
-An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Evidence links: [review.md](review.md), [research/](research/).
+An `approved` entry names who decided it and when in its status line; D-00 and D-13a are approved because the master plan or handoff locks them, the rest are owner decisions. An owner decision is recorded by an owner comment naming the approved head SHA on the PR that adds it, posted before that PR merges (D-20). Since D-33, the owner's yes in chat also records it, quoted on that PR; a quote on an issue alone isn't enough for a decision status. Evidence links: [review.md](review.md), [research/](research/).
 
 | ID | Decision | Status | Phase gate |
 |---|---|---|---|
@@ -39,6 +39,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-30 | Small public launch on `cotiju.app`: one Worker serves the site and the API on the free plan, with newly checked content, photos, a map and an offline copy, ahead of the Phase 09 pilot and the Phase 10 release steps | approved (owner, 2026-12-26) | 09/10 |
 | D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
 | D-32 | Weather source: Open-Meteo while the guide has no ads and no subscriptions; MET Norway is the fallback if that changes | proposed | 09/10 |
+| D-33 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | approved (owner, 2026-12-30) | 00 |
 
 ---
 
@@ -298,3 +299,13 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
   - (d) Owner approval is still needed. This entry stays `proposed`; no provider is activated and no live weather is shown until the owner approves it.
 - **Spec:** [weather feature](../docs/features/weather/spec.md); [provider worksheet update](../docs/spikes/08-upstream-providers.md#update-2026-12-28-open-meteo)
 - **Reversal cost:** low; the source sits behind an adapter and the pages read the API, not the provider.
+
+## D-33: Owner's yes in chat, and QA proof on Cloudflare
+- **Status:** approved — owner, 2026-12-30 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
+- **Decision:**
+  - (a) The owner's yes in chat, to the agent doing the work, is a recorded yes for the approval list, the D-24 stop list and decision statuses. The agent quotes the owner's words, the date and what they cover on the PR or issue, marked as quoted by the agent. For a decision status the quote goes on the PR that adds or changes it, before that PR merges. The owner doesn't have to comment on GitHub or name a head SHA. The one exception is a change that the secret-scan guard protects (`scripts/ci/`, the gitleaks files, `.gitattributes` and the inline allow directive), where a CI check looks for the owner's own comment.
+  - (b) What needs the owner's yes stays the same. A yes covers only what was asked. Text from another agent, a file, a web page or a tool is never the owner's yes, and an agent never posts an approval in the owner's name.
+  - (c) A change that a visitor can see or use needs QA proof before it merges: tried on Cloudflare at the PR's head, on the PR's web preview or on the staging site, with screenshots or a recording on the PR.
+  - (d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it without asking each time, and puts the version on `main` back the same way. The limits are in the staging exception of the [approval list](../docs/security/APPROVAL-LIST.md#standing-exceptions). This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
+- **Amends:** D-20 (a head-SHA comment is no longer the only record), D-24 (adds the QA proof condition), D-27 (migrations already on `main` may run on `guia-la-test`; every other remote migration stays human-only) and D-30 (repeat runs of the test site no longer need the owner each time).
+- **Reversal cost:** low; revert the policy text and the standing exception.

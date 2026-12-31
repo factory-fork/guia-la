@@ -10,7 +10,25 @@ import {
   type Locale,
   type Place,
 } from "@guia-la/core";
-import { Band, Heading, MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  Band,
+  Column,
+  Columns,
+  FitColumn,
+  GridRow,
+  Heading,
+  hoverFeedback,
+  inset,
+  MIN_HIT_TARGET,
+  onBarRing,
+  PageColumn,
+  PhoneOnly,
+  Text,
+  useTheme,
+  WrapGrid,
+  WrapRow,
+  WrapStrip,
+} from "@guia-la/ui";
 
 import { DrawnMap } from "@/components/drawn-map";
 import { Icon } from "@/components/icon";
@@ -72,8 +90,6 @@ import { useVisibleWidgets } from "@/lib/visible-widgets";
 
 type Params = Record<string, string | string[]>;
 
-/** The drawings are made for a phone; a computer gets the same column. */
-const COLUMN = 480;
 const CARD = { width: 232, height: 172 };
 const CARDS = 6;
 /** The API's most: enough for the rest of a day both ways. */
@@ -147,51 +163,78 @@ function Guide({
   const { now, reads } = useServerClock(destination.timeZone);
   const weather = useWeather({ now, reads });
   const ready = weather.status === "ready" ? weather : null;
+  // Over the drawing when there is one, and before it in the page, so that
+  // Tab reaches the title's links before the pins under them.
+  const title = (
+    <View
+      style={{
+        ...(map && {
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 1,
+        }),
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.sm,
+        padding: spacing.lg,
+      }}
+    >
+      <Heading
+        level={1}
+        style={[
+          ready && { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+          map && { color: tokens.colors.bar },
+        ]}
+      >
+        {destination.name}
+      </Heading>
+      {ready ? <WeatherPill locale={locale} hour={ready.hour} /> : null}
+      <LanguageLink locale={locale} variant="link" />
+    </View>
+  );
+  const river = "transport" in widgets;
   return (
     <ScrollView testID="home">
-      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
-        {map ? (
-          <DrawnMap
-            map={map}
-            name={destination.name}
-            places={places}
-            defaultLocale={destination.defaultLocale}
-          />
-        ) : null}
-        <View
-          style={{
-            ...(map && { position: "absolute", top: 0, left: 0, right: 0 }),
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: spacing.sm,
-            padding: spacing.lg,
-          }}
-        >
-          <Heading
-            level={1}
-            style={[
-              ready && { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-              map && { color: tokens.colors.bar },
-            ]}
-          >
-            {destination.name}
-          </Heading>
-          {ready ? <WeatherPill locale={locale} hour={ready.hour} /> : null}
-          <LanguageLink locale={locale} variant="link" />
-        </View>
-        {"transport" in widgets ? (
-          <River
-            name={destination.name}
-            timeZone={destination.timeZone}
-            tides={"tides" in widgets}
-            now={now}
-            reads={reads}
-          />
-        ) : null}
-        {ready ? (
-          <WeatherCard weather={ready.data} hour={ready.hour} now={ready.now} />
-        ) : null}
+      <PageColumn>
+        {map ? null : title}
+        <Columns {...inset}>
+          {map ? (
+            <FitColumn ratio={map.ratio}>
+              {title}
+              <DrawnMap
+                map={map}
+                name={destination.name}
+                places={places}
+                defaultLocale={destination.defaultLocale}
+              />
+            </FitColumn>
+          ) : null}
+          {river || ready ? (
+            <Column>
+              <WrapRow min={270}>
+                {river ? (
+                  <River
+                    name={destination.name}
+                    timeZone={destination.timeZone}
+                    tides={"tides" in widgets}
+                    now={now}
+                    reads={reads}
+                  />
+                ) : null}
+                {ready ? (
+                  <WeatherCard
+                    weather={ready.data}
+                    hour={ready.hour}
+                    now={ready.now}
+                  />
+                ) : null}
+              </WrapRow>
+            </Column>
+          ) : null}
+        </Columns>
         <ExploreKinds categories={categories} places={places} />
         <Starters places={places} defaultLocale={destination.defaultLocale} />
         <View style={{ gap: spacing.sm, padding: spacing.lg }}>
@@ -208,7 +251,7 @@ function Guide({
           ) : null}
           <SiteLinks locale={locale} />
         </View>
-      </View>
+      </PageColumn>
     </ScrollView>
   );
 }
@@ -230,6 +273,7 @@ function WeatherPill({ locale, hour }: { locale: Locale; hour: WeatherHour }) {
     <Link href={`/${locale}/weather` as Href} asChild>
       <Pressable
         testID="weather-pill"
+        {...hoverFeedback("card")}
         accessibilityRole="link"
         accessibilityLabel={label}
         style={{
@@ -310,7 +354,11 @@ function River({
   const { onBar } = tokens.colors;
   const { spacing } = tokens;
   return (
-    <Band testID="river" style={{ gap: spacing.lg, minHeight: 220 }}>
+    <Band
+      testID="river"
+      {...onBarRing}
+      style={{ gap: spacing.lg, minHeight: 220 }}
+    >
       {boats.status === "loading" ? (
         <Text variant="body" style={{ color: onBar }}>
           {t("home.boatsLoading")}
@@ -382,7 +430,7 @@ function TextLink({
   const { tokens } = useTheme();
   return (
     <Link href={href as Href} asChild>
-      <Pressable style={linkTargetStyle(tokens)}>
+      <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
         <Text
           variant="label"
           style={{
@@ -428,9 +476,9 @@ function ExploreKinds({
       }}
     >
       <Heading level={2}>{t("home.exploreKinds")}</Heading>
-      <View style={{ gap: spacing.sm }}>
+      <WrapGrid min={150} style={{ gap: spacing.sm }}>
         {rows.map((row, rowIndex) => (
-          <View
+          <GridRow
             key={rowIndex}
             style={{ flexDirection: "row", gap: spacing.sm }}
           >
@@ -446,6 +494,7 @@ function ExploreKinds({
                 >
                   <Pressable
                     testID={`kind-tile-${id}`}
+                    {...hoverFeedback("card")}
                     style={{
                       flex: 1,
                       minHeight: MIN_HIT_TARGET,
@@ -482,10 +531,10 @@ function ExploreKinds({
                 </Link>
               );
             })}
-            {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
-          </View>
+            {row.length === 1 ? <PhoneOnly style={{ flex: 1 }} /> : null}
+          </GridRow>
         ))}
-      </View>
+      </WrapGrid>
     </View>
   );
 }
@@ -510,65 +559,68 @@ function Starters({
       <Heading level={2} style={{ paddingHorizontal: spacing.lg }}>
         {t("home.start")}
       </Heading>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{
-          gap: spacing.md,
-          paddingHorizontal: spacing.lg,
-        }}
-      >
-        {shown.map((place) => {
-          const content = resolveContent(place, locale, defaultLocale);
-          return (
-            <Link
-              key={place.id}
-              href={`/${locale}/places/${place.slug}` as Href}
-              asChild
-            >
-              <Pressable
-                testID={`starter-${place.slug}`}
-                style={{ width: CARD.width, gap: spacing.xs }}
+      <WrapStrip min={300}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            gap: spacing.md,
+            paddingHorizontal: spacing.lg,
+          }}
+        >
+          {shown.map((place) => {
+            const content = resolveContent(place, locale, defaultLocale);
+            return (
+              <Link
+                key={place.id}
+                href={`/${locale}/places/${place.slug}` as Href}
+                asChild
               >
-                <Picture
-                  source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
+                <Pressable
+                  testID={`starter-${place.slug}`}
+                  {...hoverFeedback("card")}
+                  style={{ width: CARD.width, gap: spacing.xs }}
+                >
+                  <Picture
+                    source={coverUri(place) ?? KIND_DRAWINGS[place.category]}
 
-                  alt=""
-                  style={{ ...CARD, borderRadius: tokens.radius.xl }}
-                />
-                <Text
-                  variant="heading"
-                  numberOfLines={2}
-                  style={{ marginTop: spacing.xs }}
-                >
-                  {content.name}
-                </Text>
-                <Text
-                  variant="bodySmall"
-                  numberOfLines={2}
-                  style={{ color: tokens.colors.textMuted }}
-                >
-                  {content.summary}
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: spacing.xs,
-                  }}
-                >
-                  {content.isFallback ? (
-                    <ShowingOriginalBadge locale={content.locale} />
-                  ) : null}
-                  {content.machineTranslated ? (
-                    <MachineTranslatedBadge />
-                  ) : null}
-                </View>
-              </Pressable>
-            </Link>
-          );
-        })}
-      </ScrollView>
+                    alt=""
+                    style={{ ...CARD, borderRadius: tokens.radius.xl }}
+                  />
+                  <Text
+                    variant="heading"
+                    numberOfLines={2}
+                    style={{ marginTop: spacing.xs }}
+                  >
+                    {content.name}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    numberOfLines={2}
+                    style={{ color: tokens.colors.textMuted }}
+                  >
+                    {content.summary}
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: spacing.xs,
+                    }}
+                  >
+                    {content.isFallback ? (
+                      <ShowingOriginalBadge locale={content.locale} />
+                    ) : null}
+                    {content.machineTranslated ? (
+                      <MachineTranslatedBadge />
+                    ) : null}
+                  </View>
+                </Pressable>
+              </Link>
+            );
+          })}
+        </ScrollView>
+      </WrapStrip>
       <View style={{ paddingHorizontal: spacing.lg }}>
         <TextLink href={`/${locale}/places`} label={t("home.allPlaces")} />
       </View>

@@ -8,10 +8,8 @@ a recorded owner approval before merge
 ## Rule
 
 A flaky or failing test is never deleted, skipped, weakened or quarantined on
-an agent's own authority. Each of those needs a recorded owner yes: an owner
-comment or approval on the PR or issue, or an entry in
-[planning/decisions.md](../../planning/decisions.md)
-([APPROVAL-LIST.md:21](../security/APPROVAL-LIST.md#L21), item 12). Retries
+an agent's own authority. Each of those needs a recorded owner yes, as
+[APPROVAL-LIST.md](../security/APPROVAL-LIST.md) defines it (item 12). Retries
 are not a fix: fix the cause (timers, ordering, shared state, real network).
 A failing or flaky test is never turned into `it.todo`. `it.todo` only names
 work that has not been started.
