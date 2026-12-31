@@ -28,3 +28,10 @@ overrides:
   # (high, <=1.4.5), published 2026-12-28: reached through expo > @expo/cli
   # and @expo/code-signing-certificates.
   node-forge: ^1.5.0
+  # GHSA-rx28-c24h-x234 (high, ws >=7.0.0 <7.5.15 and >=8.0.0 <8.23.2):
+  # reached through react-native > metro and react-devtools-core, and expo.
+  ws@7: ^7.5.15
+  ws@8: ^8.23.2
+  # GHSA-2xrw-5p2q-h55j (high, js-yaml >=4.0.0 <4.3.3): reached through
+  # @expo/cli > @expo/xcpretty.
+  js-yaml@4: ^4.3.3
