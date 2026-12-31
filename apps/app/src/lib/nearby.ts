@@ -2,13 +2,20 @@ import type { Place } from "@guia-la/core";
 
 type Point = Place["location"];
 
+const RADIANS = Math.PI / 180;
+
 /**
- * How far apart two points are, in degrees of latitude. A guide covers one
- * small area, so a flat map is enough to say which place is nearer.
+ * How far apart two points are on the globe: the haversine of the angle
+ * between them. It only grows with the distance, which is enough to say which
+ * place is nearer, also for a visitor on the other side of the world.
  */
 function apart(a: Point, b: Point): number {
-  const east = (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180);
-  return Math.hypot(a.lat - b.lat, east);
+  const north = Math.sin(((a.lat - b.lat) * RADIANS) / 2);
+  const east = Math.sin(((a.lng - b.lng) * RADIANS) / 2);
+  return (
+    north * north +
+    Math.cos(a.lat * RADIANS) * Math.cos(b.lat * RADIANS) * east * east
+  );
 }
 
 /** The places closest to `place`, the nearest first. */

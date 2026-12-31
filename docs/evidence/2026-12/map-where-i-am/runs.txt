@@ -908,3 +908,8 @@ Red:
 
 The new case of a list that is already open when the position comes passes
 already.
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  191 passed (191)
