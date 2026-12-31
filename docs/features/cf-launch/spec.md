@@ -35,7 +35,7 @@ All API commands return the unwrapped `result` as JSON on stdout; `result_info` 
 - `wrangler.config.ts` (`define: { __BUILD_INFO__ }`, `assetsDirectory`) for the Wrangler build tool that `cf` delegates to;
 - a `package.json` and `node_modules` link in the scratch directory so `cf` finds the installed Cloudflare build tool and `wrangler/experimental-config` resolves.
 
-`cf` 1.4.0 can't take a cron away: `@cloudflare/config` drops an empty list of schedules, where Wrangler sent it as "remove all", and `cf` has no other command for it. So after the weather is turned off, the cron of an earlier launch stays until someone deletes it in the dashboard. It starts nothing: the same launch sets `SCHEDULED_JOBS` to `off`, and the Worker entry refuses the cron before it touches the database.
+`cf` 1.4.0 can't take a cron away: `@cloudflare/config` drops an empty list of schedules, where Wrangler sent it as "remove all", and `cf workers triggers deploy` uses the same conversion. So after the weather is turned off, the cron of an earlier launch stays until someone deletes it in the dashboard. While that version is online the cron starts nothing: the same launch sets `SCHEDULED_JOBS` to `off`, and the Worker entry refuses the cron before it touches the database. Going back from there to a version with the weather on starts the requests again, so the runbook says to delete the cron when turning the weather off.
 
 ## Account and safety gates
 

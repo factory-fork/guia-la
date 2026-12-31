@@ -63,10 +63,9 @@ export function workerConfig(settings: WorkerSettings) {
     // ever names the tide job (TIDE_JOB there), whose provider makes tides up.
     // So even if the tide cron arrived, the API would refuse it.
     vars: { SCHEDULED_JOBS: weather },
-    // An empty list goes with every deploy too: Wrangler sends it as "remove
-    // all", which takes away a cron that an earlier launch left. A weather
-    // cron that outlives the weather being on anyway, because going back to
-    // an earlier version keeps the cron, is refused by the API
+    // An empty list takes no cron away online: cf 1.4.0 drops it. The weather
+    // cron of an earlier launch stays until someone deletes it (runbook), and
+    // the API refuses it while SCHEDULED_JOBS names no job
     // (apps/api/src/index.ts).
     triggers: { crons: weather === JOBS_OFF ? [] : [WEATHER_CRON] },
     define: { __BUILD_INFO__: JSON.stringify(build) },

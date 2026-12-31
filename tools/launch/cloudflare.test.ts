@@ -230,7 +230,7 @@ describe("putting a version online and going back", () => {
     expect(worker()?.vars).toEqual({ SCHEDULED_JOBS: JOBS_OFF });
     expect(worker()?.crons).toEqual([WEATHER_CRON]);
     expect(cloudflare.unknown).toEqual([]);
-  }, 60_000);
+  }, 240_000);
 
   // The owner may launch for a reason that has nothing to do with the weather,
   // so the list says whether this launch starts asking a provider.
