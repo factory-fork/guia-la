@@ -761,3 +761,8 @@ The fake marker now throws as the real one does. Red:
   FAIL  |packages| packages/map/src/map.web.test.tsx > web MapView > never moves for a new label alone
   Test Files  1 failed | 1 passed (2)
   Tests  8 failed | 48 passed (56)
+
+Green, with the position set before addTo():
+
+  Test Files  2 passed (2)
+  Tests  56 passed (56)

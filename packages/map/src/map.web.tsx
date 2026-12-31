@@ -240,6 +240,7 @@ export function MapView(props: MapViewProps) {
       removeVisitor.current();
       return;
     }
+    const lngLat: [number, number] = [visitor.lng, visitor.lat];
     let element = visitorElement.current;
     if (!element) {
       element = document.createElement("div");
@@ -247,12 +248,13 @@ export function MapView(props: MapViewProps) {
       element.dataset.visitor = "true";
       element.setAttribute("role", "img");
       visitorElement.current = element;
-      visitorMarker.current = new Marker({ element, anchor: "center" }).addTo(
-        map,
-      );
+      // The position comes first: addTo() places the marker right away.
+      visitorMarker.current = new Marker({ element, anchor: "center" })
+        .setLngLat(lngLat)
+        .addTo(map);
     }
     element.setAttribute("aria-label", visitorLabel ?? "");
-    visitorMarker.current?.setLngLat([visitor.lng, visitor.lat]);
+    visitorMarker.current?.setLngLat(lngLat);
     removeVisitor.current = () => {
       visitorMarker.current?.remove();
       visitorMarker.current = null;
