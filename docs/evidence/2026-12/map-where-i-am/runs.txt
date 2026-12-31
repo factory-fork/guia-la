@@ -962,3 +962,11 @@ Red:
   × moves the next map for a press answered while no map was shown 122ms
   Test Files  3 failed | 13 passed (16)
   Tests  3 failed | 192 passed (195)
+
+Green:
+
+  Test Files  16 passed (16)
+  Tests  195 passed (195)
+
+The red run's third failure, in `save-offline.test.ts`, was a 5 s timeout on a
+busy computer. This change doesn't touch it, and it passes in the green run.

@@ -149,6 +149,13 @@ export function PlacesMap({
   const [moves, setMoves] = useState(0);
   // The list that takes a lost map's place keeps its own order.
   const gaveUp = noMap || lost || (blank && Boolean(drawing));
+  // A map that goes away has made its moves: the next one repeats none, but
+  // makes those answered while no map was shown.
+  const shown = loaded && !gaveUp;
+  useEffect(() => {
+    if (!shown) return;
+    return () => setMoves(0);
+  }, [shown]);
   // Empty while it looks, so the same answer twice is announced twice.
   const whereMessage =
     whereIAm?.status === "refused"
@@ -225,8 +232,6 @@ export function PlacesMap({
                 setBlank(false);
                 setLost(false);
                 setAttempt((n) => n + 1);
-                // The new map starts with no move to repeat.
-                setMoves(0);
               }}
             />
           )}

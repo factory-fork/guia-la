@@ -59,9 +59,10 @@
   twice are still two moves.
   - Presses answered while the map's code is still loading end in one move, to
     the latest position, once the map is there.
-  - Trying the street map again starts the count over, so the new map repeats
-    no old move. A press still waiting for its answer then is not old: the
-    visitor asked this page, so the new map moves once the answer comes.
+  - The count starts over when a map that was shown goes away, so trying the
+    street map again repeats no old move. A press answered while no map was
+    shown, or still waiting for its answer, is not old: the visitor asked this
+    page, so the new map moves for it.
   - A press answered while a place's page is open over the map moves the map
     all the same: the visitor asked this map for it, and finds it there on the
     way back.
