@@ -34,3 +34,4 @@
     the list measures that box through its own parent.
   - The dots are links only from 1024 px, once the page runs, so no page holds
     a second set of links to every place.
+  - Rejected for now: the grid of equal cards (see `spec.md`).

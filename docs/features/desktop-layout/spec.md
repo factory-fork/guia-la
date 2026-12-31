@@ -30,7 +30,7 @@
   page's width, and the kinds wrap.
 - From 1024 px the destination's drawn map stays beside the list, fitted to the
   window's height. The featured place's dot is larger, so scrolling walks over
-  the map. The change fades, but not with reduced motion. A destination with no
+  the map, and so is the dot of a pointed or focused card. The change fades, but not with reduced motion. A destination with no
   drawing has no map there: loading the street map would contact OpenFreeMap
   before the visitor opens a map, which the privacy page does not allow for.
 - When the map page falls back to the drawing, the drawing stays beside its
@@ -39,3 +39,8 @@
   shared widths.
 - The exported HTML is right at every width before the code runs.
 - On a phone the list looks and behaves as before.
+
+A grid of equal cards from 768 px, with no featuring there, was built and
+waits for the owner. Six tests of `places-scroll.spec.ts` guard featuring on
+wide windows, an approved feature, and only the owner can change that. The grid
+is kept on branch `wide-places-grid-option`.

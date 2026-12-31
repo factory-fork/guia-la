@@ -53,7 +53,7 @@ const placesCss = () => [
 html [data-card="list"] > [role="button"] { align-self: flex-start; }
 html [data-map="drawing"] { border-radius: 28px; overflow: hidden; }
 html [data-wrap="kinds"] > div { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; width: 100%; min-width: 0; }
-html [data-wrap="kinds"] [role="radiogroup"] { flex: 1 1 0%; min-width: 0; flex-wrap: wrap !important; }
+html [data-wrap="kinds"] [role="radiogroup"] { max-width: 100%; flex-wrap: wrap !important; }
 html [data-map="page"] > div, html [data-map="list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }
 html [data-map="page"] [role="region"] { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
 html [data-map="card"] > * { max-width: ${LAYOUT.text}px; }`,
@@ -65,9 +65,9 @@ html [data-map="pin"] { transition: transform 200ms; }
   // which the list measures.
   from(
     LAYOUT.wide,
-    `html [data-card="page"] { display: grid; grid-template-columns: minmax(0, ${LAYOUT.text}px) minmax(0, 1fr); column-gap: ${LAYOUT.gap}px; }
+    `html [data-card="page"]:has(> [data-map="aside"]) { display: grid; grid-template-columns: minmax(0, ${LAYOUT.text}px) minmax(0, 1fr); column-gap: ${LAYOUT.gap}px; }
 html [data-card="page"] > * { grid-column: 1 / -1; min-width: 0; }
-html [data-card="page"] > [data-card="list"], html [data-card="page"] > [data-card="foot"] { grid-column: 1; }
+html [data-card="page"]:has(> [data-map="aside"]) > [data-card="list"], html [data-card="page"]:has(> [data-map="aside"]) > [data-card="foot"] { grid-column: 1; }
 html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }
 html [data-map="list"] > div:has([data-map="still"]) { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); grid-auto-flow: row dense; }
 html [data-map="list"] > div:has([data-map="still"]) > * { grid-column: 1 / -1; min-width: 0; }

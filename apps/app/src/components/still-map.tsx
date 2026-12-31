@@ -41,8 +41,8 @@ export function StillMap({
   defaultLocale: Locale;
   /** Off where a phone hides the map, so it loads nothing there. */
   eager?: boolean;
-  /** The slug of the place whose dot stands out. */
-  lit?: string;
+  /** The slugs of the places whose dots stand out. */
+  lit?: readonly (string | undefined)[];
   /** Off while the dots are only a picture beside a list of the places. */
   linked?: boolean;
 }) {
@@ -77,13 +77,15 @@ export function StillMap({
             marginTop: -MIN_HIT_TARGET / 2,
             alignItems: "center",
             justifyContent: "center",
-            zIndex: place.slug === lit ? 1 : undefined,
+            zIndex: lit?.includes(place.slug) ? 1 : undefined,
           } as const;
           const dot = (
             <View
               {...placesMarks.pin}
               style={{
-                transform: place.slug === lit ? [{ scale: 1.4 }] : undefined,
+                transform: lit?.includes(place.slug)
+                  ? [{ scale: 1.4 }]
+                  : undefined,
                 width: DOT,
                 height: DOT,
                 alignItems: "center",

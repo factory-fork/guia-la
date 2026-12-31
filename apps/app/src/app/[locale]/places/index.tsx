@@ -197,6 +197,8 @@ function Places({
     );
   // The width of the page as measured; 0 in the exported page.
   const [pageWidth, setPageWidth] = useState(0);
+  // The place whose card the visitor points at or has focused.
+  const [pointed, setPointed] = useState<string>();
   const drawnMap = DRAWN_MAPS[destination.id as DestinationKey];
   const emptyText =
     savedOnly && savedCount === 0
@@ -240,6 +242,7 @@ function Places({
             {...placesMarks.list}
             style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
             {...listProps}
+            onPointerLeave={() => setPointed(undefined)}
           >
             <Text
               variant="bodySmall"
@@ -263,21 +266,32 @@ function Places({
                 }}
               />
             ) : null}
-            {shown.map(({ place }, index) => (
-              <PlaceCard
-                key={place.id}
-                place={place}
-                defaultLocale={destination.defaultLocale}
-                kind={
-                  categories.find(({ id }) => id === place.category)?.label[
-                    locale
-                  ]
-                }
-                {...cardProps(index)}
-                saved={isFavorite(place.id)}
-                onToggleFavorite={() => toggleFavorite(place.id)}
-              />
-            ))}
+            {shown.map(({ place }, index) => {
+              const card = cardProps(index);
+              return (
+                <PlaceCard
+                  key={place.id}
+                  place={place}
+                  defaultLocale={destination.defaultLocale}
+                  kind={
+                    categories.find(({ id }) => id === place.category)?.label[
+                      locale
+                    ]
+                  }
+                  {...card}
+                  onPointerEnter={(event) => {
+                    setPointed(place.slug);
+                    card.onPointerEnter?.(event);
+                  }}
+                  onFocus={(event) => {
+                    setPointed(place.slug);
+                    card.onFocus?.(event);
+                  }}
+                  saved={isFavorite(place.id)}
+                  onToggleFavorite={() => toggleFavorite(place.id)}
+                />
+              );
+            })}
             <View style={{ paddingTop: spacing.md }}>
               <registry.places.SaveOffline
                 locale={locale}
@@ -303,7 +317,7 @@ function Places({
                 // Beside the list from `wide` on; until then only a picture,
                 // so no page holds a second set of links to every place.
                 linked={pageWidth >= LAYOUT.wide}
-                lit={shown[featured]?.place.slug}
+                lit={[shown[featured]?.place.slug, pointed]}
               />
             </Column>
           ) : null}
