@@ -863,6 +863,7 @@ test("a fast flick ends with one large card and none half open", async ({
   const sizes = async () =>
     (await read(page)).cards.map(({ top, bottom }) => bottom - top);
   const start = await sizes();
+  const tallest = Math.max(...start.slice(1)) + ROUNDING;
   for (const [way, large] of [
     [1, order.at(-1)!],
     [-1, order[0]!],
@@ -876,7 +877,12 @@ test("a fast flick ends with one large card and none half open", async ({
     expect(await sizes()).toEqual(settled);
     for (const [index, height] of settled.entries()) {
       if (order[index] === large) continue;
-      expect(Math.abs(height - start[index]!)).toBeLessThanOrEqual(ROUNDING);
+      // The first card was large at the start, so it has no closed height to
+      // compare with. It must be no taller than the tallest closed card.
+      if (index === 0) expect(height).toBeLessThanOrEqual(tallest);
+      else {
+        expect(Math.abs(height - start[index]!)).toBeLessThanOrEqual(ROUNDING);
+      }
     }
   }
 });

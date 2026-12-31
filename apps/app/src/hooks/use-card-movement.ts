@@ -15,7 +15,7 @@ import {
 
 /**
  * One movement of one card, asked for by use-featured-card.ts when the
- * visitor scrolls or points to another card.
+ * visitor scrolls to another card.
  */
 export type CardMove = {
   /** The card as it was drawn when the choice changed. */

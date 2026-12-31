@@ -28,11 +28,12 @@ const RELEASE = 96;
 const RELEASE_SHARE = 1 / 4;
 
 /**
- * Why the featured card changed. One the visitor makes by scrolling or
- * pointing moves (issue #284); the rest change at once: the keyboard needs
- * the final size to scroll to, and another list or width is a new page.
+ * Why the featured card changed. One the visitor makes by scrolling
+ * moves (issue #284). The rest change at once: the keyboard needs the final
+ * size to scroll to, a mouse points on pages that fit and must not start to
+ * scroll halfway, and another list or width is a new page.
  */
-type Cause = "scroll" | "pointer" | "layout";
+type Cause = "scroll" | "layout";
 
 /** A movement asked of one card of one list. */
 type Offer = CardMove & { key: string };
@@ -61,7 +62,7 @@ const hasTouch = () =>
  * the visitor scrolls to, points at or reaches by keyboard. Measures the page
  * for `pickFeatured`; see docs/features/feature-on-scroll/plan.md.
  *
- * A change made by scrolling or pointing asks the two cards to move from one
+ * A change made by scrolling asks the two cards to move from one
  * layout to the other (issue #284, use-card-movement.ts). The rest change at
  * once. A card in movement reports no size, so the choice only ever sees
  * settled sizes.
@@ -187,13 +188,23 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       index,
       height: Math.max(was.height, height),
     }));
-    if (cause === "layout" || !CAN_MOVE || lessMotion.current) return;
-    // Both cards start from what is drawn now, halfway or not.
-    const drawnNow = [was, index].map(
-      (at) => readers.current[at]?.() ?? null,
-    ) as [Drawn | null, Drawn | null];
-    const [closing, opening] = drawnNow;
-    if (!closing || !opening) return;
+    // The movements asked for so far belong to the choice before this one.
+    if (cause === "layout" || !CAN_MOVE || lessMotion.current) {
+      setMoves({});
+      return;
+    }
+    // Every card starts from what is drawn now, halfway or not. A third card
+    // that is still closing starts again with the two of this switch: on a
+    // clock of its own the room of the three together would not stay the same.
+    const cards = new Set([
+      ...[...moving.current.keys()].map((id) => shown.indexOf(id)),
+      was,
+      index,
+    ]);
+    cards.delete(-1);
+    const drawnNow = [...cards].map(
+      (at) => [at, readers.current[at]?.() ?? null] as const,
+    );
     const offered = shown[index];
     /** One card's part of the movement, from where it is drawn. */
     const offer = (at: number, first: Drawn): Offer => {
@@ -219,13 +230,16 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       };
       return move;
     };
-    const closingMove = offer(was, closing);
-    const openingMove = offer(index, opening);
-    setMoves((now) => ({
-      ...now,
-      [was]: closingMove,
-      [index]: openingMove,
-    }));
+    const next: Record<number, Offer> = {};
+    for (const [at, first] of drawnNow) {
+      // One card that cannot be read makes the whole switch instant.
+      if (!first) {
+        setMoves({});
+        return;
+      }
+      next[at] = offer(at, first);
+    }
+    setMoves(next);
   }
 
   /** Tops of the cards as if all were compact, once all others are measured. */
@@ -261,10 +275,12 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       held.current = null;
     }
     const current = latest.current;
-    feature(
-      pickFeatured({ tops, scrollY: y, viewport, range, current }),
-      cause,
-    );
+    const index = pickFeatured({ tops, scrollY: y, viewport, range, current });
+    // Where the cards have less room to take turns than on a touchscreen, one
+    // movement would run into the next, and cards that move under a resting
+    // mouse would change what it points at. There the change stays instant.
+    const hasRoom = range >= leastRange(drawn.current.ids.length) - 1;
+    feature(index, hasRoom ? cause : "layout");
   }
 
   function measured(next: Partial<Metrics>, cause: Cause = "layout") {
@@ -353,7 +369,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const height = isFirst ? columnHeight() : firstHeight.current;
     if (height - viewport >= ids.length) return;
     held.current = { y };
-    feature(index, "pointer");
+    feature(index);
   }
 
   return {

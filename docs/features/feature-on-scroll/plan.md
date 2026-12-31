@@ -126,9 +126,13 @@
 
 ## How the cards move (issue #284)
 
-- **When:** a switch made by scrolling or by pointing, on the web, with
-  motion allowed and `Element.animate` present. Another list, another width,
-  the keyboard and reduced motion change at once, as before.
+- **When:** a switch made by scrolling, on the web, with motion allowed and
+  `Element.animate` present. Pointing with a mouse, another list, another
+  width, the keyboard and reduced motion change at once, as before. So does a
+  page that scrolls less than `leastRange`, the room each card gets on a
+  touchscreen: there one movement runs into the next, and cards that move
+  under a resting mouse change what it points at. The tests for a range of
+  1 px and of 250 px failed without this rule.
 - **From where:** the hook asks both cards how they are drawn just before the
   choice changes. Halfway through an earlier movement that is a box between
   the two layouts, so a switch during a movement does not jump.
@@ -146,8 +150,9 @@
   its compact height. The page's height is read as if every moving card
   stood still. So the choice never sees a size drawn halfway.
 - **Interrupted:** a new switch stops the movements of its two cards where
-  they are and starts again from there. A card that is no longer part of the
-  switch goes on to where it was going. Another list or width stops every
+  they are and starts again from there. A third card that is still closing
+  starts again with them, or the room of the three together would change. A
+  change at once ends every movement. Another list or width stops every
   movement.
 
 ## Tests that prove it

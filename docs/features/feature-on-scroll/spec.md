@@ -12,9 +12,11 @@
   5. Keyboard users can reach the same details and focus stays stable. On the
      web the change between two cards is one timed movement of about 280 ms
      (issue #284, asked for by the owner): what one card gives, the other
-     takes. The change is instant, as before, on a phone, with reduced motion
-     on, when the keyboard made it (so the page scrolls to the card's final
-     size), for another list (search, kind, saved) and for another width.
+     takes. The change is instant, as before, in the phone apps, with reduced
+     motion on, when a mouse points at a card, when the keyboard made it (so
+     the page scrolls to the card's final size), for another list (search,
+     kind, saved), for another width, and on a page that scrolls less than
+     `leastRange`.
   6. Static HTML and the page before JavaScript wakes up look as today: first
      card featured, every place link present.
   7. No new dependency, no hardcoded user-facing string.

@@ -1080,9 +1080,13 @@ describe("the movement from one featured card to the next", () => {
         .at(-1)!
         .frames.map(({ width }) => px(width));
       expect(photo).toEqual([mix(122, 358, 0.75), 122]);
-      // The card that was closing goes on to where it was going.
+      // The card that was closing starts again with them, from where it is:
+      // on one clock the three together keep their room. (This stub draws a
+      // closing card closed.)
       expect(heights(page, first!)).toEqual([
         largeHeight(first!),
+        compactHeight(first!),
+        compactHeight(first!),
         compactHeight(first!),
       ]);
     } finally {
