@@ -93,6 +93,13 @@ export const operations = {
     query: ["details"],
     body: false,
   },
+  getWeather: {
+    method: "GET",
+    path: "/v1/destinations/{slug}/weather",
+    params: ["slug"],
+    query: [],
+    body: false,
+  },
   listAdminPlaces: {
     method: "GET",
     path: "/v1/admin/destinations/{slug}/places",

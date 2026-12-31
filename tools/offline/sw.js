@@ -42,6 +42,8 @@ const PHOTO_VERSION = "X-Guia-Photo";
 
 // "Next boat" is left out on purpose: the server works it out for the moment
 // it is asked, so a stored answer would name a boat that has already left.
+// The weather is left out too: a forecast may be shown for 3 hours, and a
+// stored one could be older. Without a connection the pages show none.
 const PUBLIC_API = [
   /^\/v1\/destinations\/[a-z0-9-]+$/,
   /^\/v1\/destinations\/[a-z0-9-]+\/places(?:\/[a-z0-9-]+)?$/,

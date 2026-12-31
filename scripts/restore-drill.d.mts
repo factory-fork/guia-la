@@ -40,7 +40,11 @@ export interface TenancyFixture {
   placeSlug: string;
   tideStation: string;
   source: string;
-  /** destination row id -> the row ids and failure reason that tenant owns. */
+  /**
+   * destination row id -> the row ids and failure reason that tenant owns.
+   * The reason is the latest attempt's, in tide_fetch_status and in the
+   * destination's weather_forecasts row alike.
+   */
   destinations: Record<
     string,
     { placeId: string; tideId: string; failureReason: string }

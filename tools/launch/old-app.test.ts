@@ -25,7 +25,7 @@ describe("redirectsFile", () => {
       const rule = OLD_LINKS.find(([from]) => covers(from, path));
       expect(rule, path).toBeDefined();
       expect(rule?.[1]).toMatch(
-        /^\/(pt-BR|en)\/(places|privacy|widgets\/[a-z-]+)$/,
+        /^\/(pt-BR|en)\/(places|privacy|weather|widgets\/[a-z-]+)$/,
       );
     }
   });
@@ -34,11 +34,10 @@ describe("redirectsFile", () => {
     expect(OLD_LINKS).toContainEqual(["/mapa", "/pt-BR/widgets/places"]);
   });
 
-  it("leads weather links to the screen that says weather isn't there yet", () => {
-    // Its weather card and those words: packages/widgets/tides.
+  it("leads weather links to the weather page, in the link's language", () => {
     const to = Object.fromEntries(OLD_LINKS);
-    expect(to["/clima"]).toBe("/pt-BR/widgets/tides");
-    expect(to["/weather"]).toBe("/en/widgets/tides");
+    expect(to["/clima"]).toBe("/pt-BR/weather");
+    expect(to["/weather"]).toBe("/en/weather");
   });
 
   it("never catches a page of the new site", () => {

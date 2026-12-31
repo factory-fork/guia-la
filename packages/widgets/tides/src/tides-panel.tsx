@@ -26,7 +26,7 @@ import {
   formatTableHeight,
   type TidesView,
 } from "./view";
-import { WeatherCard } from "./weather-card";
+import { WeatherCard, type WeatherLink } from "./weather-card";
 
 export type Translate = (
   key: string,
@@ -60,6 +60,7 @@ export function TidesPanel({
   onRetry,
   now = null,
   header,
+  weather,
 }: {
   view: TidesView;
   t: Translate;
@@ -69,6 +70,8 @@ export function TidesPanel({
   now?: number | null;
   /** The page's own top, with its h1; the plain title when there is none. */
   header?: ReactNode;
+  /** Where the weather page is; without it the panel has no weather card. */
+  weather?: WeatherLink;
 }) {
   const { tokens } = useTheme();
   const body = (
@@ -118,7 +121,7 @@ export function TidesPanel({
       ) : (
         <Curve view={view} t={t} locale={locale} />
       )}
-      <WeatherCard t={t} />
+      {weather ? <WeatherCard t={t} weather={weather} /> : null}
     </View>
   );
   return (

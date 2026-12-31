@@ -32,8 +32,7 @@
       },
       "weather": {
         "title": "Météo",
-        "unavailable": "La météo n'est pas encore disponible",
-        "noSource": "Aucune source météo approuvée n'est connectée, donc aucune condition n'est affichée."
+        "link": "Voir la météo"
       },
       "next": {
         "rising": "Monte jusqu'à",

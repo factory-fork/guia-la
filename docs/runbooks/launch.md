@@ -21,6 +21,20 @@ Run it again any time. It replaces the test site with the version in your clone.
 
 Open the address on your phone. Then look at **Workers & Pages > guia-la-test > Metrics** in Cloudflare: the free plan allows 10 ms of CPU time per request, and errors named "exceeded CPU" mean that it isn't enough.
 
+### Weather
+
+The weather is off until you approve D-32 (Open-Meteo, `proposed` in `planning/decisions.md`). Until then every launch shows `Weather: off` in its list: the site gets no schedule, nothing asks for a forecast, and the site shows no weather.
+
+To turn it on, record your approval in `planning/decisions.md` first. Then set `weatherActivation` in `tools/launch/activation.ts` to `open-meteo` and launch. From then on every launch shows `Weather: on` and names Open-Meteo in its list, so read it before you type `yes`.
+
+When it is on, the test site and the live site each ask Open-Meteo for the forecast once an hour, at 17 minutes past. Weather appears after the first of those runs, so wait up to an hour before you look for it. Launching again keeps the forecast that is already stored. `pnpm launch:local` has no schedule, so it never asks and it has no weather.
+
+The schedule is a cron trigger. Cloudflare's free plan allows 5 per account, and this uses 2, one for each site. You see it in **Workers & Pages > guia-la-test > Settings > Triggers**, under **Cron Triggers**, and its last runs under **Trigger Events > View events** on the same page. Each run may use 10 ms of CPU time on the free plan, as a request may. So after the first few hours, look at those runs for one that failed, and look under **Metrics** for "Exceeded CPU limit". If every run goes over, the site has no weather once the last forecast is 3 hours old.
+
+A run that got no forecast from Open-Meteo still counts as successful there: the job did its work, kept the last good forecast and noted the reason in the database. A run that could not do its work, because the database failed, counts as failed, like one that used too much CPU. To see that the forecast is fresh, look at the time under the weather on the site. It should be less than about an hour and a half old.
+
+The weather is the only thing that runs on a schedule. The API also has a job that loads made-up tides, for development on a programmer's own computer. The launch never sets its cron, and a setting on each site (`SCHEDULED_JOBS`) names the one job the site may start: the weather when it is on, and no job when it is off. No launch ever names the tide job. So don't add a cron by hand, and don't change that setting by hand.
+
 ## 2. The content file
 
 The live site takes one JSON file with everything a visitor reads. Keep it outside git, for example in `tools/launch/content/launch.json`, which git ignores. It is also the record of where each entry came from and who agreed to it, so keep a backup.
@@ -174,6 +188,8 @@ You can run the same check any time:
     pnpm launch:back live
 
 It brings back the version that was online before, with the places, boats and moto-taxi drivers that it had. The database keeps the added columns so either version can read it while the site switches back. To go forward again, launch again. Cloudflare keeps the earlier data for 7 days on the free plan. After that, the command says that the data didn't go back and asks whether to bring back only the version; launch again with the content file you want. If going back stops for any other reason, run the same command again: it carries on from where it stopped.
+
+The hourly cron isn't part of a version, so going back keeps it, and you don't need to remove it. A version from before the weather doesn't know that cron: it ignores it as unknown and writes nothing. A version with the weather off refuses it: it asks for no forecast and writes nothing. A launch with the weather off sends Cloudflare an empty schedule, which takes the cron away. The data goes back to just before the last launch, so a forecast stored since then goes too: after you launch again, the site can show no weather until the next hourly run.
 
 **After someone took a permission back, don't use `launch:back` on either site:** the version before that update still holds their name, text, photo or phone number, and going back puts it online again. Fix the problem and launch again with the current content file instead.
 

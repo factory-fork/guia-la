@@ -32,8 +32,7 @@
       },
       "weather": {
         "title": "Weer",
-        "unavailable": "Het weer is nog niet beschikbaar",
-        "noSource": "Er is geen goedgekeurde weerbron gekoppeld, dus er worden geen omstandigheden getoond."
+        "link": "Weer bekijken"
       },
       "next": {
         "rising": "Stijgt tot",

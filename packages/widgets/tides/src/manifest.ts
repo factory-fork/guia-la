@@ -45,8 +45,7 @@ export const manifest = defineWidget({
     "widgets.tides.unavailable.no_series",
     "widgets.tides.unavailable.series_invalid",
     "widgets.tides.weather.title",
-    "widgets.tides.weather.unavailable",
-    "widgets.tides.weather.noSource",
+    "widgets.tides.weather.link",
   ],
   stories: ["src/tides.stories.tsx"],
 });
