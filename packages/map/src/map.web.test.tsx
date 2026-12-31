@@ -72,6 +72,8 @@ class FakeMarker {
     return this;
   }
   addTo(map: FakeMap) {
+    // MapLibre places the marker right here, so one without a position throws.
+    if (!this.lngLat) throw new Error("addTo before setLngLat");
     this.map = map;
     return this;
   }
