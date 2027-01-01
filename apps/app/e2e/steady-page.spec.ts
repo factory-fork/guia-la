@@ -61,34 +61,53 @@ for (const [answer, down, shown] of [
   });
 }
 
-test("places: the links under the list stay in place when the save button comes", async ({
-  page,
-}) => {
-  await serve(page);
-  // The button waits for the browser's storage: hold it.
-  await page.addInitScript(() => {
-    const open = CacheStorage.prototype.open;
-    const released = new Promise<void>((resolve) =>
-      addEventListener("release-storage", () => resolve(), { once: true }),
+for (const [visitor, saved] of [
+  ["a new visitor", false],
+  ["a visitor with a saved copy", true],
+] as const) {
+  test(`places: the links under the list stay in place for ${visitor} when the save button comes`, async ({
+    page,
+  }) => {
+    await serve(page);
+    if (saved) {
+      await page.goto("/en/places");
+      await page.evaluate(async () => {
+        const cache = await caches.open("guia-map-v1");
+        const copy = { at: "2027-01-01T12:00:00.000Z" };
+        await cache.put("/__saved-for-offline", Response.json(copy));
+      });
+    }
+    // The button waits for the browser's storage: hold it.
+    await page.addInitScript(() => {
+      const open = CacheStorage.prototype.open;
+      const released = new Promise<void>((resolve) =>
+        addEventListener("release-storage", () => resolve(), { once: true }),
+      );
+      CacheStorage.prototype.open = async function (name) {
+        await released;
+        return open.call(this, name);
+      };
+    });
+    await page.goto("/en/places");
+    const list = page.getByTestId("places-list");
+    // The app has taken over the page.
+    await page.waitForFunction(() =>
+      Object.keys(document.getElementById("root") ?? {}).some((key) =>
+        key.startsWith("__reactContainer"),
+      ),
     );
-    CacheStorage.prototype.open = async function (name) {
-      await released;
-      return open.call(this, name);
-    };
+    const link = list.getByTestId("widget-link-tides");
+    await toMiddle(link);
+    // Not at the very end of the page: there, a page that gets shorter scrolls
+    // back by itself and hides that the link moved.
+    await list.evaluate((element) => element.scrollBy(0, -40));
+    const before = await topOf(link);
+    await expect(page.getByTestId("save-offline")).toHaveCount(0);
+    await page.evaluate(() => dispatchEvent(new Event("release-storage")));
+    await expect(page.getByTestId("save-offline")).toContainText(
+      saved ? "Saved for offline on" : "Keeps the map and photos",
+      SLOW,
+    );
+    expect(await topOf(link)).toBe(before);
   });
-  await page.goto("/en/places");
-  const list = page.getByTestId("places-list");
-  // The app has taken over the page.
-  await page.waitForFunction(() =>
-    Object.keys(document.getElementById("root") ?? {}).some((key) =>
-      key.startsWith("__reactContainer"),
-    ),
-  );
-  const link = list.getByTestId("widget-link-tides");
-  await toMiddle(link);
-  const before = await topOf(link);
-  await expect(page.getByTestId("save-offline")).toHaveCount(0);
-  await page.evaluate(() => dispatchEvent(new Event("release-storage")));
-  await expect(page.getByTestId("save-offline")).toBeVisible(SLOW);
-  expect(await topOf(link)).toBe(before);
-});
+}

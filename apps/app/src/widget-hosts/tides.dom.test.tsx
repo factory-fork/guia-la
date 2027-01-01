@@ -556,6 +556,54 @@ describe("tides host", () => {
     }
   });
 
+  it("keeps counting the tides from the earlier time while the API can't be reached", async () => {
+    const turn = (time: string, height_m: number, kind: "high" | "low") => ({
+      at: new Date(`${DAY}T${time}:00-03:00`).toISOString(),
+      local_time: time,
+      height_m,
+      turn: kind,
+    });
+    const table: TideData = {
+      ...CURVE,
+      table: {
+        station: STATION,
+        publisher: SOURCE,
+        url: "https://example.invalid/tides",
+        license: "CC0-1.0",
+        license_url: "https://example.invalid/license",
+      },
+      points: [turn("08:20", 0.5, "low"), turn("12:30", 3.2, "high")].concat(
+        turn("20:50", 0.6, "low"),
+      ),
+    };
+    api.time.mockRejectedValue(new Error("network error"));
+    api.counted.mockImplementation(() => Date.now());
+    api.tides.mockResolvedValue({ ...ANSWER, data: table });
+    const handle = render();
+    const part = (id: string) =>
+      handle.container.querySelector(`[data-testid="${id}"]`)?.textContent;
+    try {
+      // 12:00 there: the water rises until 12:30.
+      await settle();
+      expect(part("next-tide")).toContain("12:30");
+      expect(part("tide-now")).toContain(t("widgets.tides.next.nowRising"));
+      // An hour later it has turned.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_600_000);
+      });
+      expect(part("next-tide")).toContain("20:50");
+      expect(part("tide-now")).toContain(t("widgets.tides.next.nowFalling"));
+      // The phone slept: nobody knows the time any more, so none is shown.
+      api.counted.mockReturnValue(null);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(part("tide-now")).toBeUndefined();
+    } finally {
+      handle.unmount();
+    }
+  });
+
   it("lets the tides go at the end of their day while only the earlier time is known", async () => {
     const wrong = 24 * 3_600_000;
     vi.setSystemTime(new Date("2027-01-15T02:59:00Z").getTime() + wrong);

@@ -1086,6 +1086,34 @@ describe("a tides answer, asked for with details", () => {
       expect(await (await response)!.json()).toEqual(until("2027-01-02"));
     });
 
+    it("waits also when the saved ones expire during the wait", async () => {
+      const { net, worker } = await withSaved(until("2027-01-03"));
+      vi.setSystemTime(new Date("2027-01-03T02:59:57.000Z"));
+      const online = net.fetch;
+      net.fetch = async (input, init) => {
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        return online(input, init);
+      };
+      net.answers.set(url, () => Response.json(until("2027-01-04")));
+      const response = worker.request(detailed);
+      await vi.advanceTimersByTimeAsync(4500);
+      expect(await (await response)!.json()).toEqual(until("2027-01-04"));
+    });
+
+    it("gives up the wait for an answer that never comes", async () => {
+      const { net, worker } = await withSaved(until("2027-01-02"));
+      net.stuck = true;
+      let answered = false;
+      const response = worker.request(detailed);
+      void response.then(() => (answered = true));
+      // Later than the page's own reads, which end after 5 and 10 seconds.
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(answered).toBe(true);
+      expect(await (await response)!.json()).toEqual(until("2027-01-02"));
+    });
+
     it("opens the expired ones when the server is down", async () => {
       const { net, worker } = await withSaved(until("2027-01-02"));
       net.answers.set(url, () => new Response("down", { status: 503 }));
