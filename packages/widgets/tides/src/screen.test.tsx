@@ -25,6 +25,7 @@ import {
   noSeries,
   providerFailed,
   tableDay,
+  tableDayWithNextDay,
 } from "./fixtures";
 
 const LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
@@ -213,7 +214,7 @@ describe("tides screen with data", () => {
       await settle();
       const band = view.container.querySelector('[data-testid="next-tide"]');
       expect(band?.textContent).toBe(
-        "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
+        "widgets.tides.next.rising14:35widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
       );
       const row = view.container.querySelector('[data-testid="next-tide-row"]');
       expect(row?.textContent).toContain("14:35");
@@ -233,6 +234,49 @@ describe("tides screen with data", () => {
       expect(
         view.container.querySelector('[data-testid="next-tide-row"]'),
       ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the day's last tide counts down to tomorrow's first tide", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDayWithNextDay, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.high, widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+      );
+      expect(textOf(view.container)).not.toContain(
+        "widgets.tides.next.lastTide",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leaves tomorrow's countdown line unchanged when its turn is null", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const noTurn = {
+      ...tableDayWithNextDay,
+      data: {
+        ...(tableDayWithNextDay as Extract<ApiResult<TideData>, { ok: true }>)
+          .data,
+        next_day_tide: {
+          at: "2027-01-15T05:10:00.000Z",
+          local_time: "02:10",
+          height_m: 3.4,
+        },
+      },
+    } as unknown as ApiResult<TideData>;
+    const view = render(async () => noTurn, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+      );
     } finally {
       view.unmount();
     }
@@ -367,6 +411,32 @@ describe("tides screen with data", () => {
       const text = textOf(view.container);
       expect(text).toContain("widgets.tides.unavailable.expired");
       expect(text).not.toContain("Fixture Point");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("drops tomorrow's tide band at midnight, when the host's time passes the table's day", async () => {
+    // 23:59 in Belém: the day's tides are gone and only tomorrow's remains.
+    vi.setSystemTime(new Date("2027-01-15T02:59:00Z"));
+    const load = async (): Promise<ApiResult<TideData>> => tableDayWithNextDay;
+    const view = render(load, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toContain("widgets.tides.next.tomorrow");
+      // Midnight, as the host reports it: the answer's day is over.
+      const midnight = Date.parse("2027-01-15T03:00:00Z");
+      vi.setSystemTime(new Date(midnight));
+      view.rerender(
+        <TidesScreen t={t} load={load} locale="en-US" now={midnight} />,
+      );
+      const text = textOf(view.container);
+      expect(
+        view.container.querySelector('[data-testid="next-tide"]'),
+      ).toBeNull();
+      expect(text).not.toContain("widgets.tides.next.tomorrow");
+      expect(text).toContain("widgets.tides.unavailable.expired");
     } finally {
       view.unmount();
     }

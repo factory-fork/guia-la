@@ -158,26 +158,56 @@ function NextTide({
   const { tokens } = useTheme();
   const on = { color: tokens.colors.onBar };
   const next = nextTide(view, now);
+  const tomorrow = next === undefined ? view.nextDayTide : null;
+  const shown = next ?? tomorrow;
   const last = view.tides.at(-1);
-  const left = next ? Math.floor((Date.parse(next.at) - now) / 60_000) : 0;
+  const left = shown
+    ? Math.max(0, Math.floor((Date.parse(shown.at) - now) / 60_000))
+    : 0;
   const hours = Math.floor(left / 60);
   const minutes = String(left % 60);
+  const station = t("widgets.tides.tableStation", {
+    station: view.table.station,
+  });
+  const turnLabel = (tide: { turn: "high" | "low" | null }) =>
+    t(
+      tide.turn === null
+        ? "widgets.tides.next.next"
+        : tide.turn === "high"
+          ? "widgets.tides.next.rising"
+          : "widgets.tides.next.falling",
+    );
   return (
     <Band testID="next-tide">
-      {next ? (
+      {shown ? (
         <>
           <Heading level={2} size={3} style={on}>
-            {t(
-              next.turn === null
-                ? "widgets.tides.next.next"
-                : next.turn === "high"
-                  ? "widgets.tides.next.rising"
-                  : "widgets.tides.next.falling",
-            )}
+            {tomorrow ? t("widgets.tides.next.tomorrow") : turnLabel(shown)}
           </Heading>
-          <BandTime>{next.localTime}</BandTime>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              columnGap: tokens.spacing.md,
+            }}
+          >
+            <BandTime>{shown.localTime}</BandTime>
+            <Text variant="bodySmall" style={on}>
+              {station}
+            </Text>
+          </View>
           <Text variant="heading" style={{ color: tokens.colors.next }}>
             {[
+              ...(tomorrow && shown.turn !== null
+                ? [
+                    t(
+                      shown.turn === "high"
+                        ? "widgets.tides.high"
+                        : "widgets.tides.low",
+                    ),
+                  ]
+                : []),
               hours > 0
                 ? t("widgets.tides.next.hours", {
                     hours: String(hours),
@@ -187,15 +217,20 @@ function NextTide({
                   ? t("widgets.tides.next.minutes", { minutes })
                   : t("widgets.tides.next.now"),
               t("widgets.tides.height", {
-                height: formatTableHeight(next.heightM, locale),
+                height: formatTableHeight(shown.heightM, locale),
               }),
             ].join(", ")}
           </Text>
         </>
       ) : last ? (
-        <Text style={on}>
-          {t("widgets.tides.next.lastTide", { time: last.localTime })}
-        </Text>
+        <>
+          <Text style={on}>
+            {t("widgets.tides.next.lastTide", { time: last.localTime })}
+          </Text>
+          <Text variant="bodySmall" style={on}>
+            {station}
+          </Text>
+        </>
       ) : null}
     </Band>
   );

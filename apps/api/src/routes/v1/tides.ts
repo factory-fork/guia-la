@@ -35,6 +35,9 @@ export function tideRoutes() {
     if (!params.success) return fail(c, 400, "bad_request");
     const query = parseQuery(c, OPERATIONS.getTides.query);
     if (query === null || !query.ok) return fail(c, 400, "bad_request");
+    // The next day's tide is only sent when asked for: an older client's
+    // strict schema rejects the whole answer over one unknown key.
+    const detailed = query.data.details === "1";
     const scope = await scopeOf(c, params.data.slug);
     if (scope === null) return fail(c, 404, "not_found");
     const zone = scope.destination.timeZone;
@@ -157,6 +160,19 @@ export function tideRoutes() {
             valid_until: answer.series.validUntil.toISOString(),
           },
           ...(answer.table === null ? {} : { table: answer.table }),
+          ...(detailed && answer.nextDayTide !== undefined
+            ? {
+                next_day_tide: {
+                  at: new Date(answer.nextDayTide.at).toISOString(),
+                  local_time: localParts(new Date(answer.nextDayTide.at), zone)
+                    .time,
+                  height_m: answer.nextDayTide.heightM,
+                  ...(answer.nextDayTide.turn === undefined
+                    ? {}
+                    : { turn: answer.nextDayTide.turn }),
+                },
+              }
+            : {}),
           points: answer.points.map((p) => ({
             at: new Date(p.at).toISOString(),
             local_time: localParts(new Date(p.at), zone).time,
