@@ -291,7 +291,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 - **Reversal cost:** low.
 
 ## D-32: Open-Meteo as the weather source
-- **Status:** approved — owner, 2026-12-30 (said in the working session: "approve open-meteo"; the owner's merge of this pull request is the record on GitHub)
+- **Status:** approved — owner, 2026-12-30 (said in the working session: "approve open-meteo", and on 2027-01-01: "turn on weather, making sure seniors approve it"; both quoted on pull request #283)
 - **Decision:**
   - (a) Open-Meteo is the weather source for Cotijuba while the guide has no ads and no subscriptions. If the guide adds ads or subscriptions, the free Open-Meteo API becomes commercial use, and MET Norway is the fallback. MET Norway's terms and attribution must be checked before it is used.
   - (b) Licence: Open-Meteo API data are CC BY 4.0. The guide must credit Open-Meteo with a link next to the weather data, link the licence, and say what it changed (the numbers are rounded). Underlying model licences are separate: today the default answer at -1.26, -48.56 equals `ecmwf_ifs` for every hour and variable except UV, which equals `gfs_seamless`; it differs from `ukmo_seamless`. That means ECMWF (CC BY) and NOAA today; UK Met Office data is CC BY-SA if it enters the mix.

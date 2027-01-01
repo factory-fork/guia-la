@@ -1,7 +1,7 @@
 # ADR-0034. Open-Meteo as the weather source
 
 - **Decision register:** D-32
-- **Status:** approved — owner, 2026-12-30 (said in the working session: "approve open-meteo"; the owner's merge of this pull request is the record on GitHub)
+- **Status:** approved — owner, 2026-12-30 (said in the working session: "approve open-meteo", and on 2027-01-01: "turn on weather, making sure seniors approve it"; both quoted on pull request #283)
 - **Date:** 2026-12-28
 - **Deciders:** owner
 - **Phase gate:** 09/10
