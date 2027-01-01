@@ -111,3 +111,30 @@ for (const [visitor, saved] of [
     expect(await topOf(link)).toBe(before);
   });
 }
+
+test("places: the links under the list stay in place in a browser that can't save", async ({
+  page,
+}) => {
+  await serve(page);
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "caches");
+  });
+  // The page as it was exported, until its scripts may come.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*.js", async (route) => {
+    await released;
+    await route.fallback();
+  });
+  await page.goto("/en/places", { waitUntil: "commit" });
+  const list = page.getByTestId("places-list");
+  const link = list.getByTestId("widget-link-tides");
+  await toMiddle(link);
+  await list.evaluate((element) => element.scrollBy(0, -40));
+  const before = await topOf(link);
+  release();
+  // Only a page that runs notices that there is nothing to save with.
+  await expect(list.getByText("Save for offline")).toHaveCount(0, SLOW);
+  await expect(page.getByTestId("save-offline")).toHaveCount(0);
+  expect(await topOf(link)).toBe(before);
+});
