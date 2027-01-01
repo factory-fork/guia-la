@@ -239,8 +239,13 @@ test("with no map beside it the list is centered alone", async ({ page }) => {
   await page
     .getByTestId("still-map")
     .evaluate((map) => map.closest('[data-map="aside"]')!.remove());
-  const card = (await cards(page))[0]!;
-  expect(Math.abs(card.x + card.width / 2 - 720)).toBeLessThan(2);
+  // Right after the map goes, the card can still measure 0 wide.
+  await expect
+    .poll(async () => {
+      const card = (await cards(page))[0]!;
+      return Math.abs(card.x + card.width / 2 - 720);
+    })
+    .toBeLessThan(2);
 });
 
 test("every row of kinds starts at the left at 768 px", async ({ page }) => {
