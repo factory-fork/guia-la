@@ -778,6 +778,27 @@ describe("weather on the home page", () => {
     expect(size).toBeGreaterThanOrEqual(44);
   });
 
+  it("credits the forecast's source beside the pill, with a link to it", async () => {
+    const data = weatherData();
+    if (!data.data_available) throw new Error("this needs a forecast");
+    harness.weather.mockResolvedValue(weatherAnswer(data));
+    const page = await render(<Home />);
+    await settle();
+    const t = createT("en");
+    const pill = byId(page, "weather-pill")!;
+    const credit = byId(page, "weather-pill-source")!;
+    expect(credit).not.toBeNull();
+    expect(credit.parentElement).toBe(pill.parentElement);
+    expect(follows(pill, credit)).toBe(true);
+    expect(credit.getAttribute("href")).toBe(data.source.url);
+    expect(credit.textContent).toBe(
+      t("weather.source", { source: data.source.name }),
+    );
+    expect(Number.parseFloat(credit.style.minHeight)).toBeGreaterThanOrEqual(
+      44,
+    );
+  });
+
   it("says each hour aloud with what its percentage is of", async () => {
     const data = weatherData();
     harness.weather.mockResolvedValue(weatherAnswer(data));
