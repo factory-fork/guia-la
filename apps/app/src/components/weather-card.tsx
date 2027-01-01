@@ -81,7 +81,8 @@ export function WeatherCard({
         borderRadius: tokens.radius.xl,
       }}
     >
-      <WrapRow min={200} style={{ gap: spacing.md }}>
+      {/* Each half keeps room for its numbers, also in large text. */}
+      <WrapRow min={255} style={{ gap: spacing.md }}>
         <View style={{ gap: spacing.md }}>
           <Heading level={2} size={3}>
             {t("weather.cardTitle")}

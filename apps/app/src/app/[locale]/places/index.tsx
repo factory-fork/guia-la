@@ -201,6 +201,11 @@ function Places({
   // The place whose card the visitor points at or has focused.
   const [pointed, setPointed] = useState<string>();
   const [focused, setFocused] = useState<string>();
+  // A card that leaves the list says no goodbye.
+  const gone = (slug: string | undefined) =>
+    slug !== undefined && !shown.some(({ place }) => place.slug === slug);
+  if (gone(pointed)) setPointed(undefined);
+  if (gone(focused)) setFocused(undefined);
   const drawnMap = DRAWN_MAPS[destination.id as DestinationKey];
   const emptyText =
     savedOnly && savedCount === 0

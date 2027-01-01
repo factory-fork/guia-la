@@ -42,7 +42,9 @@
 - The last review: whole focus rings on cards and chips, a pin that goes out
   with the focus, a map that fits low windows, a mouse's answer on a place's
   card and none on a button that waits, no gap on home without a forecast, and
-  one or two drivers beside the drawing.
+  one or two drivers beside the drawing. Then rings in two tones, a short list
+  level with its map, and a forecast card that splits only with room for its
+  numbers.
 - **Left out:** both navigations in the exported page. It needs
   `apps/app/src/components/site-header.dom.test.tsx` to change.
 
@@ -50,10 +52,13 @@
 
 - **Files that change:** `packages/ui/src/layout/`, `places/index.tsx`,
   `privacy.tsx`, `places-top.tsx`, `still-map.tsx`, and marks in
-  `packages/widgets/places/src/map.tsx`. The featured card and its hooks do
-  not change.
-- **Tests that prove it:** `apps/app/e2e/desktop-places.spec.ts`, and every
-  test of `places-scroll.spec.ts` unedited.
+  `packages/widgets/places/src/map.tsx`. In
+  `use-featured-card.ts` only two leftovers of #295 change: a movement is
+  dropped when the list becomes another one, and when reduced motion is turned
+  on.
+- **Tests that prove it:** `apps/app/e2e/desktop-places.spec.ts`, every test of
+  `places-scroll.spec.ts` unedited, and for the dropped movements the new ones
+  in `apps/app/src/components/featured-card.dom.test.tsx`.
 - **Risks:**
   - The map beside the list is a CSS grid on the page's box, not `Columns`:
     the list measures that box through its own parent.

@@ -507,6 +507,9 @@ export function LocalServicesScreen({
       <Text {...textWidth}>{t(key("intro"))}</Text>
     </>
   );
+  // So few that they fit beside the drawing, which would have nothing there
+  // but a line of text.
+  const few = services.length <= FEW;
   // As many drivers side by side as fit, all equally wide.
   const grid = (
     // One driver alone gets the whole column.
@@ -536,9 +539,6 @@ export function LocalServicesScreen({
       </Text>
     </>
   );
-  // So few that they fit beside the drawing, which would have nothing there
-  // but a line of text.
-  const few = services.length <= FEW;
   return (
     // A long directory scrolls on native; a plain View would clip it.
     <ScrollView testID="local-services-directory">
