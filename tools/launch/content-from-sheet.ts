@@ -17,7 +17,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { parseCheckedContent } from "../../packages/contracts/src/checked-content.ts";
-import { contentFromSheet } from "./sheet-content.ts";
+import { UNREADABLE, contentFromSheet } from "./sheet-content.ts";
 import type { PhotoReader } from "./sheet-content.ts";
 import { readWorkbook } from "./xlsx.ts";
 import type { Workbook } from "./xlsx.ts";
@@ -138,15 +138,24 @@ async function main(args: string[]): Promise<void> {
   const photosDir = join(dirname(out), "photos");
   const readPhoto: PhotoReader = (name) => {
     const path = join(photosDir, name);
+    // A file this user may not look up or read is one more photo that stays
+    // out, with its row. Its path is never printed: the name may hold a number.
     let found;
     try {
       found = lstatSync(path, { throwIfNoEntry: false });
     } catch (error) {
       // No file can have a name this long.
-      if ((error as NodeJS.ErrnoException).code !== "ENAMETOOLONG") throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENAMETOOLONG") {
+        return UNREADABLE;
+      }
     }
     if (!found) return undefined;
-    return found.isFile() ? readFileSync(path) : null;
+    if (!found.isFile()) return null;
+    try {
+      return readFileSync(path);
+    } catch {
+      return UNREADABLE;
+    }
   };
   const { content, left, notes, copies } = contentFromSheet(
     read(await load(source, where)),
@@ -155,6 +164,28 @@ async function main(args: string[]): Promise<void> {
     readPhoto,
   );
   const text = JSON.stringify(content, null, 2) + "\n";
+
+  // Each photo is written before the content file names it, so one that can't
+  // be written stops the command with the content file as it was. What is
+  // written is what was checked, never the owner's file read again, and never
+  // over a file that is there.
+  for (const { bytes, file } of copies) {
+    const target = join(photosDir, file);
+    try {
+      writeFileSync(target, bytes, { flag: "wx" });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      // No such file was there when the spreadsheet was read, so it isn't this photo.
+      if (code === "EEXIST") {
+        throw new Stopped(
+          `${shown(target, where)} was written while this command ran. Run the command again`,
+        );
+      }
+      throw new Stopped(
+        `the photo ${shown(target, where)} couldn't be written${code ? ` (${code})` : ""}. The content file is left as it was: fix that and run the command again`,
+      );
+    }
+  }
 
   mkdirSync(dirname(out), { recursive: true });
   if (existsSync(out) && readFileSync(out, "utf8") !== text) {
@@ -177,20 +208,6 @@ async function main(args: string[]): Promise<void> {
     console.log(`\nThe file that was there is kept as ${shown(kept, where)}`);
   }
   writeFileSync(out, text);
-  // Now that the content file names them, each photo is copied, never moved,
-  // and never over a file that is there.
-  for (const { from, file } of copies) {
-    const target = join(photosDir, file);
-    try {
-      copyFileSync(join(photosDir, from), target, constants.COPYFILE_EXCL);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      // No such file was there when the spreadsheet was read, so it isn't this photo.
-      throw new Stopped(
-        `${shown(target, where)} was written while this command ran. Run the command again`,
-      );
-    }
-  }
 
   const file = content as {
     places: unknown[];

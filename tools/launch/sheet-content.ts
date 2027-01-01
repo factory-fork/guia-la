@@ -29,19 +29,28 @@ export interface FromSheet {
   /** What is in the content but needs a look. */
   notes: string[];
   /**
-   * Each photo the content names, to copy into the folder `photos` beside the
-   * content file: the owner's file, and the name it takes there.
+   * Each photo the content names, to write into the folder `photos` beside
+   * the content file: the bytes that were checked, and the name it takes there.
    */
-  copies: { from: string; file: string }[];
+  copies: { file: string; bytes: Buffer }[];
 }
+
+/**
+ * What the reader of the photos folder gives for a file that is there but
+ * can't be opened, such as one this computer's user may not read.
+ */
+export const UNREADABLE = "unreadable";
 
 /**
  * The folder `photos` beside the content file, as the owner's command reads
  * it: the bytes of the photo with this file name, undefined when nothing has
- * that name, or null when what has it isn't a file, such as a link. The
- * spreadsheet alone names what is read; nothing else is looked at.
+ * that name, null when what has it isn't a file, such as a link, and
+ * UNREADABLE when the file is there but can't be opened. The spreadsheet
+ * alone names what is read; nothing else is looked at.
  */
-export type PhotoReader = (name: string) => Buffer | null | undefined;
+export type PhotoReader = (
+  name: string,
+) => Buffer | typeof UNREADABLE | null | undefined;
 
 /** Two headings are the same when they differ only in case or in the kind of apostrophe. */
 const key = (text: string) => text.trim().toLowerCase().replaceAll("’", "'");
@@ -162,6 +171,8 @@ interface Tab {
   headings: string[];
   /** The headings of row 1 that this command doesn't know and a Ready row fills. */
   unknown: string[];
+  /** The letters of the columns that say nothing in row 1 and a Ready row fills. */
+  untitled: string[];
   /** The letter of the column whose row 1 says this. */
   column(heading: string): string;
   /** The rows from 2 on. Rows 2 and 3 hold the hint and the example; the data starts at 4. */
@@ -212,9 +223,24 @@ function tab(
         filled.some(([, row]) => (row[letter] ?? "").trim() !== ""),
     )
     .map(([, text]) => text.trim());
+  // A column that says nothing in row 1 is never read, and nothing else says
+  // it's there. The columns are named from left to right: A comes before AA.
+  const titled = new Set(
+    titles.filter(([, text]) => text.trim() !== "").map(([letter]) => letter),
+  );
+  const untitled = [
+    ...new Set(
+      filled.flatMap(([, row]) =>
+        Object.keys(row).filter(
+          (letter) => (row[letter] ?? "").trim() !== "" && !titled.has(letter),
+        ),
+      ),
+    ),
+  ].sort((one, other) => one.length - other.length || (one < other ? -1 : 1));
   return {
     name,
     unknown,
+    untitled,
     // Of a column added later, this command reads what is there: an error in
     // it keeps its row out, like in any other column it reads.
     headings: [
@@ -232,12 +258,20 @@ interface Lists {
   notes: string[];
 }
 
-/** What says that a column is filled and not read, such as one with a mistyped heading. */
-const unknownNotes = ({ name, unknown }: Tab) =>
-  unknown.map(
+/**
+ * What says that a column is filled and not read: one with a heading this
+ * command doesn't know, such as a mistyped one, or with no heading at all.
+ */
+const unknownNotes = ({ name, unknown, untitled }: Tab) => [
+  ...unknown.map(
     (heading) =>
       `${name}: the column headed "${shown(heading)}" isn't one this command reads, so nothing in it is used. Check the heading`,
-  );
+  ),
+  ...untitled.map(
+    (letter) =>
+      `${name}: the column ${letter} has no heading in row 1, so nothing in it is used. Write its heading there`,
+  ),
+];
 
 /** A tab's lines in the order of its rows. */
 function lines({ left }: Lists): string[] {
@@ -422,6 +456,10 @@ const uncheckedNote = (heading: string) =>
 const numberNote = (heading: string) =>
   `"${heading}" holds a number that visitors will see, so check that its owner agreed`;
 
+/** The note that says a cell holds only what visitors can't see. */
+const blankNote = (heading: string) =>
+  `"${heading}" is left out: it holds only characters that show nothing`;
+
 /** Adds that note for each of these cells that holds a number, and one for a link to WhatsApp or Telegram. */
 function noteNumbers({ get, note }: Ready, headings: string[]): void {
   for (const heading of headings) {
@@ -438,14 +476,21 @@ function noteNumbers({ get, note }: Ready, headings: string[]): void {
   );
 }
 
-/** wa.me, whatsapp.com and t.me, with their subdomains. */
-const CHAT_HOST = /(?:^|\.)(?:wa\.me|whatsapp\.com|t\.me)\.?$/;
+/** wa.me, whatsapp.com, t.me and telegram.me, with their subdomains. */
+const CHAT_HOST = /(?:^|\.)(?:wa\.me|whatsapp\.com|t\.me|telegram\.me)\.?$/;
 
 /** Whether an http or https link leads to WhatsApp or Telegram, by its host. */
 function isChatLink(text: string): boolean {
   if (!/^https?:/i.test(text) || !URL.canParse(text)) return false;
   return CHAT_HOST.test(new URL(text).hostname);
 }
+
+/**
+ * Whether a link holds a user name or a password before its host, as
+ * https://a:b@example.org does. An "@" after the host, in a path, holds
+ * neither.
+ */
+const holdsLogin = (text: string) => /^[a-z][\w+.-]*:\/\/[^/?#]+@/i.test(text);
 
 /** The note that says which words the site shows for a cell's text. */
 const readAs = (heading: string, words: string[]) =>
@@ -511,11 +556,16 @@ type Place = Record<string, unknown> & {
 
 /**
  * What a cell such as "How to get there" or "Tips" says, as visitors read
- * it; undefined when the cell is empty or not checked yet. What is used may
- * hold a number: the note says so.
+ * it; undefined when the cell is empty, says nothing that shows or isn't
+ * checked yet. What is used may hold a number: the note says so.
  */
 function prose({ get, note }: Ready, heading: string): string | undefined {
   const text = get(heading).trim();
+  // trim() keeps a zero-width space, and a launch refuses it as blank.
+  if (isBlank(text)) {
+    if (text !== "") note(blankNote(heading));
+    return undefined;
+  }
   if (unconfirmed(text)) note(uncheckedNote(heading));
   else if (shown(text) !== text) note(numberNote(heading));
   return text !== "" && !unconfirmed(text) ? text : undefined;
@@ -1543,15 +1593,24 @@ const RESERVED = "Direitos reservados";
 /** The name of a file the site shows: a JPEG, a PNG or a WebP, by how its name ends. */
 const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
 
-/** What a "License" or an "Author's credit" may hold that says nothing, as the whole cell. */
+/** What a "License" or an "Author's credit" may hold that says nothing, as the whole cell. Without accents, as plain() reads it. */
 const SAYS_NOTHING = new Set([
   "-",
+  // An en dash and an em dash.
+  "–",
+  "—",
   "n/a",
+  "n/d",
+  "nd",
   "todo",
   "tbd",
   "nao sei",
+  "nao informado",
   "desconhecido",
   "unknown",
+  "nenhum",
+  "nenhuma",
+  "sem licenca",
   "?",
 ]);
 
@@ -1591,7 +1650,10 @@ function cleanName(
   for (let n = 1; ; n++) {
     const file = `${slug}-${n}.${extension}`;
     const there = read(file);
-    if (there?.equals(bytes)) return { file, copy: false };
+    // A file that can't be opened may hold anything, so its name is taken.
+    if (Buffer.isBuffer(there) && there.equals(bytes)) {
+      return { file, copy: false };
+    }
     if (there === undefined && !taken.has(file)) {
       taken.add(file);
       return { file, copy: true };
@@ -1691,6 +1753,12 @@ function photoRows(
     // The clean name's ending is in lower case, whatever the owner wrote.
     const extension = group(image, 1).toLowerCase();
     const bytes = read(fileName);
+    if (bytes === UNREADABLE) {
+      out(
+        `${named(`its file "${fileName}"`)} can't be opened, so the photo stays out. Check that this computer can read the file`,
+      );
+      continue;
+    }
     if (bytes === null) {
       out(
         `${named(`"${fileName}"`)} in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there`,
@@ -1735,16 +1803,25 @@ function photoRows(
     }
     loaded.set(place, [...(loaded.get(place) ?? []), { number, bytes }]);
     const link = get("Page link").trim();
-    // A link to a chat may hold someone's number, so it never reaches the file.
+    // A link to a chat may hold someone's number, and one with a user name or
+    // a password holds a secret, so neither reaches the file.
     const chat = isChatLink(link);
+    const secret = holdsLogin(link);
     if (chat) {
       note(
         'its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file',
+      );
+    } else if (secret) {
+      // What it holds isn't repeated, in the file or here.
+      note(
+        'its "Page link" holds a user name or a password, so the photo has no link in the file. Write the link without them',
       );
     } else if (link !== "" && !isWebLink(link)) {
       note(
         `its "Page link" "${shown(link)}" isn't an http or https link, so the photo has no link in the file`,
       );
+    } else if (shown(link) !== link) {
+      note(`its ${numberNote("Page link")}`);
     }
     const { file, copy } = cleanName(place.slug, extension, bytes, read, taken);
     place.photos = [
@@ -1756,13 +1833,14 @@ function photoRows(
         alt: { "pt-BR": shows },
         credit,
         license: license || RESERVED,
-        // A link that isn't one is left out: the photo then has none.
-        ...(!chat && isWebLink(link) ? { sourceUrl: link } : {}),
+        // A link that isn't used is left out: the photo then has none.
+        ...(!chat && !secret && isWebLink(link) ? { sourceUrl: link } : {}),
         checkedAt: permissionOn,
         permissionOn,
       },
     ];
-    if (copy) copies.push({ from: fileName, file });
+    // What is written later is what was checked here, never the file read again.
+    if (copy) copies.push({ file, bytes });
   }
 }
 /**

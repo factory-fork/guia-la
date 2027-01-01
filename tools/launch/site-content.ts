@@ -242,6 +242,8 @@ function jpegSize(bytes: Buffer): Size | undefined {
     if (length === undefined || length < 2) return undefined;
     if (FRAME(marker)) {
       // The frame holds its length, the sample precision, the height and the width.
+      // A file that ends inside the frame, with its size already read, was cut short.
+      if (at + length > bytes.length) return undefined;
       return sized(
         unsigned(bytes, at + 5, 2, "be"),
         unsigned(bytes, at + 3, 2, "be"),
@@ -254,10 +256,14 @@ function jpegSize(bytes: Buffer): Size | undefined {
 
 /** A PNG's size, from the header that is its first part. */
 function pngSize(bytes: Buffer): Size | undefined {
+  const length = unsigned(bytes, 8, 4, "be");
   // The part holds 13 bytes and is called IHDR: the width, then the height.
-  if (four(bytes, 12) !== "IHDR" || unsigned(bytes, 8, 4, "be") !== 13) {
+  if (four(bytes, 12) !== "IHDR" || length !== 13) {
     return undefined;
   }
+  // Each part ends with four bytes that check it. A file that ends before
+  // they do, with the size already read, was cut short.
+  if (8 + 4 + 4 + length + 4 > bytes.length) return undefined;
   return sized(unsigned(bytes, 16, 4, "be"), unsigned(bytes, 20, 4, "be"));
 }
 
@@ -292,7 +298,10 @@ function webpSize(bytes: Buffer): Size | undefined {
  * The width and height a photo's file says of itself, read from its first
  * bytes: a JPEG's frame header, a PNG's IHDR, or the first part of a WebP
  * (VP8, VP8L or VP8X). No library reads the picture. Undefined when the
- * file is cut short, isn't such an image, says no size, or says zero.
+ * file is cut short, isn't such an image, says no size, or says zero. A
+ * JPEG's frame and a PNG's header say how long they are: no size is read
+ * unless the whole part is in the file, a PNG's with its check bytes. What
+ * is read of a WebP's first part must be in the file too.
  */
 export function imageSize(bytes: Buffer): Size | undefined {
   const start = bytes.toString("latin1", 0, 16);
