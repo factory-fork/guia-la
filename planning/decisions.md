@@ -40,6 +40,7 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
 | D-31 | Moto-taxi and motorrete drivers are listed one by one, as people, after each driver says yes; nothing in writing is needed | approved (owner, 2026-12-27) | 09/10 |
 | D-32 | Weather source: Open-Meteo while the guide has no ads and no subscriptions; MET Norway is the fallback if that changes | proposed | 09/10 |
 | D-33 | The owner's yes in chat counts when quoted on the PR; visible changes need QA proof from Cloudflare, with a staging site that agents may deploy to | approved (owner, 2026-12-30) | 00 |
+| D-34 | The launch guide may show photos that are not new, without asking the author, when they have an open licence (CC0, public domain, CC BY or CC BY-SA), with the author, licence and source shown | approved (owner, 2027-01-01) | 09/10 |
 
 ---
 
@@ -309,3 +310,12 @@ An `approved` entry names who decided it and when in its status line; D-00 and D
   - (d) The staging site is `guia-la-test`, which D-30 already set up for testing. An agent may deploy to it without asking each time, and puts the version on `main` back the same way. The limits are in the staging exception of the [approval list](../docs/security/APPROVAL-LIST.md#standing-exceptions). This covers made-up content on the free plan only. The live site, domains, real content, new cloud resources and credentials still need the owner each time.
 - **Amends:** D-20 (a head-SHA comment is no longer the only record), D-24 (adds the QA proof condition), D-27 (migrations already on `main` may run on `guia-la-test`; every other remote migration stays human-only) and D-30 (repeat runs of the test site no longer need the owner each time).
 - **Reversal cost:** low; revert the policy text and the standing exception.
+
+## D-34: Photos under an open licence
+- **Status:** approved — owner, 2027-01-01 (the owner's yes in chat, quoted by the agent on the PR that adds this entry)
+- **Decision:**
+  - (a) The launch guide may also show a photo that is not new, without asking its author, when its source page shows an open licence that allows this use: CC0, public domain, CC BY or CC BY-SA. Licences with NC or ND are left out.
+  - (b) The site shows the author, the licence with its version, and a link to the source page. When the picture itself was changed, such as made smaller, the licence line says so. No person in it can be recognized.
+  - (c) In the spreadsheet, "Permission on" then holds the day the licence was checked at the source, and Notes names the source. All other photos still need their author's written permission.
+- **Amends:** D-11 (written permission, for openly licensed photos) and D-30 (d) (new photos with written permission).
+- **Reversal cost:** low; take the photos out and publish again.
