@@ -9,7 +9,7 @@ import { Column, Columns, inset, PageColumn, useTheme } from "@guia-la/ui";
 
 import { PageHero } from "@/components/page-hero";
 import { Screen } from "@/components/screen";
-import { hasApi, readTides } from "@/data/api";
+import { countedTime, hasApi, readTides } from "@/data/api";
 import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
 import { useServerClock } from "@/hooks/use-server-clock";
@@ -97,7 +97,12 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
   };
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
-  const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
+  // The saved tides are chosen by the time that an earlier screen learned, so
+  // this screen goes by it too until the API answers.
+  const { now, reads } = useServerClock(
+    destination?.timeZone ?? "UTC",
+    countedTime,
+  );
   const header = (
     <PageHero
       title={t("widgets.tides.title")}

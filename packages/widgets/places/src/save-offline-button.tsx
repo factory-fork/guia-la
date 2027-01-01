@@ -1,7 +1,7 @@
 import type { BBox } from "@guia-la/map";
 import { Button, Text, useTheme } from "@guia-la/ui";
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { Platform, View, type ViewStyle } from "react-native";
 
 import {
   canSaveOffline,
@@ -21,19 +21,38 @@ type State =
   | { status: "saving"; percent: number }
   | { status: "saved"; copy: SavedCopy };
 
+/** Takes its room without being seen or pressed. Web only. */
+const hidden = { visibility: "hidden" } as ViewStyle;
+
 /** The "Save for offline" control. Nothing where a copy cannot be kept. */
 export function SaveOffline({ locale, bounds, t }: SaveOfflineProps) {
   const { tokens } = useTheme();
-  // Unknown until the page is open: the static export cannot ask a phone.
-  const [state, setState] = useState<State>();
+  // Unknown until the page is open: the static export cannot ask a phone. An
+  // app never keeps a copy.
+  const [known, setState] = useState<State | null | undefined>(
+    Platform.OS === "web" ? undefined : null,
+  );
+  const state = known ?? { status: "idle" };
+  // Whatever turns out, its first room stays, so that the links under it don't
+  // move under a finger (#287).
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [room, setRoom] = useState(0);
 
   useEffect(() => {
-    if (!canSaveOffline()) return;
+    if (Platform.OS !== "web") return;
+    const keepRoom = () =>
+      setRoom(box.current?.getBoundingClientRect().height ?? 0);
+    if (!canSaveOffline()) {
+      keepRoom();
+      setState(null);
+      return;
+    }
     let left = false;
     readSavedCopy()
       .catch(() => null)
       .then((copy) => {
         if (left) return;
+        keepRoom();
         setState(copy ? { status: "saved", copy } : { status: "idle" });
       });
     return () => {
@@ -41,7 +60,8 @@ export function SaveOffline({ locale, bounds, t }: SaveOfflineProps) {
     };
   }, []);
 
-  if (!state) return null;
+  if (known === null)
+    return Platform.OS === "web" ? <View style={{ height: room }} /> : null;
 
   const save = async () => {
     setState({ status: "saving", percent: 0 });
@@ -74,8 +94,17 @@ export function SaveOffline({ locale, bounds, t }: SaveOfflineProps) {
 
   return (
     <View
-      testID="save-offline"
-      style={{ gap: tokens.spacing.xs, alignItems: "flex-start" }}
+      ref={box}
+      testID={known ? "save-offline" : undefined}
+      aria-hidden={!known}
+      style={[
+        {
+          gap: tokens.spacing.xs,
+          alignItems: "flex-start",
+          minHeight: room,
+        },
+        !known && hidden,
+      ]}
     >
       <Button
         variant="secondary"

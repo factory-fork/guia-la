@@ -124,7 +124,7 @@ let serverTime: { time: number; date: number; steady: number } | null = null;
  * phone's two counts part when it sleeps or its clock is changed: the API's
  * time is then unknown again, as in hooks/use-server-clock.ts.
  */
-function countedTime(): number | null {
+export function countedTime(): number | null {
   if (serverTime === null) return null;
   const gone = performance.now() - serverTime.steady;
   const parted = Math.abs(Date.now() - serverTime.date - gone) > 5_000;
