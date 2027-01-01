@@ -166,6 +166,13 @@ describe("shared header and responsive navigation", () => {
     expect(byId(root, "offline-badge")).toBeNull();
   });
 
+  it("gives a tablet's header the page's width, with no stylesheet", async () => {
+    env.width = 800;
+    const root = await renderFrame();
+    const row = byId(root, "site-header")!.firstElementChild as HTMLElement;
+    expect(getComputedStyle(row).maxWidth).toBe("1200px");
+  });
+
   it("never flashes the offline badge in SSR markup", async () => {
     const { ThemeProvider } = await import("@guia-la/ui");
     env.online = false;

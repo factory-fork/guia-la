@@ -336,6 +336,90 @@ for (const [width, height] of [
   });
 }
 
+test("nothing cuts off the ring of a dot at the map's edge", async ({
+  page,
+}) => {
+  await open(page, LIST, 1024);
+  const dots = page.locator('[data-testid^="dot-"][href]');
+  await expect(dots.first()).toBeVisible();
+  for (const dot of await dots.all()) expect(await cutRing(page, dot)).toBe(0);
+});
+
+test("a ring shows on a light page when the system is dark", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const [path, id] of [
+    [LIST, "kind-beach"],
+    [HOME, "kind-tile-beach"],
+  ] as const) {
+    await open(page, path);
+    await page.keyboard.press("Tab");
+    await page.getByTestId(id).focus();
+    const best = await page.getByTestId(id).evaluate((node) => {
+      const light = (color: string) => {
+        const [r, g, b] = color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map((part) => Number(part) / 255)
+          .map((c) =>
+            c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+          );
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      let up = node.parentElement!;
+      while (getComputedStyle(up).backgroundColor === "rgba(0, 0, 0, 0)")
+        up = up.parentElement!;
+      const behind = light(getComputedStyle(up).backgroundColor);
+      const style = getComputedStyle(node);
+      const shadow = /rgba?\([^)]*\)/.exec(style.boxShadow)?.[0];
+      return Math.max(
+        ...[style.outlineColor, ...(shadow ? [shadow] : [])].map((color) => {
+          const [low, high] = [light(color), behind].sort((a, b) => a - b);
+          return (high! + 0.05) / (low! + 0.05);
+        }),
+      );
+    });
+    expect(best, id).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("a short list starts where its map does", async ({ page }) => {
+  for (const path of [
+    LIST,
+    `${LIST}?kind=trail`,
+    `${LIST}?kind=restaurant`,
+    `${LIST}?saved=1`,
+  ]) {
+    await open(page, path);
+    const map = await box(page.getByTestId("still-map"));
+    const list = await box(
+      page.getByTestId("places-list").locator('[data-card="list"]'),
+    );
+    expect(Math.abs(list.y - map.y), path).toBeLessThan(2);
+  }
+});
+
+test("the street map's credit is clear of its round corner", async ({
+  page,
+}) => {
+  await page.route(/openfreemap/, (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  );
+  await open(page, "/en/widgets/places");
+  const canvas = page.locator("canvas.maplibregl-canvas");
+  await expect(canvas).toBeVisible(SLOW);
+  const map = await box(page.locator('[role="region"]:has(canvas)'));
+  const credit = await box(page.locator(".maplibregl-ctrl-attrib"));
+  expect(credit.x + credit.width).toBeLessThanOrEqual(map.x + map.width - 16);
+});
+
+test("a chip answers a mouse", async ({ page }) => {
+  await open(page, LIST);
+  for (const id of ["filter-favorites", "kind-beach"])
+    await answers(page, page.getByTestId(id), id);
+});
+
 test("a card that loses focus lets go of its pin", async ({ page }) => {
   await open(page, LIST);
   const dot = page.getByTestId("dot-praia-do-vento-leste");
@@ -356,19 +440,23 @@ test("a place's card answers a mouse", async ({ page }) => {
   await answers(page, page.getByTestId("place-praia-do-vento-leste"), "card");
 });
 
-test("the map stays whole beside the list in a low window", async ({
-  page,
-}) => {
-  await open(page, LIST, 1440, 590);
-  const map = page.getByTestId("still-map");
-  const before = (await box(map)).y;
-  await page.mouse.move(400, 400);
-  await page.mouse.wheel(0, 700);
-  await expect.poll(async () => (await box(map)).y).toBeLessThan(before - 200);
-  const { y, height } = await box(map);
-  expect(y).toBeGreaterThanOrEqual(52);
-  expect(y + height).toBeLessThanOrEqual(590);
-});
+for (const low of [480, 590]) {
+  test(`the map stays whole beside the list at ${low} px of height`, async ({
+    page,
+  }) => {
+    await open(page, LIST, 1440, low);
+    const map = page.getByTestId("still-map");
+    const before = (await box(map)).y;
+    await page.mouse.move(400, 400);
+    await page.mouse.wheel(0, 700);
+    await expect
+      .poll(async () => (await box(map)).y)
+      .toBeLessThan(before - 200);
+    const { y, height } = await box(map);
+    expect(y).toBeGreaterThanOrEqual(52);
+    expect(y + height).toBeLessThanOrEqual(low);
+  });
+}
 
 test("a street map that fails keeps its drawing on the page", async ({
   page,

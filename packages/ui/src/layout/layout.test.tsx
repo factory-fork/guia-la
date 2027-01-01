@@ -99,6 +99,14 @@ describe("layoutCss", () => {
     expect(Number(rule?.[1])).toBeLessThanOrEqual(-3);
   });
 
+  it("takes a card's own ring away only where the card draws it", () => {
+    const at = css.indexOf('[data-ring="card"] > :focus-visible');
+    expect(at).toBeGreaterThan(0);
+    expect(css.lastIndexOf("@supports selector(:has(*))", at)).toBeGreaterThan(
+      css.lastIndexOf("}\n}", at),
+    );
+  });
+
   it("gives hover feedback only to a pointer that can hover", () => {
     expect(css).toContain("@media (hover: hover)");
   });
