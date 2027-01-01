@@ -13,7 +13,9 @@ internal `src` paths: the workspace boundary lint rejects deep
 ## Tokens and theme
 
 Wrap the tree once. `ThemeProvider` takes an initial preset id and a mode
-setting (`system`, `light` or `dark`). `system` follows the OS scheme.
+setting (`system`, `light` or `dark`). `system` follows the OS scheme. The
+app uses `system` in the native apps and `light` on the website: its pages are
+exported once, in light colors (#297, `apps/app/src/lib/color-mode.ts`).
 
 ```tsx
 import { ThemeProvider } from "@guia-la/ui";

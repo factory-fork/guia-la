@@ -125,9 +125,6 @@ html [data-hover] { cursor: pointer; }
 html [data-hover="card"]:hover { filter: brightness(0.93); }
 html [data-hover="link"]:hover { opacity: 0.72; }
 }`,
-    `@media (hover: hover) and (prefers-color-scheme: dark) {
-html [data-hover="card"]:hover { filter: brightness(1.2); }
-}`,
     from(
       LAYOUT.medium,
       `html ${mark("page")} { max-width: ${LAYOUT.content}px !important; }
