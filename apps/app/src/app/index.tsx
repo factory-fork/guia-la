@@ -18,6 +18,7 @@ import {
   initialDestination,
   saveDestination,
 } from "@/lib/destination-switcher";
+import { colorModeSetting } from "@/lib/color-mode";
 import { linkTargetStyle } from "@/lib/link-target-style";
 import {
   destinationOgImage,
@@ -65,7 +66,12 @@ export default function LocaleIndex() {
   return (
     <LocaleProvider locale="en">
       {showPicker ? (
-        <ThemeProvider initialPresetId={destinationId}>{content}</ThemeProvider>
+        <ThemeProvider
+          initialPresetId={destinationId}
+          initialModeSetting={colorModeSetting}
+        >
+          {content}
+        </ThemeProvider>
       ) : (
         content
       )}

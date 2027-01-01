@@ -25,7 +25,8 @@ one story set reviews every destination. Nothing like this exists yet —
 - Stories in `packages/ui` render token swatches and the Text primitive
   under both presets in light and dark, on both Storybook runtimes.
 - `apps/app` wires `ThemeProvider` at the root layout with the preset
-  derived from `APP_VARIANT` (via `expo.extra.destinationId`).
+  derived from `APP_VARIANT` (via `expo.extra.destinationId`). The native apps
+  follow the system's light or dark mode. The website is light for now (#297).
 - An unknown preset id falls back to a named default and warns once —
   never a crash (phase-03.md negative test).
 
