@@ -146,8 +146,8 @@ function WeatherContent() {
               </WeatherSky>
             </Column>
             {ready ? (
-              // Its own background: the exported page is light, and keeps that
-              // under what is added later on a phone set to dark.
+              // Its own background: the exported page keeps its own colors under
+              // what is added later.
               <Column>
                 <View
                   style={{
