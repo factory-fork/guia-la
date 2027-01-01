@@ -4,7 +4,16 @@ import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { destinationDefinitions } from "@guia-la/core/identity";
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  LAYOUT,
+  MIN_HIT_TARGET,
+  onBarRing,
+  PageColumn,
+  Text,
+  useTheme,
+  headerColumn,
+  hoverFeedback,
+} from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { LanguageLink } from "@/components/language-link";
@@ -14,9 +23,6 @@ import { useIsWideScreen } from "@/hooks/use-wide-screen";
 import { createT } from "@/i18n";
 import { activeItem, BAR_ITEMS, barLocale } from "@/lib/bottom-bar";
 import { useVisibleWidgets } from "@/lib/visible-widgets";
-
-const NARROW_MAX_WIDTH = 480;
-const WIDE_MAX_WIDTH = 1024;
 
 /**
  * Shared top header on every localized page (issue #218): destination name,
@@ -53,6 +59,7 @@ export function SiteHeader() {
     <View
       role="banner"
       testID="site-header"
+      {...onBarRing}
       onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
       style={{
         position: "relative",
@@ -66,18 +73,19 @@ export function SiteHeader() {
         paddingRight: Math.max(insets.right, tokens.spacing.lg),
       }}
     >
-      <View
+      <PageColumn
+        {...headerColumn}
         style={{
           flexDirection: "row",
           alignItems: "center",
           gap: tokens.spacing.sm,
-          alignSelf: "center",
-          width: "100%",
-          maxWidth: isWide ? WIDE_MAX_WIDTH : NARROW_MAX_WIDTH,
+          // A tablet's app has no stylesheet to widen it.
+          ...(isWide && { maxWidth: LAYOUT.wide }),
         }}
       >
         <Link href={`/${locale}` as Href} asChild>
           <Pressable
+            {...hoverFeedback("link")}
             style={{
               flex: isWide ? undefined : 1,
               flexShrink: 1,
@@ -119,6 +127,7 @@ export function SiteHeader() {
                 <Link key={id} href={`/${locale}${path}` as Href} asChild>
                   <Pressable
                     testID={`bar-${id}`}
+                    {...hoverFeedback("card")}
                     aria-current={on ? "page" : undefined}
                     accessibilityState={{ selected: on }}
                     style={{
@@ -190,7 +199,7 @@ export function SiteHeader() {
           variant="menu"
           headerHeight={headerHeight}
         />
-      </View>
+      </PageColumn>
     </View>
   );
 }

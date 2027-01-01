@@ -1,7 +1,7 @@
 import { Link, type Href } from "expo-router";
 import { Pressable } from "react-native";
 
-import { MIN_HIT_TARGET, useTheme } from "@guia-la/ui";
+import { MIN_HIT_TARGET, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 
@@ -13,6 +13,7 @@ export function BackButton({ href, label }: { href: string; label: string }) {
     <Link href={href as Href} asChild>
       <Pressable
         testID="page-back"
+        {...hoverFeedback("card")}
         accessibilityLabel={label}
         style={{
           width: MIN_HIT_TARGET,

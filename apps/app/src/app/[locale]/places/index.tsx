@@ -1,14 +1,24 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import type { Metadata } from "expo-router/server";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import {
   resolveContent,
   type DestinationData,
   type Locale,
 } from "@guia-la/core";
-import { Button, Text, useTheme } from "@guia-la/ui";
+import {
+  Button,
+  Column,
+  hoverFeedback,
+  LAYOUT,
+  PageColumn,
+  placesMarks,
+  Text,
+  useTheme,
+} from "@guia-la/ui";
 
 import {
   EmptyView,
@@ -26,8 +36,10 @@ import {
 } from "@/components/places-top";
 import { Screen } from "@/components/screen";
 import { SiteLinks } from "@/components/site-links";
+import { StillMap } from "@/components/still-map";
 import type { DestinationKey } from "@/config/env";
 import { getJourneyDataset } from "@/data/destination";
+import { DRAWN_MAPS } from "@/data/destination-art";
 import { MAP_AREAS } from "@/data/map-area";
 import { registry } from "@/generated/registry";
 import { useDestination } from "@/hooks/use-destination";
@@ -117,18 +129,20 @@ export default function PlacesList() {
   );
 }
 
-/** As wide as the page gets: on a computer it is the same column. */
-const COLUMN = 480;
-
 function ListContent() {
   const { state, retry } = useDestination();
   return (
     <Screen>
       <OfflineHint visible={state.offline} />
-      {state.status === "loading" && <LoadingView />}
-      {state.status === "empty" && <EmptyView />}
-      {state.status === "error" && state.error && (
-        <ErrorView error={state.error} retry={retry} />
+      {state.status !== "loaded" && (
+        // These states keep a text's width on a wide screen.
+        <PageColumn width="text" style={{ maxWidth: "100%" }}>
+          {state.status === "loading" && <LoadingView />}
+          {state.status === "empty" && <EmptyView />}
+          {state.status === "error" && state.error && (
+            <ErrorView error={state.error} retry={retry} />
+          )}
+        </PageColumn>
       )}
       {state.status === "loaded" && state.data && <Places data={state.data} />}
     </Screen>
@@ -177,10 +191,22 @@ function Places({
   const shown = where.position
     ? nearestFirst(where.position, filtered, ({ place }) => place.location)
     : filtered;
-  const { scrollProps, columnRef, listProps, cardProps } = useFeaturedCard(
-    shown.map(({ place }) => place.id),
-    spacing.md,
-  );
+  const { featured, scrollProps, columnRef, listProps, cardProps } =
+    useFeaturedCard(
+      shown.map(({ place }) => place.id),
+      spacing.md,
+    );
+  // The width of the page as measured; 0 in the exported page.
+  const [pageWidth, setPageWidth] = useState(0);
+  // The place whose card the visitor points at or has focused.
+  const [pointed, setPointed] = useState<string>();
+  const [focused, setFocused] = useState<string>();
+  // A card that leaves the list says no goodbye.
+  const gone = (slug: string | undefined) =>
+    slug !== undefined && !shown.some(({ place }) => place.slug === slug);
+  if (gone(pointed)) setPointed(undefined);
+  if (gone(focused)) setFocused(undefined);
+  const drawnMap = DRAWN_MAPS[destination.id as DestinationKey];
   const emptyText =
     savedOnly && savedCount === 0
       ? t("places.noFavorites")
@@ -194,82 +220,124 @@ function Places({
       testID="places-list"
       keyboardShouldPersistTaps="handled"
       {...scrollProps}
+      onLayout={(event) => {
+        setPageWidth(event.nativeEvent.layout.width);
+        scrollProps.onLayout(event);
+      }}
     >
-      <View
-        ref={columnRef}
-        style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}
-      >
-        <PlacesTop
-          title={t("places.listTitle", { destination: destination.name })}
-          view="list"
-          kind={kind}
-          saved={savedOnly}
-          searchQuery={query}
-        />
-        <PlaceSearchInput value={query} onChangeText={setQuery} />
-        <KindChips
-          categories={categories}
-          places={places}
-          kind={kind}
-          onPick={pick}
-          saved={savedOnly}
-          savedCount={savedCount}
-          onToggleSaved={() => setSavedOnly(!savedOnly)}
-        />
-        <View
-          style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
-          {...listProps}
-        >
-          <Text
-            variant="bodySmall"
-            accessibilityLiveRegion="polite"
-            style={{ color: colors.textMuted }}
+      <PageColumn>
+        <View ref={columnRef} {...placesMarks.page}>
+          <PlacesTop
+            title={t("places.listTitle", { destination: destination.name })}
+            view="list"
+            kind={kind}
+            saved={savedOnly}
+            searchQuery={query}
+          />
+          <PlaceSearchInput value={query} onChangeText={setQuery} />
+          <KindChips
+            categories={categories}
+            places={places}
+            kind={kind}
+            onPick={pick}
+            saved={savedOnly}
+            savedCount={savedCount}
+            onToggleSaved={() => setSavedOnly(!savedOnly)}
+          />
+
+          <View
+            {...placesMarks.list}
+            style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
+            {...listProps}
           >
-            {shown.length === 0
-              ? emptyText
-              : t("places.count", { count: shown.length })}
-            {where.position && shown.length > 0
-              ? ` · ${t("places.nearestFirst")}`
-              : ""}
-          </Text>
-          {shown.length === 0 ? (
-            <Button
-              variant="secondary"
-              label={t("places.clear")}
-              onPress={() => {
-                resetQuery();
-                clearFilters();
-              }}
-            />
+            <Text
+              variant="bodySmall"
+              accessibilityLiveRegion="polite"
+              style={{ color: colors.textMuted }}
+            >
+              {shown.length === 0
+                ? emptyText
+                : t("places.count", { count: shown.length })}
+              {where.position && shown.length > 0
+                ? ` · ${t("places.nearestFirst")}`
+                : ""}
+            </Text>
+            {shown.length === 0 ? (
+              <Button
+                variant="secondary"
+                label={t("places.clear")}
+                onPress={() => {
+                  resetQuery();
+                  clearFilters();
+                }}
+              />
+            ) : null}
+            {shown.map(({ place }, index) => {
+              const card = cardProps(index);
+              return (
+                <PlaceCard
+                  key={place.id}
+                  place={place}
+                  defaultLocale={destination.defaultLocale}
+                  kind={
+                    categories.find(({ id }) => id === place.category)?.label[
+                      locale
+                    ]
+                  }
+                  {...card}
+                  // Not onPointerEnter: a list that scrolls under a still
+                  // mouse enters card after card without pointing at one.
+                  onPointerMove={() => setPointed(place.slug)}
+                  onPointerLeave={() => setPointed(undefined)}
+                  onFocus={(event) => {
+                    setFocused(place.slug);
+                    card.onFocus?.(event);
+                  }}
+                  onBlur={() => setFocused(undefined)}
+                  saved={isFavorite(place.id)}
+                  onToggleFavorite={() => toggleFavorite(place.id)}
+                />
+              );
+            })}
+            <View style={{ paddingTop: spacing.md }}>
+              <registry.places.SaveOffline
+                locale={locale}
+                bounds={MAP_AREAS[destination.id].bounds}
+                t={createT(locale)}
+              />
+            </View>
+          </View>
+          {/* Web only: the native apps have no stylesheet to hide it. */}
+          {Platform.OS === "web" && drawnMap ? (
+            <Column
+              sticky
+              {...placesMarks.aside}
+              // Shown by layoutCss, beside the list.
+              style={{ display: "none" }}
+            >
+              <StillMap
+                map={drawnMap}
+                name={destination.name}
+                places={shown.map(({ place }) => place)}
+                defaultLocale={destination.defaultLocale}
+                eager={false}
+                // Beside the list from `wide` on; until then only a picture.
+                // `repeated` keeps the second set of links to every place out
+                // of the Tab order and away from screen readers.
+                linked={pageWidth >= LAYOUT.wide}
+                repeated
+                lit={[shown[featured]?.place.slug, pointed, focused]}
+              />
+            </Column>
           ) : null}
-          {shown.map(({ place }, index) => (
-            <PlaceCard
-              key={place.id}
-              place={place}
-              defaultLocale={destination.defaultLocale}
-              kind={
-                categories.find(({ id }) => id === place.category)?.label[
-                  locale
-                ]
-              }
-              {...cardProps(index)}
-              saved={isFavorite(place.id)}
-              onToggleFavorite={() => toggleFavorite(place.id)}
-            />
-          ))}
-          <View style={{ paddingTop: spacing.md }}>
-            <registry.places.SaveOffline
-              locale={locale}
-              bounds={MAP_AREAS[destination.id].bounds}
-              t={createT(locale)}
-            />
+          <View {...placesMarks.foot}>
+            <WidgetLinks locale={locale} destination={destination.id} />
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <SiteLinks locale={locale} />
+            </View>
           </View>
         </View>
-        <WidgetLinks locale={locale} destination={destination.id} />
-        <View style={{ paddingHorizontal: spacing.lg }}>
-          <SiteLinks locale={locale} />
-        </View>
-      </View>
+      </PageColumn>
     </ScrollView>
   );
 }
@@ -306,6 +374,7 @@ function WidgetLinks({
         <Link key={id} href={`/${locale}/widgets/${id}`} asChild>
           <Pressable
             testID={`widget-link-${id}`}
+            {...hoverFeedback("link")}
             style={linkTargetStyle(tokens)}
           >
             <Text variant="body" style={{ color: tokens.colors.primary }}>

@@ -1248,15 +1248,108 @@ describe("the movement from one featured card to the next", () => {
       await scroll(page, 260);
       const before = asked(page, order[1]!);
       expect(before.length).toBeGreaterThan(1);
+      const ends = before.map(({ animation }) => animation?.onfinish);
+      expect(ends.every((end) => typeof end === "function")).toBe(true);
       await scroll(page, 380);
       const now = asked(page, order[1]!).filter((ask) => !before.includes(ask));
       expect(now.length).toBeGreaterThan(1);
       // The browser had queued the ends of the first movement already, one
       // for each part, when the second one started.
       await act(async () => {
-        for (const { animation } of before) animation?.onfinish?.();
+        for (const end of ends) end?.();
       });
       expect(now.filter(({ stopped }) => stopped)).toEqual([]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("forgets a movement that a search overtook before it was drawn", async () => {
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      const field = page.scrollNode.querySelector<HTMLInputElement>(
+        '[data-testid="places-search"]',
+      )!;
+      // The list scrolls and the visitor types, and React draws once.
+      await act(async () => {
+        page.scrollState.scrollTop = 260;
+        page.scrollNode.dispatchEvent(new Event("scroll"));
+        // Past the time in which a second scroll event would be left out.
+        vi.advanceTimersByTime(200);
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(field, "farol");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await page.typeSearch("farol");
+      expect(page.slugs()).toHaveLength(1);
+      await scroll(page, 0);
+      played.length = 0;
+      await page.typeSearch("");
+      expect(page.slugs()).toEqual(order);
+      expect(page.featured()).toBe(order[0]);
+      // The list is back as it was: nothing opens or closes.
+      expect(played).toHaveLength(0);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("ends every movement when the visitor asks for reduced motion", async () => {
+    // A preference that can change while the page is open.
+    let reduced = false;
+    const listeners = new Set<() => void>();
+    const media = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      /prefers-reduced-motion/.test(query)
+        ? {
+            ...media(query),
+            matches: reduced,
+            addEventListener: (_: string, heard: () => void) =>
+              void listeners.add(heard),
+            removeEventListener: (_: string, heard: () => void) =>
+              void listeners.delete(heard),
+          }
+        : media(query)) as typeof window.matchMedia;
+    const page = await mount();
+    try {
+      const order = page.slugs();
+      draw(page, new Map());
+      await scroll(page, 260);
+      expect(playing()).toBeGreaterThan(0);
+      await act(async () => {
+        reduced = true;
+        for (const heard of listeners) heard();
+      });
+      expect(playing()).toBe(0);
+      expect(page.featured()).toBe(order[1]);
+    } finally {
+      page.unmount();
+    }
+  });
+
+  it("ends every movement when another width changes the featured card", async () => {
+    const page = await mount();
+    try {
+      draw(page, new Map());
+      const order = page.slugs();
+      await scroll(page, 380);
+      const before = page.featured();
+      expect(before).not.toBe(order[0]);
+      expect(playing()).toBeGreaterThan(0);
+      // The page comes back to its top while its cards get another width.
+      page.scrollState.scrollTop = 0;
+      await page.resize(VIEWPORT_WIDTH + 100);
+      await scroll(page, 0);
+      const old = played.slice();
+      expect(page.featured()).toBe(order[0]);
+      expect(page.largeSlugs()).toHaveLength(1);
+      await page.resize(VIEWPORT_WIDTH);
+      expect(old.filter(({ stopped }) => !stopped)).toEqual([]);
+      expect(playing()).toBe(0);
     } finally {
       page.unmount();
     }

@@ -8,7 +8,14 @@ import type {
   BoatRouteData,
   BoatScheduleListData,
 } from "@guia-la/contracts";
-import { TabPanel, useTheme } from "@guia-la/ui";
+import {
+  Column,
+  Columns,
+  inset,
+  PageColumn,
+  TabPanel,
+  useTheme,
+} from "@guia-la/ui";
 
 import { ErrorView, LoadingView } from "@/components/journey-ui";
 import { PageHero } from "@/components/page-hero";
@@ -75,8 +82,6 @@ export interface TransportHostProps extends SectionProps {
   widget: TransportWidget;
 }
 
-/** As wide as the page gets: on a computer it is the same column. */
-const COLUMN = 480;
 /** The API's most: enough for the next boat each way. */
 const DEPARTURES = 20;
 
@@ -131,58 +136,66 @@ function HostBody({ locale, t, widget }: TransportHostProps) {
       : null;
   return (
     <ScrollView>
-      <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
-        <PageHero
-          title={t("widgets.transport.title")}
-          drawing={
-            destination ? PAGE_DRAWINGS[destination.id]?.boats : undefined
-          }
-          locale={locale}
-        />
-        {failed ? (
-          <ReadView
-            read={{
-              state: failed,
-              retry: () => {
-                next.retry();
-                list.retry();
-              },
-            }}
-            t={t}
-          >
-            {() => null}
-          </ReadView>
-        ) : (
-          <>
-            <ReadView read={next} t={t}>
-              {(data) => (
-                <widget.NextDepartureCard
-                  data={data}
-                  t={t}
-                  locale={locale}
-                  now={now}
-                  from={destination?.name}
-                />
-              )}
-            </ReadView>
-            <View
-              style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}
-            >
-              <Timetables
-                list={list}
-                input={`${locale} ${reads}`}
-                now={now}
-                from={destination?.name ?? ""}
-                picked={picked}
-                onPick={setPicked}
-                locale={locale}
+      <PageColumn>
+        {/* One column on a phone. On a computer the title and the next boats
+            stand left of the timetables; the order stays the phone's. */}
+        <Columns from="wide" {...inset}>
+          <Column>
+            <PageHero
+              title={t("widgets.transport.title")}
+              drawing={
+                destination ? PAGE_DRAWINGS[destination.id]?.boats : undefined
+              }
+              locale={locale}
+            />
+            {failed ? null : (
+              <ReadView read={next} t={t}>
+                {(data) => (
+                  <widget.NextDepartureCard
+                    data={data}
+                    t={t}
+                    locale={locale}
+                    now={now}
+                    from={destination?.name}
+                  />
+                )}
+              </ReadView>
+            )}
+          </Column>
+          <Column>
+            {failed ? (
+              <ReadView
+                read={{
+                  state: failed,
+                  retry: () => {
+                    next.retry();
+                    list.retry();
+                  },
+                }}
                 t={t}
-                widget={widget}
-              />
-            </View>
-          </>
-        )}
-      </View>
+              >
+                {() => null}
+              </ReadView>
+            ) : (
+              <View
+                style={{ gap: tokens.spacing.lg, padding: tokens.spacing.lg }}
+              >
+                <Timetables
+                  list={list}
+                  input={`${locale} ${reads}`}
+                  now={now}
+                  from={destination?.name ?? ""}
+                  picked={picked}
+                  onPick={setPicked}
+                  locale={locale}
+                  t={t}
+                  widget={widget}
+                />
+              </View>
+            )}
+          </Column>
+        </Columns>
+      </PageColumn>
     </ScrollView>
   );
 }

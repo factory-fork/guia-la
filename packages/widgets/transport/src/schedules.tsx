@@ -20,6 +20,7 @@ import {
   Text,
   useTheme,
   View,
+  hoverFeedback,
 } from "@guia-la/ui";
 import { useId, useState } from "react";
 
@@ -353,6 +354,7 @@ function Today({
       {gone.length > 0 ? (
         <Pressable
           testID="gone"
+          {...hoverFeedback("card")}
           role="button"
           aria-expanded={open}
           onPress={() => setOpen(!open)}

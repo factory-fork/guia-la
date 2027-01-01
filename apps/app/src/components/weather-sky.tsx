@@ -6,6 +6,7 @@ import {
   BandTime,
   EmptyState,
   Heading,
+  roundedWide,
   Skeleton,
   Text,
   useTheme,
@@ -66,6 +67,7 @@ export function WeatherSky({
   const { colors, spacing } = tokens;
   return (
     <View
+      {...roundedWide}
       style={{
         position: "relative",
         overflow: "hidden",

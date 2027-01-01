@@ -3,7 +3,7 @@ import { Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Locale } from "@guia-la/core";
-import { Heading, Text, useTheme } from "@guia-la/ui";
+import { Heading, Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Screen } from "@/components/screen";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -41,7 +41,7 @@ function NotFoundContent() {
         <Heading level={1}>{t("notFound.title")}</Heading>
         <Text>{t("notFound.description")}</Text>
         <Link href="/" asChild>
-          <Pressable style={linkTargetStyle(tokens)}>
+          <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
             <Text variant="label" style={{ color: tokens.colors.primary }}>
               {t("notFound.back")}
             </Text>

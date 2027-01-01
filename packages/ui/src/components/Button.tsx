@@ -9,6 +9,8 @@ import {
 } from "./buttonStyles";
 import { Text } from "./Text";
 
+import { hoverFeedback } from "../layout/components";
+
 /**
  * Button primitive (phase 03, task 5): primary / secondary / ghost, all
  * token-resolved through buttonVariantColors; disabled and loading
@@ -56,6 +58,7 @@ export function Button({
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
+      {...(inert ? {} : hoverFeedback("card"))}
       style={({ pressed }) => [
         styles.base,
         {
