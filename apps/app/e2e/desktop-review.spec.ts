@@ -525,6 +525,43 @@ test("moto-taxi: the one driver of a kind fills the column too", async ({
   await expect.poll(async () => (await box(card)).width).toBeGreaterThan(600);
 });
 
+test("a mouse on a dot opens its own place, not its neighbor's", async ({
+  page,
+}) => {
+  await open(page, LIST, 1024);
+  const dots = page.locator('[data-testid^="dot-"][href]');
+  await expect(dots.first()).toBeVisible();
+  const wrong = await dots.evaluateAll((links) => {
+    const at = links.map((link) => {
+      const dot = link.firstElementChild!.getBoundingClientRect();
+      return {
+        id: link.getAttribute("data-testid"),
+        x: dot.x + dot.width / 2,
+        y: dot.y + dot.height / 2,
+        r: dot.width / 2,
+      };
+    });
+    const found: string[] = [];
+    for (const one of at)
+      for (const other of at) {
+        const far = Math.hypot(other.x - one.x, other.y - one.y);
+        // Dots drawn over each other have no edge of their own there.
+        if (one === other || far < one.r + other.r) continue;
+        const part = (one.r - 1) / far;
+        const hit = document
+          .elementFromPoint(
+            one.x + (other.x - one.x) * part,
+            one.y + (other.y - one.y) * part,
+          )
+          ?.closest('[data-testid^="dot-"]');
+        if (hit?.getAttribute("data-testid") !== one.id)
+          found.push(`${one.id} towards ${other.id}`);
+      }
+    return found;
+  });
+  expect(wrong).toEqual([]);
+});
+
 test("a place's card answers a mouse", async ({ page }) => {
   await open(page, LIST);
   await answers(page, page.getByTestId("place-praia-do-vento-leste"), "card");
