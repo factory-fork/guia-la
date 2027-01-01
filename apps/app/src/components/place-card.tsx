@@ -14,6 +14,8 @@ import { KindBadge } from "@/components/kind-badge";
 import { Picture } from "@/components/picture";
 import { coverUri } from "@/components/place-photos";
 import { KIND_DRAWINGS } from "@/data/destination-art";
+import { useCardMovement, type CardMove } from "@/hooks/use-card-movement";
+import type { Drawn } from "@/lib/card-movement";
 import { placeRowLinkAccessibilityLabel } from "@/lib/place-row-link-accessibility";
 
 const LARGE = 260;
@@ -24,8 +26,10 @@ const SMALL = 96;
  * and an optional favorite toggle as a sibling (never nested inside the link).
  * One card of a list is large, the one the visitor scrolled to, and the others
  * are strips. A switch keeps the link and the picture, so focus stays and the
- * photo does not flash. Text sits on a plain color, never on the picture, so
- * any photo leaves it readable.
+ * photo does not flash. On the web the two cards of a switch move from one
+ * layout to the other (issue #284) when the list asks for it; otherwise, and
+ * on a phone, the change is at once. Text sits on a plain color, never on the
+ * picture, so any photo leaves it readable.
  */
 export function PlaceCard({
   place,
@@ -37,6 +41,9 @@ export function PlaceCard({
   onLayout,
   onFocus,
   onPointerEnter,
+  move,
+  register,
+  width,
 }: Pick<ViewProps, "onLayout" | "onFocus" | "onPointerEnter"> & {
   place: Place;
   defaultLocale: Locale;
@@ -45,10 +52,28 @@ export function PlaceCard({
   large: boolean;
   saved?: boolean;
   onToggleFavorite?: () => void;
+  /** Set when the card is to move to its layout instead of changing at once. */
+  move?: CardMove;
+  /** The list asks how the card is drawn. */
+  register?: (read: () => Drawn | null) => void;
+  /** Width of the cards' box. Another one ends a movement at once. */
+  width?: number;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
   const { colors, spacing, radius } = tokens;
+  const { card, text } = useCardMovement({
+    large,
+    move,
+    register,
+    width,
+    gap: spacing.xs,
+  });
+  // A card that is closing keeps its summary for the movement. Until the
+  // movement starts it is not shown and takes no room. All that time it is
+  // hidden from assistive technology too: what is not shown must not be
+  // read in the name of the link.
+  const closing = move !== undefined && !large;
   const locale = i18n.language as Locale;
   const content = resolveContent(place, locale, defaultLocale);
   const markers = [
@@ -59,6 +84,7 @@ export function PlaceCard({
   ];
   return (
     <View
+      ref={card}
       onLayout={onLayout}
       onFocus={onFocus}
       onPointerEnter={onPointerEnter}
@@ -94,6 +120,7 @@ export function PlaceCard({
             }
           />
           <View
+            ref={text}
             style={{
               flex: large ? undefined : 1,
               justifyContent: "center",
@@ -105,8 +132,17 @@ export function PlaceCard({
               {content.name}
             </Heading>
             {kind ? <KindBadge category={place.category} label={kind} /> : null}
-            {large ? (
-              <Text variant="body" style={{ color: colors.onBar }}>
+            {large || closing ? (
+              <Text
+                testID={`summary-${place.slug}`}
+                variant="body"
+                aria-hidden={closing ? true : undefined}
+                style={
+                  large
+                    ? { color: colors.onBar }
+                    : { color: colors.onBar, position: "absolute", opacity: 0 }
+                }
+              >
                 {content.summary}
               </Text>
             ) : null}
