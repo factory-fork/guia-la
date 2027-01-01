@@ -542,12 +542,22 @@ test("a mouse on a dot opens its own place, not its neighbor's", async ({
       };
     });
     const found: string[] = [];
-    for (const one of at)
+    let near = 0;
+    for (const one of at) {
+      // Around a dot with free space, all 44 px are its target.
+      if (
+        at.every((o) => o === one || Math.hypot(o.x - one.x, o.y - one.y) > 60)
+      ) {
+        const beside = document.elementFromPoint(one.x + 20, one.y);
+        if (beside?.closest("a")?.getAttribute("data-testid") !== one.id)
+          found.push(`${one.id} is small`);
+      }
       for (const other of at) {
         const far = Math.hypot(other.x - one.x, other.y - one.y);
         // Dots drawn over each other have no edge of their own there.
         if (one === other || far < one.r + other.r) continue;
         const part = (one.r - 1) / far;
+        if (far < one.r + 22) near += 1;
         const hit = document
           .elementFromPoint(
             one.x + (other.x - one.x) * part,
@@ -557,6 +567,9 @@ test("a mouse on a dot opens its own place, not its neighbor's", async ({
         if (hit?.getAttribute("data-testid") !== one.id)
           found.push(`${one.id} towards ${other.id}`);
       }
+    }
+    // Two dots so close that the target of one reaches the other.
+    if (near === 0) found.push("no near dots: this measured nothing");
     return found;
   });
   expect(wrong).toEqual([]);
