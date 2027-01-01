@@ -110,6 +110,11 @@ describe("layoutCss", () => {
   it("gives hover feedback only to a pointer that can hover", () => {
     expect(css).toContain("@media (hover: hover)");
   });
+
+  it("darkens a hovered card whatever the system's setting: cards are light", () => {
+    const filters = [...css.matchAll(/filter: brightness\(([\d.]+)\)/g)];
+    expect(filters.map((match) => Number(match[1]))).toEqual([0.93]);
+  });
 });
 
 describe("layout components", () => {
