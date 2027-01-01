@@ -211,16 +211,10 @@ export function resolveInstallMode(input: {
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let captured = false;
-let promptVersion = 0;
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  promptVersion += 1;
   for (const listener of listeners) listener();
-}
-
-export function getInstallPromptVersion(): number {
-  return promptVersion;
 }
 
 export function notifyInstallPrompt(): void {
