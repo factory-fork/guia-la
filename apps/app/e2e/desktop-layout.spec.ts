@@ -150,6 +150,9 @@ const PHONE: Record<string, Record<string, number[]>> = {
   },
 };
 
+/** One line of a name, in px. */
+const NAME = 18;
+
 test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
   for (const [path, boxes] of Object.entries(PHONE)) {
     await open(page, path, 390, 844);
@@ -161,10 +164,21 @@ test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
       const flows = id === "see-on-map" || id === "place-favorite";
       const part = ([x, y, width, height]: number[]) =>
         flows ? [y, height] : [x, y, width, height];
-      // A name under the pictures of the places nearby may need a second line.
-      const line = id === "nearby" && Math.round(b.height) !== expected[3];
+      // The row of places nearby is as high as its longest name. That name may
+      // need a second line, so its own height is compared, not one for all.
+      const names =
+        id === "nearby"
+          ? Math.max(
+              ...(await page
+                .getByTestId(id)
+                .locator("a > div:last-child")
+                .evaluateAll((all) =>
+                  all.map((name) => name.getBoundingClientRect().height),
+                )),
+            )
+          : NAME;
       expect(
-        part([b.x, b.y, b.width, b.height - (line ? 18 : 0)].map(Math.round)),
+        part([b.x, b.y, b.width, b.height - names + NAME].map(Math.round)),
         `${path} ${id}`,
       ).toEqual(part(expected));
     }
