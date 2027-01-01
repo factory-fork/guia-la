@@ -31,6 +31,11 @@ const KEEP = [CORE, PAGES, DATA, MAP, PHOTOS];
 
 const MAP_HOST = "tiles.openfreemap.org";
 const SLOW_MS = 4000;
+/**
+ * The end of a longer wait. The page's own reads give up after 5 and 10
+ * seconds: an expired answer that came before would count as a good one.
+ */
+const LAST_MS = 15000;
 
 /**
  * Written last by the page's "Save for offline", so it is there only when the
@@ -284,15 +289,20 @@ function withTimeout(promise, ms) {
 
 /**
  * The network's answer, or the saved one when the signal is missing, too slow
- * or the server is down. With nothing saved it waits for the network.
+ * or the server is down. With nothing saved it waits for the network. A saved
+ * answer that is `useless` when the signal is too slow waits longer.
  */
-async function freshOr(saved, network) {
+async function freshOr(saved, network, useless = async () => false) {
   if (!saved) return network;
-  try {
-    const response = await withTimeout(network, SLOW_MS);
+  const within = async (ms) => {
+    const response = await withTimeout(network, ms);
     return response.status >= 500 ? saved : response;
+  };
+  try {
+    return await within(SLOW_MS);
   } catch {
-    return saved;
+    if (!(await useless())) return saved;
+    return within(LAST_MS - SLOW_MS).catch(() => saved);
   }
 }
 
@@ -350,6 +360,20 @@ async function madeAt(response) {
   }
 }
 
+/**
+ * Whether a saved answer is past its time. The worker only has the phone's
+ * clock; when that is wrong, the page still finds the saved tides by the
+ * API's time (readTides in apps/app/src/data/api.ts).
+ */
+async function hasExpired(response) {
+  try {
+    const { meta } = await response.clone().json();
+    return Date.parse(meta.valid_until) <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 async function data(url) {
   const cache = await caches.open(DATA);
   const boatRoute = url.pathname.includes("/boats/routes/");
@@ -359,7 +383,8 @@ async function data(url) {
   // body. Only the boats' price rules below treat it specially.
   const detailed = url.search === "?details=1";
   const detailedRoute = boatRoute && detailed;
-  const detailedTide = url.pathname.endsWith("/tides") && detailed;
+  const tide = url.pathname.endsWith("/tides");
+  const detailedTide = tide && detailed;
   const network = fetch(url.href, {
     ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
@@ -389,7 +414,12 @@ async function data(url) {
       saved = plain;
     }
   }
-  const response = await freshOr(saved, network);
+  // Yesterday's tides can't be shown, so they never end the wait for today's.
+  const response = await freshOr(
+    saved,
+    network,
+    async () => tide && (await hasExpired(saved)),
+  );
   // A saved timetable is useful without a connection, but we cannot
   // establish the age of its prices. This covers an entry kept by an
   // earlier version of this worker or by the previous release.

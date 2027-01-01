@@ -8,6 +8,8 @@ const TICK_MS = 15_000;
 /** Two ways of counting on one phone never differ this much by themselves. */
 const JUMP_MS = 5_000;
 
+const unknown = () => null;
+
 interface Clock {
   now: number | null;
   /** The API's time when the page's reads began. */
@@ -23,17 +25,22 @@ interface Clock {
  * clock was changed or the phone slept, the time is unknown until the API is
  * asked again. It ticks: a phone may lie on a page for an hour.
  *
+ * `earlier` gives the API's time as an earlier screen learned it, or null. It
+ * counts until the API answers here, also when it never does.
+ *
  * `reads` belongs in the input of every read whose answer says "today" or
  * "next". It changes with the day in `timeZone`, and when the time is lost.
  */
-export function useServerClock(timeZone: string): {
+export function useServerClock(
+  timeZone: string,
+  earlier: () => number | null = unknown,
+): {
   now: number | null;
   reads: string;
 } {
-  const [clock, setClock] = useState<Clock>({
-    now: null,
-    began: null,
-    losses: 0,
+  const [clock, setClock] = useState<Clock>(() => {
+    const now = earlier();
+    return { now, began: now, losses: 0 };
   });
   useEffect(() => {
     if (!hasApi()) return;
@@ -76,14 +83,18 @@ export function useServerClock(timeZone: string): {
       if (answer) {
         const now = answer.time + next.date - answer.date;
         setClock((known) => ({ ...known, now }));
-      } else if (!cancel) ask();
+      } else {
+        const now = earlier();
+        setClock((known) => ({ ...known, now, began: known.began ?? now }));
+        if (!cancel) ask();
+      }
     }, TICK_MS);
     ask();
     return () => {
       cancel?.();
       clearInterval(timer);
     };
-  }, []);
+  }, [earlier]);
   const { now, began, losses } = clock;
   const day = now === null ? null : dayIn(timeZone, now);
   const same = day === null || began === null || day === dayIn(timeZone, began);
