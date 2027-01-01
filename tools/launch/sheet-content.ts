@@ -182,12 +182,16 @@ function tab(
 ): Tab {
   const sheet = workbook.get(name);
   if (!sheet) throw new Error(`the spreadsheet has no ${name} tab`);
-  const columns = new Map(
-    Object.entries(sheet.get(1) ?? {}).map(([letter, text]) => [
-      key(text),
-      letter,
-    ]),
-  );
+  const titles = Object.entries(sheet.get(1) ?? {});
+  const columns = new Map(titles.map(([letter, text]) => [key(text), letter]));
+  // Of two columns with one heading, only one would be read, and nothing would
+  // say which. Notes is never read, so it may be there twice.
+  for (const heading of [...headings, ...later]) {
+    if (heading === "Notes") continue;
+    if (titles.filter(([, text]) => key(text) === key(heading)).length > 1) {
+      throw new Error(`the ${name} tab has two columns headed "${heading}"`);
+    }
+  }
   for (const heading of headings) {
     if (!columns.has(key(heading))) {
       throw new Error(`the ${name} tab has no column headed "${heading}"`);
@@ -418,17 +422,30 @@ const uncheckedNote = (heading: string) =>
 const numberNote = (heading: string) =>
   `"${heading}" holds a number that visitors will see, so check that its owner agreed`;
 
-/** Adds that note for each of these cells that holds a number, and for a link to a WhatsApp chat. */
+/** Adds that note for each of these cells that holds a number, and one for a link to WhatsApp or Telegram. */
 function noteNumbers({ get, note }: Ready, headings: string[]): void {
   for (const heading of headings) {
     if (shown(get(heading)) !== get(heading)) note(numberNote(heading));
   }
   // Other links may hold long numbers, such as a map's, that are nobody's.
-  if (WHATSAPP.test(get("Page or map link").trim())) {
-    note(numberNote("Page or map link"));
-  }
+  const link = get("Page or map link").trim();
+  if (!isChatLink(link)) return;
+  // A channel's link, say, shows no number, so none is claimed.
+  note(
+    shown(link) !== link
+      ? numberNote("Page or map link")
+      : `"Page or map link" opens WhatsApp or Telegram, which may show someone's number, so check that its owner agreed`,
+  );
 }
-const WHATSAPP = /^https?:\/\/(?:wa\.me|(?:[a-z]+\.)?whatsapp\.com)\//i;
+
+/** wa.me, whatsapp.com and t.me, with their subdomains. */
+const CHAT_HOST = /(?:^|\.)(?:wa\.me|whatsapp\.com|t\.me)\.?$/;
+
+/** Whether an http or https link leads to WhatsApp or Telegram, by its host. */
+function isChatLink(text: string): boolean {
+  if (!/^https?:/i.test(text) || !URL.canParse(text)) return false;
+  return CHAT_HOST.test(new URL(text).hostname);
+}
 
 /** The note that says which words the site shows for a cell's text. */
 const readAs = (heading: string, words: string[]) =>
@@ -889,6 +906,9 @@ const KINDS = [
 const boatKind = (text: string): "regular" | "fast" | undefined =>
   KINDS.find(([word]) => word === plain(text.trim()))?.[1];
 
+/** The longest crossing, in minutes: more than this is a wrong cell, such as a date's number. */
+const MAX_CROSSING_MINUTES = 300;
+
 /** A crossing time in whole minutes, as the site takes it; undefined for anything else. */
 function crossing(text: string): number | undefined {
   const minutes = /^\d+$/.test(text.trim()) ? Number(text.trim()) : undefined;
@@ -1119,8 +1139,17 @@ function extras(
     note(
       '"Crossing minutes" is left out: it isn\'t a whole number of minutes above zero. Write it like 45',
     );
+  } else if (minutes !== undefined && minutes > MAX_CROSSING_MINUTES) {
+    // The cell may hold someone's number, so it isn't repeated.
+    note(
+      `"Crossing minutes" is left out: it is more than ${MAX_CROSSING_MINUTES} minutes, the longest crossing this command takes. Write it in minutes, like 45`,
+    );
+  } else if (minutes !== undefined) {
+    details.crossingMinutes = minutes;
+    note(
+      `"Crossing minutes" is read as ${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
+    );
   }
-  if (minutes !== undefined) details.crossingMinutes = minutes;
 
   const paid = paidWith(row);
   if (paid.length > 0) details.payments = paid;
@@ -1514,6 +1543,18 @@ const RESERVED = "Direitos reservados";
 /** The name of a file the site shows: a JPEG, a PNG or a WebP, by how its name ends. */
 const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
 
+/** What a "License" or an "Author's credit" may hold that says nothing, as the whole cell. */
+const SAYS_NOTHING = new Set([
+  "-",
+  "n/a",
+  "todo",
+  "tbd",
+  "nao sei",
+  "desconhecido",
+  "unknown",
+  "?",
+]);
+
 /**
  * Why a photo's "What it shows", "Author's credit" or "License" can't be
  * shown, or "" when it can. Visitors read all three, so each keeps the rules of
@@ -1521,7 +1562,10 @@ const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
  */
 function textProblem(heading: string, text: string): string {
   if (isBlank(text)) return `"${heading}" is empty, so the photo stays out`;
-  if (unconfirmed(text) || text.includes("?")) {
+  const nothing =
+    heading !== "What it shows" &&
+    SAYS_NOTHING.has(plain(text).replace(/\s+/g, " ").trim());
+  if (nothing || unconfirmed(text) || text.includes("?")) {
     return uncheckedCell(heading, "its", "photo");
   }
   return shown(text) !== text
@@ -1621,6 +1665,9 @@ function photoRows(
       continue;
     }
     const fileName = get("File name").trim();
+    // A phone's file names hold long numbers, which are never repeated.
+    const named = (words: string) =>
+      shown(fileName) === fileName ? words : 'the file its "File name" names';
     if (fileName === "") {
       out(
         'its "File name" is empty, so the photo stays out. Write there the name of the photo\'s file, which goes in the folder photos beside the content file',
@@ -1630,14 +1677,14 @@ function photoRows(
     // A name that could lead out of the folder is refused: nothing is read for it.
     if (/[/\\]|\.\./.test(fileName)) {
       out(
-        `its "File name" "${shown(fileName)}" isn't a plain file name, so the photo stays out. Write only the file's name`,
+        `${named(`its "File name" "${fileName}"`)} isn't a plain file name, so the photo stays out. Write only the file's name`,
       );
       continue;
     }
     const image = IMAGE.exec(fileName);
     if (!image) {
       out(
-        `its "File name" "${shown(fileName)}" isn't a JPEG, PNG or WebP, so the photo stays out. Save the photo as one of those`,
+        `${named(`its "File name" "${fileName}"`)} isn't a JPEG, PNG or WebP, so the photo stays out. Save the photo as one of those`,
       );
       continue;
     }
@@ -1646,13 +1693,17 @@ function photoRows(
     const bytes = read(fileName);
     if (bytes === null) {
       out(
-        `"${shown(fileName)}" in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there`,
+        `${named(`"${fileName}"`)} in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there`,
       );
       continue;
     }
     if (!bytes) {
       out(
-        `there's no file named "${shown(fileName)}" in the folder photos beside the content file, so the photo stays out. Put it there`,
+        `${
+          shown(fileName) === fileName
+            ? `there's no file named "${fileName}" in`
+            : 'the file its "File name" names isn\'t in'
+        } the folder photos beside the content file, so the photo stays out. Put it there`,
       );
       continue;
     }
@@ -1663,14 +1714,14 @@ function photoRows(
         problem.fix ||
         "save it again as that kind of image, or give the file the name of what it is";
       out(
-        `its file "${shown(fileName)}" ${problem.wrong}, so the photo stays out. ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`,
+        `${named(`its file "${fileName}"`)} ${problem.wrong}, so the photo stays out. ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`,
       );
       continue;
     }
     const size = imageSize(bytes);
     if (!size) {
       out(
-        `its file "${shown(fileName)}" has no width and height that can be read, so the photo stays out. Save it again as a JPEG, PNG or WebP`,
+        `${named(`its file "${fileName}"`)} has no width and height that can be read, so the photo stays out. Save it again as a JPEG, PNG or WebP`,
       );
       continue;
     }
@@ -1684,11 +1735,11 @@ function photoRows(
     }
     loaded.set(place, [...(loaded.get(place) ?? []), { number, bytes }]);
     const link = get("Page link").trim();
-    // A link to a chat holds someone's number, so it never reaches the file.
-    const chat = WHATSAPP.test(link);
+    // A link to a chat may hold someone's number, so it never reaches the file.
+    const chat = isChatLink(link);
     if (chat) {
       note(
-        'its "Page link" is a link to a WhatsApp chat, so the photo has no link in the file',
+        'its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file',
       );
     } else if (link !== "" && !isWebLink(link)) {
       note(
