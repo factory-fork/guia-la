@@ -740,6 +740,41 @@ syncBuiltinESMExports();`,
     ).toBe(true);
   });
 
+  it("reads no photo through a link put there after it looked", () => {
+    mkdirSync(out("depois/photos"), { recursive: true });
+    writeFileSync(out("depois/photos/praia-de-exemplo.jpg"), beach);
+    writeFileSync(out("depois/fora.jpg"), beach);
+    // Between the command's look at the photo and its reading, whichever way
+    // it does them, a link out of the folder takes the file's place.
+    const linked = fileSystem(`
+      const photo = (path) => String(path).endsWith("/photos/praia-de-exemplo.jpg");
+      let once = false;
+      const swap = (path) => {
+        if (once) return;
+        once = true;
+        real.unlinkSync(path);
+        real.symlinkSync(${JSON.stringify(out("depois/fora.jpg"))}, path);
+      };
+      fs.lstatSync = (path, ...rest) => {
+        const got = real.lstatSync(path, ...rest);
+        if (photo(path)) swap(path);
+        return got;
+      };
+      fs.openSync = (path, ...rest) => {
+        if (photo(path)) swap(path);
+        return real.openSync(path, ...rest);
+      };`);
+    const { code, said } = run(
+      [withPhoto(), "--out", "depois/launch.json"],
+      [linked],
+    );
+    expect(code).toBe(0);
+    expect(said).toContain("is a link or a folder, not a file");
+    expect(written("depois/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+  });
+
   /** What the content file of an earlier run says: no photo yet. */
   const EARLIER = JSON.stringify({
     destination: "cotijuba",
@@ -796,12 +831,15 @@ syncBuiltinESMExports();`,
     const { said } = stopsBeforeWriting(
       "ocupado",
       `
-      fs.lstatSync = (path, ...rest) => {
-        const got = real.lstatSync(path, ...rest);
-        if (got === undefined && String(path).endsWith("/praia-de-exemplo-1.jpg")) {
-          real.writeFileSync(path, "written while this command ran");
+      fs.openSync = (path, ...rest) => {
+        try {
+          return real.openSync(path, ...rest);
+        } catch (error) {
+          if (String(path).endsWith("/praia-de-exemplo-1.jpg")) {
+            real.writeFileSync(path, "written while this command ran");
+          }
+          throw error;
         }
-        return got;
       };`,
     );
     expect(said.trim()).toBe(
@@ -814,23 +852,22 @@ syncBuiltinESMExports();`,
   });
 
   it.each([
-    // The command looks a file up before it reads it; either can be refused.
+    // The command opens a photo and then reads what it opened; either can be refused.
     [
       "look up",
       `
-      fs.lstatSync = (path, ...rest) => {
-        if (String(path).includes("/photos/")) denied("lstat", path);
-        return real.lstatSync(path, ...rest);
+      fs.openSync = (path, ...rest) => {
+        if (String(path).includes("/photos/")) denied("open", path);
+        return real.openSync(path, ...rest);
       };`,
     ],
     [
       "read",
+      // Only a photo is read through what was opened, by its number.
       `
       fs.readFileSync = (path, options) => {
-        if (!String(path).includes("/photos/")) {
-          return real.readFileSync(path, options);
-        }
-        denied("open", path);
+        if (typeof path !== "number") return real.readFileSync(path, options);
+        denied("read", path);
       };`,
     ],
   ])(

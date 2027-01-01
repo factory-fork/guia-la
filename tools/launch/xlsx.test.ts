@@ -233,6 +233,20 @@ describe("readWorkbook", () => {
 });
 
 describe("the kind of each cell", () => {
+  it("says which cells hold a formula saved without its result", () => {
+    const sheet =
+      '<worksheet><sheetData><row r="4"><c r="A4"><f>1+1</f></c><c r="B4" t="str"><f>A1</f></c><c r="C4" t="b"><f>A1</f></c><c r="D4"><f t="shared" si="0"/><v></v></c><c r="E4" t="str"><f>""</f><v></v></c><c r="F4"><f>1+1</f><v>2</v></c><c r="G4" s="1"/></row></sheetData></worksheet>';
+    const tab = readWorkbook(workbook([["Boats", sheet]])).get("Boats");
+    expect(tab?.get(4)).toEqual({ F: "2" });
+    expect([...(tab?.kinds ?? [])]).toEqual([
+      ["A4", "unsaved"],
+      ["B4", "unsaved"],
+      ["C4", "unsaved"],
+      ["D4", "unsaved"],
+      ["F4", "number"],
+    ]);
+  });
+
   it("says whether a cell was text, a number or a boolean", () => {
     const sheet =
       '<worksheet><sheetData><row r="4"><c r="A4"><v>0.5</v></c><c r="B4" t="n"><v>1</v></c><c r="C4" t="b"><v>1</v></c><c r="D4" t="s"><v>0</v></c><c r="E4" t="inlineStr"><is><t>0.30</t></is></c><c r="F4" t="str"><f>A1</f><v>1</v></c></row></sheetData></worksheet>';

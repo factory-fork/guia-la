@@ -536,3 +536,59 @@ describe("what the seventh review of the extras found", () => {
     );
   });
 });
+
+describe("what the eighth review of the extras found", () => {
+  /** A JPEG with one comment part before its frame. */
+  const commented = (comment: string) => {
+    const start = jpegStart(640, 480);
+    return Buffer.concat([
+      start.subarray(0, 2),
+      segment(0xfe, Buffer.from(comment, "latin1")),
+      start.subarray(2),
+    ]);
+  };
+
+  it.each([
+    "Private waypoint: -1.23456, -48.76543",
+    "Created with GIMP\nat -1.23456, -48.76543",
+    `Lavc ${"9".repeat(100)}`,
+    "Compressed by \x01",
+  ])('refuses a JPEG with the comment "%s"', (comment) => {
+    expect(photoProblem("praia.jpg", commented(comment))).toMatchObject({
+      fix: "save a copy without it",
+    });
+  });
+
+  it.each([
+    "CREATOR: gd-jpeg v1.0 (using IJG JPEG v80), quality = 90",
+    "Lavc60.31.102",
+    "Compressed by jpeg-recompress",
+    "Created with GIMP",
+    "File written by Adobe Photoshop 4.0",
+    "CREATOR: gd-jpeg v1.0 (using IJG JPEG v80), quality = 82\n",
+  ])('takes a JPEG whose comment only names the software: "%s"', (comment) => {
+    expect(photoProblem("praia.jpg", commented(comment))).toBeUndefined();
+  });
+
+  /** A "VP8 " frame 300 by 150, with this start code. */
+  const frame = (code: number[]) =>
+    chunk(
+      "VP8 ",
+      bytes([0x10, 0x02, 0x00, ...code]),
+      size(300, 2, "le"),
+      size(150, 2, "le"),
+    );
+
+  it('reads no size from a "VP8 " frame without its start code', () => {
+    expect(imageSize(webp(frame([0, 0, 0])))).toBeUndefined();
+  });
+
+  it.each([
+    ["a first chunk too short for the size", 9],
+    ["a first chunk that runs past the file", 11],
+  ])("reads no size from a WebP with %s", (_, held) => {
+    const image = webp(frame([0x9d, 0x01, 0x2a]));
+    image.writeUInt32LE(held, 16);
+    expect(imageSize(image)).toBeUndefined();
+  });
+});

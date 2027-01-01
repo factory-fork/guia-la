@@ -384,8 +384,9 @@ describe("places", () => {
 
   it("read a place from its row", () => {
     const [first] = read({
-      Places: table(
+      Places: numbered(
         PLACE_HEADINGS,
+        "Checked on",
         place({
           "Page or map link": "https://www.openstreetmap.org/way/1",
           "Checked on": "45292",
@@ -418,7 +419,13 @@ describe("places", () => {
     // Two of these days are after TODAY, and "Checked on" may not be.
     const checked = (text: string) =>
       read(
-        { Places: table(PLACE_HEADINGS, place({ "Checked on": text })) },
+        {
+          Places: numbered(
+            PLACE_HEADINGS,
+            "Checked on",
+            place({ "Checked on": text }),
+          ),
+        },
         "9999-12-31",
       ).file.places[0]?.checkedAt;
     expect(checked("46384.0")).toBe("2026-12-28");
@@ -1215,7 +1222,11 @@ describe("boats", () => {
   describe("the columns the owner adds later", () => {
     /** The first boat of a tab with `headings`, read on TODAY. */
     const one = (headings: string[], cells: Record<string, string> = {}) =>
-      read({ Boats: table(headings, boat(cells)) }).file.boats[0];
+      read({
+        Boats: headings.includes("Holidays")
+          ? numbered(headings, "Holidays", boat(cells))
+          : table(headings, boat(cells)),
+      }).file.boats[0];
     const at = "Boats row 4, Belém (exemplo): ";
     const fares = (rates: Record<string, number>) => ({
       rates,
@@ -1344,7 +1355,7 @@ describe("boats", () => {
       expect(
         one(HOLIDAYS, {
           "Weekday price": "14",
-          Holidays: "25 Dec 2026\n1 Jan; 46381.0, 2027-01-01",
+          Holidays: "25 Dec 2026\n1 Jan; 2026-12-25, 2027-01-01",
         })?.fares,
       ).toEqual({
         ...fares({ weekday: 1400 }),
@@ -1375,8 +1386,9 @@ describe("boats", () => {
       'leaves out the holidays and the coverage of a boat when one is "%s", with a note',
       (written, reason) => {
         const { file, left, notes } = read({
-          Boats: table(
+          Boats: numbered(
             HOLIDAYS,
+            "Holidays",
             boat({
               "Weekday price": "14",
               "Holiday price": "20",
@@ -2613,7 +2625,13 @@ describe("values that are easy to misread", () => {
   it("reads a date with a clock on the last day of 9999", () => {
     const checked = (text: string) =>
       read(
-        { Places: table(PLACE_HEADINGS, place({ "Checked on": text })) },
+        {
+          Places: numbered(
+            PLACE_HEADINGS,
+            "Checked on",
+            place({ "Checked on": text }),
+          ),
+        },
         "9999-12-31",
       ).file.places[0]?.checkedAt;
     expect(checked("2958465.5")).toBe("9999-12-31");
@@ -3715,6 +3733,18 @@ const typed = (sheet: Sheet, kinds: Record<string, Kind>): Sheet =>
 const at4 = (headings: string[], heading: string) =>
   `${letter(headings.indexOf(heading) + 1)}4`;
 
+/** A tab whose cell under `heading` in row 4 is a number cell when it holds only a number. */
+const numbered = (
+  headings: string[],
+  heading: string,
+  row: Record<string, string>,
+) =>
+  typed(table(headings, row), {
+    [at4(headings, heading)]: /^[\d.]+$/.test(row[heading] ?? "")
+      ? "number"
+      : "text",
+  });
+
 describe("what kind of cell was filled in", () => {
   const where = "Boats row 4, Belém (exemplo): ";
   const one = (heading: string, value: string, kind: Kind) =>
@@ -4454,5 +4484,179 @@ describe("what the seventh review of the extras found", () => {
       Boats: table(BOAT_HEADINGS, boat({ "Departure times": "0.5" })),
     });
     expect(file.boats).toEqual([]);
+  });
+});
+
+describe("what the eighth review of the extras found", () => {
+  const where = "Boats row 4, Belém (exemplo): ";
+  const priced = (cells: Record<string, string>) =>
+    table(
+      EXTRAS,
+      boat({ "Weekday price": "14", "All holidays listed": "1", ...cells }),
+    );
+
+  it.each([
+    "https://example.org/photo?phoneNumber=91000000001",
+    "https://example.org/photo?phone_number=91000000001",
+    "https://example.org/photo?numeroTelefone=91000000001",
+    "https://example.org/photo?telefone1=91000000001",
+    "https://example.org/photo?whatsappNumber=91000000001",
+    "https://example.org/photo?mobile=91000000001",
+    "https://example.org/photo?cel=91000000001",
+  ])('gives a photo no link for the compound name in "%s"', (link) => {
+    const { file } = read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, {
+          Place: "Praia de exemplo",
+          Status: "Ready",
+          "File name": "a.png",
+          "What it shows": "A praia",
+          "Author's credit": "Fotógrafa de exemplo",
+          "Permission on": "2026-12-19",
+          "No recognizable person": "1",
+          "Page link": link,
+        }),
+      },
+      TODAY,
+      { "a.png": png(1, 1) },
+    );
+    expect(file.places[0]).toHaveProperty("photos");
+    expect(JSON.stringify(file)).not.toContain("91000000001");
+  });
+
+  it.each([
+    "https://example.org/photo?hotelId=91000000001",
+    "https://example.org/photo?telegram=91000000001&intel=91000000001",
+  ])('keeps the "Page link" %s, which names no phone', (link) => {
+    const { file } = read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, {
+          Place: "Praia de exemplo",
+          Status: "Ready",
+          "File name": "a.png",
+          "What it shows": "A praia",
+          "Author's credit": "Fotógrafa de exemplo",
+          "Permission on": "2026-12-19",
+          "No recognizable person": "1",
+          "Page link": link,
+        }),
+      },
+      TODAY,
+      { "a.png": png(1, 1) },
+    );
+    expect(JSON.stringify(file)).toContain(link);
+  });
+
+  it('takes no holiday from typed digits, such as "46399"', () => {
+    const { file, notes } = read({
+      Boats: typed(priced({ Holidays: "46399" }), {
+        [at4(EXTRAS, "Holidays")]: "text",
+      }),
+    });
+    expect(file.boats[0]?.fares).not.toHaveProperty("holidayDates");
+    expect(file.boats[0]?.fares).not.toHaveProperty("holidayCoverage");
+    expect(notes).toContain(
+      `${where}its holiday "46399" can't be read. Write "25 Dec", "25 Dec 2026" or 2026-12-25`,
+    );
+  });
+
+  it("takes no date from typed digits in any date cell", () => {
+    const { left } = read(
+      {
+        Places: table(PLACE_HEADINGS, place({ "Checked on": "46022" })),
+        Boats: table(
+          BOAT_HEADINGS,
+          boat({ "Valid from": "46022", "Valid until": "46399" }),
+        ),
+        Photos: table(MORE_PHOTOS, {
+          Place: "Praia de exemplo",
+          Status: "Ready",
+          "Permission on": "46022",
+          "No recognizable person": "1",
+        }),
+      },
+      TODAY,
+    );
+    expect(left).toEqual([
+      'Places row 4, Praia de exemplo: "Checked on" isn\'t a date',
+      'Boats row 4, Belém (exemplo): "Valid from" and "Valid until" isn\'t a date',
+      'Photos row 4, Praia de exemplo: "Permission on" isn\'t a date, so the photo stays out',
+    ]);
+  });
+
+  it.each([
+    ["Places", "How to get there", PLACE_HEADINGS, place],
+    ["Boats", "Exceptions", BOAT_HEADINGS, boat],
+  ] as const)(
+    'leaves out a %s row whose "%s" holds a formula without a result',
+    (name, heading, headings, row) => {
+      const cells: Record<string, string> = row();
+      delete cells[heading];
+      const { file, left } = read({
+        [name]: typed(table([...headings], cells), {
+          [at4([...headings], heading)]: "unsaved",
+        }),
+      });
+      expect([...file.places, ...file.boats]).toEqual([]);
+      expect(left).toEqual([
+        expect.stringContaining(
+          `its "${heading}" cell holds a formula without a result: open the spreadsheet, save it again, or write the value`,
+        ),
+      ]);
+    },
+  );
+
+  it("names a formula without a result in the cell that names the row", () => {
+    const cells: Record<string, string> = place();
+    delete cells.Name;
+    const { left } = read({
+      Places: typed(table(PLACE_HEADINGS, cells), { A4: "unsaved" }),
+    });
+    expect(left).toEqual([
+      'Places row 4: its "Name" cell holds a formula without a result: open the spreadsheet, save it again, or write the value',
+    ]);
+  });
+
+  const tip = (text: string) =>
+    read({
+      Places: table([...PLACE_HEADINGS, "Tips"], place({ Tips: text })),
+    }).file.places[0];
+
+  it.each([
+    "Ligue 91 0000-\n0001",
+    "Ligue 91\n0000 0001",
+    "Ligue 91 23.12 3456",
+    "Ligue (91) 23.12 3456",
+    "Ligue 91 - 23.12 - 3456",
+    "Ligue 91 12.34 18.12",
+    "Ligue 9123 18.12 45",
+  ])('leaves out "Tips" with the phone in "%s"', (text) => {
+    expect(tip(text)).not.toHaveProperty("tips");
+  });
+
+  it.each([
+    "Seg 08:00-12:00\nTer 13:00-18:00",
+    "08:00 12:00 17:30",
+    "Saídas: 08:00, 12:00, 17:30.",
+    "Aberto 08:00-18:00, 7 dias",
+    "08:00 - 12:00\n13:00 - 18:00",
+  ])('keeps "Tips" with opening hours: "%s"', (text) => {
+    expect(tip(text)).toHaveProperty("tips");
+  });
+
+  it('reads "cartões" as card in "How to pay"', () => {
+    const { file } = read({
+      Boats: table(
+        EXTRAS,
+        boat({ "How to pay": "Dinheiro, cartão e cartões" }),
+      ),
+    });
+    expect(file.boats[0]).toHaveProperty("payments", ["cash", "card"]);
+    const plural = read({
+      Boats: table(EXTRAS, boat({ "How to pay": "Aceita cartões" })),
+    });
+    expect(plural.file.boats[0]).toHaveProperty("payments", ["card"]);
   });
 });
