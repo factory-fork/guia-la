@@ -42,7 +42,10 @@
         "minutes": "over {{minutes}} min",
         "now": "nu",
         "lastTide": "Het laatste getij van de dag was om {{time}}.",
-        "tomorrow": "Eerste getij van morgen"
+        "tomorrow": "Eerste getij van morgen",
+        "nowRising": "Nu, stijgend",
+        "nowFalling": "Nu, dalend",
+        "nowOnly": "Nu"
       }
     }
   }
