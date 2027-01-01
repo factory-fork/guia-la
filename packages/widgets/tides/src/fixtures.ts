@@ -116,6 +116,20 @@ export const tableDay: ApiResult<TideData> = {
   meta: meta("2027-01-14T12:00:00.000Z", "2027-01-15T03:00:00.000Z"),
 };
 
+/** A table day whose table also covers the next local day. */
+export const tableDayWithNextDay = {
+  ...tableDay,
+  data: {
+    ...(tableDay as Extract<ApiResult<TideData>, { ok: true }>).data,
+    next_day_tide: {
+      at: "2027-01-15T05:10:00.000Z",
+      local_time: "02:10",
+      height_m: 3.4,
+      turn: "high",
+    },
+  },
+} as unknown as ApiResult<TideData>;
+
 function unavailable(
   reason: "no_series" | "stale" | "provider_failed" | "series_invalid",
   lastGood: string | null,

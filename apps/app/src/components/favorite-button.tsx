@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import { MIN_HIT_TARGET, Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { linkTargetStyle } from "@/lib/link-target-style";
@@ -45,6 +45,7 @@ export function FavoriteButton({
     return (
       <Pressable
         testID={testID}
+        {...hoverFeedback("card")}
         accessibilityRole="button"
         aria-pressed={saved}
         accessibilityLabel={accessibilityLabel}
@@ -80,6 +81,7 @@ export function FavoriteButton({
   return (
     <Pressable
       testID={testID}
+      {...hoverFeedback("card")}
       accessibilityRole="button"
       aria-pressed={saved}
       accessibilityLabel={accessibilityLabel}

@@ -2,7 +2,7 @@ import { Link, usePathname, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import { MIN_HIT_TARGET, Text, useTheme, onBarRing } from "@guia-la/ui";
 
 import { Icon } from "@/components/icon";
 import { getAppConfig } from "@/config/runtime";
@@ -38,6 +38,7 @@ export function BottomBar() {
       role="navigation"
       aria-label={t("nav.label")}
       testID="bottom-bar"
+      {...onBarRing}
       style={{
         backgroundColor: tokens.colors.background,
         paddingTop: tokens.spacing.xs,

@@ -7,16 +7,24 @@ import {
 } from "@guia-la/contracts";
 import {
   Chip,
+  Column,
+  Columns,
   EmptyState,
   ErrorState,
+  FitColumn,
   Heading,
+  hoverFeedback,
+  inset,
   MIN_HIT_TARGET,
   OfflineBanner,
+  PageColumn,
   Skeleton,
   TabPanel,
   Tabs,
   Text,
+  textWidth,
   useTheme,
+  WrapGrid,
 } from "@guia-la/ui";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
@@ -168,6 +176,7 @@ function Action({
       aria-label={`${label}: ${name}`}
       onPress={onPress}
       testID={testID}
+      {...hoverFeedback("card")}
       style={{
         flexGrow: 1,
         flexBasis: 130,
@@ -362,6 +371,9 @@ function openQuietly(open: (href: string) => unknown, href: string) {
   }
 }
 
+/** At most this many drivers stand beside the page's drawing. */
+const FEW = 2;
+
 /**
  * The moto-taxi drivers (08-5, D-31): editorial entries only, no login and no
  * sign-up anywhere (D-13b). Every state is explicit: loading is a skeleton, a
@@ -387,22 +399,33 @@ export function LocalServicesScreen({
   const panel = useId();
   // The page's one h1 is the host's, when it brings its own top.
   const headingLevel = header === undefined ? 1 : 2;
-  const column = { width: "100%", maxWidth: 480, alignSelf: "center" } as const;
+  // One column on a phone. From a tablet the title stands left of what
+  // follows it, its drawing small enough to leave the drivers in view; the
+  // order stays the phone's.
+  const top = (beside: ReactNode) =>
+    header === undefined ? (
+      beside
+    ) : (
+      <Columns {...inset}>
+        <FitColumn ratio={0.55}>{header}</FitColumn>
+        <Column>{beside}</Column>
+      </Columns>
+    );
   const page = (body: ReactNode) =>
     header === undefined ? (
       body
     ) : (
       <ScrollView>
-        <View style={column}>
-          {header}
-          <View style={{ padding: spacing.lg }}>{body}</View>
-        </View>
+        <PageColumn>
+          {top(<View style={{ padding: spacing.lg }}>{body}</View>)}
+        </PageColumn>
       </ScrollView>
     );
   const join = joinHref ? (
     <Pressable
       role="link"
       testID="local-services-join"
+      {...hoverFeedback("link")}
       onPress={() => openQuietly(onCall, joinHref)}
       style={{ justifyContent: "center", minHeight: MIN_HIT_TARGET }}
     >
@@ -461,42 +484,91 @@ export function LocalServicesScreen({
         bright={index % 2 === 0}
       />
     ));
+  const choose = (
+    <>
+      {header === undefined ? (
+        <Heading level={1}>{t(key("title"))}</Heading>
+      ) : null}
+      {kinds.length > 1 ? (
+        <View {...textWidth}>
+          <Tabs
+            short
+            label={t(key("filter"))}
+            items={(["all", ...kinds] as const).map((id) => ({
+              id,
+              label: t(key(id)),
+            }))}
+            selected={open}
+            onSelect={setVehicle}
+            panel={panel}
+          />
+        </View>
+      ) : null}
+      <Text {...textWidth}>{t(key("intro"))}</Text>
+    </>
+  );
+  // So few that they fit beside the drawing, which would have nothing there
+  // but a line of text.
+  const few = services.length <= FEW;
+  // As many drivers side by side as fit, all equally wide.
+  const grid = (
+    // The only card beside the drawing gets the whole column.
+    <WrapGrid
+      min={few && cards.length === 1 ? 400 : 300}
+      style={{ gap: spacing.md }}
+    >
+      {cards}
+    </WrapGrid>
+  );
+  const drivers = (
+    <>
+      {kinds.length > 1 ? (
+        <TabPanel id={panel} selected={open}>
+          {grid}
+        </TabPanel>
+      ) : (
+        grid
+      )}
+      {join}
+      <Text
+        variant="caption"
+        {...textWidth}
+        style={{ color: colors.textMuted }}
+      >
+        {t(key("joinNote"))}
+      </Text>
+    </>
+  );
   return (
     // A long directory scrolls on native; a plain View would clip it.
     <ScrollView testID="local-services-directory">
-      <View style={column}>
-        {header}
-        <View style={{ gap: spacing.md, padding: spacing.lg }}>
-          {header === undefined ? (
-            <Heading level={1}>{t(key("title"))}</Heading>
-          ) : null}
-          {kinds.length > 1 ? (
-            <Tabs
-              short
-              label={t(key("filter"))}
-              items={(["all", ...kinds] as const).map((id) => ({
-                id,
-                label: t(key(id)),
-              }))}
-              selected={open}
-              onSelect={setVehicle}
-              panel={panel}
-            />
-          ) : null}
-          <Text>{t(key("intro"))}</Text>
-          {kinds.length > 1 ? (
-            <TabPanel id={panel} selected={open}>
-              <View style={{ gap: spacing.md }}>{cards}</View>
-            </TabPanel>
-          ) : (
-            cards
-          )}
-          {join}
-          <Text variant="caption" style={{ color: colors.textMuted }}>
-            {t(key("joinNote"))}
-          </Text>
-        </View>
-      </View>
+      <PageColumn>
+        {top(
+          <View
+            style={{
+              gap: spacing.md,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.lg,
+              paddingBottom: few ? spacing.lg : 0,
+            }}
+          >
+            {choose}
+            {few ? drivers : null}
+          </View>,
+        )}
+        {few ? null : (
+          <View
+            style={{
+              gap: spacing.md,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.md,
+              paddingBottom: spacing.lg,
+            }}
+          >
+            {drivers}
+          </View>
+        )}
+      </PageColumn>
     </ScrollView>
   );
 }

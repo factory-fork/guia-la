@@ -5,6 +5,8 @@ import { useTheme } from "../theme/ThemeProvider";
 import { MIN_HIT_TARGET } from "./hitSlop";
 import { Text } from "./Text";
 
+import { hoverFeedback } from "../layout/components";
+
 export interface TabsProps<Id extends string> {
   /** What the tabs choose between, for a screen reader. */
   label: string;
@@ -93,6 +95,7 @@ export function Tabs<Id extends string>({
               else tabs.current.delete(item.id);
             }}
             testID={`tab-${item.id}`}
+            {...hoverFeedback("card")}
             role="tab"
             aria-selected={on}
             onPress={() => onSelect(item.id)}

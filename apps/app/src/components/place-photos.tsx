@@ -10,7 +10,15 @@ import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Locale, Place, PlacePhoto } from "@guia-la/core";
-import { MIN_HIT_TARGET, Text, useTheme } from "@guia-la/ui";
+import {
+  MIN_HIT_TARGET,
+  Text,
+  useTheme,
+  hoverFeedback,
+  insetRing,
+  marks,
+  onBarRing,
+} from "@guia-la/ui";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
@@ -218,6 +226,7 @@ export function PlacePhotos({
                     triggerRefs.current[index] = node;
                   }}
                   testID={`place-photo-open-${index}`}
+                  {...marks(insetRing, hoverFeedback("card"))}
                   accessibilityRole="button"
                   accessibilityLabel={t("places.photoOpen", { alt })}
                   onPress={() => openPhoto(index)}
@@ -265,6 +274,7 @@ export function PlacePhotos({
                   ) : (
                     <Link href={sourceUrl as Href} asChild>
                       <Pressable
+                        {...hoverFeedback("link")}
                         style={{
                           ...pill,
                           flexShrink: 1,
@@ -321,9 +331,10 @@ export function PlacePhotos({
             role="dialog"
             aria-modal
             aria-label={t("places.photoDialog")}
-            {...(Platform.OS === "web"
-              ? ({ dataSet: { animationType } } as object)
-              : {})}
+            {...marks(
+              onBarRing,
+              Platform.OS === "web" ? { dataSet: { animationType } } : {},
+            )}
             style={{
               flex: 1,
               minHeight: 0,
@@ -358,6 +369,7 @@ export function PlacePhotos({
               <Pressable
                 ref={closeButtonRef}
                 testID="place-photo-close"
+                {...hoverFeedback("card")}
                 accessibilityRole="button"
                 accessibilityLabel={t("places.photoClose")}
                 onPress={closeLightbox}
@@ -453,6 +465,7 @@ export function PlacePhotos({
               ) : (
                 <Link href={activePhoto.sourceUrl as Href} asChild>
                   <Pressable
+                    {...hoverFeedback("link")}
                     style={{
                       minHeight: MIN_HIT_TARGET,
                       justifyContent: "center",
@@ -472,6 +485,7 @@ export function PlacePhotos({
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
                   <Pressable
                     testID="place-photo-prev"
+                    {...hoverFeedback("card")}
                     accessibilityRole="button"
                     accessibilityLabel={t("places.photoPrev")}
                     onPress={() => stepPhoto(-1)}
@@ -483,6 +497,7 @@ export function PlacePhotos({
                   </Pressable>
                   <Pressable
                     testID="place-photo-next"
+                    {...hoverFeedback("card")}
                     accessibilityRole="button"
                     accessibilityLabel={t("places.photoNext")}
                     onPress={() => stepPhoto(1)}

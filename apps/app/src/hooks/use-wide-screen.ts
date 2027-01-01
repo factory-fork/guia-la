@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { useWindowDimensions } from "react-native";
 
+import { LAYOUT } from "@guia-la/ui";
+
 /** Viewport width at which navigation moves from the bottom bar to the header. */
-export const WIDE_BREAKPOINT = 768;
+export const WIDE_BREAKPOINT = LAYOUT.medium;
 
 const NOOP_SUBSCRIBE = () => () => {};
 

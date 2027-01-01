@@ -90,7 +90,7 @@ export const operations = {
     method: "GET",
     path: "/v1/destinations/{slug}/tides",
     params: ["slug"],
-    query: [],
+    query: ["details"],
     body: false,
   },
   getWeather: {

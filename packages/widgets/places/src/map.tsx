@@ -6,7 +6,7 @@ import {
   type MapMarker,
   type MapViewProps,
 } from "@guia-la/map";
-import { Button, Heading, Text, useTheme } from "@guia-la/ui";
+import { Button, Heading, placesMarks, Text, useTheme } from "@guia-la/ui";
 import {
   useEffect,
   useRef,
@@ -222,6 +222,7 @@ export function PlacesMap({
   if (gaveUp) {
     return (
       <ScrollView
+        {...placesMarks.mapList}
         testID="places-map-list"
         // The header may hold a search field: its keyboard must not eat a tap.
         keyboardShouldPersistTaps="handled"
@@ -269,6 +270,7 @@ export function PlacesMap({
   return (
     // A chosen place's card may need more room than a small phone has left.
     <ScrollView
+      {...placesMarks.mapPage}
       testID="places-map"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ flexGrow: 1 }}
@@ -363,6 +365,7 @@ export function PlacesMap({
       </View>
       {place ? (
         <View
+          {...placesMarks.mapCard}
           testID="places-map-card"
           accessibilityLiveRegion="polite"
           style={{
