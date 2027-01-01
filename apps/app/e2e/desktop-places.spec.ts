@@ -196,6 +196,28 @@ test("the map lights the featured place as the list scrolls", async ({
   await expect(pin).toHaveAttribute("href", /\/en\/places\//);
 });
 
+test("each place is one link for a keyboard and a screen reader", async ({
+  page,
+}) => {
+  await open(page, LIST, 1440);
+  const dots = page.locator('[data-testid^="dot-"][href]');
+  await expect(dots.first()).toBeVisible();
+  const read = await list(page)
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links
+        .map((link) => link.getAttribute("href")!)
+        .filter((href) => /\/places\/[^/]+$/.test(href)),
+    );
+  expect(read.length).toBeGreaterThan(0);
+  expect(read.length).toBe(new Set(read).size);
+  // The cards say it all; the dots repeat them for a mouse or a finger.
+  for (const dot of await dots.all())
+    await expect(dot).toHaveAttribute("tabindex", "-1");
+  await dots.last().click();
+  await expect(page).toHaveURL(/\/en\/places\/[^/]+$/);
+});
+
 test("a pointed card's pin is lit as well as the featured one", async ({
   page,
 }) => {
