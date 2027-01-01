@@ -12,6 +12,7 @@ import {
 import {
   Button,
   Column,
+  hoverFeedback,
   LAYOUT,
   PageColumn,
   placesMarks,
@@ -199,6 +200,7 @@ function Places({
   const [pageWidth, setPageWidth] = useState(0);
   // The place whose card the visitor points at or has focused.
   const [pointed, setPointed] = useState<string>();
+  const [focused, setFocused] = useState<string>();
   const drawnMap = DRAWN_MAPS[destination.id as DestinationKey];
   const emptyText =
     savedOnly && savedCount === 0
@@ -283,14 +285,10 @@ function Places({
                   onPointerMove={() => setPointed(place.slug)}
                   onPointerLeave={() => setPointed(undefined)}
                   onFocus={(event) => {
-                    setPointed(place.slug);
+                    setFocused(place.slug);
                     card.onFocus?.(event);
                   }}
-                  onBlur={() =>
-                    setPointed((slug) =>
-                      slug === place.slug ? undefined : slug,
-                    )
-                  }
+                  onBlur={() => setFocused(undefined)}
                   saved={isFavorite(place.id)}
                   onToggleFavorite={() => toggleFavorite(place.id)}
                 />
@@ -321,7 +319,7 @@ function Places({
                 // Beside the list from `wide` on; until then only a picture,
                 // so no page holds a second set of links to every place.
                 linked={pageWidth >= LAYOUT.wide}
-                lit={[shown[featured]?.place.slug, pointed]}
+                lit={[shown[featured]?.place.slug, pointed, focused]}
               />
             </Column>
           ) : null}
@@ -369,6 +367,7 @@ function WidgetLinks({
         <Link key={id} href={`/${locale}/widgets/${id}`} asChild>
           <Pressable
             testID={`widget-link-${id}`}
+            {...hoverFeedback("link")}
             style={linkTargetStyle(tokens)}
           >
             <Text variant="body" style={{ color: tokens.colors.primary }}>

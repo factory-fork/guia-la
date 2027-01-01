@@ -54,7 +54,7 @@ const placesCss = () => [
     LAYOUT.medium,
     `html [data-card="list"], html [data-card="foot"] { width: 100%; max-width: ${LAYOUT.text}px; align-self: center; }
 html [data-card="list"] > [role="button"] { align-self: flex-start; }
-html [data-map="drawing"] > img { border-radius: 28px; }
+html [data-map="drawing"], html [data-map="drawing"] > img { border-radius: 28px; }
 html [data-wrap="kinds"] > div { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; width: 100%; min-width: 0; }
 html [data-wrap="kinds"] [role="radiogroup"] { max-width: 100%; flex-wrap: wrap !important; }
 html [data-map="page"] > div, html [data-map="list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }

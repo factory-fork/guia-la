@@ -509,7 +509,11 @@ export function LocalServicesScreen({
   );
   // As many drivers side by side as fit, all equally wide.
   const grid = (
-    <WrapGrid min={300} style={{ gap: spacing.md }}>
+    // One driver alone gets the whole column.
+    <WrapGrid
+      min={services.length === 1 ? 400 : 300}
+      style={{ gap: spacing.md }}
+    >
       {cards}
     </WrapGrid>
   );

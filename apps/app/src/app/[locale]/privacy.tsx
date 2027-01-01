@@ -4,7 +4,13 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Locale } from "@guia-la/core";
-import { Heading, PageColumn, Text, useTheme } from "@guia-la/ui";
+import {
+  Heading,
+  hoverFeedback,
+  PageColumn,
+  Text,
+  useTheme,
+} from "@guia-la/ui";
 
 import { NotFoundView } from "@/components/not-found-view";
 import { Screen } from "@/components/screen";
@@ -87,7 +93,7 @@ function PrivacyContent() {
       </Text>
       {id === "corrections" && contact ? (
         <Link href={`mailto:${contact.email}` as Href} asChild>
-          <Pressable style={linkTargetStyle(tokens)}>
+          <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
             <Text variant="label" style={{ color: tokens.colors.primary }}>
               {t("privacy.write", { email: contact.email })}
             </Text>
@@ -115,7 +121,10 @@ function PrivacyContent() {
             })}
           </Text>
           <Link href={`/${locale}/places`} asChild>
-            <Pressable style={linkTargetStyle(tokens)}>
+            <Pressable
+              {...hoverFeedback("link")}
+              style={linkTargetStyle(tokens)}
+            >
               <Text variant="label" style={{ color: tokens.colors.primary }}>
                 {t("common.backToList")}
               </Text>

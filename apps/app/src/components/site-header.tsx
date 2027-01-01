@@ -80,7 +80,7 @@ export function SiteHeader() {
           alignItems: "center",
           gap: tokens.spacing.sm,
           // A tablet's app has no stylesheet to widen it.
-          ...(isWide && { maxWidth: LAYOUT.content }),
+          ...(isWide && { maxWidth: LAYOUT.wide }),
         }}
       >
         <Link href={`/${locale}` as Href} asChild>

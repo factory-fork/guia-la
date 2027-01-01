@@ -81,6 +81,7 @@ export function PlacesTop({
             <Link key={id} href={`/${locale}${path}${query}` as Href} asChild>
               <Pressable
                 testID={`${id}-link`}
+                {...hoverFeedback("card")}
                 aria-current={on ? "page" : undefined}
                 accessibilityState={{ selected: on }}
                 style={{
