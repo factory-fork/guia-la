@@ -3,8 +3,7 @@
 ## Part 1: shared widths, home and a place's page
 
 - **Files that change:**
-  - `packages/ui/src/layout/` (new), `packages/ui/src/index.ts`,
-    `packages/ui/package.json` (a `./layout` export)
+  - `packages/ui/src/layout/` (new), `packages/ui/src/index.ts`
   - `apps/app/src/app/+html.tsx`, `hooks/use-wide-screen.ts`
   - `apps/app/src/app/[locale]/index.tsx`, `places/[slug].tsx`,
     `components/site-header.tsx`
