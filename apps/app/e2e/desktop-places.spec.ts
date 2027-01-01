@@ -333,6 +333,37 @@ test("the map page keeps to the page's width", async ({ page }) => {
   expect(await sideways(page)).toBe(0);
 });
 
+test("the street map fills its box, under its pins", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: HEIGHT });
+  // A map with no tiles: one color is enough to measure it.
+  await page.route(/openfreemap/, (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [
+          {
+            id: "sea",
+            type: "background",
+            paint: { "background-color": "#a0c4ff" },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(MAP);
+  const canvas = page.locator("canvas.maplibregl-canvas");
+  await expect(canvas).toBeVisible();
+  const box = (await page
+    .locator('[role="region"]:has(canvas)')
+    .boundingBox())!;
+  const drawn = (await canvas.boundingBox())!;
+  // The pins are placed from the box's corner, so the drawing starts there.
+  expect(Math.abs(drawn.x - box.x)).toBeLessThan(1);
+  expect(Math.abs(drawn.y - box.y)).toBeLessThan(1);
+  expect(Math.abs(drawn.width - box.width)).toBeLessThan(1);
+});
+
 test("the privacy page keeps its lines short enough to read", async ({
   page,
 }) => {
