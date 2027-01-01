@@ -118,6 +118,12 @@ export function layoutCss(colors: LayoutColors): string {
   return [
     rings(colors.light, colors.dark.focus),
     `@media (prefers-color-scheme: dark) {\n${rings(colors.dark, colors.light.focus)}\n}`,
+    // A finger gets the whole 44 px around a dot. A mouse gets the dot itself,
+    // because the squares of two near dots overlap.
+    `@media (hover: hover) and (pointer: fine) {
+html [data-map="drawing"] > a { pointer-events: none !important; }
+html [data-map="drawing"] > a > [data-map="pin"] { pointer-events: auto; cursor: pointer; }
+}`,
     `@media (hover: hover) {
 html [data-hover] { cursor: pointer; }
 html [data-hover="card"]:hover { filter: brightness(0.93); }
