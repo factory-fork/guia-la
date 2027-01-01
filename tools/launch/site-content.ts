@@ -151,10 +151,6 @@ function hasPrivatePart(bytes: Buffer): boolean {
   return false;
 }
 
-/** What the spreadsheet import refuses in a photo beside what the site build does. */
-export const hiddenDataProblem = (bytes: Buffer): PhotoProblem | undefined =>
-  hasPrivatePart(bytes) ? HOLDS_DATA : undefined;
-
 /**
  * Why the site can't take a photo, which the owner's spreadsheet and the site
  * build ask alike: it isn't the image its name says it is, it still holds
@@ -171,6 +167,7 @@ export function photoProblem(
     return { wrong: `isn't a ${kind} image`, fix: "" };
   }
   if (CAMERA_DATA.some((mark) => bytes.includes(mark))) return HOLDS_DATA;
+  if (hasPrivatePart(bytes)) return HOLDS_DATA;
   if (bytes.length > MAX_PHOTO_BYTES) {
     return {
       wrong: `has ${Math.ceil(bytes.length / 1000)} KB`,

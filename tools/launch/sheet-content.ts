@@ -19,12 +19,7 @@ import {
   driverPriceSchema,
   servicePhoneSchema,
 } from "../../packages/contracts/src/local-service.ts";
-import {
-  hiddenDataProblem,
-  imageSize,
-  isWholeImage,
-  photoProblem,
-} from "./site-content.ts";
+import { imageSize, isWholeImage, photoProblem } from "./site-content.ts";
 import type { Kind, Workbook } from "./xlsx.ts";
 
 export interface FromSheet {
@@ -519,10 +514,11 @@ function isChatLink(text: string): boolean {
 
 /**
  * A link with a user name or a password before its host, as
- * https://a:b@example.org has, with any number of slashes or backslashes. An
- * "@" after the host, in a path, holds neither.
+ * https://a:b@example.org has, with any number of slashes or backslashes; an
+ * http or https link needs none. An "@" after the host, in a path, holds
+ * neither.
  */
-const LOGIN = /[a-z][\w+.-]*:[/\\]+[^\s/\\?#]+@/i;
+const LOGIN = /(?:https?:[/\\]*|[a-z][\w+.-]*:[/\\]+)[^\s/\\?#]+@/i;
 
 /** Whether the one link of a cell holds such a login, spaces and all. */
 const holdsLogin = (text: string) => LOGIN.test(text.replace(/\s/g, ""));
@@ -530,6 +526,23 @@ const holdsLogin = (text: string) => LOGIN.test(text.replace(/\s/g, ""));
 /** Why a place or a boat with such a link stays out. The link isn't repeated. */
 const LINK_WITH_LOGIN =
   'its "Page or map link" holds a user name or a password. Write the link without them';
+
+/** What a link's parameter is called when it carries a phone number. */
+const PHONE_NAMES =
+  /(?:^|[_-])(?:phone|tel|telefone|fone|celular|whatsapp|zap)(?:$|[_-])/i;
+
+/** Whether a link's query or fragment has a parameter named for a phone. */
+const namesPhone = (link: string) =>
+  link
+    .slice(link.search(/[?#]|$/))
+    .split(/[?#&;]/)
+    .some(
+      (part) =>
+        part.includes("=") &&
+        [...new URLSearchParams(part).keys()].some((name) =>
+          PHONE_NAMES.test(name),
+        ),
+    );
 
 /** The note that says which words the site shows for a cell's text. */
 const readAs = (heading: string, words: string[]) =>
@@ -621,8 +634,16 @@ function privateLink(text: string): { what: string; fix: string } | undefined {
 /** A day written in digits with its four-digit year, day first or year first. */
 const WRITTEN_DATE =
   /(?<!\d)(?:((?:19|20)\d{2})-(\d{2})-(\d{2})|(\d{1,2})([-./])(\d{1,2})\5((?:19|20)\d{2}))(?!\d)/g;
-/** A clock time, such as 08:00, 8h30 or 08.00, that is not a piece of a longer number. */
-const CLOCK_TIME = /(?<!\d[.:]?)(?:[01]?\d|2[0-3])[:h.][0-5]\d(?![.:]?\d)/g;
+/** A time of day: 08:00, 8h30, 08.00 or 17h. */
+const CLOCK = "(?:[01]?\\d|2[0-3])(?:[:h.][0-5]\\d|h)";
+/**
+ * A whole time or range of times. One that a hyphen, dot, slash or colon joins
+ * to other digits may be a piece of a phone number, so it is not one.
+ */
+const CLOCK_TIME = new RegExp(
+  `(?<!\\d|\\d[-–—./:])${CLOCK}(?:\\s*[-–—]\\s*${CLOCK})?(?![-–—./:]?\\d)`,
+  "gi",
+);
 /** An amount after "R$": no more digits than a price has. */
 const PRICE = /R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,4})(?:,\d{1,2})?(?!\d)/gi;
 /** Eight digits or more, with only a few characters between two, none a letter or a line break. */
@@ -1159,9 +1180,7 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       .map((part) => part.trim())
       .filter((part) => part !== "");
     // Typed text such as "0.30" is no part of a day.
-    const numeric = !["text", "boolean"].includes(
-      row.kind("Departure times") ?? "",
-    );
+    const numeric = row.kind("Departure times") === "number";
     const parts = numeric
       ? written.map((part) => partOfDay(part))
       : ([] as undefined[]);
@@ -1409,9 +1428,10 @@ function extras(
       if (listed === "1")
         fares.holidayCoverage = { from: validFrom, until: validUntil };
     }
+    // Nor does a tick over an empty cell count: the site prices no sailing until a holiday is listed.
     if (!fares.holidayCoverage) {
       note(
-        'the site shows its price list, but no price on each sailing, until "Holidays" is filled in and "All holidays listed" is ticked',
+        'the site shows its price list, but the sailings on days not in "Holidays" show no price of their own until every holiday is listed and "All holidays listed" is ticked',
       );
     }
     // The contract has the last word on what a launch takes.
@@ -1949,7 +1969,7 @@ function photoRows(
       );
       continue;
     }
-    const problem = photoProblem(fileName, bytes) ?? hiddenDataProblem(bytes);
+    const problem = photoProblem(fileName, bytes);
     if (problem) {
       // The site build makes the same check; these words say how to fix the file.
       const fix =
@@ -1987,6 +2007,7 @@ function photoRows(
     // a password holds a secret, so neither reaches the file.
     const chat = isChatLink(link);
     const secret = holdsLogin(link);
+    const phone = namesPhone(link);
     if (chat) {
       note(
         'its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file',
@@ -1999,6 +2020,10 @@ function photoRows(
     } else if (link !== "" && !isWebLink(link)) {
       note(
         `its "Page link" "${shown(link)}" isn't an http or https link, so the photo has no link in the file`,
+      );
+    } else if (phone) {
+      note(
+        'its "Page link" has a part named for a phone number, so the photo has no link in the file. Write the link without it',
       );
     } else if (shown(link) !== link) {
       note(`its ${numberNote("Page link")}`);
@@ -2014,7 +2039,9 @@ function photoRows(
         credit,
         license: license || RESERVED,
         // A link that isn't used is left out: the photo then has none.
-        ...(!chat && !secret && isWebLink(link) ? { sourceUrl: link } : {}),
+        ...(!chat && !secret && !phone && isWebLink(link)
+          ? { sourceUrl: link }
+          : {}),
         checkedAt: permissionOn,
         permissionOn,
       },
