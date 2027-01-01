@@ -1642,6 +1642,7 @@ describe("boats", () => {
       // As for a driver, the note says what "How to pay" was read as.
       expect(left).toEqual([]);
       expect(notes).toEqual([
+        `${at}"Crossing minutes" is read as 45 minutes`,
         `${at}"How to pay" is read as: cash, pix`,
         `${at}"Weekday price" is read as R$ 14,00; "Saturday price" is read as R$ 15,00; "Sunday price" is read as R$ 16,50; "Holiday price" is read as R$ 20,00`,
       ]);
@@ -2227,7 +2228,7 @@ describe("photos", () => {
     // No real line has this number: none starts with 0 after its area code.
     const { left } = read(sheet({ "File name": "91 00000-0001.jpg" }));
     expect(left).toEqual([
-      `${at}there's no file named "a number" in the folder photos beside the content file, so the photo stays out. Put it there`,
+      `${at}the file its "File name" names isn't in the folder photos beside the content file, so the photo stays out. Put it there`,
     ]);
   });
 
@@ -3128,7 +3129,7 @@ describe("what the review of the extras found", () => {
     expect(file.places[0]?.photos).toHaveLength(1);
     expect(file.places[0]?.photos).not.toMatchObject([{ sourceUrl: link }]);
     expect(notes).toEqual([
-      `${at}its "Page link" is a link to a WhatsApp chat, so the photo has no link in the file`,
+      `${at}its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file`,
     ]);
   });
 
@@ -3258,4 +3259,199 @@ describe("what the review of the extras found", () => {
     });
     expect(notes).toEqual([]);
   });
+});
+
+describe("what the third review of the extras found", () => {
+  const boatAt = "Boats row 4, Belém (exemplo): ";
+  const placeAt = "Places row 4, Praia de exemplo: ";
+  const at = "Photos row 4, Praia de exemplo: ";
+  const photo = (cells: Record<string, string> = {}) => ({
+    Place: "Praia de exemplo",
+    Status: "Ready",
+    "File name": "praia.jpg",
+    "What it shows": "A praia",
+    "Author's credit": "Fotógrafa de exemplo",
+    "Permission on": "2026-12-19",
+    "No recognizable person": "1",
+    ...cells,
+  });
+  const load = (
+    cells: Record<string, string> = {},
+    photos:
+      Record<string, Buffer> | ((name: string) => Buffer | null | undefined) = {
+      "praia.jpg": jpeg(640, 480),
+    },
+  ) =>
+    contentFromSheet(
+      workbook({
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, photo(cells)),
+      }),
+      TODAY,
+      typeof photos === "function" ? photos : (name) => photos[name],
+    );
+
+  it.each([
+    ["1", 1, "1 minute"],
+    ["45", 45, "45 minutes"],
+    ["300", 300, "300 minutes"],
+  ])(
+    'says how it read "%s" in "Crossing minutes"',
+    (written, minutes, words) => {
+      const { file, notes } = read({
+        Boats: table(EXTRAS, boat({ "Crossing minutes": written })),
+      });
+      expect(file.boats[0]?.crossingMinutes).toBe(minutes);
+      expect(notes).toEqual([
+        `${boatAt}"Crossing minutes" is read as ${words}`,
+      ]);
+    },
+  );
+
+  // No real line has the first number.
+  it.each(["91900000000", "46156", "1400", "301"])(
+    'leaves out a crossing of "%s" minutes, without repeating it',
+    (written) => {
+      const { file, notes } = read({
+        Boats: table(EXTRAS, boat({ "Crossing minutes": written })),
+      });
+      expect(file.boats[0]).not.toHaveProperty("crossingMinutes");
+      expect(notes).toEqual([
+        `${boatAt}"Crossing minutes" is left out: it is more than 300 minutes, the longest crossing this command takes. Write it in minutes, like 45`,
+      ]);
+    },
+  );
+
+  it.each([
+    ["Places", "Name", PLACE_HEADINGS],
+    ["Places", "Tips", [...PLACE_HEADINGS, "Tips"]],
+    ["Boats", "Status", BOAT_HEADINGS],
+    ["Boats", "Weekday price", EXTRAS],
+    ["Moto-taxi", "Phone", SERVICE_HEADINGS],
+    ["Photos", "License", MORE_PHOTOS],
+  ])(
+    'stops at a %s tab with two columns headed "%s"',
+    (name, heading, headings) => {
+      // As headings are compared: the case and the spaces around don't count.
+      const again = ` ${heading.toUpperCase()} `;
+      expect(() => read({ [name]: table([...headings, again]) })).toThrowError(
+        `the ${name} tab has two columns headed "${heading}"`,
+      );
+    },
+  );
+
+  it("doesn't stop at a heading it doesn't read that is there twice", () => {
+    expect(() =>
+      read({
+        Places: table([...PLACE_HEADINGS, "Notes", "Extra", "Extra"]),
+      }),
+    ).not.toThrow();
+  });
+
+  const CHATS = [
+    "https://www.wa.me/5591000000001",
+    "https://wa.me?phone=5591000000001",
+    "https://t.me/+5591000000001",
+    "HTTPS://Chat.WhatsApp.com:443/5591000000001",
+  ];
+
+  it.each(CHATS)("says that the link %s shows a number", (link) => {
+    const { notes } = read({
+      Places: table(PLACE_HEADINGS, place({ "Page or map link": link })),
+      Boats: table(BOAT_HEADINGS, boat({ "Page or map link": link })),
+    });
+    const will =
+      '"Page or map link" holds a number that visitors will see, so check that its owner agreed';
+    expect(notes).toEqual([`${placeAt}${will}`, `${boatAt}${will}`]);
+  });
+
+  it("claims no number for a chat link that shows none", () => {
+    const { notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ "Page or map link": "https://t.me/canal_de_exemplo" }),
+      ),
+    });
+    expect(notes).toEqual([
+      `${placeAt}"Page or map link" opens WhatsApp or Telegram, which may show someone's number, so check that its owner agreed`,
+    ]);
+  });
+
+  it.each(CHATS)("gives a photo no link to %s", (link) => {
+    const { content, notes } = load({ "Page link": link });
+    expect((content as File).places[0]?.photos?.[0]).not.toHaveProperty(
+      "sourceUrl",
+    );
+    expect(notes).toEqual([
+      `${at}its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file`,
+    ]);
+  });
+
+  it.each([
+    "https://notwa.me/foto",
+    "https://example.org/wa.me/foto",
+    "https://wa.me.example.org/foto",
+  ])("takes %s as any other link", (link) => {
+    const { content, notes } = load({ "Page link": link });
+    expect((content as File).places[0]?.photos?.[0]).toMatchObject({
+      sourceUrl: link,
+    });
+    expect(notes).toEqual([]);
+  });
+
+  // The names a phone gives its files hold numbers.
+  const HIDDEN = 'the file its "File name" names';
+  const NAME = "IMG_20261220_101010";
+  it.each([
+    [
+      "is not there",
+      `${NAME}.jpg`,
+      undefined,
+      `${HIDDEN} isn't in the folder photos beside the content file`,
+    ],
+    ["has a path", `a/${NAME}.jpg`, undefined, `${HIDDEN} isn't`],
+    ["is no image", `${NAME}.heic`, undefined, `${HIDDEN} isn't a JPEG`],
+    ["is a link", `${NAME}.jpg`, null, `${HIDDEN} in the folder photos`],
+    ["is not a photo", `${NAME}.jpg`, Buffer.from("texto"), HIDDEN],
+    ["has no size", `${NAME}.jpg`, bytes([0xff, 0xd8, 0xff]), HIDDEN],
+  ])("names no number of a file that %s", (_, fileName, found, words) => {
+    const { left } = load({ "File name": fileName }, () => found);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toContain(words);
+    expect(left[0]).not.toMatch(/20261220|101010|a number/);
+  });
+
+  const NOTHING = [
+    "-",
+    "n/a",
+    " N/A ",
+    "TODO",
+    "tbd",
+    "não sei",
+    "Nao  Sei",
+    "Desconhecido",
+    "UNKNOWN",
+    "?",
+  ];
+  it.each(
+    ["License", "Author's credit"].flatMap((heading) =>
+      NOTHING.map((said) => [heading, said] as const),
+    ),
+  )('takes a "%s" of "%s" as not checked', (heading, said) => {
+    const { content, left } = load({ [heading]: said });
+    expect((content as File).places[0]).not.toHaveProperty("photos");
+    expect(left).toEqual([
+      `${at}its "${heading}" isn't checked yet, so the photo stays out`,
+    ]);
+  });
+
+  it.each(["Domínio público", "Unknown Pleasures Fotografia", "CC BY-SA 4.0"])(
+    'publishes the License "%s"',
+    (license) => {
+      const { content } = load({ License: license });
+      expect((content as File).places[0]?.photos?.[0]).toMatchObject({
+        license,
+      });
+    },
+  );
 });
