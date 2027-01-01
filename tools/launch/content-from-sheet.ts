@@ -132,6 +132,19 @@ async function main(args: string[]): Promise<void> {
   const out = values.out
     ? resolve(where, values.out)
     : join(import.meta.dirname, "content", "launch.json");
+  // A link would send the file somewhere else, and only a regular file can be
+  // kept and replaced. One that isn't there yet is made.
+  let target;
+  try {
+    target = lstatSync(out, { throwIfNoEntry: false });
+  } catch {
+    target = undefined;
+  }
+  if (target && !target.isFile()) {
+    throw new Stopped(
+      `${shown(out, where)} is a link or isn't a regular file, so nothing was read or written. Name a file with --out, and run the command again`,
+    );
+  }
   // The owner's photos are beside the content file, in a folder named photos.
   // Only a file the Photos tab names is read, and only a regular file is a
   // photo: a link could lead anywhere out of the folder.

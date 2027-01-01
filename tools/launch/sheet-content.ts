@@ -19,7 +19,12 @@ import {
   driverPriceSchema,
   servicePhoneSchema,
 } from "../../packages/contracts/src/local-service.ts";
-import { imageSize, isWholeImage, photoProblem } from "./site-content.ts";
+import {
+  hiddenDataProblem,
+  imageSize,
+  isWholeImage,
+  photoProblem,
+} from "./site-content.ts";
 import type { Kind, Workbook } from "./xlsx.ts";
 
 export interface FromSheet {
@@ -115,7 +120,8 @@ const pad = (number: number) => String(number).padStart(2, "0");
 
 /** A time of day as a sheet stores it in a number cell, a part of a day: 0.2916666666666667 is 07:00. */
 function partOfDay(text: string): string | undefined {
-  if (!/^0?\.\d+$/.test(text)) return undefined;
+  // A number cell writes midnight as 0.
+  if (!/^(?:0|0?\.\d+)$/.test(text)) return undefined;
   const exact = Number(text) * 24 * 60;
   const minutes = Math.round(exact);
   // Only a float's error is rounded away, and a whole day is no time of day.
@@ -308,9 +314,12 @@ const ERRORS = [
   "#CALC!",
 ];
 
+/** A text as it is searched for numbers: full-width digits and marks count as the plain ones. */
+const asWritten = (text: string) => text.normalize("NFKC");
+
 /** Text the owner is shown again, unless it may hold someone's phone number. */
 const shown = (text: string) =>
-  text.replace(/\D/g, "").length < 6 ? text : "a number";
+  asWritten(text).replace(/\D/g, "").length < 6 ? text : "a number";
 
 interface Ready {
   /** The row's number in the spreadsheet, and the name that names it. */
@@ -494,21 +503,33 @@ function noteNumbers({ get, note }: Ready, headings: string[]): void {
   );
 }
 
-/** wa.me, whatsapp.com, t.me and telegram.me, with their subdomains. */
-const CHAT_HOST = /(?:^|\.)(?:wa\.me|whatsapp\.com|t\.me|telegram\.me)\.?$/;
+/** The hosts that open a chat on WhatsApp or Telegram. */
+const CHAT_HOSTS = "(?:wa\\.me|wa\\.link|whatsapp\\.com|t\\.me|telegram\\.me)";
+/** One of those hosts, or a subdomain of one. */
+const CHAT_HOST = new RegExp(`(?:^|\\.)${CHAT_HOSTS}\\.?$`);
+/** The two schemes that open those apps. */
+const CHAT_SCHEME = "(?:tg|whatsapp):";
 
-/** Whether an http or https link leads to WhatsApp or Telegram, by its host. */
+/** Whether a link leads to WhatsApp or Telegram, by its scheme or its host. */
 function isChatLink(text: string): boolean {
+  if (new RegExp(`^${CHAT_SCHEME}`, "i").test(text)) return true;
   if (!/^https?:/i.test(text) || !URL.canParse(text)) return false;
   return CHAT_HOST.test(new URL(text).hostname);
 }
 
 /**
- * Whether a link holds a user name or a password before its host, as
- * https://a:b@example.org does. An "@" after the host, in a path, holds
- * neither.
+ * A link with a user name or a password before its host, as
+ * https://a:b@example.org has, with any number of slashes or backslashes. An
+ * "@" after the host, in a path, holds neither.
  */
-const holdsLogin = (text: string) => /^[a-z][\w+.-]*:\/\/[^/?#]+@/i.test(text);
+const LOGIN = /[a-z][\w+.-]*:[/\\]+[^\s/\\?#]+@/i;
+
+/** Whether the one link of a cell holds such a login, spaces and all. */
+const holdsLogin = (text: string) => LOGIN.test(text.replace(/\s/g, ""));
+
+/** Why a place or a boat with such a link stays out. The link isn't repeated. */
+const LINK_WITH_LOGIN =
+  'its "Page or map link" holds a user name or a password. Write the link without them';
 
 /** The note that says which words the site shows for a cell's text. */
 const readAs = (heading: string, words: string[]) =>
@@ -529,6 +550,7 @@ const afterToday = (heading: string, day: string, today: string) =>
 /** A text that says what there isn't ("sem banheiro") tells nothing about what there is. */
 const DENIES = wholeWord([
   "sem",
+  "menos",
   "nao",
   "nem",
   "nenhum",
@@ -574,11 +596,11 @@ type Place = Record<string, unknown> & {
   photos?: Record<string, unknown>[];
 };
 
-/** A chat host anywhere in a text, with or without "https://". */
-const CHAT_IN_TEXT =
-  /(?<![\p{L}\p{N}-])(?:wa\.me|whatsapp\.com|t\.me|telegram\.me)(?![\p{L}\p{N}-]|\.[\p{L}\p{N}])/iu;
-/** A link with a user name or a password, anywhere in a text. */
-const LOGIN_IN_TEXT = /[a-z][\w+.-]*:\/\/[^\s/?#]+@/i;
+/** A chat host anywhere in a text, with or without "https://", or a chat scheme. */
+const CHAT_IN_TEXT = new RegExp(
+  `(?<![\\p{L}\\p{N}-])(?:${CHAT_HOSTS}(?![\\p{L}\\p{N}-]|\\.[\\p{L}\\p{N}])|${CHAT_SCHEME}(?=\\S))`,
+  "iu",
+);
 
 /** The private link a free text holds, said without repeating it, and what to do. */
 function privateLink(text: string): { what: string; fix: string } | undefined {
@@ -588,7 +610,7 @@ function privateLink(text: string): { what: string; fix: string } | undefined {
       fix: "Write it without the link",
     };
   }
-  return LOGIN_IN_TEXT.test(text)
+  return LOGIN.test(text)
     ? {
         what: "a link with a user name or a password",
         fix: "Write the link without them",
@@ -596,12 +618,32 @@ function privateLink(text: string): { what: string; fix: string } | undefined {
     : undefined;
 }
 
-/** A day written in digits, which is no phone number. */
-const WRITTEN_DATE = /\d{4}-\d{2}-\d{2}|\d{1,2}([-./])\d{1,2}\1\d{4}/g;
-/** Eight digits or more, apart only by what a phone number is written with. */
-const PHONE_IN_TEXT = /\d(?:[\s().+\p{Pd}]*\d){7,}/u;
-const holdsPhone = (text: string) =>
-  PHONE_IN_TEXT.test(text.replace(WRITTEN_DATE, ";"));
+/** A day written in digits with its four-digit year, day first or year first. */
+const WRITTEN_DATE =
+  /(?<!\d)(?:((?:19|20)\d{2})-(\d{2})-(\d{2})|(\d{1,2})([-./])(\d{1,2})\5((?:19|20)\d{2}))(?!\d)/g;
+/** A clock time, such as 08:00, 8h30 or 08.00, that is not a piece of a longer number. */
+const CLOCK_TIME = /(?<!\d[.:]?)(?:[01]?\d|2[0-3])[:h.][0-5]\d(?![.:]?\d)/g;
+/** An amount after "R$": no more digits than a price has. */
+const PRICE = /R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,4})(?:,\d{1,2})?(?!\d)/gi;
+/** Eight digits or more, with only a few characters between two, none a letter or a line break. */
+const PHONE_IN_TEXT = /\d(?:[^\p{L}\d\n]{0,5}\d){7,}/u;
+
+/**
+ * Whether a text holds what could be a phone number. Only what is surely
+ * something else is taken out first, and a letter keeps its place, so the
+ * digits on its two sides don't join.
+ */
+function holdsPhone(text: string): boolean {
+  const rest = asWritten(text)
+    .replace(WRITTEN_DATE, (all, year, month, day, first, _, second, last) =>
+      dayIn(Number(year ?? last), Number(month ?? second), Number(day ?? first))
+        ? "x"
+        : all,
+    )
+    .replace(PRICE, "x")
+    .replace(CLOCK_TIME, "x");
+  return PHONE_IN_TEXT.test(rest);
+}
 
 /**
  * What a cell such as "How to get there" or "Tips" says, as visitors read
@@ -627,9 +669,10 @@ function prose({ get, note }: Ready, heading: string): string | undefined {
     );
     return undefined;
   }
-  if (unconfirmed(text)) note(uncheckedNote(heading));
+  const waiting = unconfirmed(text) || saysNothing(text);
+  if (waiting) note(uncheckedNote(heading));
   else if (shown(text) !== text) note(numberNote(heading));
-  return text !== "" && !unconfirmed(text) ? text : undefined;
+  return waiting ? undefined : text;
 }
 
 const PLACE_HEADINGS = [
@@ -697,6 +740,7 @@ function places(
       return left('"Who confirmed it" holds a number, so the place stays out');
     }
     const link = get("Page or map link").trim();
+    if (holdsLogin(link)) return left(LINK_WITH_LOGIN);
     if (!isWebLink(link)) {
       return left(
         link === ""
@@ -986,6 +1030,9 @@ const FARES = [
   ["Holiday price", "holiday"],
 ] as const;
 
+/** The least a fare can be, in centavos: less is a time or a percentage, such as 0.5. */
+const MIN_FARE_CENTAVOS = 100;
+
 /** The most a fare can be, in reais: more than this is a wrong cell, such as a date's number. */
 const MAX_FARE_REAIS = 500;
 
@@ -1162,6 +1209,7 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       return left('"Who confirmed it" holds a number, so the boat stays out');
     }
     const link = get("Page or map link").trim();
+    if (holdsLogin(link)) return left(LINK_WITH_LOGIN);
     if (link !== "" && !isWebLink(link)) {
       return left(
         `its "Page or map link" "${shown(link)}" isn't an http or https link`,
@@ -1309,6 +1357,10 @@ function extras(
     else if (price !== "" && amount === undefined) {
       note(
         `"${heading}" is left out: it isn't one amount above zero. Write it like "R$ 14,00", "14,00" or 14.5`,
+      );
+    } else if (amount !== undefined && amount < MIN_FARE_CENTAVOS) {
+      note(
+        `"${heading}" is left out: it is under ${fareInReais(MIN_FARE_CENTAVOS)}, which no fare is. A time or percentage cell holds such a number. Write it like "R$ 14,00", "14,00" or 14.5`,
       );
     } else if (amount !== undefined && amount > MAX_FARE_REAIS * 100) {
       // Six digits or more may be someone's number, so those aren't repeated.
@@ -1483,7 +1535,7 @@ function payments(text: string): string[] {
  */
 function paidWith({ get, note }: Ready): string[] {
   const howToPay = get("How to pay").trim();
-  const denied = DENIES.test(plain(howToPay));
+  const denied = DENIES.test(plain(howToPay)) || CLOSED.test(plain(howToPay));
   const paid =
     denied || unconfirmed(howToPay, "How to pay") ? [] : payments(howToPay);
   if (unconfirmed(howToPay, "How to pay")) {
@@ -1682,7 +1734,7 @@ const RESERVED = "Direitos reservados";
 /** The name of a file the site shows: a JPEG, a PNG or a WebP, by how its name ends. */
 const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
 
-/** What a "License" or an "Author's credit" may hold that says nothing, as the whole cell. Without accents, as plain() reads it. */
+/** What a cell visitors read may hold that says nothing, as the whole cell. Without accents, as plain() reads it. */
 const SAYS_NOTHING = new Set([
   "-",
   // An en dash and an em dash.
@@ -1703,6 +1755,10 @@ const SAYS_NOTHING = new Set([
   "?",
 ]);
 
+/** Whether the whole of a cell says nothing. */
+const saysNothing = (text: string) =>
+  SAYS_NOTHING.has(plain(text).replace(/\s+/g, " ").trim());
+
 /**
  * Why a photo's "What it shows", "Author's credit" or "License" can't be
  * shown, or "" when it can. Visitors read all three, so each keeps the rules of
@@ -1714,16 +1770,16 @@ function textProblem(heading: string, text: string): string {
   if (secret) {
     return `"${heading}" holds ${secret.what}, so the photo stays out. ${secret.fix}`;
   }
-  const nothing =
-    heading !== "What it shows" &&
-    SAYS_NOTHING.has(plain(text).replace(/\s+/g, " ").trim());
-  if (nothing || unconfirmed(text) || text.includes("?")) {
+  if (saysNothing(text) || unconfirmed(text) || text.includes("?")) {
     return uncheckedCell(heading, "its", "photo");
   }
   return shown(text) !== text
     ? `"${heading}" holds a number, so the photo stays out`
     : "";
 }
+
+/** After this many names in a row that can't be opened, the folder itself can't be read. */
+const MAX_UNREADABLE_NAMES = 100;
 
 /**
  * The name a photo takes in the folder photos: <place slug>-1.jpg, then -2,
@@ -1740,9 +1796,17 @@ function cleanName(
   read: PhotoReader,
   taken: Set<string>,
 ): { file: string; copy: boolean } {
+  // A folder that can't be read makes every name look taken, without end.
+  let unreadable = 0;
   for (let n = 1; ; n++) {
     const file = `${slug}-${n}.${extension}`;
     const there = read(file);
+    unreadable = there === UNREADABLE ? unreadable + 1 : 0;
+    if (unreadable === MAX_UNREADABLE_NAMES) {
+      throw new Error(
+        `the folder photos can't be read: ${MAX_UNREADABLE_NAMES} names in a row couldn't be opened. Check that this computer can read the folder, and run the command again`,
+      );
+    }
     // A file that can't be opened may hold anything, so its name is taken.
     if (Buffer.isBuffer(there) && there.equals(bytes)) {
       return { file, copy: false };
@@ -1885,7 +1949,7 @@ function photoRows(
       );
       continue;
     }
-    const problem = photoProblem(fileName, bytes);
+    const problem = photoProblem(fileName, bytes) ?? hiddenDataProblem(bytes);
     if (problem) {
       // The site build makes the same check; these words say how to fix the file.
       const fix =

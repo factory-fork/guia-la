@@ -127,6 +127,34 @@ export interface PhotoProblem {
   fix: string;
 }
 
+const HOLDS_DATA: PhotoProblem = {
+  wrong: "still holds camera data, which can say where and when it was taken",
+  fix: "save a copy without it",
+};
+
+/**
+ * Whether a PNG has a part that can say where or when it was taken: eXIf,
+ * tIME or any text, which may be compressed, so the marks above can't see
+ * into it. Only a plain text that names the software is let through.
+ */
+function hasPrivatePart(bytes: Buffer): boolean {
+  if (!IMAGE_START[".png"]?.test(bytes.toString("latin1", 0, 16))) {
+    return false;
+  }
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const type = four(bytes, at + 4);
+    if (["eXIf", "tIME", "zTXt", "iTXt"].includes(type)) return true;
+    const held = bytes.toString("latin1", at + 8, at + 17);
+    if (type === "tEXt" && held !== "Software\0") return true;
+    at += 12 + bytes.readUInt32BE(at);
+  }
+  return false;
+}
+
+/** What the spreadsheet import refuses in a photo beside what the site build does. */
+export const hiddenDataProblem = (bytes: Buffer): PhotoProblem | undefined =>
+  hasPrivatePart(bytes) ? HOLDS_DATA : undefined;
+
 /**
  * Why the site can't take a photo, which the owner's spreadsheet and the site
  * build ask alike: it isn't the image its name says it is, it still holds
@@ -142,13 +170,7 @@ export function photoProblem(
   if (!IMAGE_START[kind]?.test(bytes.toString("latin1", 0, 16))) {
     return { wrong: `isn't a ${kind} image`, fix: "" };
   }
-  if (CAMERA_DATA.some((mark) => bytes.includes(mark))) {
-    return {
-      wrong:
-        "still holds camera data, which can say where and when it was taken",
-      fix: "save a copy without it",
-    };
-  }
+  if (CAMERA_DATA.some((mark) => bytes.includes(mark))) return HOLDS_DATA;
   if (bytes.length > MAX_PHOTO_BYTES) {
     return {
       wrong: `has ${Math.ceil(bytes.length / 1000)} KB`,
