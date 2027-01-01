@@ -14,6 +14,7 @@ export type WeatherActivation = typeof JOBS_OFF | typeof WEATHER_JOB;
  *
  * D-32 approves Open-Meteo. WEATHER_JOB enables its hourly cron and names
  * the job for the Worker and the launch confirmation. The local site stays off.
- * To turn weather off, set this value to JOBS_OFF and launch again.
+ * To turn weather off, set this value to JOBS_OFF, launch again, and delete the
+ * cron by hand: a launch leaves it there (docs/runbooks/launch.md, Weather).
  */
 export const weatherActivation: WeatherActivation = WEATHER_JOB;
