@@ -36,21 +36,25 @@ async function box(page: Page, testId: string): Promise<Box> {
 const right = (b: Box) => b.x + b.width;
 const bottom = (b: Box) => b.y + b.height;
 
-/** The next boats and the server's time, made now, for a run with no API. */
+/** Noon in Belém today: late in the evening the day has no tide left to show. */
+const NOON = new Date().setUTCHours(15, 0, 0, 0);
+
+/** The next boats and the server's time, made at noon, for a run with no API. */
 async function serveBoats(page: Page): Promise<void> {
+  await page.clock.setFixedTime(NOON);
   const HOUR = 3_600_000;
   const iso = (ms: number) => new Date(ms).toISOString();
   const meta = () => ({
     destination: "cotijuba",
     locale: "en",
     fallback: false,
-    generated_at: iso(Date.now()),
+    generated_at: iso(NOON),
     source: "d1",
     valid_until: null,
     cache: "public-short",
   });
   await page.context().route("**/v1/**", (route) => {
-    const now = Date.now();
+    const now = NOON;
     const sail = (hours: number, from: string, to: string) => {
       const at = now + hours * HOUR;
       return {
@@ -87,7 +91,7 @@ async function serveBoats(page: Page): Promise<void> {
     return route.fulfill({ json: { data, meta: meta() } });
   });
   // Added last, so it is asked first.
-  await serveWeather(page);
+  await serveWeather(page, undefined, NOON);
 }
 
 /** No page and no scrolling part of it is wider than the window. */

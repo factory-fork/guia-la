@@ -41,10 +41,15 @@ export function PlaceCard({
   onLayout,
   onFocus,
   onPointerEnter,
+  onPointerMove,
+  onPointerLeave,
   move,
   register,
   width,
-}: Pick<ViewProps, "onLayout" | "onFocus" | "onPointerEnter"> & {
+}: Pick<
+  ViewProps,
+  "onLayout" | "onFocus" | "onPointerEnter" | "onPointerMove" | "onPointerLeave"
+> & {
   place: Place;
   defaultLocale: Locale;
   /** The name of its kind, in the page's language. */
@@ -88,6 +93,8 @@ export function PlaceCard({
       onLayout={onLayout}
       onFocus={onFocus}
       onPointerEnter={onPointerEnter}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
       style={{
         marginHorizontal: large ? 0 : spacing.sm,
         borderRadius: large ? radius.xl : radius.lg,

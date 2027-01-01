@@ -185,9 +185,13 @@ test("the map lights the featured place as the list scrolls", async ({
   await page.mouse.move(box.x + 300, box.y + 600);
   for (let turn = 0; turn < 8; turn += 1) await page.mouse.wheel(0, 200);
   await expect.poll(() => featured(page)).not.toBe(first);
+  // Read together each time: the page still scrolls when the first one changes.
   await expect
-    .poll(async () => (await litPins(page)).join())
-    .toBe(await featured(page));
+    .poll(async () => {
+      const [lit, large] = [await litPins(page), await featured(page)];
+      return lit.length === 1 && lit[0] === large;
+    })
+    .toBe(true);
   const pin = page.getByTestId(`dot-${await featured(page)}`);
   await expect(pin).toHaveAttribute("href", /\/en\/places\//);
 });

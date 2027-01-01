@@ -242,7 +242,6 @@ function Places({
             {...placesMarks.list}
             style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}
             {...listProps}
-            onPointerLeave={() => setPointed(undefined)}
           >
             <Text
               variant="bodySmall"
@@ -279,10 +278,10 @@ function Places({
                     ]
                   }
                   {...card}
-                  onPointerEnter={(event) => {
-                    setPointed(place.slug);
-                    card.onPointerEnter?.(event);
-                  }}
+                  // Not onPointerEnter: a list that scrolls under a still
+                  // mouse enters card after card without pointing at one.
+                  onPointerMove={() => setPointed(place.slug)}
+                  onPointerLeave={() => setPointed(undefined)}
                   onFocus={(event) => {
                     setPointed(place.slug);
                     card.onFocus?.(event);
