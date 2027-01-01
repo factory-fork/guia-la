@@ -97,7 +97,12 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
   };
   const dataset = getJourneyDataset();
   const destination = dataset.ok ? dataset.value.destination : null;
-  const { now, reads } = useServerClock(destination?.timeZone ?? "UTC");
+  // The saved tides are chosen by the time that an earlier screen learned, so
+  // this screen goes by it too until the API answers.
+  const { now, reads } = useServerClock(
+    destination?.timeZone ?? "UTC",
+    countedTime,
+  );
   const header = (
     <PageHero
       title={t("widgets.tides.title")}
@@ -119,9 +124,7 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
             t={t}
             load={readTides}
             locale={locale}
-            // Until the API answers here, the time it said on an earlier
-            // screen counts: the saved tides were chosen by it.
-            now={now ?? countedTime()}
+            now={now}
             header={header}
             weather={weather}
           />

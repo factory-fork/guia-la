@@ -31,6 +31,11 @@ const KEEP = [CORE, PAGES, DATA, MAP, PHOTOS];
 
 const MAP_HOST = "tiles.openfreemap.org";
 const SLOW_MS = 4000;
+/**
+ * The end of a longer wait. The page's own reads give up after 5 and 10
+ * seconds: an expired answer that came before would count as a good one.
+ */
+const LAST_MS = 15000;
 
 /**
  * Written last by the page's "Save for offline", so it is there only when the
@@ -284,16 +289,20 @@ function withTimeout(promise, ms) {
 
 /**
  * The network's answer, or the saved one when the signal is missing, too slow
- * or the server is down. With nothing saved it waits for the network, and with
- * `patient` also when it is slow.
+ * or the server is down. With nothing saved it waits for the network. A saved
+ * answer that is `useless` when the signal is too slow waits longer.
  */
-async function freshOr(saved, network, patient = false) {
+async function freshOr(saved, network, useless = async () => false) {
   if (!saved) return network;
-  try {
-    const response = await (patient ? network : withTimeout(network, SLOW_MS));
+  const within = async (ms) => {
+    const response = await withTimeout(network, ms);
     return response.status >= 500 ? saved : response;
+  };
+  try {
+    return await within(SLOW_MS);
   } catch {
-    return saved;
+    if (!(await useless())) return saved;
+    return within(LAST_MS - SLOW_MS).catch(() => saved);
   }
 }
 
@@ -406,8 +415,11 @@ async function data(url) {
     }
   }
   // Yesterday's tides can't be shown, so they never end the wait for today's.
-  const patient = tide && Boolean(saved) && (await hasExpired(saved));
-  const response = await freshOr(saved, network, patient);
+  const response = await freshOr(
+    saved,
+    network,
+    async () => tide && (await hasExpired(saved)),
+  );
   // A saved timetable is useful without a connection, but we cannot
   // establish the age of its prices. This covers an entry kept by an
   // earlier version of this worker or by the previous release.
