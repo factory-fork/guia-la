@@ -1,7 +1,7 @@
 import { Link, useLocalSearchParams, type Href } from "expo-router";
 import type { Metadata } from "expo-router/server";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import {
   resolveContent,
@@ -153,6 +153,12 @@ function HomeContent() {
   );
 }
 
+/**
+ * What lies over the map: a pin under its empty space still takes the taps.
+ * The web knows "box-none" only from a style sheet, not from an inline style.
+ */
+const over = StyleSheet.create({ map: { pointerEvents: "box-none" } });
+
 function Guide({
   data: { destination, categories, places },
 }: {
@@ -172,21 +178,24 @@ function Guide({
   // Tab reaches the title's links before the pins under them.
   const title = (
     <View
-      style={{
-        ...(map && {
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 1,
-        }),
-        flexDirection: "row",
-        // The credit under the temperature doesn't move the name.
-        alignItems: ready ? "flex-start" : "center",
-        justifyContent: "space-between",
-        gap: spacing.sm,
-        padding: spacing.lg,
-      }}
+      style={[
+        over.map,
+        {
+          ...(map && {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1,
+          }),
+          flexDirection: "row",
+          // The credit under the temperature doesn't move the name.
+          alignItems: ready ? "flex-start" : "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          padding: spacing.lg,
+        },
+      ]}
     >
       <Heading
         level={1}
@@ -198,12 +207,15 @@ function Guide({
         {destination.name}
       </Heading>
       {ready ? (
-        <View style={{ alignItems: "flex-end" }}>
+        <View style={[over.map, { alignItems: "flex-end" }]}>
           <WeatherPill locale={locale} hour={ready.hour} />
           {/* Open-Meteo asks for a link next to any place that shows its data. */}
           <Link href={ready.data.source.url as Href} asChild>
             <Pressable
               testID="weather-pill-source"
+              accessibilityLabel={t("weather.source", {
+                source: ready.data.source.name,
+              })}
               {...hoverFeedback("link")}
               style={linkTargetStyle(tokens)}
             >
@@ -214,7 +226,7 @@ function Guide({
                   textDecorationLine: "underline",
                 }}
               >
-                {t("weather.source", { source: ready.data.source.name })}
+                {ready.data.source.name}
               </Text>
             </Pressable>
           </Link>

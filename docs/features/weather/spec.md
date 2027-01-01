@@ -46,8 +46,9 @@
      data to it. Validate every answer with a schema before storing it. Store
      the last good forecast per destination in D1 with its source and fetch
      time, through a new migration. On a timeout, a 429 or a bad answer, keep
-     the last good forecast, log it, and retry at most as the tide ingest does;
-     a determined invalid answer is not retried.
+     the last good forecast and log it. Only a timeout, a network error or a
+     server error is retried, at most as the tide ingest does; a 429 or an
+     invalid answer ends the run (D-32).
   7. **Launch Worker cron.** The launch Worker has no cron today because the
      API's own scheduled job would load made-up tides. Add a cron for weather
      only. Replace the test that holds the current rule with one proving the
