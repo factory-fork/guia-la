@@ -44,7 +44,8 @@ const mark = (name: string) => `[data-layout="${name}"]`;
 /**
  * The places list and its map. The list stays one column, as wide as text
  * reads well, and keeps featuring its cards. From `wide` the drawn map beside
- * it is shown. The map page gets the page's width.
+ * it is shown. The map page gets the page's width. MapLibre's canvas is a
+ * region inside the map's own one and keeps its place: the pins count on it.
  */
 const placesCss = () => [
   from(
@@ -55,7 +56,7 @@ html [data-map="drawing"] { border-radius: 28px; overflow: hidden; }
 html [data-wrap="kinds"] > div { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; width: 100%; min-width: 0; }
 html [data-wrap="kinds"] [role="radiogroup"] { max-width: 100%; flex-wrap: wrap !important; }
 html [data-map="page"] > div, html [data-map="list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }
-html [data-map="page"] [role="region"] { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
+html [data-map="page"] [role="region"]:not(canvas) { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
 html [data-map="card"] > * { max-width: ${LAYOUT.text}px; }`,
   ),
   `@media screen and (min-width: ${LAYOUT.medium}px) and (prefers-reduced-motion: no-preference) {
