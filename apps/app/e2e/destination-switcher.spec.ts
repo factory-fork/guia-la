@@ -51,8 +51,13 @@ test.describe("on a phone in dark mode", () => {
   }) => {
     await page.goto(rootPath);
     const englishLabel = page.getByText(en.locales.en, { exact: true });
-    await page.getByRole("button", { name: "Serra", exact: true }).click();
-    await expect(page.locator('a[href="/en/widgets/trails"]')).toBeVisible();
+    // Pressed again if it was too early: the exported page can't answer yet.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Serra", exact: true }).click();
+      await expect(page.locator('a[href="/en/widgets/trails"]')).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 20_000 });
     await expect(englishLabel).toHaveCSS("color", "rgb(47, 62, 104)");
   });
 });

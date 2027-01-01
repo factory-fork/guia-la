@@ -29,7 +29,7 @@ Changed:
 | `packages/ui/src/components/Text.stories.tsx` | stories under both presets × both modes + provider-less default |
 | `packages/ui/package.json` | add `zod` dependency |
 | `apps/app/package.json` | add `@guia-la/ui` workspace dependency |
-| `apps/app/src/app/_layout.tsx` | nest `@guia-la/ui` `ThemeProvider` (preset from `expo.extra.destinationId`, mode `system`) |
+| `apps/app/src/app/_layout.tsx` | nest `@guia-la/ui` `ThemeProvider` (preset from `expo.extra.destinationId`, mode `system`; the website is `light` since #297) |
 | `pnpm-lock.yaml` | via `pnpm install` |
 
 ## Order (TDD)
