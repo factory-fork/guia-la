@@ -150,7 +150,9 @@
   animation is dropped and nothing else is left on the card.
 - **Sizes:** a card in movement reports no size to the hook. When it starts
   moving it tells the hook the width and height it settles at, and the
-  height is stored as its compact height. Both are in whole px, as the
+  height replaces its drawn one when the page is measured. The closing card's
+  is also stored as its compact height; the opening card's never is. Both are
+  in whole px, as the
   browser reports a card in a layout event (`offsetWidth` and
   `offsetHeight`), never a rect, which can be a fraction of a pixel: a size
   of that other kind made every known height look out of date, and on a
@@ -170,7 +172,8 @@
   change at once ends every movement. So does the keyboard, before the
   page scrolls to the card, also when the focused card stays the featured
   one: the page then sees the card at the size it settles at. Another list
-  or width stops every movement. A move is played once. When the width
+  or width stops every movement, also one that was asked for and not drawn
+  yet, and so does turning reduced motion on. A move is played once. When the width
   changes mid-movement, the card reports the size it has now instead of
   playing the old move again: its report at the new width came while it
   still counted as moving, and nothing reports it again.

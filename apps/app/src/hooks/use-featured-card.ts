@@ -154,6 +154,12 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   useLayoutEffect(() => {
     lessMotion.current = reduced;
   }, [reduced]);
+  // Dropped here like the choice: one asked of another list, and not drawn
+  // yet, would play when that list comes back. Reduced motion ends them all.
+  const asks = Object.values(moves);
+  if (asks.length > 0 && (reduced || asks.some((ask) => ask.key !== key))) {
+    setMoves({});
+  }
 
   /** Height of the column with every card at the size it settles at. */
   const columnHeight = () => {

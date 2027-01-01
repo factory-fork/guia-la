@@ -907,6 +907,8 @@ test.describe("reduced motion, frame by frame", () => {
   });
 });
 
+// This one measures and has no limit: frame times on a shared machine vary too
+// much for one. The tests above fail when a switch is not drawn in steps.
 test("frame times of one switch with the CPU four times slower", async ({
   page,
 }) => {
