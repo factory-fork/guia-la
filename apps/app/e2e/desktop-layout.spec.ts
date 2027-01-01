@@ -150,8 +150,8 @@ const PHONE: Record<string, Record<string, number[]>> = {
   },
 };
 
-/** One line of a name, in px. */
-const NAME = 18;
+/** One line of a name of a place nearby, in px. */
+const LINE = 18;
 
 test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
   for (const [path, boxes] of Object.entries(PHONE)) {
@@ -164,21 +164,26 @@ test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
       const flows = id === "see-on-map" || id === "place-favorite";
       const part = ([x, y, width, height]: number[]) =>
         flows ? [y, height] : [x, y, width, height];
-      // The row of places nearby is as high as its longest name. That name may
-      // need a second line, so its own height is compared, not one for all.
-      const names =
+      // A name of a place nearby may need more lines. Only the lines that its
+      // letters really take are allowed for, not the height of its box.
+      const more =
         id === "nearby"
           ? Math.max(
               ...(await page
                 .getByTestId(id)
                 .locator("a > div:last-child")
-                .evaluateAll((all) =>
-                  all.map((name) => name.getBoundingClientRect().height),
+                .evaluateAll((names) =>
+                  names.map((name) => {
+                    const text = document.createRange();
+                    text.selectNodeContents(name);
+                    const tops = [...text.getClientRects()].map((r) => r.top);
+                    return new Set(tops.map(Math.round)).size - 1;
+                  }),
                 )),
             )
-          : NAME;
+          : 0;
       expect(
-        part([b.x, b.y, b.width, b.height - names + NAME].map(Math.round)),
+        part([b.x, b.y, b.width, b.height - more * LINE].map(Math.round)),
         `${path} ${id}`,
       ).toEqual(part(expected));
     }
