@@ -6,6 +6,7 @@ import { resolveContent, type Locale, type Place } from "@guia-la/core";
 import {
   FitColumn,
   hoverFeedback,
+  marks,
   MIN_HIT_TARGET,
   placesMarks,
   Text,
@@ -82,8 +83,15 @@ export function StillMap({
           } as const;
           const dot = (
             <View
-              {...placesMarks.pin}
+              // The feedback is on the dot, not on the link around it: a filter
+              // there would put the dot back under its neighbor's target.
+              {...(linked
+                ? marks(placesMarks.pin, hoverFeedback("card"))
+                : placesMarks.pin)}
               style={{
+                // Every dot is over every link's 44 px (layoutCss takes the
+                // links' own levels away), so near dots each keep their own.
+                zIndex: lit?.includes(place.slug) ? 2 : 1,
                 transform: lit?.includes(place.slug)
                   ? [{ scale: 1.4 }]
                   : undefined,
@@ -112,7 +120,6 @@ export function StillMap({
             >
               <Pressable
                 testID={`dot-${place.slug}`}
-                {...hoverFeedback("card")}
                 accessibilityLabel={
                   resolveContent(place, locale, defaultLocale).name
                 }

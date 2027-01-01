@@ -43,8 +43,9 @@
   with the focus, a map that fits low windows, a mouse's answer on a place's
   card and none on a button that waits, no gap on home without a forecast, and
   one or two drivers beside the drawing. Then rings in two tones, a short list
-  level with its map, and a forecast card that splits only with room for its
-  numbers.
+  level with its map, a forecast card that splits only with room for its
+  numbers, and dots that lie over every link's 44 px, so near ones each open
+  their own place.
 - **Left out:** both navigations in the exported page. It needs
   `apps/app/src/components/site-header.dom.test.tsx` to change.
 

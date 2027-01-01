@@ -50,6 +50,8 @@ const mark = (name: string) => `[data-layout="${name}"]`;
  * region inside the map's own one and keeps its place: the pins count on it.
  */
 const placesCss = () => [
+  // The links on a drawing share one level, so each dot is over their targets.
+  'html [data-map="drawing"] > a { z-index: auto !important; }',
   from(
     LAYOUT.medium,
     `html [data-card="list"], html [data-card="foot"] { width: 100%; max-width: ${LAYOUT.text}px; align-self: center; }
@@ -118,12 +120,6 @@ export function layoutCss(colors: LayoutColors): string {
   return [
     rings(colors.light, colors.dark.focus),
     `@media (prefers-color-scheme: dark) {\n${rings(colors.dark, colors.light.focus)}\n}`,
-    // A finger gets the whole 44 px around a dot. A mouse gets the dot itself,
-    // because the squares of two near dots overlap.
-    `@media (hover: hover) and (pointer: fine) {
-html [data-map="drawing"] > a { pointer-events: none !important; }
-html [data-map="drawing"] > a > [data-map="pin"] { pointer-events: auto; cursor: pointer; }
-}`,
     `@media (hover: hover) {
 html [data-hover] { cursor: pointer; }
 html [data-hover="card"]:hover { filter: brightness(0.93); }
