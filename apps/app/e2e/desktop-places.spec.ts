@@ -234,11 +234,16 @@ test("a pointed card's pin is lit as well as the featured one", async ({
 
 test("with no map beside it the list is centered alone", async ({ page }) => {
   await open(page, LIST, 1440);
-  await expect(page.getByTestId("still-map")).toBeVisible();
+  const map = page.getByTestId("still-map");
+  await expect(map).toBeVisible();
+  // The dots become links once the code runs, and code that starts after the
+  // map is taken away would draw it again.
+  await expect(map.locator('[data-testid^="dot-"]').first()).toHaveAttribute(
+    "href",
+    /./,
+  );
   // As where the destination has no drawing.
-  await page
-    .getByTestId("still-map")
-    .evaluate((map) => map.closest('[data-map="aside"]')!.remove());
+  await map.evaluate((drawn) => drawn.closest('[data-map="aside"]')!.remove());
   const card = (await cards(page))[0]!;
   expect(Math.abs(card.x + card.width / 2 - 720)).toBeLessThan(2);
 });

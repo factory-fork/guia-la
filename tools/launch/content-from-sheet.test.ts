@@ -5,10 +5,12 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -213,7 +215,7 @@ describe("pnpm launch:content with an .xlsx file", () => {
     const { code, said } = run([planilha(), "--out", "out/launch.json"]);
     expect(code).toBe(0);
     expect(said).toContain(
-      "Wrote out/launch.json: 1 place, 0 boats and 0 moto-taxis.",
+      "Wrote out/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
     );
     expect(said).toContain(
       "Left out:\n- Places row 5, Mirante de exemplo: Draft",
@@ -363,7 +365,7 @@ globalThis.Date = class extends Real {
       'Left out:\n- Places row 4, Praia de exemplo: "Who confirmed it" is empty\n',
     );
     expect(said).toContain(
-      "Wrote sem-fonte/launch.json: 0 places, 0 boats and 0 moto-taxis.",
+      "Wrote sem-fonte/launch.json: 0 places, 0 boats, 0 moto-taxis and 0 photos.",
     );
   });
 
@@ -398,7 +400,7 @@ globalThis.Date = class extends Real {
     const { code, said } = run([file, "--out", "numeros/launch.json"]);
     expect(code).toBe(0);
     expect(said).toContain(
-      "Wrote numeros/launch.json: 1 place, 0 boats and 1 moto-taxi.",
+      "Wrote numeros/launch.json: 1 place, 0 boats, 1 moto-taxi and 0 photos.",
     );
     expect(written("numeros/launch.json").services[0]).toMatchObject({
       phone: "+5591000000001",
@@ -466,6 +468,433 @@ globalThis.Date = class extends Real {
     );
     expect(existsSync(file)).toBe(false);
   });
+
+  // A tiny whole JPEG that says it is 640 by 480.
+  const beach = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]),
+    Buffer.from("JFIF\0", "latin1"),
+    Buffer.alloc(9),
+    Buffer.from([0xff, 0xc0, 0, 17, 8, 0x01, 0xe0, 0x02, 0x80]),
+    Buffer.alloc(10),
+    // The scan, one byte of picture and the end of the image.
+    Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0, 0xff, 0xd9]),
+  ]);
+  /**
+   * A spreadsheet whose Photos tab has one Ready photo of the place. `tabs`
+   * replace or add to the others, and `without` names the ones left out.
+   */
+  function withPhoto(
+    tabs: Record<string, string[]> = {},
+    without: string[] = [],
+  ): string {
+    const all: Record<string, string[]> = {
+      Start: START_FULL,
+      Places: places(),
+      ...OTHER_TABS,
+      Photos: [
+        row(
+          1,
+          letters(
+            "Place|Status|File name|What it shows|Author's credit|Permission on|No recognizable person",
+          ),
+        ),
+        row(4, {
+          A: "Praia de exemplo",
+          B: "Ready",
+          C: "praia-de-exemplo.jpg",
+          D: "A praia",
+          E: "Fotógrafa de exemplo",
+          F: "2026-12-19",
+          G: "1",
+        }),
+      ],
+      ...tabs,
+    };
+    for (const name of without) delete all[name];
+    const path = join(scratch, "com-foto.xlsx");
+    writeFileSync(path, spreadsheet(all));
+    return path;
+  }
+
+  it("copies each photo into the photos folder under its clean name, and counts the photos", () => {
+    mkdirSync(out("fotos/photos"), { recursive: true });
+    writeFileSync(out("fotos/photos/praia-de-exemplo.jpg"), beach);
+    const first = run([withPhoto(), "--out", "fotos/launch.json"]);
+    expect(first.code).toBe(0);
+    expect(first.said).toContain(
+      "Wrote fotos/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(written("fotos/launch.json").places[0].photos).toEqual([
+      {
+        file: "praia-de-exemplo-1.jpg",
+        width: 640,
+        height: 480,
+        alt: { "pt-BR": "A praia" },
+        credit: "Fotógrafa de exemplo",
+        license: "Direitos reservados",
+        checkedAt: "2026-12-19",
+        permissionOn: "2026-12-19",
+      },
+    ]);
+    // The owner's file is still there, copied and never moved.
+    const files = ["praia-de-exemplo-1.jpg", "praia-de-exemplo.jpg"];
+    expect(readdirSync(out("fotos/photos")).sort()).toEqual(files);
+    expect(
+      readFileSync(out("fotos/photos/praia-de-exemplo-1.jpg")).equals(beach),
+    ).toBe(true);
+    // With nothing changed, the file is the same and nothing new is copied.
+    const again = run([withPhoto(), "--out", "fotos/launch.json"]);
+    expect(again.said).toContain(
+      "Wrote fotos/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(readdirSync(out("fotos/photos")).sort()).toEqual(files);
+  });
+
+  it("leaves out a photo whose file isn't in the photos folder, naming the row", () => {
+    const { code, said } = run([withPhoto(), "--out", "sem-foto/launch.json"]);
+    expect(code).toBe(0);
+    expect(said).toContain(
+      "Wrote sem-foto/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
+    );
+    // After the draft place, which is left out too.
+    expect(said).toContain(
+      '- Places row 5, Mirante de exemplo: Draft\n- Photos row 4, Praia de exemplo: there\'s no file named "praia-de-exemplo.jpg" in the folder photos beside the content file, so the photo stays out. Put it there\n',
+    );
+    expect(written("sem-foto/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+    // No folder is made for photos that aren't used.
+    expect(existsSync(out("sem-foto/photos"))).toBe(false);
+  });
+
+  it("copies no photo when it fails before it writes the content file", () => {
+    mkdirSync(out("sem-aba/photos"), { recursive: true });
+    writeFileSync(out("sem-aba/photos/praia-de-exemplo.jpg"), beach);
+    // The spreadsheet has no Boats tab, so the command stops before it writes.
+    const { code, said } = run([
+      withPhoto({}, ["Boats"]),
+      "--out",
+      "sem-aba/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said.trim()).toBe("the spreadsheet has no Boats tab");
+    expect(readdirSync(out("sem-aba/photos"))).toEqual([
+      "praia-de-exemplo.jpg",
+    ]);
+    expect(existsSync(out("sem-aba/launch.json"))).toBe(false);
+  });
+
+  it("copies the photos of a file a launch refuses, because the file names them", () => {
+    // The Start tab is empty: the file is written, and the launch refuses it.
+    mkdirSync(out("recusa-foto/photos"), { recursive: true });
+    writeFileSync(out("recusa-foto/photos/praia-de-exemplo.jpg"), beach);
+    const { code, said } = run([
+      withPhoto({ Start: START("", "") }),
+      "--out",
+      "recusa-foto/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said).toContain(
+      "Wrote recusa-foto/launch.json: 1 place, 0 boats, 0 moto-taxis and 1 photo.",
+    );
+    expect(said).toContain("A launch refuses this file until this is fixed:");
+    expect(readdirSync(out("recusa-foto/photos")).sort()).toEqual([
+      "praia-de-exemplo-1.jpg",
+      "praia-de-exemplo.jpg",
+    ]);
+  });
+
+  /** A Photos tab with one Ready photo, from the file with this name. */
+  const photoNamed = (name: string) => ({
+    Photos: [
+      row(
+        1,
+        letters(
+          "Place|Status|File name|What it shows|Author's credit|Permission on|No recognizable person",
+        ),
+      ),
+      row(4, {
+        A: "Praia de exemplo",
+        B: "Ready",
+        C: name,
+        D: "A praia",
+        E: "Fotógrafa de exemplo",
+        F: "2026-12-19",
+        G: "1",
+      }),
+    ],
+  });
+
+  it("takes a file name too long for any file as a file that isn't there", () => {
+    const name = `${"a".repeat(300)}.jpg`;
+    // With no folder, the system stops at the folder, before it sees the name.
+    mkdirSync(out("longo/photos"), { recursive: true });
+    const { code, said } = run([
+      withPhoto(photoNamed(name)),
+      "--out",
+      "longo/launch.json",
+    ]);
+    expect(code).toBe(0);
+    expect(said).toContain(`there's no file named "${name}" in the folder`);
+    expect(written("longo/launch.json").places[0]).not.toHaveProperty("photos");
+  });
+
+  it("reads no photo through a link that leads out of the folder", () => {
+    mkdirSync(out("atalho/photos"), { recursive: true });
+    writeFileSync(out("atalho/fora.jpg"), beach);
+    symlinkSync(
+      out("atalho/fora.jpg"),
+      out("atalho/photos/praia-de-exemplo.jpg"),
+    );
+    const { code, said } = run([withPhoto(), "--out", "atalho/launch.json"]);
+    expect(code).toBe(0);
+    expect(said).toContain(
+      '- Photos row 4, Praia de exemplo: "praia-de-exemplo.jpg" in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there',
+    );
+    expect(written("atalho/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+    expect(readdirSync(out("atalho/photos"))).toEqual(["praia-de-exemplo.jpg"]);
+  });
+
+  it("stops before reading or writing when the folder photos is a link", () => {
+    mkdirSync(out("pasta-atalho"), { recursive: true });
+    mkdirSync(out("alheia"), { recursive: true });
+    writeFileSync(out("alheia/praia-de-exemplo.jpg"), beach);
+    symlinkSync(out("alheia"), out("pasta-atalho/photos"));
+    // With no spreadsheet there, the command would say so if it read first.
+    const { code, said } = run([
+      "nenhuma.xlsx",
+      "--out",
+      "pasta-atalho/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said.trim()).toBe(
+      "pasta-atalho/photos is a link to another place. Replace it with a real folder that holds the photos, and run the command again",
+    );
+    expect(existsSync(out("pasta-atalho/launch.json"))).toBe(false);
+    expect(readdirSync(out("alheia"))).toEqual(["praia-de-exemplo.jpg"]);
+  });
+
+  it("takes the next number when a link holds the clean name", () => {
+    mkdirSync(out("ocupado/photos"), { recursive: true });
+    writeFileSync(out("ocupado/photos/praia-de-exemplo.jpg"), beach);
+    symlinkSync(
+      out("ocupado/nada.jpg"),
+      out("ocupado/photos/praia-de-exemplo-1.jpg"),
+    );
+    const { code } = run([withPhoto(), "--out", "ocupado/launch.json"]);
+    expect(code).toBe(0);
+    expect(written("ocupado/launch.json").places[0].photos).toMatchObject([
+      { file: "praia-de-exemplo-2.jpg" },
+    ]);
+  });
+
+  /**
+   * A stand-in for what happens to files while the command runs, in a file it
+   * loads first. `change` replaces functions of node:fs; the command, loaded
+   * after, gets them in place of the real ones.
+   */
+  const fileSystem = (change: string) => {
+    const path = join(scratch, "arquivos.mjs");
+    writeFileSync(
+      path,
+      `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const real = { ...fs };
+${change}
+syncBuiltinESMExports();`,
+    );
+    return path;
+  };
+  /** For a stand-in: `denied` fails a call as the system does for a file this user may not touch. */
+  const DENIED = `
+    const denied = (call, path) => {
+      throw Object.assign(
+        new Error("EACCES: permission denied, " + call + " '" + path + "'"),
+        { code: "EACCES" },
+      );
+    };`;
+
+  it("writes the photo it checked, not what its file holds by the time it is copied", () => {
+    mkdirSync(out("trocado/photos"), { recursive: true });
+    writeFileSync(out("trocado/photos/praia-de-exemplo.jpg"), beach);
+    // Right after the command reads the photo, another program saves over its file.
+    const savedOver = fileSystem(`
+      let once = false;
+      fs.readFileSync = (path, options) => {
+        const got = real.readFileSync(path, options);
+        if (!once && String(path).endsWith("/photos/praia-de-exemplo.jpg")) {
+          once = true;
+          real.writeFileSync(path, "saved over while the command ran");
+        }
+        return got;
+      };`);
+    const { code } = run(
+      [withPhoto(), "--out", "trocado/launch.json"],
+      [savedOver],
+    );
+    expect(code).toBe(0);
+    expect(
+      readFileSync(out("trocado/photos/praia-de-exemplo-1.jpg")).equals(beach),
+    ).toBe(true);
+  });
+
+  it("reads no photo through a link put there after it looked", () => {
+    mkdirSync(out("depois/photos"), { recursive: true });
+    writeFileSync(out("depois/photos/praia-de-exemplo.jpg"), beach);
+    writeFileSync(out("depois/fora.jpg"), beach);
+    // Between the command's look at the photo and its reading, whichever way
+    // it does them, a link out of the folder takes the file's place.
+    const linked = fileSystem(`
+      const photo = (path) => String(path).endsWith("/photos/praia-de-exemplo.jpg");
+      let once = false;
+      const swap = (path) => {
+        if (once) return;
+        once = true;
+        real.unlinkSync(path);
+        real.symlinkSync(${JSON.stringify(out("depois/fora.jpg"))}, path);
+      };
+      fs.lstatSync = (path, ...rest) => {
+        const got = real.lstatSync(path, ...rest);
+        if (photo(path)) swap(path);
+        return got;
+      };
+      fs.openSync = (path, ...rest) => {
+        if (photo(path)) swap(path);
+        return real.openSync(path, ...rest);
+      };`);
+    const { code, said } = run(
+      [withPhoto(), "--out", "depois/launch.json"],
+      [linked],
+    );
+    expect(code).toBe(0);
+    expect(said).toContain("is a link or a folder, not a file");
+    expect(written("depois/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+  });
+
+  /** What the content file of an earlier run says: no photo yet. */
+  const EARLIER = JSON.stringify({
+    destination: "cotijuba",
+    places: [],
+    boats: [],
+    services: [],
+  });
+
+  /**
+   * Run the command over a photo that can't be written into the folder
+   * photos, with `change` as what goes wrong with the files while it runs. It
+   * stops before it touches the content file: the one an earlier run wrote is
+   * still there, kept nothing beside it, and the command failed.
+   */
+  function stopsBeforeWriting(folder: string, change: string) {
+    mkdirSync(out(`parado-${folder}/photos`), { recursive: true });
+    writeFileSync(out(`parado-${folder}/photos/praia-de-exemplo.jpg`), beach);
+    writeFileSync(out(`parado-${folder}/launch.json`), EARLIER);
+    const done = run(
+      [withPhoto(), "--out", `parado-${folder}/launch.json`],
+      [fileSystem(change)],
+    );
+    expect(done.code).toBe(1);
+    expect(readFileSync(out(`parado-${folder}/launch.json`), "utf8")).toBe(
+      EARLIER,
+    );
+    expect(kept(`parado-${folder}`)).toEqual([]);
+    return done;
+  }
+
+  it("stops with one line, and leaves the content file as it was, when the folder photos can't be written to", () => {
+    const { said } = stopsBeforeWriting(
+      "negado",
+      // Either way the command writes a photo there is refused.
+      `${DENIED}
+      const inPhotos = (path) => String(path).includes("/photos/");
+      fs.writeFileSync = (path, ...rest) =>
+        inPhotos(path)
+          ? denied("open", path)
+          : real.writeFileSync(path, ...rest);
+      fs.copyFileSync = (from, to, ...rest) =>
+        inPhotos(to) ? denied("open", to) : real.copyFileSync(from, to, ...rest);`,
+    );
+    expect(said.trim()).toBe(
+      "the photo parado-negado/photos/praia-de-exemplo-1.jpg couldn't be written (EACCES). The content file is left as it was: fix that and run the command again",
+    );
+    expect(readdirSync(out("parado-negado/photos"))).toEqual([
+      "praia-de-exemplo.jpg",
+    ]);
+  });
+
+  it("never writes over a file that takes the clean name while it runs, and leaves the content file as it was", () => {
+    // No file has the clean name when the command looks, and one does as it writes.
+    const { said } = stopsBeforeWriting(
+      "ocupado",
+      `
+      fs.openSync = (path, ...rest) => {
+        try {
+          return real.openSync(path, ...rest);
+        } catch (error) {
+          if (String(path).endsWith("/praia-de-exemplo-1.jpg")) {
+            real.writeFileSync(path, "written while this command ran");
+          }
+          throw error;
+        }
+      };`,
+    );
+    expect(said.trim()).toBe(
+      "parado-ocupado/photos/praia-de-exemplo-1.jpg was written while this command ran. Run the command again",
+    );
+    // The file is still the one the other program wrote.
+    expect(
+      readFileSync(out("parado-ocupado/photos/praia-de-exemplo-1.jpg"), "utf8"),
+    ).toBe("written while this command ran");
+  });
+
+  it.each([
+    // The command opens a photo and then reads what it opened; either can be refused.
+    [
+      "look up",
+      `
+      fs.openSync = (path, ...rest) => {
+        if (String(path).includes("/photos/")) denied("open", path);
+        return real.openSync(path, ...rest);
+      };`,
+    ],
+    [
+      "read",
+      // Only a photo is read through what was opened, by its number.
+      `
+      fs.readFileSync = (path, options) => {
+        if (typeof path !== "number") return real.readFileSync(path, options);
+        denied("read", path);
+      };`,
+    ],
+  ])(
+    "leaves out a photo whose file the command may not %s, and never shows the file's name",
+    (_, change) => {
+      mkdirSync(out("fechado/photos"), { recursive: true });
+      // The name a phone gives its files holds a number.
+      writeFileSync(out("fechado/photos/IMG_20261220_101010.jpg"), beach);
+      const { code, said } = run(
+        [
+          withPhoto(photoNamed("IMG_20261220_101010.jpg")),
+          "--out",
+          "fechado/launch.json",
+        ],
+        // The stand-in fails as the system does for a file this user may not touch.
+        [fileSystem(`${DENIED}${change}`)],
+      );
+      expect(said).toContain(
+        '- Photos row 4, Praia de exemplo: the file its "File name" names can\'t be opened, so the photo stays out. Check that this computer can read the file\n',
+      );
+      expect(said).not.toMatch(/20261220|101010|    at /);
+      expect(code).toBe(0);
+      expect(written("fechado/launch.json").places[0]).not.toHaveProperty(
+        "photos",
+      );
+    },
+  );
 });
 
 describe("pnpm launch:content with a Google Sheets link", () => {
@@ -497,7 +926,7 @@ describe("pnpm launch:content with a Google Sheets link", () => {
       "fetched https://docs.google.com/spreadsheets/d/1PlanilhaDeExemplo0000000000/export?format=xlsx",
     );
     expect(said).toContain(
-      "Wrote google/launch.json: 1 place, 0 boats and 0 moto-taxis.",
+      "Wrote google/launch.json: 1 place, 0 boats, 0 moto-taxis and 0 photos.",
     );
     expect(written("google/launch.json").places[0].offers).toEqual([
       "drinks",
@@ -543,5 +972,41 @@ describe("pnpm launch:content with a Google Sheets link", () => {
       '"https://example.org/planilha" isn\'t a Google Sheets link. Copy it from the address bar, or download it as .xlsx and give that file.',
     );
     expect(existsSync(out("nao-e-link/x.json"))).toBe(false);
+  });
+});
+
+describe("pnpm launch:content with an --out that is no regular file", () => {
+  const stops = (path: string) =>
+    `${path} is a link or isn't a regular file, so nothing was read or written. Name a file with --out, and run the command again`;
+
+  it("stops on a link, and leaves what it leads to as it was", () => {
+    mkdirSync(out("ligado"), { recursive: true });
+    writeFileSync(out("ligado/outro.json"), "as it was");
+    symlinkSync(out("ligado/outro.json"), out("ligado/launch.json"));
+    // A spreadsheet that isn't there: the command stops before it looks.
+    const { code, said } = run(["nada.xlsx", "--out", "ligado/launch.json"]);
+    expect(said.trim()).toBe(stops("ligado/launch.json"));
+    expect(code).toBe(1);
+    expect(readFileSync(out("ligado/outro.json"), "utf8")).toBe("as it was");
+    expect(readdirSync(out("ligado")).sort()).toEqual([
+      "launch.json",
+      "outro.json",
+    ]);
+  });
+
+  it("stops on a link that leads nowhere", () => {
+    mkdirSync(out("solto"), { recursive: true });
+    symlinkSync(out("solto/nada.json"), out("solto/launch.json"));
+    const { code, said } = run([planilha(), "--out", "solto/launch.json"]);
+    expect(said.trim()).toBe(stops("solto/launch.json"));
+    expect(code).toBe(1);
+    expect(existsSync(out("solto/nada.json"))).toBe(false);
+  });
+
+  it("stops on a folder", () => {
+    mkdirSync(out("pasta/launch.json"), { recursive: true });
+    const { code, said } = run(["nada.xlsx", "--out", "pasta/launch.json"]);
+    expect(said.trim()).toBe(stops("pasta/launch.json"));
+    expect(code).toBe(1);
   });
 });

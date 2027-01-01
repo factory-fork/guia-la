@@ -5,18 +5,23 @@
 // (docs/runbooks/launch.md, section 2). The file is still the record, so the
 // one that was there is kept beside the new one.
 import {
+  closeSync,
   constants,
   copyFileSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
+  lstatSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { parseCheckedContent } from "../../packages/contracts/src/checked-content.ts";
-import { contentFromSheet } from "./sheet-content.ts";
+import { UNREADABLE, contentFromSheet } from "./sheet-content.ts";
+import type { PhotoReader } from "./sheet-content.ts";
 import { readWorkbook } from "./xlsx.ts";
 import type { Workbook } from "./xlsx.ts";
 
@@ -83,6 +88,12 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** How many photos the content holds. */
+function photosIn(content: unknown): number {
+  const { places } = content as { places: { photos?: unknown[] }[] };
+  return places.reduce((n, { photos }) => n + (photos?.length ?? 0), 0);
+}
+
 /** A list under its title, each line after a dash, or "nothing" when there's none. */
 function say(title: string, lines: string[]): void {
   console.log(`\n${title}:`);
@@ -124,10 +135,89 @@ async function main(args: string[]): Promise<void> {
   const out = values.out
     ? resolve(where, values.out)
     : join(import.meta.dirname, "content", "launch.json");
-  const { content, left, notes } = contentFromSheet(
+  // A link would send the file somewhere else, and only a regular file can be
+  // kept and replaced. One that isn't there yet is made.
+  let target;
+  try {
+    target = lstatSync(out, { throwIfNoEntry: false });
+  } catch {
+    target = undefined;
+  }
+  if (target && !target.isFile()) {
+    throw new Stopped(
+      `${shown(out, where)} is a link or isn't a regular file, so nothing was read or written. Name a file with --out, and run the command again`,
+    );
+  }
+  // The owner's photos are beside the content file, in a folder named photos.
+  // Only a file the Photos tab names is read, and only a regular file is a
+  // photo: a link could lead anywhere out of the folder.
+  const photosDir = join(dirname(out), "photos");
+  // A link in its place would lead both the reading and the copies elsewhere.
+  // A folder that isn't there, or can't be looked up, is left to the reading.
+  let folder;
+  try {
+    folder = lstatSync(photosDir, { throwIfNoEntry: false });
+  } catch {
+    folder = undefined;
+  }
+  if (folder?.isSymbolicLink()) {
+    throw new Stopped(
+      `${shown(photosDir, where)} is a link to another place. Replace it with a real folder that holds the photos, and run the command again`,
+    );
+  }
+  const readPhoto: PhotoReader = (name) => {
+    // A file this user may not look up or read is one more photo that stays
+    // out, with its row. Its path is never printed: the name may hold a number.
+    let opened;
+    try {
+      // Opened once, and never through a link: what is checked is what is read,
+      // whatever takes the name meanwhile. Without waiting, as a pipe would.
+      opened = openSync(
+        join(photosDir, name),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+      return fstatSync(opened).isFile() ? readFileSync(opened) : null;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      // No file can have a name this long.
+      if (["ENOENT", "ENOTDIR", "ENAMETOOLONG"].includes(code ?? "")) {
+        return undefined;
+      }
+      // A link, or a socket.
+      return code === "ELOOP" || code === "ENXIO" ? null : UNREADABLE;
+    } finally {
+      if (opened !== undefined) closeSync(opened);
+    }
+  };
+  const { content, left, notes, copies } = contentFromSheet(
     read(await load(source, where)),
+    // Today, in Belém.
+    undefined,
+    readPhoto,
   );
   const text = JSON.stringify(content, null, 2) + "\n";
+
+  // Each photo is written before the content file names it, so one that can't
+  // be written stops the command with the content file as it was. What is
+  // written is what was checked, never the owner's file read again, and never
+  // over a file that is there.
+  for (const { bytes, file } of copies) {
+    const target = join(photosDir, file);
+    try {
+      writeFileSync(target, bytes, { flag: "wx" });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      // No such file was there when the spreadsheet was read, so it isn't this photo.
+      if (code === "EEXIST") {
+        throw new Stopped(
+          `${shown(target, where)} was written while this command ran. Run the command again`,
+        );
+      }
+      throw new Stopped(
+        `the photo ${shown(target, where)} couldn't be written${code ? ` (${code})` : ""}. The content file is left as it was: fix that and run the command again`,
+      );
+    }
+  }
 
   mkdirSync(dirname(out), { recursive: true });
   if (existsSync(out) && readFileSync(out, "utf8") !== text) {
@@ -158,7 +248,9 @@ async function main(args: string[]): Promise<void> {
   };
   console.log(
     `\nWrote ${shown(out, where)}: ${count(file.places.length, "place", "places")}, ` +
-      `${count(file.boats.length, "boat", "boats")} and ${count(file.services.length, "moto-taxi", "moto-taxis")}.`,
+      `${count(file.boats.length, "boat", "boats")}, ` +
+      `${count(file.services.length, "moto-taxi", "moto-taxis")} and ` +
+      `${count(photosIn(content), "photo", "photos")}.`,
   );
   say("Left out", left);
   say("Look at these", notes);
