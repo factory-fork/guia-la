@@ -435,6 +435,45 @@ test("a card that loses focus lets go of its pin", async ({ page }) => {
   await expect.poll(size).toBe(plain);
 });
 
+test("a pointed card keeps its pin when the focus leaves it", async ({
+  page,
+}) => {
+  await open(page, LIST);
+  const dot = page.getByTestId("dot-praia-do-vento-leste");
+  await expect(dot).toHaveAttribute("href", /./);
+  const size = async () => (await box(dot.locator("> *"))).width;
+  const plain = await size();
+  const heart = page.getByTestId("favorite-praia-do-vento-leste");
+  await heart.hover();
+  await heart.focus();
+  await expect.poll(size).toBeGreaterThan(plain);
+  await page.getByTestId("places-search").focus();
+  // The pin would have faded by now.
+  await page.waitForTimeout(500);
+  expect(await size()).toBeGreaterThan(plain);
+});
+
+test("the switch and the links of the places and privacy pages answer a mouse", async ({
+  page,
+}) => {
+  await open(page, LIST);
+  await answers(page, page.getByTestId("map-link"), "map");
+  await answers(page, page.getByTestId("widget-link-tides"), "tides");
+  await open(page, "/en/privacy");
+  await answers(
+    page,
+    page.getByRole("link", { name: copy.common.backToList }),
+    "back to the list",
+  );
+});
+
+test("moto-taxi: one driver's card fills its column", async ({ page }) => {
+  await serve(page, { drivers: drivers.slice(0, 1) });
+  await open(page, "/en/widgets/local-services");
+  const card = await box(page.getByTestId(`local-service-${drivers[0]!.slug}`));
+  expect(card.width).toBeGreaterThan(600);
+});
+
 test("a place's card answers a mouse", async ({ page }) => {
   await open(page, LIST);
   await answers(page, page.getByTestId("place-praia-do-vento-leste"), "card");
