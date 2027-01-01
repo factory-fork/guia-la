@@ -3,7 +3,7 @@
 import { inflateRawSync } from "node:zlib";
 
 /** What a cell was: a number cell's text and typed text can look the same. */
-export type Kind = "text" | "number" | "boolean";
+export type Kind = "text" | "number" | "boolean" | "unsaved";
 /** `kinds` is by cell, such as "B4". A sheet built without it says nothing of them. */
 export type Sheet = Map<number, Record<string, string>> & {
   kinds?: Map<string, Kind>;
@@ -139,6 +139,16 @@ function cellText(body: string, type: string, strings: string[]): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
+/**
+ * Whether a cell holds a formula that was saved without its result. Only a
+ * text result can be empty and still be a result.
+ */
+function unsaved(body: string, type: string): boolean {
+  if (!/<f[\s/>]/.test(body)) return false;
+  const result = type === "str" ? /<v[\s/>]/ : /<v(?:\s[^>]*)?>[^<]+<\/v>/;
+  return !result.test(body);
+}
+
 /** The kind a cell's "t" says. A cell without one holds a number. */
 function cellKind(type: string): Kind {
   if (type === "b") return "boolean";
@@ -161,6 +171,11 @@ function readSheet(xml: string, strings: string[]): Sheet {
       const tag = cell[1] ?? "";
       const letter = /\sr="([A-Z]+)\d+"/.exec(tag)?.[1] ?? letters(column);
       const type = attribute(tag, "t");
+      // Such a cell has no text to give, and it isn't an empty one.
+      if (unsaved(cell[2] ?? "", type)) {
+        kinds.set(`${letter}${number}`, "unsaved");
+        continue;
+      }
       const text = cellText(cell[2] ?? "", type, strings);
       if (text === "") continue;
       const cells = sheet.get(number) ?? {};

@@ -5,10 +5,13 @@
 // (docs/runbooks/launch.md, section 2). The file is still the record, so the
 // one that was there is kept beside the new one.
 import {
+  closeSync,
   constants,
   copyFileSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   lstatSync,
   writeFileSync,
@@ -163,24 +166,27 @@ async function main(args: string[]): Promise<void> {
     );
   }
   const readPhoto: PhotoReader = (name) => {
-    const path = join(photosDir, name);
     // A file this user may not look up or read is one more photo that stays
     // out, with its row. Its path is never printed: the name may hold a number.
-    let found;
+    let opened;
     try {
-      found = lstatSync(path, { throwIfNoEntry: false });
+      // Opened once, and never through a link: what is checked is what is read,
+      // whatever takes the name meanwhile. Without waiting, as a pipe would.
+      opened = openSync(
+        join(photosDir, name),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+      return fstatSync(opened).isFile() ? readFileSync(opened) : null;
     } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
       // No file can have a name this long.
-      if ((error as NodeJS.ErrnoException).code !== "ENAMETOOLONG") {
-        return UNREADABLE;
+      if (["ENOENT", "ENOTDIR", "ENAMETOOLONG"].includes(code ?? "")) {
+        return undefined;
       }
-    }
-    if (!found) return undefined;
-    if (!found.isFile()) return null;
-    try {
-      return readFileSync(path);
-    } catch {
-      return UNREADABLE;
+      // A link, or a socket.
+      return code === "ELOOP" || code === "ENXIO" ? null : UNREADABLE;
+    } finally {
+      if (opened !== undefined) closeSync(opened);
     }
   };
   const { content, left, notes, copies } = contentFromSheet(

@@ -75,13 +75,16 @@ function realDate(text: string): boolean {
   return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(text);
 }
 
-/** An Excel serial number ("45292" is 2024-01-01) or YYYY-MM-DD, as YYYY-MM-DD. */
-function date(text: string): string | undefined {
+/**
+ * YYYY-MM-DD, or the serial number of a date cell (45292 is 2024-01-01), as
+ * YYYY-MM-DD. Typed digits are no date: only a number cell has a serial.
+ */
+function date(text: string, kind: Kind | undefined): string | undefined {
   const value = text.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return realDate(value) ? value : undefined;
   }
-  if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
+  if (kind !== "number" || !/^\d+(\.\d+)?$/.test(value)) return undefined;
   const serial = Number(value);
   // After the year 9999. A clock on its last day is still that day.
   if (Math.floor(serial) > 2_958_465) return undefined;
@@ -323,6 +326,8 @@ interface Ready {
   /** The text of the cell under this heading; "" when the cell is empty. */
   get(heading: string): string;
   kind(heading: string): Kind | undefined;
+  /** The day the cell under this heading holds, as YYYY-MM-DD. */
+  day(heading: string): string | undefined;
   /** Say why the row is left out. It gives an empty list, so a caller can return it. */
   left(reason: string): never[];
   /** Say what to look at, in a row that is used. */
@@ -350,6 +355,23 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
       continue;
     }
     const name = (row[tab.column(nameHeading)] ?? "").trim();
+    // A formula saved without its result gives no text, and it isn't an empty
+    // cell: an Exceptions one read as empty would have the boat sail.
+    const unsaved =
+      status === "Ready"
+        ? tab.headings.find(
+            (heading) =>
+              heading !== "Notes" && tab.kind(number, heading) === "unsaved",
+          )
+        : undefined;
+    if (unsaved !== undefined) {
+      const who = name === "" ? "" : `, ${shown(name)}`;
+      out.left.push([
+        number,
+        `${tab.name} row ${number}${who}: its "${unsaved}" cell holds a formula without a result: open the spreadsheet, save it again, or write the value`,
+      ]);
+      continue;
+    }
     if (name === "") {
       if (status === "Ready") {
         const line = `${tab.name} row ${number}: it has no ${nameHeading}`;
@@ -382,6 +404,8 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
       name,
       get: (heading) => row[tab.column(heading)] ?? "",
       kind: (heading) => tab.kind(number, heading),
+      day: (heading) =>
+        date(row[tab.column(heading)] ?? "", tab.kind(number, heading)),
       left: (reason) => {
         out.left.push([number, `${at}: ${reason}`]);
         return [] as never[];
@@ -527,9 +551,28 @@ const holdsLogin = (text: string) => LOGIN.test(text.replace(/\s/g, ""));
 const LINK_WITH_LOGIN =
   'its "Page or map link" holds a user name or a password. Write the link without them';
 
-/** What a link's parameter is called when it carries a phone number. */
-const PHONE_NAMES =
-  /(?:^|[_-])(?:phone|tel|telefone|fone|celular|whatsapp|zap)(?:$|[_-])/i;
+/** What a link's parameter, or a part of its name, is called when it carries a phone number. */
+const PHONE_NAMES = new Set([
+  "phone",
+  "tel",
+  "telefone",
+  "fone",
+  "celular",
+  "cel",
+  "mobile",
+  "whatsapp",
+  "zap",
+]);
+
+/**
+ * Whether a parameter's name says phone. Its parts are set apart by "_", "-"
+ * or digits, and also where a capital follows a small letter; "WhatsApp" is
+ * one word with a capital inside, so the name is split both ways.
+ */
+const saysPhone = (name: string) =>
+  [/[_\-\d]+/, /[_\-\d]+|(?<=[a-z])(?=[A-Z])/].some((apart) =>
+    name.split(apart).some((part) => PHONE_NAMES.has(part.toLowerCase())),
+  );
 
 /** Whether a link's query or fragment has a parameter named for a phone. */
 const namesPhone = (link: string) =>
@@ -539,9 +582,7 @@ const namesPhone = (link: string) =>
     .some(
       (part) =>
         part.includes("=") &&
-        [...new URLSearchParams(part).keys()].some((name) =>
-          PHONE_NAMES.test(name),
-        ),
+        [...new URLSearchParams(part).keys()].some(saysPhone),
     );
 
 /** The note that says which words the site shows for a cell's text. */
@@ -636,18 +677,22 @@ const WRITTEN_DATE =
   /(?<!\d)(?:((?:19|20)\d{2})-(\d{2})-(\d{2})|(\d{1,2})([-./])(\d{1,2})\5((?:19|20)\d{2}))(?!\d)/g;
 /** A time of day: 08:00, 8h30, 08.00 or 17h. */
 const CLOCK = "(?:[01]?\\d|2[0-3])(?:[:h.][0-5]\\d|h)";
+/** What may stand between two clock times, or join one to another number. */
+const JOINER = "(?:[^\\S\\n]|[-–—./:()])";
+/** What may stand between two times of a range or a list of them. */
+const BETWEEN = "(?:[^\\S\\n]|[-–—./:,;])";
 /**
- * A whole time or range of times. One that a hyphen, dot, slash or colon joins
- * to other digits may be a piece of a phone number, so it is not one.
+ * Whole times, ranges and lists of them. One that other digits stand next to,
+ * on the same line, may be a piece of a phone number, so it is not set aside.
  */
 const CLOCK_TIME = new RegExp(
-  `(?<!\\d|\\d[-–—./:])${CLOCK}(?:\\s*[-–—]\\s*${CLOCK})?(?![-–—./:]?\\d)`,
+  `(?<!\\d|\\d${JOINER}{1,5})${CLOCK}(?:${BETWEEN}{1,5}${CLOCK})*(?!${JOINER}{0,5}\\d)`,
   "gi",
 );
 /** An amount after "R$": no more digits than a price has. */
 const PRICE = /R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,4})(?:,\d{1,2})?(?!\d)/gi;
-/** Eight digits or more, with only a few characters between two, none a letter or a line break. */
-const PHONE_IN_TEXT = /\d(?:[^\p{L}\d\n]{0,5}\d){7,}/u;
+/** Eight digits or more, with only a few characters between two, none a letter; a line break is one of them. */
+const PHONE_IN_TEXT = /\d(?:[^\p{L}\d]{0,5}\d){7,}/u;
 
 /**
  * Whether a text holds what could be a phone number. Only what is surely
@@ -746,7 +791,7 @@ function places(
       return left('its Location can\'t be read. Write it as "lat, lng"');
     }
     if (!onIsland(where)) return left("its location isn't on the island");
-    const checkedAt = date(get("Checked on"));
+    const checkedAt = row.day("Checked on");
     if (!checkedAt) return left('"Checked on" isn\'t a date');
     if (checkedAt > today) {
       return left(afterToday("Checked on", checkedAt, today));
@@ -990,6 +1035,7 @@ const DAY = /^(\d{1,2}) ([a-z]+)(?: (\d{4}))?$/;
  */
 function holidays(
   text: string,
+  kind: Kind | undefined,
   from: string,
   until: string,
 ): { list: string[]; problem?: string } {
@@ -1019,7 +1065,7 @@ function holidays(
       continue;
     }
     // The number of a date cell is a whole day, like a day with its year.
-    const cell = date(written);
+    const cell = date(written, kind);
     if (cell) {
       // A date cell of these years has five digits, so a longer one may be someone's number.
       if (cell < from || cell > until) {
@@ -1192,12 +1238,12 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
         '"Departure times" isn\'t a list of times such as 7:00, 11:30',
       );
     }
-    const validFrom = date(get("Valid from"));
-    const validUntil = date(get("Valid until"));
-    const checkedAt = date(get("Checked on"));
+    const validFrom = row.day("Valid from");
+    const validUntil = row.day("Valid until");
+    const checkedAt = row.day("Checked on");
     if (!validFrom || !validUntil || !checkedAt) {
       const bad = ["Valid from", "Valid until", "Checked on"].filter(
-        (heading) => !date(get(heading)),
+        (heading) => !row.day(heading),
       );
       return left(
         `${bad.map((heading) => `"${heading}"`).join(" and ")} isn't a date`,
@@ -1418,7 +1464,12 @@ function extras(
       checkedAt,
       validUntil,
     };
-    const { list, problem } = holidays(get("Holidays"), validFrom, validUntil);
+    const { list, problem } = holidays(
+      get("Holidays"),
+      row.kind("Holidays"),
+      validFrom,
+      validUntil,
+    );
     // A price can be wrong and still read, so the owner sees how each was taken.
     note(read.join("; "));
     if (problem) note(problem);
@@ -1533,12 +1584,12 @@ const inReais = (amount: number) =>
   })}`;
 
 const PAYMENTS = [
-  ["dinheiro", "cash"],
-  ["pix", "pix"],
-  ["cartao", "card"],
+  [["dinheiro"], "cash"],
+  [["pix"], "pix"],
+  [["cartao", "cartoes"], "card"],
 ] as const;
 const PAYMENT_WORDS = PAYMENTS.map(
-  ([word, payment]) => [wholeWord([word]), payment] as const,
+  ([words, payment]) => [wholeWord([...words]), payment] as const,
 );
 
 /** What a "How to pay" text names, in the file's order. */
@@ -1652,7 +1703,7 @@ function services(
     if (get("Said yes").trim() !== "1") {
       return left('"Said yes" isn\'t ticked, so the driver stays out');
     }
-    const askedOn = date(get("Asked on"));
+    const askedOn = row.day("Asked on");
     if (!askedOn) return left('"Asked on" isn\'t a date');
     if (askedOn > today) {
       return left(afterToday("Asked on", askedOn, today));
@@ -1874,7 +1925,7 @@ function photoRows(
   }
   for (const row of rows) {
     const { get, name, number, left: out, note } = row;
-    const permissionOn = date(get("Permission on"));
+    const permissionOn = row.day("Permission on");
     if (get("No recognizable person").trim() !== "1") {
       out('"No recognizable person" isn\'t ticked, so the photo stays out');
       continue;

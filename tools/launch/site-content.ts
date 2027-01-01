@@ -151,6 +151,40 @@ function hasPrivatePart(bytes: Buffer): boolean {
   return false;
 }
 
+/** A JPEG comment that only names the software that wrote the file. */
+const SOFTWARE_COMMENT =
+  /^(?:CREATOR: gd-jpeg|Lavc|Compressed by|Created with GIMP|File written by Adobe Photoshop)/;
+
+/**
+ * Whether a JPEG has, before its image data, a comment that may say anything,
+ * such as where it was taken. Only a short line that names the software is
+ * let through.
+ */
+function hasPrivateComment(bytes: Buffer): boolean {
+  if (!JPEG.test(bytes.toString("latin1", 0, 16))) return false;
+  for (let at = 2; at + 4 <= bytes.length;) {
+    if (bytes[at] !== 0xff) return false;
+    while (bytes[at] === 0xff) at++;
+    const marker = bytes[at++];
+    if (marker === undefined || marker === 0xda || marker === 0xd9) break;
+    // The start of the image, a pause and a restart have no length.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+    const length = unsigned(bytes, at, 2, "be");
+    if (length === undefined || length < 2) break;
+    if (marker === 0xfe) {
+      const comment = bytes.toString("latin1", at + 2, at + length);
+      const plain =
+        comment.length < 100 &&
+        // gd ends its own with a line break.
+        /^[\x20-\x7e]*\n?$/.test(comment) &&
+        SOFTWARE_COMMENT.test(comment);
+      if (!plain) return true;
+    }
+    at += length;
+  }
+  return false;
+}
+
 /**
  * Why the site can't take a photo, which the owner's spreadsheet and the site
  * build ask alike: it isn't the image its name says it is, it still holds
@@ -167,7 +201,7 @@ export function photoProblem(
     return { wrong: `isn't a ${kind} image`, fix: "" };
   }
   if (CAMERA_DATA.some((mark) => bytes.includes(mark))) return HOLDS_DATA;
-  if (hasPrivatePart(bytes)) return HOLDS_DATA;
+  if (hasPrivatePart(bytes) || hasPrivateComment(bytes)) return HOLDS_DATA;
   if (bytes.length > MAX_PHOTO_BYTES) {
     return {
       wrong: `has ${Math.ceil(bytes.length / 1000)} KB`,
@@ -294,8 +328,13 @@ function pngSize(bytes: Buffer): Size | undefined {
 function webpSize(bytes: Buffer): Size | undefined {
   // Past "RIFF", the size and "WEBP": four letters, the size, and what it holds.
   const type = four(bytes, 12);
+  // The first part must be all in the file, and long enough to hold the size.
+  const held = unsigned(bytes, 16, 4, "le");
+  if (held === undefined || 20 + held > bytes.length) return undefined;
+  if (held < (type === "VP8L" ? 5 : 10)) return undefined;
   if (type === "VP8 ") {
     // Three bytes that tag the frame and its start code, then 14 bits for each side.
+    if (bytes.toString("latin1", 23, 26) !== "\x9d\x01\x2a") return undefined;
     const width = unsigned(bytes, 26, 2, "le");
     const height = unsigned(bytes, 28, 2, "le");
     if (width === undefined || height === undefined) return undefined;
@@ -323,8 +362,8 @@ function webpSize(bytes: Buffer): Size | undefined {
  * (VP8, VP8L or VP8X). No library reads the picture. Undefined when the
  * file is cut short, isn't such an image, says no size, or says zero. A
  * JPEG's frame and a PNG's header say how long they are: no size is read
- * unless the whole part is in the file, a PNG's with its check bytes. What
- * is read of a WebP's first part must be in the file too.
+ * unless the whole part is in the file, a PNG's with its check bytes. So
+ * must the first part of a WebP be.
  */
 export function imageSize(bytes: Buffer): Size | undefined {
   const start = bytes.toString("latin1", 0, 16);
