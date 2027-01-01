@@ -19,8 +19,8 @@ import {
   driverPriceSchema,
   servicePhoneSchema,
 } from "../../packages/contracts/src/local-service.ts";
-import { imageSize, photoProblem } from "./site-content.ts";
-import type { Workbook } from "./xlsx.ts";
+import { imageSize, isWholeImage, photoProblem } from "./site-content.ts";
+import type { Kind, Workbook } from "./xlsx.ts";
 
 export interface FromSheet {
   content: unknown;
@@ -116,9 +116,10 @@ const pad = (number: number) => String(number).padStart(2, "0");
 /** A time of day as a sheet stores it in a number cell, a part of a day: 0.2916666666666667 is 07:00. */
 function partOfDay(text: string): string | undefined {
   if (!/^0?\.\d+$/.test(text)) return undefined;
-  const minutes = Math.round(Number(text) * 24 * 60);
-  // A whole day is no time of day.
-  return minutes < 24 * 60
+  const exact = Number(text) * 24 * 60;
+  const minutes = Math.round(exact);
+  // Only a float's error is rounded away, and a whole day is no time of day.
+  return Math.abs(exact - minutes) < 1e-6 && minutes < 24 * 60
     ? `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
     : undefined;
 }
@@ -126,7 +127,7 @@ function partOfDay(text: string): string | undefined {
 /** "7:00" as "07:00". */
 function time(text: string): string | undefined {
   const match = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
-  if (!match) return partOfDay(text.trim());
+  if (!match) return undefined;
   if (Number(group(match, 1)) > 23 || Number(group(match, 2)) > 59) {
     return undefined;
   }
@@ -173,8 +174,12 @@ interface Tab {
   unknown: string[];
   /** The letters of the columns that say nothing in row 1 and a Ready row fills. */
   untitled: string[];
+  /** The headings this command has always read that row 1 says more than once. */
+  repeated: string[];
   /** The letter of the column whose row 1 says this. */
   column(heading: string): string;
+  /** What the cell was; undefined when the sheet doesn't say. */
+  kind(number: number, heading: string): Kind | undefined;
   /** The rows from 2 on. Rows 2 and 3 hold the hint and the example; the data starts at 4. */
   rows: [number, Record<string, string>][];
 }
@@ -195,14 +200,18 @@ function tab(
   if (!sheet) throw new Error(`the spreadsheet has no ${name} tab`);
   const titles = Object.entries(sheet.get(1) ?? {});
   const columns = new Map(titles.map(([letter, text]) => [key(text), letter]));
-  // Of two columns with one heading, only one would be read, and nothing would
-  // say which. Notes is never read, so it may be there twice.
-  for (const heading of [...headings, ...later]) {
-    if (heading === "Notes") continue;
-    if (titles.filter(([, text]) => key(text) === key(heading)).length > 1) {
-      throw new Error(`the ${name} tab has two columns headed "${heading}"`);
-    }
+  // Of two columns with one heading, only the last is read. The old headings
+  // keep that, with a note; a heading added later stops the command. Notes is
+  // never read, so it may be there twice.
+  const twice = (heading: string) =>
+    titles.filter(([, text]) => key(text) === key(heading)).length > 1;
+  const stops = later.find(twice);
+  if (stops !== undefined) {
+    throw new Error(`the ${name} tab has two columns headed "${stops}"`);
   }
+  const repeated = headings.filter(
+    (heading) => heading !== "Notes" && twice(heading),
+  );
   for (const heading of headings) {
     if (!columns.has(key(heading))) {
       throw new Error(`the ${name} tab has no column headed "${heading}"`);
@@ -241,6 +250,7 @@ function tab(
     name,
     unknown,
     untitled,
+    repeated,
     // Of a column added later, this command reads what is there: an error in
     // it keeps its row out, like in any other column it reads.
     headings: [
@@ -248,6 +258,8 @@ function tab(
       ...later.filter((heading) => columns.has(key(heading))),
     ],
     column: (heading) => columns.get(key(heading)) ?? "",
+    kind: (number, heading) =>
+      sheet.kinds?.get(`${columns.get(key(heading))}${number}`),
     rows,
   };
 }
@@ -262,7 +274,11 @@ interface Lists {
  * What says that a column is filled and not read: one with a heading this
  * command doesn't know, such as a mistyped one, or with no heading at all.
  */
-const unknownNotes = ({ name, unknown, untitled }: Tab) => [
+const unknownNotes = ({ name, unknown, untitled, repeated }: Tab) => [
+  ...repeated.map(
+    (heading) =>
+      `${name}: more than one column is headed "${heading}", so only the last one is read. Keep one of them`,
+  ),
   ...unknown.map(
     (heading) =>
       `${name}: the column headed "${shown(heading)}" isn't one this command reads, so nothing in it is used. Check the heading`,
@@ -302,6 +318,7 @@ interface Ready {
   name: string;
   /** The text of the cell under this heading; "" when the cell is empty. */
   get(heading: string): string;
+  kind(heading: string): Kind | undefined;
   /** Say why the row is left out. It gives an empty list, so a caller can return it. */
   left(reason: string): never[];
   /** Say what to look at, in a row that is used. */
@@ -360,6 +377,7 @@ function ready(tab: Tab, nameHeading: string, out: Lists): Ready[] {
       number,
       name,
       get: (heading) => row[tab.column(heading)] ?? "",
+      kind: (heading) => tab.kind(number, heading),
       left: (reason) => {
         out.left.push([number, `${at}: ${reason}`]);
         return [] as never[];
@@ -518,6 +536,8 @@ const DENIES = wholeWord([
   "nunca",
   "falta",
   "exceto",
+  "fora do ar",
+  "em breve",
 ]);
 
 /** What is closed ("banheiro fechado", "em obras") says what there isn't too. */
@@ -554,16 +574,57 @@ type Place = Record<string, unknown> & {
   photos?: Record<string, unknown>[];
 };
 
+/** A chat host anywhere in a text, with or without "https://". */
+const CHAT_IN_TEXT =
+  /(?<![\p{L}\p{N}-])(?:wa\.me|whatsapp\.com|t\.me|telegram\.me)(?![\p{L}\p{N}-]|\.[\p{L}\p{N}])/iu;
+/** A link with a user name or a password, anywhere in a text. */
+const LOGIN_IN_TEXT = /[a-z][\w+.-]*:\/\/[^\s/?#]+@/i;
+
+/** The private link a free text holds, said without repeating it, and what to do. */
+function privateLink(text: string): { what: string; fix: string } | undefined {
+  if (CHAT_IN_TEXT.test(text)) {
+    return {
+      what: "a link to WhatsApp or Telegram",
+      fix: "Write it without the link",
+    };
+  }
+  return LOGIN_IN_TEXT.test(text)
+    ? {
+        what: "a link with a user name or a password",
+        fix: "Write the link without them",
+      }
+    : undefined;
+}
+
+/** A day written in digits, which is no phone number. */
+const WRITTEN_DATE = /\d{4}-\d{2}-\d{2}|\d{1,2}([-./])\d{1,2}\1\d{4}/g;
+/** Eight digits or more, apart only by what a phone number is written with. */
+const PHONE_IN_TEXT = /\d(?:[\s().+\p{Pd}]*\d){7,}/u;
+const holdsPhone = (text: string) =>
+  PHONE_IN_TEXT.test(text.replace(WRITTEN_DATE, ";"));
+
 /**
  * What a cell such as "How to get there" or "Tips" says, as visitors read
- * it; undefined when the cell is empty, says nothing that shows or isn't
- * checked yet. What is used may hold a number: the note says so.
+ * it; undefined when the cell is empty, says nothing that shows, isn't
+ * checked yet or holds a private link, or, in "Tips", a phone number. Other
+ * numbers are used: the note says so.
  */
 function prose({ get, note }: Ready, heading: string): string | undefined {
   const text = get(heading).trim();
   // trim() keeps a zero-width space, and a launch refuses it as blank.
   if (isBlank(text)) {
     if (text !== "") note(blankNote(heading));
+    return undefined;
+  }
+  const secret = privateLink(text);
+  if (secret) {
+    note(`"${heading}" is left out: it holds ${secret.what}. ${secret.fix}`);
+    return undefined;
+  }
+  if (heading === "Tips" && holdsPhone(text)) {
+    note(
+      '"Tips" is left out: it holds what looks like a phone number. Write it without the number',
+    );
     return undefined;
   }
   if (unconfirmed(text)) note(uncheckedNote(heading));
@@ -907,11 +968,15 @@ function holidays(
     return problem(
       /^\d{4}-\d{2}-\d{2}$/.test(written)
         ? `its holiday "${written}" isn't a day of the calendar`
-        : `its holiday "${shown(written)}" can't be read. Write "25 Dec", "25 Dec 2026" or 2026-12-25`,
+        : `its holiday "${DATE_SHAPE.test(written) ? written : shown(written)}" can't be read. Write "25 Dec", "25 Dec 2026" or 2026-12-25`,
     );
   }
   return { list: [...new Set(list)].sort() };
 }
+
+/** The shape of a day written in digits, such as 25/12/2026: no phone number has it. */
+const DATE_SHAPE =
+  /^(?:(?:0?[1-9]|[12]\d|3[01])([-./])(?:0?[1-9]|1[0-2])\1(?:20)?\d{2}|20\d{2}([-./])(?:0?[1-9]|1[0-2])\2(?:0?[1-9]|[12]\d|3[01]))$/;
 
 /** A boat's four prices: the heading of each, and what the file calls it. */
 const FARES = [
@@ -1046,8 +1111,15 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
       .split(",")
       .map((part) => part.trim())
       .filter((part) => part !== "");
+    // Typed text such as "0.30" is no part of a day.
+    const numeric = !["text", "boolean"].includes(
+      row.kind("Departure times") ?? "",
+    );
+    const parts = numeric
+      ? written.map((part) => partOfDay(part))
+      : ([] as undefined[]);
     const times = written
-      .map((part) => time(part))
+      .map((part, n) => parts[n] ?? time(part))
       .filter((moment): moment is string => moment !== undefined);
     if (times.length === 0 || times.length !== written.length) {
       return left(
@@ -1127,6 +1199,11 @@ function boats(tab: Tab, out: Lists, today: string): Record<string, unknown>[] {
     }
     // What visitors read is used even when it holds a number: the note says so.
     noteNumbers(row, ["From", "To", "Operator"]);
+    // The owner sees a clock time in the cell, so the note says which was read.
+    const fromNumber = parts.filter((moment) => moment !== undefined);
+    if (fromNumber.length > 0) {
+      note(`"Departure times" is read as ${fromNumber.join(", ")}`);
+    }
     for (const { exception, written } of list) {
       if (addsToUsual(exception, list, days)) {
         note(
@@ -1184,8 +1261,13 @@ function extras(
   }
   if (kind) details.kind = kind;
 
-  const minutes = crossing(get("Crossing minutes"));
-  if (get("Crossing minutes").trim() !== "" && minutes === undefined) {
+  const ticked = row.kind("Crossing minutes") === "boolean";
+  const minutes = ticked ? undefined : crossing(get("Crossing minutes"));
+  if (ticked) {
+    note(
+      '"Crossing minutes" is left out: it is a tick box, not a number of minutes. Write it like 45',
+    );
+  } else if (get("Crossing minutes").trim() !== "" && minutes === undefined) {
     note(
       '"Crossing minutes" is left out: it isn\'t a whole number of minutes above zero. Write it like 45',
     );
@@ -1215,6 +1297,13 @@ function extras(
   const read: string[] = [];
   for (const [heading, name] of FARES) {
     const price = get(heading).trim();
+    // A ticked box reads as "1", which is no amount.
+    if (row.kind(heading) === "boolean") {
+      note(
+        `"${heading}" is left out: it is a tick box, not an amount. Write it like "R$ 14,00", "14,00" or 14.5`,
+      );
+      continue;
+    }
     const amount = unconfirmed(price) ? undefined : fare(price);
     if (unconfirmed(price)) note(uncheckedNote(heading));
     else if (price !== "" && amount === undefined) {
@@ -1621,6 +1710,10 @@ const SAYS_NOTHING = new Set([
  */
 function textProblem(heading: string, text: string): string {
   if (isBlank(text)) return `"${heading}" is empty, so the photo stays out`;
+  const secret = privateLink(text);
+  if (secret) {
+    return `"${heading}" holds ${secret.what}, so the photo stays out. ${secret.fix}`;
+  }
   const nothing =
     heading !== "What it shows" &&
     SAYS_NOTHING.has(plain(text).replace(/\s+/g, " ").trim());
@@ -1682,7 +1775,20 @@ function photoRows(
   const taken = new Set<string>();
   // The photos loaded for each place, each with its row: one place shows none twice.
   const loaded = new Map<Place, { number: number; bytes: Buffer }[]>();
-  for (const row of ready(tab, "Place", lists)) {
+  const rows = ready(tab, "Place", lists);
+  // An absent column reads as empty cells, which the owner can't fill in.
+  const missing = ["File name", "What it shows", "Author's credit"].filter(
+    (heading) => !tab.headings.includes(heading),
+  );
+  if (rows.length > 0) {
+    lists.notes.push(
+      ...missing.map(
+        (heading) =>
+          `${tab.name}: the tab has no column headed "${heading}", so no photo is used. Add the column`,
+      ),
+    );
+  }
+  for (const row of rows) {
     const { get, name, number, left: out, note } = row;
     const permissionOn = date(get("Permission on"));
     if (get("No recognizable person").trim() !== "1") {
@@ -1708,6 +1814,10 @@ function photoRows(
       out(
         `this place already has ${MAX_PLACE_PHOTOS} photos, the most the site shows, so the photo stays out`,
       );
+      continue;
+    }
+    if (missing.length > 0) {
+      out("the tab lacks a column a photo needs, so the photo stays out");
       continue;
     }
     const shows = get("What it shows").trim();
@@ -1790,6 +1900,12 @@ function photoRows(
     if (!size) {
       out(
         `${named(`its file "${fileName}"`)} has no width and height that can be read, so the photo stays out. Save it again as a JPEG, PNG or WebP`,
+      );
+      continue;
+    }
+    if (!isWholeImage(bytes)) {
+      out(
+        `${named(`its file "${fileName}"`)} isn't a whole image, so the photo stays out. Copy it again from the original, or save it again`,
       );
       continue;
     }

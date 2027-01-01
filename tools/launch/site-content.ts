@@ -115,6 +115,8 @@ const CAMERA_DATA = [
   "XMP ",
   "Photoshop 3.0\0",
   "Raw profile type",
+  // A PNG text entry's name, such as "exif:GPSLatitude".
+  "exif:",
 ];
 
 /** What is wrong with a photo, and what to do about it. */
@@ -241,6 +243,8 @@ function jpegSize(bytes: Buffer): Size | undefined {
     // A length counts its own two bytes.
     if (length === undefined || length < 2) return undefined;
     if (FRAME(marker)) {
+      // A shorter frame can't hold the size: what follows is something else.
+      if (length < 8) return undefined;
       // The frame holds its length, the sample precision, the height and the width.
       // A file that ends inside the frame, with its size already read, was cut short.
       if (at + length > bytes.length) return undefined;
@@ -325,4 +329,42 @@ export function refuseMadeUp(siteDir: string): void {
       );
     }
   }
+}
+
+/** Whether a PNG's parts run to its last one, IEND, each whole. */
+function wholePng(bytes: Buffer): boolean {
+  // Past the signature, each part is its length, its name, that much and a check.
+  for (let at = 8; at + 12 <= bytes.length;) {
+    const end = at + 12 + bytes.readUInt32BE(at);
+    if (end > bytes.length) return false;
+    if (four(bytes, at + 4) === "IEND") return true;
+    at = end;
+  }
+  return false;
+}
+
+/** Whether a JPEG has its scan and, after it, the marker that ends the image. */
+function wholeJpeg(bytes: Buffer): boolean {
+  for (let at = 2; at + 4 <= bytes.length;) {
+    if (bytes[at] !== 0xff) return false;
+    while (bytes[at] === 0xff) at++;
+    const marker = bytes[at++] ?? 0xd9;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+    const length = unsigned(bytes, at, 2, "be");
+    if (marker === 0xd9 || length === undefined || length < 2) return false;
+    at += length;
+    // In a scan's data an FF is never followed by D9. Bytes after the end are allowed.
+    if (marker === 0xda) return bytes.indexOf("\xff\xd9", at, "latin1") >= 0;
+  }
+  return false;
+}
+
+/** Whether a JPEG, PNG or WebP is all there, and not cut short. */
+export function isWholeImage(bytes: Buffer): boolean {
+  const start = bytes.toString("latin1", 0, 16);
+  if (JPEG.test(start)) return wholeJpeg(bytes);
+  if (IMAGE_START[".png"]?.test(start)) return wholePng(bytes);
+  // A WebP's header says how much follows its first 8 bytes.
+  const held = unsigned(bytes, 4, 4, "le");
+  return held !== undefined && 8 + held <= bytes.length;
 }

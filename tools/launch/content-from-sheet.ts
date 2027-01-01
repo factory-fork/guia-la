@@ -136,6 +136,19 @@ async function main(args: string[]): Promise<void> {
   // Only a file the Photos tab names is read, and only a regular file is a
   // photo: a link could lead anywhere out of the folder.
   const photosDir = join(dirname(out), "photos");
+  // A link in its place would lead both the reading and the copies elsewhere.
+  // A folder that isn't there, or can't be looked up, is left to the reading.
+  let folder;
+  try {
+    folder = lstatSync(photosDir, { throwIfNoEntry: false });
+  } catch {
+    folder = undefined;
+  }
+  if (folder?.isSymbolicLink()) {
+    throw new Stopped(
+      `${shown(photosDir, where)} is a link to another place. Replace it with a real folder that holds the photos, and run the command again`,
+    );
+  }
   const readPhoto: PhotoReader = (name) => {
     const path = join(photosDir, name);
     // A file this user may not look up or read is one more photo that stays

@@ -2,7 +2,12 @@
 // the letter of its column.
 import { inflateRawSync } from "node:zlib";
 
-export type Sheet = Map<number, Record<string, string>>;
+/** What a cell was: a number cell's text and typed text can look the same. */
+export type Kind = "text" | "number" | "boolean";
+/** `kinds` is by cell, such as "B4". A sheet built without it says nothing of them. */
+export type Sheet = Map<number, Record<string, string>> & {
+  kinds?: Map<string, Kind>;
+};
 export type Workbook = Map<string, Sheet>;
 
 const END_OF_DIRECTORY = 0x06054b50;
@@ -134,8 +139,15 @@ function cellText(body: string, type: string, strings: string[]): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
+/** The kind a cell's "t" says. A cell without one holds a number. */
+function cellKind(type: string): Kind {
+  if (type === "b") return "boolean";
+  return type === "" || type === "n" ? "number" : "text";
+}
+
 function readSheet(xml: string, strings: string[]): Sheet {
-  const sheet: Sheet = new Map();
+  const kinds = new Map<string, Kind>();
+  const sheet: Sheet = Object.assign(new Map(), { kinds });
   let count = 0;
   // A self-closing <row/> or <c/> holds nothing, and its attributes end in "/".
   for (const row of xml.matchAll(/<row\b([^>]*[^/])?>([\s\S]*?)<\/row>/g)) {
@@ -148,10 +160,12 @@ function readSheet(xml: string, strings: string[]): Sheet {
       column++;
       const tag = cell[1] ?? "";
       const letter = /\sr="([A-Z]+)\d+"/.exec(tag)?.[1] ?? letters(column);
-      const text = cellText(cell[2] ?? "", attribute(tag, "t"), strings);
+      const type = attribute(tag, "t");
+      const text = cellText(cell[2] ?? "", type, strings);
       if (text === "") continue;
       const cells = sheet.get(number) ?? {};
       cells[letter] = text;
+      kinds.set(`${letter}${number}`, cellKind(type));
       sheet.set(number, cells);
     }
   }

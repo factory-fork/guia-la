@@ -44,7 +44,7 @@ To write that file from the spreadsheet, give a link that anyone can open, or a 
     pnpm launch:content 'https://docs.google.com/spreadsheets/d/ID/edit'
     pnpm launch:content planilha.xlsx --out tools/launch/content/launch.json
 
-It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It loads the photos of the Photos tab too, from the folder `photos` beside the file it writes. The new file holds only what comes from the spreadsheet, so a translation that you added to the old file by hand isn't in it: copy that over from the file it kept. A row with data but no name is left out, and it is in the list only when its Status is `Ready`.
+It writes `tools/launch/content/launch.json` unless you name another file. When another file is there with different content, it keeps that one beside the new one and says so. Only the rows whose Status is `Ready` go in. The command lists each row it left out and why, and what to look at in the rows it used. Read both lists. It loads the photos of the Photos tab too, from the folder `photos` beside the file it writes. The new file holds only what comes from the spreadsheet, so anything you added to the old file by hand that isn't in the spreadsheet yet (photos, tips, translations) isn't in it: copy that over from the file it kept. A row with data but no name is left out, and it is in the list only when its Status is `Ready`.
 
 `25 Dec: 08:00, 10:00` in a boat's `Exceptions` column adds those times to the usual ones, which still run that day; the command says so under "Look at these". To replace the usual times, write both: `25 Dec: no boats; 25 Dec: 08:00, 10:00`.
 
@@ -130,13 +130,13 @@ Look at the site with your content on your own computer first, at `http://127.0.
 
 ### Columns to add to the spreadsheet
 
-Every tab works as it is. Give each column a heading of its own: when a heading the command reads is twice in row 1 of a tab, it stops and names it. When you need more, add a column with exactly the heading below, wherever you like on the tab. An empty cell is skipped. A cell that can't be read is left out with a note under "Look at these", and never guessed. A cell with a spreadsheet error, such as `#N/A`, is different: it keeps its whole row out, in an added column too. A heading the command doesn't know, such as a mistyped one, is named under "Look at these" when a `Ready` row has something in that column. So is a column with no heading in row 1, by its letter: what is in it is never read.
+Every tab works as it is. Give each column a heading of its own. When a heading of a column you add is twice in row 1 of a tab, the command stops and names it. When it is one of the columns the tab already had, the last one is read, and the command says so under "Look at these". When you need more, add a column with exactly the heading below, wherever you like on the tab. An empty cell is skipped. A cell that can't be read is left out with a note under "Look at these", and never guessed. A cell with a spreadsheet error, such as `#N/A`, is different: it keeps its whole row out, in an added column too. A heading the command doesn't know, such as a mistyped one, is named under "Look at these" when a `Ready` row has something in that column. So is a column with no heading in row 1, by its letter: what is in it is never read.
 
 Places:
 
 | Heading | Example | What the file gets |
 | --- | --- | --- |
-| `Tips` | `Leve água e protetor solar.` | `tips` |
+| `Tips` | `Leve água e protetor solar.` | `tips`. A tip with a phone number, a WhatsApp or Telegram link, or a link with a user name or password is left out |
 
 Boats:
 
