@@ -2,10 +2,13 @@
 
 **Disposition.** Cotijuba tides stay unavailable until a source is cleared.
 Since 2026-12-26 tides have one: [the Navy's 2027 table](#update-2026-12-26-the-navys-table).
-Since 2026-12-28 weather has a proposed source, Open-Meteo, recorded in
+Since 2026-12-28 weather has a source, Open-Meteo, recorded in
 [D-32](../../planning/decisions.md) and [the update below](#update-2026-12-28-open-meteo);
-it waits for owner approval and is not live before that.
-Serra has no tides or weather widget in this phase. No provider was activated.
+the owner approved D-32 on 2026-12-30. The launch configuration now enables
+Open-Meteo for the test and live sites, but no site has been launched with it or
+shown live weather yet.
+Serra has no tides or weather widget in this phase. No provider was activated
+by the checks recorded here.
 Primary sources below were accessed on **2026-12-13**; the Open-Meteo update records
 sources read and a point probe on **2026-12-28**. Prices are public reference prices
 in the listed currencies. No accounts, credentials or paid calls were used.
@@ -22,10 +25,10 @@ in the listed currencies. No accounts, credentials or paid calls were used.
   is a [synthetic fixture](../../packages/fixtures/serra/destination.json); a real
   Serra pilot needs an owner-confirmed location, elevation and time zone.
 - For comparison, assume one weather refresh each hour at the same UTC cadence,
-  with the same retry ceiling (four total attempts per target). Weather's proposed
+  with the same retry ceiling (four total attempts per target). Weather's
   schedule and contract are in [the weather spec](../features/weather/spec.md)
-  under D-32; they are not yet approved. This prices hourly refresh: 24 calls/day,
-  or 96/day with every retry.
+  under D-32, approved by the owner on 2026-12-30. This prices hourly refresh:
+  24 calls/day, or 96/day with every retry.
 - Each target uses one fixed coordinate or station and one request per attempt.
   Tide uses a sampled series for one local day. Weather uses one model selection,
   at most ten variables and at most seven days of forecast per request; ten
@@ -88,8 +91,11 @@ comparison.
   as evaluation-only, confirm in writing whether Small (€19/month on both
   pricing pages) or Medium (per the FAQ) carries commercial and distribution
   rights, and obtain a quote covering cache, public API and offline retention.
-- **Owner and weather maintainer:** Decide D-32 (Open-Meteo, `proposed`). The
-  model mix, source licences and free-tier limits are recorded in
+- **Owner and weather maintainer:** D-32 (Open-Meteo) is approved (owner,
+  2026-12-30). The owner launches the test site first and checks the actual CPU
+  time of its hourly scheduled invocation against the free 10 ms limit before
+  the live launch; the launch configuration alone does not show live weather.
+  The model mix, source licences and free-tier limits are recorded in
   [Update 2026-12-28: Open-Meteo](#update-2026-12-28-open-meteo); repeat the
   point probe when Open-Meteo changes its default model choice. If the guide
   adds ads or subscriptions, check MET Norway's terms and attribution before
@@ -126,8 +132,8 @@ What this worksheet asks to be recorded for it:
 
 ### Update 2026-12-28: Open-Meteo
 
-The owner's brief for #228 chose Open-Meteo, recorded as proposed D-32. What
-this worksheet records for it:
+The owner's brief for #228 chose Open-Meteo, recorded as D-32; the owner
+approved it on 2026-12-30. What this worksheet records for it:
 
 | Asked for | Recorded |
 | --- | --- |
@@ -141,7 +147,7 @@ this worksheet records for it:
 | Terms and commercial boundary | Free API use is non-commercial; sites with ads or subscriptions are commercial. The guide has neither now; if it adds either, MET Norway is the fallback after its terms and attribution are checked. [Terms][omTerms] |
 | Cost and limits | US$0 on the free tier. Limits: 600 calls/minute, 5,000/hour, 10,000/day, 300,000/month, applied by IP address and application, so shared Cloudflare IPs can see 429s early; treat them as normal. Paid plans exist, but their price is not shown on the page read and spending needs the owner (D-08). [Pricing][omPrice] |
 | Counted call budget | 10 variables at one location for at most 7 days is one counted call. More than 10 variables or more than 2 weeks counts as multiple calls (15 variables over 2 weeks = 1.5). Hourly refresh: 24 calls/day, 96/day with every retry; 744/month, 2,976/month with retries over 31 days |
-| Decision status | D-32 is `proposed`; owner approval is still needed and no provider is activated |
+| Decision status | D-32 is approved (owner, 2026-12-30). The launch configuration enables Open-Meteo for the test and live sites; no live weather is shown until the owner launches and the first hourly run succeeds |
 
 ## Worksheet audit and handoff
 
@@ -149,9 +155,11 @@ this worksheet records for it:
   the two matrices, the 31-day budget, the unknowns with follow-up owners and
   the OCA/manual dispositions above. Coverage evidence is documentary.
 - [08-11 handoff](../features/phase-08-verticals/plan.md#L407) can attach this
-  worksheet with unavailable dispositions. Weather acceptance still requires
-  the owner's explicit unavailable-only acceptance per the plan unless the
-  owner approves D-32 and the weather feature replaces it.
+  worksheet with unavailable dispositions. At the time of that handoff, weather
+  acceptance required the owner's explicit unavailable-only acceptance per the
+  plan unless the owner approved D-32 and the weather feature replaced it; on
+  2026-12-30 the owner approved D-32 and the weather feature replaces that
+  disposition. This does not settle broader Phase 08 acceptance.
 
 [oca]: https://oca.eco.br/pt_br/banco-de-dados/tabua-de-mares/
 [oca26]: https://oca.eco.br/wp-content/uploads/2026/03/PP000010_previsao.pdf

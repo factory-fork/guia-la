@@ -53,9 +53,10 @@ import { sampleContent } from "./sample-content";
 import { headersFile, prepareSite } from "./site";
 import { repoRoot, workerConfig, type LaunchEnv } from "./worker-config";
 
-// The weather is off in the repository (tools/launch/activation.ts) until the
-// owner approves D-32. The tests that need it on switch it here and put it
-// back afterwards; every other test sees the committed setting, off.
+// The test fixtures default the weather off, whatever the repository's
+// committed setting is (tools/launch/activation.ts). The tests that need it
+// on switch it here and put it back afterwards; a test that needs the
+// committed setting reads it with vi.importActual.
 const activation = vi.hoisted(() => ({
   weather: "off" as WeatherActivation,
 }));
@@ -497,8 +498,9 @@ describe("the scheduled work of a launch", () => {
     );
     const row =
       register.split("\n").find((line) => line.startsWith("| D-32 |")) ?? "";
-    // The third cell of the row: `proposed` today, `approved (owner, the
-    // day)` once the owner decides. A row that can't be read approves nothing.
+    // The third cell of the row: `approved (owner, 2026-12-30)` now; anything
+    // else, or a row that can't be read, approves nothing, and the switch must
+    // then be off.
     const status = row.split("|")[3]?.trim() ?? "";
     if (status.startsWith("approved")) return;
     expect(committed).toBe(OFF);
@@ -507,6 +509,7 @@ describe("the scheduled work of a launch", () => {
   it.each(ONLINE)(
     "%s: with the weather off, a launch sends no cron and names no job",
     (env) => {
+      weatherIs(OFF);
       const { crons, vars } = launched(env);
       // An empty list takes no earlier cron away online: cf drops it
       // (cloudflare.test.ts).
@@ -524,6 +527,22 @@ describe("the scheduled work of a launch", () => {
       expect(crons).toEqual([WEATHER_CRON]);
       expect(crons).not.toContain(TIDE_INGEST_CRON);
       expect(vars.SCHEDULED_JOBS).toBe(WEATHER_JOB);
+    },
+  );
+
+  it.each(ONLINE)(
+    "%s: the committed activation sends exactly the cron and names the job it stands for",
+    async (env) => {
+      const { weatherActivation: committed } =
+        await vi.importActual<typeof import("./activation.ts")>(
+          "./activation.ts",
+        );
+      weatherIs(committed);
+      const { crons, vars } = launched(env);
+      expect(WEATHER_CRON).toBe("17 * * * *");
+      expect(crons).toEqual(committed === OFF ? [] : [WEATHER_CRON]);
+      expect(crons).not.toContain(TIDE_INGEST_CRON);
+      expect(vars.SCHEDULED_JOBS).toBe(committed);
     },
   );
 

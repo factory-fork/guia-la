@@ -27,9 +27,9 @@ import {
   tools,
 } from "./cloudflare-rehearsal";
 
-// The weather is off in the repository (tools/launch/activation.ts) until the
-// owner approves D-32. The tests that need it on switch it here; every other
-// test launches with the committed setting, off.
+// The test fixtures default the weather off, whatever the repository's
+// committed setting is (tools/launch/activation.ts). The tests that need it
+// on switch it here; every other test launches with the fixture's off setting.
 const activation = vi.hoisted(() => ({
   weather: "off" as WeatherActivation,
 }));

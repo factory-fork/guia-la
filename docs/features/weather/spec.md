@@ -2,15 +2,18 @@
 
 - **Intent:** [intent.md](intent.md)
 - **Requirements:**
-  1. **Source decision (D-32, proposed).** Open-Meteo is the weather source
+  1. **Source decision (D-32, approved).** Open-Meteo is the weather source
      while the guide has no ads and no subscriptions. The free API is for
      non-commercial use; sites with ads or subscriptions are commercial use.
      If the guide adds either, MET Norway is the fallback, after its terms and
-     attribution are checked. D-32 stays `proposed` and needs owner approval;
-     no provider is activated before that.
-  2. **Licence and credit.** Open-Meteo API data are CC BY 4.0. Both places
-     show a visible link to Open-Meteo beside the weather, link the CC BY 4.0
-     licence, and say that the guide rounds the numbers. Underlying model
+     attribution are checked. D-32 is approved (owner, 2026-12-30). The launch
+     configuration enables Open-Meteo for the test and live sites; a site asks
+     for and shows live weather only after it is launched and the first hourly
+     run stores a forecast.
+  2. **Licence and credit.** Open-Meteo API data are CC BY 4.0. The
+     temperature on the home map, the home card and the weather page each show
+     a visible link to Open-Meteo beside the weather. The card and the page
+     also link the CC BY 4.0 licence and say that the guide rounds the numbers. Underlying model
      licences are separate: today the default answer at -1.26, -48.56 equals
      `ecmwf_ifs` in all 168 hours for every variable except UV, which equals
      `gfs_seamless`; it differs from `ukmo_seamless`. So today the sources are
@@ -43,8 +46,9 @@
      data to it. Validate every answer with a schema before storing it. Store
      the last good forecast per destination in D1 with its source and fetch
      time, through a new migration. On a timeout, a 429 or a bad answer, keep
-     the last good forecast, log it, and retry at most as the tide ingest does;
-     a determined invalid answer is not retried.
+     the last good forecast and log it. Only a timeout, a network error or a
+     server error is retried, at most as the tide ingest does; a 429 or an
+     invalid answer ends the run (D-32).
   7. **Launch Worker cron.** The launch Worker has no cron today because the
      API's own scheduled job would load made-up tides. Add a cron for weather
      only. Replace the test that holds the current rule with one proving the
@@ -133,11 +137,12 @@
 - **Flags:** Applies SPEC.md §8 (upstream calls server-side; explicit error and
   freshness semantics; freshness fields), §9 (server-side timezone math in
   `America/Belem`, never the device clock) and §10/§10a (offline and six
-  locales). D-32 is `proposed`, not approved; it does not change D-08, D-10,
-  D-13 or D-30. The route is an app page rather than a widget package, which
-  avoids package and lockfile changes. Replacing the tides widget's weather
-  card matches the owner's brief for #228; the old "unavailable only" weather
-  disposition is superseded once D-32 is approved and the feature lands.
+  locales). D-32 is approved (owner, 2026-12-30); it does not change D-08,
+  D-10, D-13 or D-30. The route is an app page rather than a widget package,
+  which avoids package and lockfile changes. Replacing the tides widget's
+  weather card matches the owner's brief for #228; the old "unavailable only"
+  weather disposition is superseded now that D-32 is approved and the feature
+  lands.
 
 - **Checked facts not to overstate:** the 2026-12-28 point probe at -1.26,
   -48.56 answered from grid point -1.3005, -48.4834, about 9.6 km away, so the

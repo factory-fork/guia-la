@@ -93,7 +93,9 @@ moto-taxi pages in those widgets' own catalogs. The Transport page is now "Boats
 - The tides page shows today's table only.
 - Weather (#228) follows its own [weather spec](../weather/spec.md) and
   [weather plan](../weather/plan.md): the source is Open-Meteo under D-32,
-  `proposed`, and the weather page is `/<locale>/weather`.
+  approved (owner, 2026-12-30), and the weather page is `/<locale>/weather`.
+  The launch configuration enables it; live weather appears after the next
+  launch and first hourly forecast.
 - The page background keeps its earlier warm white. The splash screen in
   `app.config.ts` must match it, and changing that file starts store builds.
 

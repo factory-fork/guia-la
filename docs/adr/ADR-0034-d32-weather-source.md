@@ -1,7 +1,7 @@
 # ADR-0034. Open-Meteo as the weather source
 
 - **Decision register:** D-32
-- **Status:** proposed
+- **Status:** approved — owner, 2026-12-30 (said in the working session: "approve open-meteo", and on 2027-01-01: "turn on weather, making sure seniors approve it"; both quoted on pull request #283)
 - **Date:** 2026-12-28
 - **Deciders:** owner
 - **Phase gate:** 09/10
@@ -31,7 +31,7 @@ Open-Meteo's free API is for non-commercial use and the guide's terms (non-comme
 
 (c) Cost and limits: US$0 on the free tier, for non-commercial use only. Limits are 600 calls/minute, 5,000/hour, 10,000/day and 300,000/month, applied by IP address and application. Other Cloudflare customers may share the IP, so 429 answers are normal: the run ends, the last good forecast stays, and the next hourly run asks again. Only a timeout, a network error or a server error is retried in the same run, within the same small bound as tides. More than 10 variables or more than 2 weeks counts as more than one call (15 variables over 2 weeks = 1.5 calls). Asking for at most 10 variables and at most 7 days at one fixed point is one counted call; hourly refresh is 24 calls/day, or 96/day with every retry. Paid plans exist, but their price was not shown on the pricing page read on 2026-12-28 and any paid plan needs the owner (D-08).
 
-(d) Owner approval is still needed. This record stays `proposed`; no provider is activated and no live weather is shown until the owner approves it.
+(d) The owner approved Open-Meteo on 2026-12-30.
 
 ## Evidence
 

@@ -41,7 +41,7 @@ On any conflict, the register wins.
 | [ADR-0031](ADR-0031-d29-review-without-ohmybug.md) | D-29 | Review without OhMyBug, and the senior deadlock rule | approved (owner, 2026-12-25) |
 | [ADR-0032](ADR-0032-d30-small-launch-cotiju-app.md) | D-30 | Small public launch on cotiju.app | approved (owner, 2026-12-26) |
 | [ADR-0033](ADR-0033-d31-moto-taxi-drivers.md) | D-31 | Moto-taxi drivers in the guide | approved (owner, 2026-12-27) |
-| [ADR-0034](ADR-0034-d32-weather-source.md) | D-32 | Open-Meteo as the weather source | proposed |
+| [ADR-0034](ADR-0034-d32-weather-source.md) | D-32 | Open-Meteo as the weather source | approved (owner, 2026-12-30) |
 | [ADR-0035](ADR-0035-d33-chat-yes-staging-qa.md) | D-33 | Owner's yes in chat, and QA proof on Cloudflare | approved (owner, 2026-12-30) |
 | [ADR-0036](ADR-0036-d34-open-licence-photos.md) | D-34 | Photos under an open licence | approved (owner, 2027-01-01) |
 
