@@ -41,7 +41,11 @@
         "hours": "in {{hours}} Std. {{minutes}} Min.",
         "minutes": "in {{minutes}} Min.",
         "now": "jetzt",
-        "lastTide": "Der letzte Wechsel des Tages war um {{time}}."
+        "lastTide": "Der letzte Wechsel des Tages war um {{time}}.",
+        "tomorrow": "Erste Gezeit morgen",
+        "nowRising": "Jetzt, steigend",
+        "nowFalling": "Jetzt, fallend",
+        "nowOnly": "Jetzt"
       }
     }
   }

@@ -16,6 +16,7 @@ import type {
 } from "@guia-la/contracts";
 
 import { apiBaseUrlFor, getAppConfig } from "@/config/runtime";
+import { API_READ_DEADLINE_MS } from "@/hooks/use-api-read";
 
 /**
  * The API of this build (spec mvp-cotijuba 3, 4): widget hosts read through
@@ -98,8 +99,36 @@ function requireFreshClient(): ApiClient {
  * offline worker never keeps it.
  */
 export async function readServerTime(): Promise<number> {
+  const asked = Date.now();
+  const began = performance.now();
   const result = await requireFreshClient().getMetaBuild();
-  return Date.parse(answered(result).meta.generated_at);
+  const time = Date.parse(answered(result).meta.generated_at);
+  const date = Date.now();
+  const steady = performance.now();
+  // The screens drop an answer that comes this late, or after a sleep: it says
+  // what time it was, not what time it is.
+  const late = Math.max(Math.abs(date - asked), steady - began);
+  // Every answer is a little old when it arrives, so of two the one that puts
+  // the present later is closer: an older answer may come after a newer one.
+  if (late < API_READ_DEADLINE_MS && time >= (countedTime() ?? time)) {
+    serverTime = { time, date, steady };
+  }
+  return time;
+}
+
+/** The API's time when it was last read, and the phone's two counts then. */
+let serverTime: { time: number; date: number; steady: number } | null = null;
+
+/**
+ * The present instant by the API's clock, or null while that is unknown. The
+ * phone's two counts part when it sleeps or its clock is changed: the API's
+ * time is then unknown again, as in hooks/use-server-clock.ts.
+ */
+function countedTime(): number | null {
+  if (serverTime === null) return null;
+  const gone = performance.now() - serverTime.steady;
+  const parted = Math.abs(Date.now() - serverTime.date - gone) > 5_000;
+  return parted ? null : serverTime.time + gone;
 }
 
 /**
@@ -193,11 +222,89 @@ function timeFares<T>(
  * mvp-cotijuba 7). The tide screen reads the envelope: meta.valid_until ends
  * the answer's validity, and an answer that is not ok is what makes the
  * screen show its own error and retry. So nothing is cut down or rejected
- * here; only a build with no API rejects.
+ * here; only a build with no API rejects. details=1 opts in to the next day's
+ * first tide; without it the answer is the one the previous release parses.
+ * An API that refuses the key (an open tab after a rollback) or does not
+ * answer at all (the previous offline worker only saved the plain address)
+ * is asked once more without it, and that answer is returned whole.
+ *
+ * On a stalled connection the saved answer opens. The offline worker does that
+ * after 4 seconds, but the previous one only for the plain address, so the
+ * page looks for itself just before the screen gives up at 5. `saved: false`
+ * leaves that out, for a read whose purpose is to save a new answer.
  */
-export async function readTides(): Promise<ApiResult<TideData>> {
+export async function readTides({ saved = true } = {}): Promise<
+  ApiResult<TideData>
+> {
+  const asked = askTides();
+  if (!saved) return asked;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SAVED_TIDES_MS);
+  });
+  try {
+    const first = await Promise.race([asked, slow.then(savedTides)]);
+    return first ?? (await asked);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * As late as leaves time to read the saved answer before the tide screen's 5
+ * seconds: until then the network's own answer still comes first.
+ */
+const SAVED_TIDES_MS = 4_700;
+
+/**
+ * The newest tides in the browser's saved answers that are still valid. Never
+ * asks the network. An expired one would replace the screen's "Try again" with
+ * an answer that can't be used. The API's time decides that, and the phone's
+ * clock only while the API's time is unknown (SPEC.md 9), as on the screen,
+ * which still checks the validity itself.
+ */
+async function savedTides(): Promise<ApiResult<TideData> | null> {
+  const baseUrl = apiBaseUrlFor(getAppConfig().apiUrl, platform());
+  if (baseUrl === null || typeof caches === "undefined") return null;
+  const client = createClient({
+    baseUrl,
+    fetch: async (url) => {
+      const saved = await caches.match(url);
+      if (!saved) throw new Error("no saved tides");
+      return saved;
+    },
+  });
+  const params = { slug: getAppConfig().destinationId };
+  const found = await Promise.all([
+    client.getTides(params, { details: "1" }),
+    client.getTides(params, {}),
+  ]);
+  const now = countedTime() ?? Date.now();
+  let newest: Extract<ApiResult<TideData>, { ok: true }> | null = null;
+  for (const result of found) {
+    if (!result.ok) continue;
+    const { generated_at, valid_until } = result.meta;
+    if (valid_until !== null && Date.parse(valid_until) <= now) continue;
+    if (
+      newest === null ||
+      Date.parse(generated_at) > Date.parse(newest.meta.generated_at)
+    ) {
+      newest = result;
+    }
+  }
+  return newest;
+}
+
+async function askTides(): Promise<ApiResult<TideData>> {
   const client = requireClient();
-  return client.getTides({ slug: getAppConfig().destinationId });
+  const params = { slug: getAppConfig().destinationId };
+  let result = await client.getTides(params, { details: "1" });
+  if (refusedDetails(result)) {
+    result = await client.getTides(params, {});
+  } else if (!result.ok && result.status === 0) {
+    result = await client.getTides(params, {});
+  }
+  return result;
 }
 
 /**

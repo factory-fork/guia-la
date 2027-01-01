@@ -1,0 +1,878 @@
+# Evidence runs: tides-next (issue #227)
+# Red commit: 4b681de6 (feature docs and failing tests, before the change)
+
+## 1. RED run (before implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/tides.test.ts apps/api/test/tides.test.ts apps/api/test/tides-route.test.ts packages/widgets/tides/src/view.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 1
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |api| apps/api/test/tides.test.ts (40 tests | 1 failed) 183ms
+   ❯ resolveTideDay: a published table (8)
+     × gives the first tide of the next local day from the same table 16ms
+ ❯ |packages| packages/widgets/tides/src/screen.test.tsx (31 tests | 2 failed) 3191ms
+   ❯ tides screen with data (23)
+     × leads with the next tide, and says only what the table tells 161ms
+     × after the day's last tide counts down to tomorrow's first tide 118ms
+ ❯ |packages| packages/widgets/tides/src/view.test.ts (31 tests | 2 failed) 364ms
+   ❯ toTidesView (17)
+     × carries the next day's first tide from the table answer 37ms
+     × has no next day's tide when the table answer does not carry one 2ms
+ ❯ |packages| packages/contracts/src/tides.test.ts (2 tests | 1 failed) 31ms
+   ❯ tideDataSchema (2)
+     × parses a table answer carrying the next day's first tide 15ms
+ ❯ |api| apps/api/test/tides-route.test.ts (39 tests | 1 failed) 10076ms
+   ❯ tides: a published table (4)
+     × carries the next day's first tide when the table covers that day 123ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/contracts/src/tides.test.ts > tideDataSchema > parses a table answer carrying the next day's first tide
+AssertionError: [{"code":"unrecognized_keys","keys":["next_day_tide"],"path":[],"message":"Unrecognized key: \"next_day_tide\""}]: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/contracts/src/tides.test.ts:48:66
+     46|       },
+     47|     });
+     48|     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(…
+       |                                                                  ^
+     49|     if (!parsed.success || !parsed.data.data_available) return;
+     50|     expect(parsed.data.next_day_tide).toEqual({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/screen.test.tsx > tides screen with data > leads with the next tide, and says only what the table tells
+AssertionError: expected 'widgets.tides.next.rising14:35widgets…' to be 'widgets.tides.next.rising14:35widgets…' // Object.is equality
+
+Expected: "widgets.tides.next.rising14:35widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)"
+Received: "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)"
+
+ ❯ packages/widgets/tides/src/screen.test.tsx:216:33
+    214|       await settle();
+    215|       const band = view.container.querySelector('[data-testid="next-ti…
+    216|       expect(band?.textContent).toBe(
+       |                                 ^
+    217|         "widgets.tides.next.rising14:35widgets.tides.tableStation(stat…
+    218|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/screen.test.tsx > tides screen with data > after the day's last tide counts down to tomorrow's first tide
+AssertionError: expected 'widgets.tides.next.lastTide(time=20:5…' to be 'widgets.tides.next.tomorrow02:10widge…' // Object.is equality
+
+Expected: "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)"
+Received: "widgets.tides.next.lastTide(time=20:50)"
+
+ ❯ packages/widgets/tides/src/screen.test.tsx:248:33
+    246|       await settle();
+    247|       const band = view.container.querySelector('[data-testid="next-ti…
+    248|       expect(band?.textContent).toBe(
+       |                                 ^
+    249|         "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(st…
+    250|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/view.test.ts > toTidesView > carries the next day's first tide from the table answer
+AssertionError: expected { kind: 'table', …(6) } to match object { Object (kind, nextDayTide) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "kind": "table",
+-   "nextDayTide": {
+-     "at": "2027-01-15T05:10:00.000Z",
+-     "heightM": 3.4,
+-     "localTime": "02:10",
+-     "turn": "high",
+-   },
+  }
+
+ ❯ packages/widgets/tides/src/view.test.ts:84:18
+     82|   it("carries the next day's first tide from the table answer", () => {
+     83|     const view = toTidesView(tableDayWithNextDay, at("2027-01-15T01:00…
+     84|     expect(view).toMatchObject({
+       |                  ^
+     85|       kind: "table",
+     86|       nextDayTide: {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |packages| packages/widgets/tides/src/view.test.ts > toTidesView > has no next day's tide when the table answer does not carry one
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/widgets/tides/src/view.test.ts:99:7
+     97|     expect(
+     98|       (view as unknown as { nextDayTide?: unknown }).nextDayTide,
+     99|     ).toBeNull();
+       |       ^
+    100|   });
+    101|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > carries the next day's first tide when the table covers that day
+AssertionError: expected undefined to deeply equal { Object (at, local_time, ...) }
+
+- Expected:
+{
+  "at": "2027-10-02T04:20:00.000Z",
+  "height_m": 2.2,
+  "local_time": "01:20",
+  "turn": "high",
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/test/tides-route.test.ts:719:32
+    717|     const { data } = tideResponseSchema.parse(await res.json());
+    718|     if (!data.data_available) throw new Error("expected available");
+    719|     expect(data.next_day_tide).toEqual({
+       |                                ^
+    720|       at: "2027-10-02T04:20:00.000Z",
+    721|       local_time: "01:20",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |api| apps/api/test/tides.test.ts > resolveTideDay: a published table > gives the first tide of the next local day from the same table
+AssertionError: expected undefined to deeply equal { at: 1806640680000, …(2) }
+
+- Expected:
+{
+  "at": 1806640680000,
+  "heightM": 1.18,
+  "turn": "low",
+}
+
++ Received:
+undefined
+
+ ❯ apps/api/test/tides.test.ts:485:58
+    483|     const r = resolve(noon, [table()], []);
+    484|     if (!r.available) throw new Error("expected available");
+    485|     expect((r as { nextDayTide?: unknown }).nextDayTide).toEqual({
+       |                                                          ^
+    486|       at: ms("2027-04-02T01:38:00-03:00"),
+    487|       heightM: 1.18,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  5 failed (5)
+      Tests  7 failed | 136 passed (143)
+   Start at  14:20:55
+   Duration  13.26s (tests 61%, transform 17%, import 17%, environment 4%)
+
+
+## 2. GREEN run (after implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/tides.test.ts apps/api/test/tides.test.ts apps/api/test/tides-route.test.ts packages/widgets/tides/src/view.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 0
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  5 passed (5)
+      Tests  143 passed (143)
+   Start at  14:23:25
+   Duration  6.30s (tests 67%, import 24%, environment 5%, transform 4%)
+
+
+## 3. Supporting checks
+Command: pnpm api:generate
+Exit status: 0; openapi.json updated with next_day_tide.
+
+Command: pnpm i18n:check
+Exit status: 0; i18n:check OK — 6 locales x 144 keys (reference: en).
+
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/contracts/src/openapi.test.ts packages/contracts/src/tides.test.ts --maxWorkers=2
+Exit status: 0; 2 files passed, 18 tests passed.
+
+## 4. ROUND 2: say whether tomorrow's first tide is high or low
+
+### RED run (before implementation)
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 1
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |packages| packages/widgets/tides/src/screen.test.tsx (32 tests | 1 failed) 1770ms
+   ❯ tides screen with data (24)
+     × after the day's last tide counts down to tomorrow's first tide 102ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |packages| packages/widgets/tides/src/screen.test.tsx > tides screen with data > after the day's last tide counts down to tomorrow's first tide
+AssertionError: expected 'widgets.tides.next.tomorrow02:10widge…' to be 'widgets.tides.next.tomorrow02:10widge…' // Object.is equality
+
+Expected: "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.high, widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)"
+Received: "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)"
+
+ ❯ packages/widgets/tides/src/screen.test.tsx:248:33
+    246|       await settle();
+    247|       const band = view.container.querySelector('[data-testid="next-ti…
+    248|       expect(band?.textContent).toBe(
+       |                                 ^
+    249|         "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(st…
+    250|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 31 passed (32)
+   Start at  14:26:45
+   Duration  4.46s (tests 43%, import 24%, environment 21%, transform 11%, worker 1%)
+
+
+### GREEN run (after implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 0
+
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  14:29:28
+   Duration  2.94s (tests 38%, import 28%, environment 24%, transform 9%, setup 1%)
+
+## 5. ROUND 3: don't break apps that are already installed
+
+The next day's tide is now only sent with `details=1`, the app asks with it,
+and the offline worker keeps the two addresses apart with the old-address
+fallback. Two of the new tests passed already in the red run: the screen's
+midnight test (the widget already drops the band when the host's now passes
+the day) and the offline worker's separate-entries test (the cache is already
+keyed by the full address). Only the fallback needed the change.
+
+### RED run (before implementation; commit 6a2564d8)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides-route.test.ts apps/app/src/data/api.test.ts tools/offline/offline.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 1
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |app| apps/app/src/data/api.test.ts (40 tests | 2 failed) 196ms
+   ❯ tide reader (5)
+     × reads the tides whole, for the build's destination, and asks for details 22ms
+     × reads for the destination the build serves 2ms
+ ❯ |tools| tools/offline/offline.test.ts (55 tests | 1 failed) 1236ms
+   ❯ a tides answer, asked for with details (2)
+     × opens the answer the previous release saved when the detailed one is not saved 16ms
+ ❯ |api| apps/api/test/tides-route.test.ts (41 tests | 3 failed) 5911ms
+   ❯ tides: a published table (6)
+     × carries the next day's first tide when the table covers that day 107ms
+     × keeps the previous release's answer unless details=1 is asked 102ms
+     × omits the next day's tide on the table's last covered day 94ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > carries the next day's first tide when the table covers that day
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:717:41
+    715|     ]);
+    716|     const res = await w.get(BASE + "?details=1");
+    717|     const { data } = tideResponseSchema.parse(await res.json());
+       |                                         ^
+    718|     if (!data.data_available) throw new Error("expected available");
+    719|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > keeps the previous release's answer unless details=1 is asked
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:751:41
+    749|     ]);
+    750|     const plain = tideResponseSchema.parse(await (await w.get(BASE)).j…
+    751|     const detailed = tideResponseSchema.parse(
+       |                                         ^
+    752|       await (await w.get(BASE + "?details=1")).json(),
+    753|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |api| apps/api/test/tides-route.test.ts > tides: a published table > omits the next day's tide on the table's last covered day
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "path": [
+      "data"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "expected": "object",
+    "code": "invalid_type",
+    "path": [
+      "meta"
+    ],
+    "message": "Invalid input: expected object, received undefined"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "error"
+    ],
+    "path": [],
+    "message": "Unrecognized key: \"error\""
+  }
+]
+ ❯ apps/api/test/tides-route.test.ts:791:41
+    789|     ]);
+    790|     const res = await w.get(BASE + "?details=1");
+    791|     const { data } = tideResponseSchema.parse(await res.json());
+       |                                         ^
+    792|     if (!data.data_available) throw new Error("expected available");
+    793|     expect(data).not.toHaveProperty("next_day_tide");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > opens the answer the previous release saved when the detailed one is not saved
+TypeError: offline
+ ❯ Net.fetch tools/offline/offline.test.ts:57:29
+     55|     const url = new URL(typeof input === "string" ? input : input.url,…
+     56|     this.calls.push({ url: url.href, credentials: init?.credentials });
+     57|     if (!this.online) throw new TypeError("offline");
+       |                             ^
+     58|     if (this.stuck) return new Promise<Response>(() => {});
+     59|     const answer = this.answers.get(url.href) ?? this.answers.get(url.…
+ ❯ fetch tools/offline/offline.test.ts:123:11
+ ❯ data evalmachine.<anonymous>:347:19
+ ❯ tools/offline/offline.test.ts:962:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > reads the tides whole, for the build's destination, and asks for details
+AssertionError: expected 'https://api.example.test/v1/destinati…' to be 'https://api.example.test/v1/destinati…' // Object.is equality
+
+Expected: "https://api.example.test/v1/destinations/cotijuba/tides?details=1"
+Received: "https://api.example.test/v1/destinations/cotijuba/tides"
+
+ ❯ apps/app/src/data/api.test.ts:424:28
+    422|
+    423|     // details=1 opts in to fields the previous release does not know.
+    424|     expect(requestedUrl()).toBe(
+       |                            ^
+    425|       "https://api.example.test/v1/destinations/cotijuba/tides?details…
+    426|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > reads for the destination the build serves
+AssertionError: expected 'https://api.example.test/v1/destinati…' to be 'https://api.example.test/v1/destinati…' // Object.is equality
+
+Expected: "https://api.example.test/v1/destinations/serra/tides?details=1"
+Received: "https://api.example.test/v1/destinations/serra/tides"
+
+ ❯ apps/app/src/data/api.test.ts:435:28
+    433|     await readTides();
+    434|
+    435|     expect(requestedUrl()).toBe(
+       |                            ^
+    436|       "https://api.example.test/v1/destinations/serra/tides?details=1",
+    437|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed | 1 passed (4)
+      Tests  6 failed | 163 passed (169)
+   Start at  14:59:26
+   Duration  7.57s (tests 64%, import 26%, transform 5%, environment 5%)
+
+### GREEN run (after implementation)
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides-route.test.ts apps/app/src/data/api.test.ts tools/offline/offline.test.ts packages/widgets/tides/src/screen.test.tsx --maxWorkers=2
+Exit status: 0
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  4 passed (4)
+      Tests  169 passed (169)
+   Start at  15:00:36
+   Duration  8.21s (tests 67%, import 25%, environment 5%, transform 4%)
+
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm api:generate
+Exit status: 0; openapi.json gained the tides details query, operations.gen.ts its query list entry.
+
+Command: NO_COLOR=1 PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/api/test/tides.test.ts packages/contracts/src/tides.test.ts packages/contracts/src/openapi.test.ts packages/api-client/src/codegen.test.ts packages/api-client/src/client.types.test.ts --maxWorkers=2
+Exit status: 0; 5 files passed, 76 tests passed.
+
+## 6. ROUND 4: ask again without details=1 after a rollback or offline
+
+`readTides` now asks once more without the query when the API refuses the key
+(400 bad_request: an open tab or installed app newer than the API after a
+rollback) or gives no answer at all (status 0: the previous offline worker only
+holds the address without the query). The second answer is returned whole, a
+failure included, and any other error is asked once only. Four of the five new
+tests failed in the red run; the 500 test passed already.
+
+### RED run (before implementation; commit 8674f3a3)
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit status: 1
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+ ❯ |app| apps/app/src/data/api.test.ts (45 tests | 4 failed) 271ms
+   ❯ tide reader (10)
+     ❯ when details=1 cannot be answered (5)
+       × asks once more without it when the API refuses the key 31ms
+       × asks once more without it when there is no answer at all 6ms
+       × returns the second failure as the result when the API refuses the key and the plain request fails too 6ms
+       × returns the second failure as the result when there is no answer at all and the plain request fails too 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > asks once more without it when the API refuses the key
+AssertionError: expected { ok: false, status: 400, …(1) } to deeply equal { ok: true, data: { …(7) }, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "data_available": true,
+-     "local_date": "2026-12-23",
+-     "points": [
+-       {
+-         "at": "2026-12-23T15:00:00.000Z",
+-         "height_m": 1.2,
+-         "local_time": "12:00",
+-       },
+-     ],
+-     "series": {
+-       "fetched_at": "2026-11-01T12:00:00.000Z",
+-       "valid_from": "2026-12-01T03:00:00.000Z",
+-       "valid_until": "2026-12-31T02:59:59.000Z",
+-     },
+-     "source": "Synthetic Harbour Office tide table",
+-     "station_id": "synthetic-station-01",
+-     "timezone": "America/Belem",
+-   },
+-   "meta": {
+-     "cache": "public-short",
+-     "destination": "cotijuba",
+-     "fallback": false,
+-     "generated_at": "2026-12-23T12:00:00.000Z",
+-     "locale": "en",
+-     "source": "seed",
+-     "valid_until": null,
++   "error": {
++     "code": "bad_request",
++     "message": "no destination",
++     "reason": "bad_request",
++     "requestId": "req-1",
+    },
+-   "ok": true,
++   "ok": false,
++   "status": 400,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:492:31
+    490|         .mockResolvedValueOnce(answer(TIDE_DAY));
+    491|
+    492|       await expect(readTides()).resolves.toEqual({
+       |                               ^
+    493|         ok: true,
+    494|         data: TIDE_DAY,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > asks once more without it when there is no answer at all
+AssertionError: expected { ok: false, status: +0, …(1) } to deeply equal { ok: true, data: { …(7) }, …(1) }
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "data_available": true,
+-     "local_date": "2026-12-23",
+-     "points": [
+-       {
+-         "at": "2026-12-23T15:00:00.000Z",
+-         "height_m": 1.2,
+-         "local_time": "12:00",
+-       },
+-     ],
+-     "series": {
+-       "fetched_at": "2026-11-01T12:00:00.000Z",
+-       "valid_from": "2026-12-01T03:00:00.000Z",
+-       "valid_until": "2026-12-31T02:59:59.000Z",
+-     },
+-     "source": "Synthetic Harbour Office tide table",
+-     "station_id": "synthetic-station-01",
+-     "timezone": "America/Belem",
+-   },
+-   "meta": {
+-     "cache": "public-short",
+-     "destination": "cotijuba",
+-     "fallback": false,
+-     "generated_at": "2026-12-23T12:00:00.000Z",
+-     "locale": "en",
+-     "source": "seed",
+-     "valid_until": null,
++   "error": {
++     "code": "internal_error",
++     "message": "network error",
++     "reason": "internal_error",
++     "requestId": "unknown",
+    },
+-   "ok": true,
++   "ok": false,
++   "status": 0,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:506:31
+    504|         .mockResolvedValueOnce(answer(TIDE_DAY));
+    505|
+    506|       await expect(readTides()).resolves.toEqual({
+       |                               ^
+    507|         ok: true,
+    508|         data: TIDE_DAY,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > returns the second failure as the result when the API refuses the key and the plain request fails too
+AssertionError: expected { ok: false, status: 400, …(1) } to deeply equal { ok: false, status: +0, …(1) }
+
+- Expected
++ Received
+
+  {
+    "error": {
+-     "code": "internal_error",
+-     "message": "network error",
+-     "reason": "internal_error",
+-     "requestId": "unknown",
++     "code": "bad_request",
++     "message": "no destination",
++     "reason": "bad_request",
++     "requestId": "req-1",
+    },
+    "ok": false,
+-   "status": 0,
++   "status": 400,
+  }
+
+ ❯ apps/app/src/data/api.test.ts:532:33
+    530|
+    531|         // The read answered a failure before, so it must not throw no…
+    532|         await expect(readTides()).resolves.toEqual({
+       |                                 ^
+    533|           ok: false,
+    534|           status: 0,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |app| apps/app/src/data/api.test.ts > tide reader > when details=1 cannot be answered > returns the second failure as the result when there is no answer at all and the plain request fails too
+AssertionError: expected [ Array(1) ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ apps/app/src/data/api.test.ts:543:24
+    541|         });
+    542|
+    543|         expect(urls()).toHaveLength(2);
+       |                        ^
+    544|       },
+    545|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 41 passed (45)
+   Start at  15:10:52
+   Duration  1.63s (transform 43%, import 34%, tests 21%, setup 1%, worker 1%)
+
+### GREEN run (after implementation)
+Command: PATH=/home/luandro/.nvm/versions/node/v24.24.0/bin:$PATH pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit status: 0
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-next-227
+
+
+ Test Files  1 passed (1)
+      Tests  45 passed (45)
+   Start at  15:13:11
+   Duration  1.69s (import 40%, transform 30%, tests 26%, setup 3%, worker 2%)
+
+## 7. The newest saved answer opens offline
+
+### RED run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1
+     × opens the newest answer when an old tab read the tides last 19ms
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > opens the newest answer when an old tab read the tides last
+AssertionError: expected { data: { day: 1, …(1) } } to deeply equal { data: { day: 2 } }
+ Test Files  1 failed (1)
+      Tests  1 failed | 55 passed (56)
+   Duration  2.66s (tests 47%, import 38%, transform 14%, setup 1%)
+
+### GREEN run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  56 passed (56)
+   Duration  4.30s (tests 52%, import 38%, transform 9%)
+
+## 8. A phone with no room keeps its saved answer
+
+### RED run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1
+     × keeps the saved answer when the phone has no room for the newer one 16ms
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > keeps the saved answer when the phone has no room for the newer one
+ Test Files  1 failed (1)
+      Tests  1 failed | 56 passed (57)
+   Duration  2.79s (tests 50%, import 37%, transform 13%)
+
+### GREEN run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  57 passed (57)
+   Duration  4.81s (tests 45%, import 42%, transform 12%, setup 1%)
+
+## 9. The newest saved answer opens, whichever worker saved it
+
+This replaces the deletion of sections 7 and 8.
+
+### RED run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1
+     × opens the newest answer when the previous release's worker saved it 23ms
+ FAIL  |tools| tools/offline/offline.test.ts > a tides answer, asked for with details > opens the newest answer when the previous release's worker saved it
+AssertionError: expected { data: { day: 1, …(1) }, …(1) } to deeply equal { data: { day: 2 }, …(1) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 57 passed (58)
+   Duration  3.31s (tests 46%, import 38%, transform 15%)
+
+### GREEN run
+Command: pnpm exec vitest run tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  1 passed (1)
+      Tests  58 passed (58)
+   Duration  3.91s (tests 46%, import 45%, transform 8%)
+
+## 10. A stalled connection opens the saved tides, under the previous worker too
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+       × opens the answer that the previous release saved, before the screen gives up 45ms
+       × opens the newest answer when both addresses are saved 13ms
+AssertionError: expected undefined to match object { ok: true, data: { …(7) } }
+ Test Files  1 failed (1)
+      Tests  2 failed | 54 passed (56)
+   Duration  2.85s (transform 39%, import 32%, tests 27%, setup 1%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  4 passed (4)
+      Tests  138 passed (138)
+   Duration  14.98s (transform 32%, tests 31%, import 27%, environment 9%)
+
+### Browser run (Chromium, Pixel 7 profile, on the NUC, 2026-12-31)
+The export and the local API of a4790549, with the 2027 tide table moved back a
+year, behind a small proxy that serves the previous worker
+(tools/offline/fixtures/previous-sw.js) and never answers a tides request once
+the connection "stalls". Only the plain tides address is saved, and the
+browser's own HTTP cache has expired. The page is read 7 seconds after opening.
+- The page can't read the saved answers (as before this change): "Could not load tides", "Try again".
+- With this change: "Rising until 12:53", "Tides for Dec 31, 2026", the whole table.
+In both cases the page asked the network once: /v1/destinations/cotijuba/tides?details=1
+A first run is not counted: the HTTP cache still held the answer, so no request left the browser.
+
+## 11. A usable answer comes before the saved tides, until 4.7 seconds (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks for tides that the worker can save, not for the ones already saved 155ms
+       × shows an answer that still arrives just before the screen gives up 267ms
+       × doesn't open a saved answer that has expired: the screen can still ask again 35ms
+       × leaves the saved answers alone for a read that has to save one 13ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to match object { Object (meta) }
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected "vi.fn()" to be called with arguments: [ { saved: false } ]
+ Test Files  2 failed (2)
+      Tests  4 failed | 68 passed (72)
+   Duration  11.00s (transform 34%, environment 29%, tests 19%, import 15%, setup 1%)
+
+### First run after the fix
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx apps/app/src/components/home.dom.test.tsx tools/offline/offline.test.ts --maxWorkers=2
+Exit code: 1, on a laptop at load 50 to 110: one test of home.dom.test.tsx, "shows the
+fare source and dates independently of the timetable", took longer than its 5 s limit
+(TestTimeoutError). That file does not run this code: it replaces the reader.
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 199 passed (200)
+
+### GREEN run
+Command: the same, on the same code, once the laptop was less busy
+Exit code: 0
+ Test Files  5 passed (5)
+      Tests  200 passed (200)
+   Duration  51.58s (tests 61%, import 19%, transform 10%, environment 8%, worker 1%)
+
+## 12. A tide read that never answers doesn't block later tries (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 1
+   × asks again on a later screen when the tides never answer 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Duration  7.71s (environment 42%, transform 27%, tests 15%, worker 7%, setup 6%, import 3%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/app/src/lib/offline-worker.dom.test.ts --maxWorkers=2
+Exit code: 0
+ Test Files  2 passed (2)
+      Tests  73 passed (73)
+   Duration  3.10s (environment 45%, tests 24%, import 21%, transform 7%, worker 2%, setup 1%)
+
+## 13. A wrong phone clock, 21:00 local and the validity edges (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+         × opens the valid tides on a phone whose clock is a day fast 55ms
+         × skips the expired tides on a phone whose clock is a day slow 36ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to match object { ok: true }
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+ Test Files  1 failed (1)
+      Tests  2 failed | 61 passed (63)
+   Duration  2.90s (tests 43%, import 41%, transform 14%, setup 1%, worker 1%)
+
+The generated cases for the next day's tide (apps/api/test/tides.test.ts and
+packages/widgets/tides/src/view.test.ts) passed at once: they cover code that was
+already right. Two faults put into apps/api/src/tides.ts by hand, and taken out
+again, made the API's cases fail: the next date counted from the UTC date (2 failed),
+and a table that ends 1.001 seconds before the next day does taken as covering it
+(1 failed).
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts apps/api/test/tides.test.ts packages/widgets/tides/src/view.test.ts apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts/tides.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  5 passed (5)
+      Tests  164 passed (164)
+   Duration  11.20s (transform 34%, tests 30%, import 24%, environment 11%, setup 1%, worker 1%)
+
+## 14. An answer about the time that comes too late (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+         × doesn't count on a time that took longer than the screen waits 19ms
+         × doesn't count on a time that arrived after the phone slept 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+ Test Files  1 failed (1)
+      Tests  2 failed | 63 passed (65)
+   Duration  1.08s (transform 34%, import 32%, tests 31%, setup 2%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data apps/app/src/hooks apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts apps/app/src/components/home.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  17 passed (17)
+      Tests  300 passed (300)
+   Duration  21.26s (tests 49%, import 24%, environment 17%, transform 9%)
+
+## 15. An older answer about the time that comes after a newer one (review)
+
+### RED run
+Command: pnpm exec vitest run apps/app/src/data/api.test.ts --maxWorkers=2
+Exit code: 1
+         × keeps the newer time when an older answer comes after it 34ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { ok: true, data: { …(7) }, …(1) } to be undefined
+ Test Files  1 failed (1)
+      Tests  1 failed | 65 passed (66)
+   Duration  3.60s (transform 44%, import 35%, tests 18%, setup 2%, worker 1%)
+
+### GREEN run
+Command: pnpm exec vitest run apps/app/src/data apps/app/src/hooks apps/app/src/lib/offline-worker.dom.test.ts apps/app/src/widget-hosts apps/app/src/components/home.dom.test.tsx --maxWorkers=2
+Exit code: 0
+ Test Files  17 passed (17)
+      Tests  301 passed (301)
+   Duration  31.10s (tests 57%, import 22%, environment 16%, transform 4%)

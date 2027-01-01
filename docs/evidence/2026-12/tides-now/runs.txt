@@ -1,0 +1,108 @@
+# Evidence runs: tides-now (issue #227)
+# Red commit: 463b2f35 (feature docs and failing tests, before the change)
+# Node v24.24.0, pnpm 12.10.1; PATH adds the nvm bin and ~/.local/share/pnpm.
+
+## 1. RED run (before implementation)
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/widgets/tides
+Exit status: 1
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-now-227
+
+ × has the now line's words in all six locales
+ × puts the now line before the first tide still ahead
+ × shows midnight as 00:00, not 24:00
+ × puts the now line between two tides, rising to the next high
+ × says the water falls between a high and the next low
+ × after the last tide follows tomorrow's turn
+ × after the last tide with nothing ahead follows the opposite of the last turn
+ × prefers tomorrow's turn to the opposite of the last tide
+ × shows only now when the next turn is unknown
+ × at the exact minute of a tide puts the now line after it, with the following turn
+ × shows the now time in the destination's zone, not the phone's
+ × moves the now line as now changes
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  12 failed | 78 passed (90)
+
+Reasons: no [data-testid="tide-now"] item exists yet (nowLine() is null), the
+three new keys are absent from every catalog. The time zone and midnight
+assertions fail on the missing line, not on a missing helper.
+Examples:
+  AssertionError: expected null to be 'tide-now'
+  AssertionError: expected undefined to be '12:00 widgets.tides.next.nowRising'
+  AssertionError: expected '' to contain '12:00'
+The guard test "draws no now line while the time is unknown" already passes,
+as it must before and after: there is never a line without a time.
+
+## 2. GREEN run (after implementation)
+Command: NO_COLOR=1 VITEST_MAX_WORKERS=2 pnpm exec vitest run packages/widgets/tides
+Exit status: 0
+
+ RUN  v5.1.1 /home/luandro/Dev/eu/guia.la/.worktrees/tides-now-227
+
+ Test Files  3 passed (3)
+      Tests  90 passed (90)
+   Start at  23:31:12
+   Duration  8.00s (import 34%, tests 31%, environment 21%, transform 13%, worker 1%, setup 1%)
+
+After `prettier --write` on tides-panel.tsx (formatting only, no behavior change),
+the same command again: Test Files 3 passed (3), Tests 90 passed (90).
+
+## 3. Other checks on the changed files
+pnpm i18n:check
+  $ node tools/i18n-check/i18n-check.mjs
+  i18n:check OK — 6 locales x 207 keys (reference: en)
+
+pnpm exec eslint packages/widgets/tides/src/tides-panel.tsx packages/widgets/tides/src/view.ts packages/widgets/tides/src/manifest.ts packages/widgets/tides/src/screen.test.tsx
+  (no output, exit code 0)
+
+pnpm typecheck
+  packages/widgets/tides typecheck: Done
+  apps/api typecheck: Done
+  apps/app typecheck: Done
+  (all workspace packages Done)
+
+## 4. No line in the table of another day (review)
+
+### RED run
+Command: NO_COLOR=1 pnpm exec vitest run packages/widgets/tides --maxWorkers=2
+Exit status: 1
+× draws no now line in the table of another day 89ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected <li role="listitem" …(3)>…(2)</li> to be null
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 90 passed (91)
+   Duration  8.23s (tests 32%, import 31%, environment 27%, transform 10%, worker 1%, setup 1%)
+
+### GREEN run
+Command: the same
+Exit status: 0
+Test Files  3 passed (3)
+      Tests  91 passed (91)
+   Duration  7.92s (tests 41%, import 26%, environment 19%, transform 12%, setup 1%, worker 1%)
+
+## 5. No direction where the table leaves out a tide (review)
+The 2027 table has one such place: a high on March 31 at 17:49 and the next one on April 1
+at 06:40. The test "prefers tomorrow's turn to the opposite of the last tide" expected a
+direction there; it now expects "Now" alone.
+
+### RED run
+Command: pnpm exec vitest run packages/widgets/tides --maxWorkers=2
+Exit status: 1
+     × says only now when the table leaves out the tide between today and tomorrow 506ms
+     × says only now between two tides of the same turn 255ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '22:00 widgets.tides.next.nowFalling' to be '22:00 widgets.tides.next.nowOnly' // Object.is equality
+AssertionError: expected '03:00 widgets.tides.next.nowRising' to be '03:00 widgets.tides.next.nowOnly' // Object.is equality
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 93 passed (95)
+   Duration  13.56s (tests 40%, import 26%, environment 21%, transform 12%, worker 1%)
+
+### GREEN run
+Command: the same
+Exit status: 0
+ Test Files  3 passed (3)
+      Tests  95 passed (95)
+   Duration  4.32s (tests 40%, import 30%, environment 20%, transform 9%)

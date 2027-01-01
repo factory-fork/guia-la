@@ -14,7 +14,9 @@ Tides and weather for a destination (Phase 08, units 08-4a and 08-4b).
   table and no other height, so they are listed and nothing is drawn between
   them. The list says which place the times are for, that the tide here
   differs, and that it is not for navigation; it links the table and its
-  license, and carries checked-at and valid-until like a curve.
+  license, and carries checked-at and valid-until like a curve. On the day of
+  the table a line shows where now falls in the list and whether the water
+  rises or falls, with no height.
 - **Unavailable:** the server's reasons (`no_series`, `stale`,
   `provider_failed`, `series_invalid`) render with no values. A held answer
   whose validity has passed renders `expired` with its end instant, even while
