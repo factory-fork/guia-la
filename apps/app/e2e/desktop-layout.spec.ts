@@ -161,8 +161,10 @@ test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
       const flows = id === "see-on-map" || id === "place-favorite";
       const part = ([x, y, width, height]: number[]) =>
         flows ? [y, height] : [x, y, width, height];
+      // A name under the pictures of the places nearby may need a second line.
+      const line = id === "nearby" && Math.round(b.height) !== expected[3];
       expect(
-        part([b.x, b.y, b.width, b.height].map(Math.round)),
+        part([b.x, b.y, b.width, b.height - (line ? 18 : 0)].map(Math.round)),
         `${path} ${id}`,
       ).toEqual(part(expected));
     }

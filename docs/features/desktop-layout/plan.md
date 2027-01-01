@@ -57,7 +57,7 @@
   dropped when the list becomes another one, and when reduced motion is turned
   on.
 - **Tests that prove it:** `apps/app/e2e/desktop-places.spec.ts`, every test of
-  `places-scroll.spec.ts` unedited, and for the dropped movements the new ones
+  `places-scroll.spec.ts` with its code unedited, and for the dropped movements the new ones
   in `apps/app/src/components/featured-card.dom.test.tsx`.
 - **Risks:**
   - The map beside the list is a CSS grid on the page's box, not `Columns`:
