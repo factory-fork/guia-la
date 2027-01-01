@@ -478,3 +478,24 @@ describe("readContentFile", () => {
     expect(readContentFile(path)).toEqual(content);
   });
 });
+
+describe("what the fifth review of the extras found", () => {
+  it("reads no size from a JPEG frame too short to hold one", () => {
+    // Its length says 7, and the bytes after it would read as a size.
+    const short = Buffer.concat([
+      bytes([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, 0x01, 0xe0, 0x02, 0x80]),
+      Buffer.alloc(8),
+    ]);
+    expect(imageSize(short)).toBeUndefined();
+  });
+
+  it("finds the camera data a PNG keeps as text", () => {
+    const png = Buffer.concat([
+      Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+      Buffer.from("tEXtexif:GPSLatitude\x0012/1", "latin1"),
+    ]);
+    expect(photoProblem("praia.png", png)).toMatchObject({
+      fix: "save a copy without it",
+    });
+  });
+});

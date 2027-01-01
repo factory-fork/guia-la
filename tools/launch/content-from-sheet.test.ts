@@ -469,13 +469,15 @@ globalThis.Date = class extends Real {
     expect(existsSync(file)).toBe(false);
   });
 
-  // The start of a JPEG 640 by 480, as a photo file begins.
+  // A tiny whole JPEG that says it is 640 by 480.
   const beach = Buffer.concat([
     Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]),
     Buffer.from("JFIF\0", "latin1"),
     Buffer.alloc(9),
     Buffer.from([0xff, 0xc0, 0, 17, 8, 0x01, 0xe0, 0x02, 0x80]),
     Buffer.alloc(10),
+    // The scan, one byte of picture and the end of the image.
+    Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0, 0xff, 0xd9]),
   ]);
   /**
    * A spreadsheet whose Photos tab has one Ready photo of the place. `tabs`
@@ -653,6 +655,25 @@ globalThis.Date = class extends Real {
       "photos",
     );
     expect(readdirSync(out("atalho/photos"))).toEqual(["praia-de-exemplo.jpg"]);
+  });
+
+  it("stops before reading or writing when the folder photos is a link", () => {
+    mkdirSync(out("pasta-atalho"), { recursive: true });
+    mkdirSync(out("alheia"), { recursive: true });
+    writeFileSync(out("alheia/praia-de-exemplo.jpg"), beach);
+    symlinkSync(out("alheia"), out("pasta-atalho/photos"));
+    // With no spreadsheet there, the command would say so if it read first.
+    const { code, said } = run([
+      "nenhuma.xlsx",
+      "--out",
+      "pasta-atalho/launch.json",
+    ]);
+    expect(code).toBe(1);
+    expect(said.trim()).toBe(
+      "pasta-atalho/photos is a link to another place. Replace it with a real folder that holds the photos, and run the command again",
+    );
+    expect(existsSync(out("pasta-atalho/launch.json"))).toBe(false);
+    expect(readdirSync(out("alheia"))).toEqual(["praia-de-exemplo.jpg"]);
   });
 
   it("takes the next number when a link holds the clean name", () => {

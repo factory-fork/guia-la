@@ -9,7 +9,7 @@ import { MAX_PLACE_PHOTOS } from "../../packages/core/src/index";
 import { UNREADABLE, contentFromSheet } from "./sheet-content";
 import type { PhotoReader } from "./sheet-content";
 import { MAX_PHOTO_BYTES } from "./site-content";
-import type { Sheet, Workbook } from "./xlsx";
+import type { Kind, Sheet, Workbook } from "./xlsx";
 
 /** A number as a column's letter: 1 is A and 27 is AA. */
 const letter = (number: number): string => {
@@ -196,7 +196,7 @@ const read = (
   return { file: content as File, ...said };
 };
 
-// The starts of images, as an image file begins: only what says its size.
+// Tiny whole images: what says their size, and how they end.
 const bytes = (values: number[]) => Buffer.from(values);
 
 /** A number as 2 or 4 bytes, the big end first ("be") or the little end first ("le"). */
@@ -210,7 +210,7 @@ function size(value: number, length: 2 | 4, end: "be" | "le"): Buffer {
   return at;
 }
 
-/** The start of a JPEG `width` by `height`: what says it is a JFIF file, and its frame header. */
+/** A JPEG `width` by `height`: what says it is a JFIF file, its frame header, a scan and the end. */
 const jpeg = (width: number, height: number) =>
   Buffer.concat([
     bytes([0xff, 0xd8]),
@@ -221,9 +221,11 @@ const jpeg = (width: number, height: number) =>
     size(height, 2, "be"),
     size(width, 2, "be"),
     Buffer.alloc(10),
+    // The scan, one byte of picture and the end of the image.
+    bytes([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0, 0xff, 0xd9]),
   ]);
 
-/** A PNG `width` by `height`: its signature and its header chunk. */
+/** A PNG `width` by `height`: its signature, its header part and its end. */
 const png = (width: number, height: number) =>
   Buffer.concat([
     bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -232,6 +234,9 @@ const png = (width: number, height: number) =>
     size(width, 4, "be"),
     size(height, 4, "be"),
     bytes([8, 2, 0, 0, 0]),
+    Buffer.alloc(4),
+    size(0, 4, "be"),
+    Buffer.from("IEND", "latin1"),
     Buffer.alloc(4),
   ]);
 
@@ -448,7 +453,7 @@ describe("places", () => {
   // The owner adds the Tips column later: a tab without it works as before.
   const TIPS = [...PLACE_HEADINGS, "Tips"];
 
-  it('read "Tips" as a place\'s tips, and say when they hold a number', () => {
+  it('read "Tips" as a place\'s tips, and leave out one with a phone number', () => {
     const { file, left, notes } = read({
       Places: table(
         TIPS,
@@ -462,11 +467,11 @@ describe("places", () => {
     });
     expect(file.places.map((row) => row.tips)).toEqual([
       { "pt-BR": "Leve água e protetor solar." },
-      { "pt-BR": "Ligar antes: 91 00000-0001" },
+      undefined,
     ]);
     expect(left).toEqual([]);
     expect(notes).toEqual([
-      'Places row 5, Pier de exemplo: "Tips" holds a number that visitors will see, so check that its owner agreed',
+      'Places row 5, Pier de exemplo: "Tips" is left out: it holds what looks like a phone number. Write it without the number',
     ]);
     expect(notes.join()).not.toContain("00000");
     expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
@@ -3346,11 +3351,8 @@ describe("what the third review of the extras found", () => {
   );
 
   it.each([
-    ["Places", "Name", PLACE_HEADINGS],
     ["Places", "Tips", [...PLACE_HEADINGS, "Tips"]],
-    ["Boats", "Status", BOAT_HEADINGS],
     ["Boats", "Weekday price", EXTRAS],
-    ["Moto-taxi", "Phone", SERVICE_HEADINGS],
     ["Photos", "License", MORE_PHOTOS],
   ])(
     'stops at a %s tab with two columns headed "%s"',
@@ -3700,4 +3702,367 @@ describe("what the fourth review of the extras found", () => {
     });
     expect(aboutAColumn(notes)).toEqual([]);
   });
+});
+
+/** The tab with the reader's word on what some of its cells were, by cell. */
+const typed = (sheet: Sheet, kinds: Record<string, Kind>): Sheet =>
+  Object.assign(sheet, { kinds: new Map(Object.entries(kinds)) });
+
+/** The cell of row 4 under a heading. */
+const at4 = (headings: string[], heading: string) =>
+  `${letter(headings.indexOf(heading) + 1)}4`;
+
+describe("what kind of cell was filled in", () => {
+  const where = "Boats row 4, Belém (exemplo): ";
+  const one = (heading: string, value: string, kind: Kind) =>
+    read({
+      Boats: typed(table(EXTRAS, boat({ [heading]: value })), {
+        [at4(EXTRAS, heading)]: kind,
+      }),
+    });
+
+  it.each(["Weekday price", "Holiday price"])(
+    'takes no fare from a ticked box in "%s"',
+    (heading) => {
+      const { file, notes } = one(heading, "1", "boolean");
+      expect(file.boats[0]).not.toHaveProperty("fares");
+      expect(notes).toEqual([
+        `${where}"${heading}" is left out: it is a tick box, not an amount. Write it like "R$ 14,00", "14,00" or 14.5`,
+      ]);
+    },
+  );
+
+  it("takes no crossing time from a ticked box", () => {
+    const { file, notes } = one("Crossing minutes", "1", "boolean");
+    expect(file.boats[0]).not.toHaveProperty("crossingMinutes");
+    expect(notes).toEqual([
+      `${where}"Crossing minutes" is left out: it is a tick box, not a number of minutes. Write it like 45`,
+    ]);
+  });
+
+  it('still takes a ticked box in "All holidays listed"', () => {
+    const { file } = read({
+      Boats: typed(
+        table(
+          EXTRAS,
+          boat({
+            "Weekday price": "14",
+            Holidays: "25 Dec",
+            "All holidays listed": "1",
+          }),
+        ),
+        { [at4(EXTRAS, "All holidays listed")]: "boolean" },
+      ),
+    });
+    expect(file.boats[0]?.fares).toHaveProperty("holidayCoverage");
+  });
+
+  it.each(["0.30", ".5", "0.5"])(
+    'reads no time from the typed text "%s"',
+    (value) => {
+      const { file, left } = one("Departure times", value, "text");
+      expect(file.boats).toEqual([]);
+      expect(left).toEqual([
+        `${where}"Departure times" isn't a list of times such as 7:00, 11:30`,
+      ]);
+    },
+  );
+
+  it("reads no time from a number cell that holds no whole minute", () => {
+    expect(one("Departure times", "0.1234", "number").file.boats).toEqual([]);
+  });
+
+  it("says which time it read from a number cell", () => {
+    const { file, notes } = one(
+      "Departure times",
+      "0.2916666666666667",
+      "number",
+    );
+    expect(file.boats[0]?.departures).toEqual(["07:00"]);
+    expect(notes).toEqual([`${where}"Departure times" is read as 07:00`]);
+  });
+
+  it("reads no time from a part of a day typed in an exception", () => {
+    const { file, left } = one("Exceptions", "25 Dec: 0.30", "text");
+    expect(file.boats).toEqual([]);
+    expect(left).toHaveLength(1);
+  });
+});
+
+describe("what is private in a free text", () => {
+  const where = "Places row 4, Praia de exemplo: ";
+  const photoAt = "Photos row 4, Praia de exemplo: ";
+  const TIPS = [...PLACE_HEADINGS, "Tips"];
+  const CHAT = "a link to WhatsApp or Telegram";
+  const LOGIN = "a link with a user name or a password";
+  const PRIVATE: [string, string][] = [
+    ["Reserve em https://wa.me/message/ABCDEF", CHAT],
+    ["Fale em https://t.me/fulana", CHAT],
+    ["Fale (wa.me/message/ABCDEF).", CHAT],
+    ["Grupo: CHAT.WHATSAPP.COM/ABCDEF, entre lá", CHAT],
+    ["Canal HTTPS://TELEGRAM.ME/FULANA!", CHAT],
+    ["Escreva para t.me.", CHAT],
+    ["Veja https://a:b@example.org/x", LOGIN],
+    ["Veja (HTTPS://ana@example.org), depois volte.", LOGIN],
+  ];
+  const fix = (what: string) =>
+    what === CHAT ? "Write it without the link" : "Write the link without them";
+  const load = (headings: string[], cells: Record<string, string>) =>
+    read({ Places: table(headings, place(cells)) });
+
+  it.each(PRIVATE)('leaves out "Tips" that say "%s"', (text, what) => {
+    const { file, notes } = load(TIPS, { Tips: text });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect(notes).toEqual([
+      `${where}"Tips" is left out: it holds ${what}. ${fix(what)}`,
+    ]);
+  });
+
+  it.each(PRIVATE)('leaves out "How to get there" as "%s"', (text, what) => {
+    const { file, notes } = load(TIPS, { "How to get there": text });
+    expect(file.places[0]).not.toHaveProperty("howToGetThere");
+    expect(notes).toEqual([
+      `${where}"How to get there" is left out: it holds ${what}. ${fix(what)}`,
+    ]);
+  });
+
+  it.each([
+    "Veja https://example.org/x?a=1 e about.me/fulana",
+    "Mapa: https://example.org/@ana, no chat.me.example",
+  ])('keeps an ordinary link: "%s"', (text) => {
+    const { file, notes } = load(TIPS, { Tips: text });
+    expect(file.places[0]?.tips).toEqual({ "pt-BR": text });
+    expect(notes).toEqual([]);
+  });
+
+  it.each(["What it shows", "Author's credit", "License"])(
+    'keeps a photo out for a chat link or a login in "%s"',
+    (heading) => {
+      for (const [text, what] of PRIVATE) {
+        const { file, left } = read(
+          {
+            Places: table(PLACE_HEADINGS, place()),
+            Photos: table(MORE_PHOTOS, {
+              Place: "Praia de exemplo",
+              Status: "Ready",
+              "File name": "praia.jpg",
+              "What it shows": "A praia",
+              "Author's credit": "Fotógrafa de exemplo",
+              "Permission on": "2026-12-19",
+              "No recognizable person": "1",
+              [heading]: text,
+            }),
+          },
+          TODAY,
+          { "praia.jpg": jpeg(640, 480) },
+        );
+        expect(file.places[0]).not.toHaveProperty("photos");
+        expect(left).toEqual([
+          `${photoAt}"${heading}" holds ${what}, so the photo stays out. ${fix(what)}`,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    "Ligar antes: 91 00000-0001",
+    "Chame +55 (91) 00000-0001.",
+    "Ligue 0000 0001",
+    "Ligue 91.00000.0001",
+  ])('leaves out "Tips" with a phone number: "%s"', (text) => {
+    const { file, notes } = load(TIPS, { Tips: text });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect(notes).toEqual([
+      `${where}"Tips" is left out: it holds what looks like a phone number. Write it without the number`,
+    ]);
+  });
+
+  it.each([
+    "Abre das 08:00 às 18:00, de 2026-12-01 a 31/03/2027.",
+    "Entrada R$ 10,00 a R$ 25,00 em 01-12-2026",
+  ])('keeps "Tips" with no phone number: "%s"', (text) => {
+    expect(load(TIPS, { Tips: text }).file.places[0]?.tips).toEqual({
+      "pt-BR": text,
+    });
+  });
+});
+
+describe("a photo cut short", () => {
+  const load = (name: string, image: Buffer) =>
+    read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(PHOTO_HEADINGS, {
+          Place: "Praia de exemplo",
+          Status: "Ready",
+          "File name": name,
+          "What it shows": "A praia",
+          "Author's credit": "Fotógrafa de exemplo",
+          "Permission on": "2026-12-19",
+          "No recognizable person": "1",
+        }),
+      },
+      TODAY,
+      { [name]: image },
+    );
+
+  it.each([
+    [
+      "a PNG that ends after its header",
+      "a.png",
+      () => png(1, 1).subarray(0, 33),
+    ],
+    ["a PNG with no end part", "a.png", () => png(1, 1).subarray(0, -12)],
+    [
+      "a PNG cut inside its last part",
+      "a.png",
+      () => png(1, 1).subarray(0, -1),
+    ],
+    ["a JPEG with no scan", "a.jpg", () => jpeg(1, 1).subarray(0, -13)],
+    [
+      "a JPEG with no end after its scan",
+      "a.jpg",
+      () => jpeg(1, 1).subarray(0, -2),
+    ],
+    [
+      "a WebP shorter than it says",
+      "a.webp",
+      () => webpExtended(1, 1).subarray(0, -1),
+    ],
+  ])("keeps out %s", (_what, name, image) => {
+    const { file, left, copies } = load(name, image());
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(copies).toEqual([]);
+    expect(left).toEqual([
+      `Photos row 4, Praia de exemplo: its file "${name}" isn't a whole image, so the photo stays out. Copy it again from the original, or save it again`,
+    ]);
+  });
+
+  it.each([
+    ["a.png", () => png(1, 1)],
+    ["a.jpg", () => Buffer.concat([jpeg(1, 1), Buffer.alloc(8)])],
+    ["a.webp", () => webpLossy(1, 1)],
+  ])("takes the whole image %s", (name, image) => {
+    expect(load(name, image()).file.places[0]).toHaveProperty("photos");
+  });
+});
+
+describe("a Photos tab without a column a photo needs", () => {
+  const row = (cells: Record<string, string> = {}) => ({
+    Place: "Praia de exemplo",
+    Status: "Ready",
+    "File name": "a.jpg",
+    "What it shows": "A praia",
+    "Author's credit": "Fotógrafa de exemplo",
+    "Permission on": "2026-12-19",
+    "No recognizable person": "1",
+    ...cells,
+  });
+  const without = (heading: string) =>
+    PHOTO_HEADINGS.filter((other) => other !== heading);
+  const load = (headings: string[]) => {
+    const rows = [row(), row()].map((cells) =>
+      Object.fromEntries(
+        Object.entries(cells).filter(([heading]) => headings.includes(heading)),
+      ),
+    );
+    return read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(headings, ...rows),
+      },
+      TODAY,
+      { "a.jpg": jpeg(1, 1) },
+    );
+  };
+
+  it.each(["File name", "What it shows", "Author's credit"])(
+    'says once that there is no column "%s", and lists each photo as left out',
+    (heading) => {
+      const { left, notes } = load(without(heading));
+      expect(notes).toEqual([
+        `Photos: the tab has no column headed "${heading}", so no photo is used. Add the column`,
+      ]);
+      expect(left).toEqual(
+        [4, 5].map(
+          (n) =>
+            `Photos row ${n}, Praia de exemplo: the tab lacks a column a photo needs, so the photo stays out`,
+        ),
+      );
+    },
+  );
+
+  it("says nothing of a missing column when no photo is Ready", () => {
+    expect(
+      read({ Photos: table(without("File name"), { Status: "Draft" }) }).notes,
+    ).toEqual([]);
+  });
+});
+
+describe("a heading that is there twice", () => {
+  it.each([
+    ["Places", "Name", PLACE_HEADINGS],
+    ["Boats", "Status", BOAT_HEADINGS],
+    ["Moto-taxi", "Phone", SERVICE_HEADINGS],
+    ["Photos", "Place", PHOTO_HEADINGS],
+  ])(
+    'reads the last column of a %s tab headed twice "%s", and says so once',
+    (name, heading, headings) => {
+      const { notes } = read({
+        [name]: table([...headings, heading, heading]),
+      });
+      expect(notes).toEqual([
+        `${name}: more than one column is headed "${heading}", so only the last one is read. Keep one of them`,
+      ]);
+    },
+  );
+
+  it("takes what the last of the two columns says", () => {
+    const sheet = table([...PLACE_HEADINGS, "Description"], place());
+    const column = letter(PLACE_HEADINGS.length + 1);
+    sheet.get(4)![column] = "A outra praia.";
+    const { file } = read({ Places: sheet });
+    expect(JSON.stringify(file.places[0])).toContain("A outra praia.");
+  });
+});
+
+describe("a holiday written as a date", () => {
+  const holiday = (written: string) =>
+    read({
+      Boats: table(
+        HOLIDAYS,
+        boat({ "Weekday price": "14", Holidays: written }),
+      ),
+    }).notes.join("\n");
+
+  it.each(["25/12/2026", "25-12-2026", "5.1.27", "2026/12/25"])(
+    'shows "%s" in the note',
+    (written) => {
+      expect(holiday(written)).toContain(
+        `its holiday "${written}" can't be read`,
+      );
+    },
+  );
+
+  it.each(["91/00000/0001", "910000-0001", "99/99/9999"])(
+    'still hides "%s"',
+    (written) => {
+      expect(holiday(written)).toContain(
+        `its holiday "a number" can't be read`,
+      );
+    },
+  );
+});
+
+describe("a payment that isn't there yet", () => {
+  it.each(["Dinheiro; pix fora do ar", "Pix em breve"])(
+    'takes no payment from "%s"',
+    (written) => {
+      const { file, notes } = read({
+        Boats: table(EXTRAS, boat({ "How to pay": written })),
+      });
+      expect(file.boats[0]).not.toHaveProperty("payments");
+      expect(notes.join()).toContain('"How to pay" says what there isn\'t');
+    },
+  );
 });

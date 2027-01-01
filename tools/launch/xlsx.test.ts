@@ -231,3 +231,21 @@ describe("readWorkbook", () => {
     },
   );
 });
+
+describe("the kind of each cell", () => {
+  it("says whether a cell was text, a number or a boolean", () => {
+    const sheet =
+      '<worksheet><sheetData><row r="4"><c r="A4"><v>0.5</v></c><c r="B4" t="n"><v>1</v></c><c r="C4" t="b"><v>1</v></c><c r="D4" t="s"><v>0</v></c><c r="E4" t="inlineStr"><is><t>0.30</t></is></c><c r="F4" t="str"><f>A1</f><v>1</v></c></row></sheetData></worksheet>';
+    const tab = readWorkbook(
+      workbook([["Boats", sheet]], "<sst><si><t>1</t></si></sst>"),
+    ).get("Boats");
+    expect([...(tab?.kinds ?? [])]).toEqual([
+      ["A4", "number"],
+      ["B4", "number"],
+      ["C4", "boolean"],
+      ["D4", "text"],
+      ["E4", "text"],
+      ["F4", "text"],
+    ]);
+  });
+});
