@@ -499,3 +499,40 @@ describe("what the fifth review of the extras found", () => {
     });
   });
 });
+
+describe("what the seventh review of the extras found", () => {
+  /** A PNG with one part: how much it holds, its four letters, that and a check. */
+  const pngWith = (type: string, held: string) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(held.length);
+    return Buffer.concat([
+      Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+      length,
+      Buffer.from(type + held, "latin1"),
+      Buffer.alloc(4),
+    ]);
+  };
+  const named: typeof content = {
+    ...content,
+    places: content.places.map((row) => ({
+      ...row,
+      photos: [{ ...photo, file: "cachoeira.png" }],
+    })),
+  };
+
+  it.each([
+    ["tIME", "1234567"],
+    ["zTXt", "Software\0\0x"],
+  ])("refuses a PNG with a %s part in the site build too", (type, held) => {
+    const from = join(scratch, "hidden");
+    mkdirSync(from, { recursive: true });
+    const image = pngWith(type, held);
+    writeFileSync(join(from, "cachoeira.png"), image);
+    expect(photoProblem("cachoeira.png", image)).toMatchObject({
+      fix: "save a copy without it",
+    });
+    expect(() => copyPhotos(named, from, join(scratch, "out"))).toThrow(
+      "camera data",
+    );
+  });
+});

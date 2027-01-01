@@ -1196,7 +1196,10 @@ describe("boats", () => {
   it('reads a "Departure times" cell that holds one time as a sheet stores it in a number cell', () => {
     const departures = (written: string) =>
       read({
-        Boats: table(BOAT_HEADINGS, boat({ "Departure times": written })),
+        Boats: typed(
+          table(BOAT_HEADINGS, boat({ "Departure times": written })),
+          { [at4(BOAT_HEADINGS, "Departure times")]: "number" },
+        ),
       }).file.boats[0]?.departures;
     // A part of a day: 0.2916666666666667 of it is 07:00.
     expect(departures("0.2916666666666667")).toEqual(["07:00"]);
@@ -1223,7 +1226,7 @@ describe("boats", () => {
     /** How a "Weekday price" of "14" is noted. */
     const READ_14 = `${at}"Weekday price" is read as R$ 14,00`;
     const NO_SAILING_PRICE =
-      'the site shows its price list, but no price on each sailing, until "Holidays" is filled in and "All holidays listed" is ticked';
+      'the site shows its price list, but the sailings on days not in "Holidays" show no price of their own until every holiday is listed and "All holidays listed" is ticked';
 
     it.each([
       ["R$ 14,00", 1400],
@@ -4323,5 +4326,133 @@ describe("what the sixth review of the extras found", () => {
       closed({ "praia-de-exemplo-2.png": undefined }),
     );
     expect(copies.map(({ file }) => file)).toEqual(["praia-de-exemplo-2.png"]);
+  });
+});
+
+describe("what the seventh review of the extras found", () => {
+  const photoAt = "Photos row 4, Praia de exemplo: ";
+  const load = (link: string) =>
+    read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, {
+          Place: "Praia de exemplo",
+          Status: "Ready",
+          "File name": "a.png",
+          "What it shows": "A praia",
+          "Author's credit": "Fotógrafa de exemplo",
+          "Permission on": "2026-12-19",
+          "No recognizable person": "1",
+          "Page link": link,
+        }),
+      },
+      TODAY,
+      { "a.png": png(1, 1) },
+    );
+
+  it.each([
+    "https://example.org/photo?phone=%2B5591000000001",
+    "https://example.org/photo?id=7&TEL=91000000001",
+    "https://example.org/photo?contact_phone=91000000001",
+    "https://example.org/photo?celular-2=91000000001",
+    "https://example.org/photo#whatsapp=91000000001",
+    "https://example.org/photo#/ver?zap=91000000001",
+    "https://example.org/photo?telefone=91000000001",
+    "https://example.org/photo?fone=91000000001",
+  ])('gives a photo no link for "%s", which names a phone', (link) => {
+    const { file, notes } = load(link);
+    expect(file.places[0]).toHaveProperty("photos");
+    expect(JSON.stringify(file)).not.toContain('sourceUrl":"' + link);
+    expect(notes).toEqual([
+      `${photoAt}its "Page link" has a part named for a phone number, so the photo has no link in the file. Write the link without it`,
+    ]);
+  });
+
+  it.each([
+    "https://example.org/photo?id=91000000001",
+    "https://example.org/photo?hotel=91000000001#telhado=91000000001",
+  ])('keeps the "Page link" %s, whose number is no named phone', (link) => {
+    const { file, notes } = load(link);
+    expect(JSON.stringify(file)).toContain(link);
+    expect(notes).toEqual([
+      `${photoAt}its "Page link" holds a number that visitors will see, so check that its owner agreed`,
+    ]);
+  });
+
+  it.each(["https:a:b@example.org", "HTTP:a:b@example.org/x"])(
+    'finds the login in "%s", which has no slash',
+    (link) => {
+      expect(JSON.stringify(load(link).file)).not.toContain("a:b@");
+      const { file } = read({
+        Places: table(
+          [...PLACE_HEADINGS, "Tips"],
+          place({ Tips: `Veja ${link} antes.` }),
+        ),
+      });
+      expect(file.places[0]).not.toHaveProperty("tips");
+    },
+  );
+
+  it.each([
+    "mailto:fulana@example.org",
+    "Escreva para fulana@example.org",
+    "Por https: fulana@example.org",
+  ])('takes no login from "%s"', (text) => {
+    const { file } = read({
+      Places: table([...PLACE_HEADINGS, "Tips"], place({ Tips: text })),
+    });
+    expect(file.places[0]).toHaveProperty("tips");
+  });
+
+  const tip = (text: string) =>
+    read({
+      Places: table([...PLACE_HEADINGS, "Tips"], place({ Tips: text })),
+    }).file.places[0];
+
+  it.each([
+    "Ligue 91-98.12-3456",
+    "Ligue (91) 98.12-34.56",
+    "Ligue (91) 19.12-13.56-7",
+    "Ligue 91-18.12-1356",
+    "Ligue 91.18:12/1356",
+  ])('takes no clock time out of the longer number in "%s"', (text) => {
+    expect(tip(text)).not.toHaveProperty("tips");
+  });
+
+  it.each([
+    "Aberto 08:00-18:00",
+    "Aberto 08.00 - 18.00.",
+    "Aberto das 8h30 às 17h",
+    "Aberto 8h30-17h, 18h-22h30",
+    "Aberto 08:00–12:00 e 14:00–18:00",
+  ])('keeps "Tips" with whole times and ranges: "%s"', (text) => {
+    expect(tip(text)).toHaveProperty("tips");
+  });
+
+  const priced = (cells: Record<string, string>) =>
+    read({
+      Boats: table(
+        EXTRAS,
+        boat({
+          "Weekday price": "14",
+          "All holidays listed": "1",
+          ...cells,
+        }),
+      ),
+    });
+
+  it.each(["", "Natal", "-", ";"])(
+    'gives no coverage when "Holidays" holds "%s"',
+    (written) => {
+      const { file } = priced({ Holidays: written });
+      expect(file.boats[0]?.fares).not.toHaveProperty("holidayCoverage");
+    },
+  );
+
+  it("reads no part of a day from a cell whose kind isn't told", () => {
+    const { file } = read({
+      Boats: table(BOAT_HEADINGS, boat({ "Departure times": "0.5" })),
+    });
+    expect(file.boats).toEqual([]);
   });
 });
