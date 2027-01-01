@@ -157,6 +157,7 @@ test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
       const b = await box(page, id);
       // These two share their rows with the directions button, so the width of
       // its letters on this system decides where each row breaks, as on main.
+      // The rows are checked as a whole below.
       const flows = id === "see-on-map" || id === "place-favorite";
       const part = ([x, y, width, height]: number[]) =>
         flows ? [y, height] : [x, y, width, height];
@@ -165,6 +166,21 @@ test("at 390 px the phone boxes are the ones of before", async ({ page }) => {
         `${path} ${id}`,
       ).toEqual(part(expected));
     }
+  }
+  // The place's three buttons: each row goes from edge to edge, 8 px between.
+  const rows = new Map<number, { x: number; right: number }[]>();
+  for (const id of ["see-on-map", "directions", "place-favorite"]) {
+    const b = await box(page, id);
+    const y = Math.round(b.y);
+    rows.set(y, [...(rows.get(y) ?? []), { x: b.x, right: right(b) }]);
+  }
+  expect(rows.size).toBe(2);
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.x - b.x);
+    expect(row[0]!.x).toBeCloseTo(16, 0);
+    expect(row.at(-1)!.right).toBeCloseTo(374, 0);
+    for (const [i, next] of row.slice(1).entries())
+      expect(next.x - row[i]!.right).toBeCloseTo(8, 0);
   }
 });
 
