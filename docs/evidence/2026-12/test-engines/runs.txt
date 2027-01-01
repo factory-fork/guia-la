@@ -1014,7 +1014,74 @@ failed twice (vitest-main.log), same filter:
       Tests  4 failed | 5 passed (9)
    Duration  117.41s (tests 97%, transform 1%, environment 1%, import 1%)
 
-__FINAL_CHECK__
+./scripts/check.sh on current main at 6cefbd66 (worktree
+.worktrees/test-engines-final-check, Node 24, 2027-01-01; check-final-on-main.log).
+Same filter. Every gate before the unit tests is OK; the 28 failures are all in
+apps/app/src/components/featured-card.dom.test.tsx ("places-list ScrollView was
+not rendered", from the #284/#286 lane, board #380), with one 5 s timeout in
+that file. The four cloudflare.test.ts failures seen on earlier main are not
+present here. This run is not green and is not claimed as a pass:
+check-docs: OK
+check-legacy: OK
+test-hooks: OK
+All matched files use Prettier code style!
+packages/core typecheck: Done
+packages/fixtures typecheck: Done
+packages/map typecheck: Done
+packages/contracts typecheck: Done
+packages/ui typecheck: Done
+tools/d1-parity typecheck: Done
+packages/api-client typecheck: Done
+apps/storybook typecheck: Done
+packages/testing typecheck: Done
+packages/widget-sdk typecheck: Done
+packages/widgets/guides typecheck: Done
+packages/db typecheck: Done
+packages/widgets/places typecheck: Done
+packages/widgets/local-services typecheck: Done
+packages/widgets/trails typecheck: Done
+packages/widgets/tides typecheck: Done
+packages/widgets/transport typecheck: Done
+apps/api typecheck: Done
+apps/app typecheck: Done
+brand-colors: OK — no color literals outside token files (150 files scanned)
+migration-guard: OK (8 file(s))
+quarantine-check: OK
+     × moves the featured card card by card down and up, keeping one large and the link order 5050ms
+     × features the last card at the end of the page 16ms
+     × features the last card at the end of a list filtered by ?kind= 13ms
+     × features the last card at the end of the list after a search 10ms
+     × does not write scrollTop or call scrollTo while scrolling 10ms
+     × keeps the link and image of a card the same DOM nodes across a switch 5ms
+     × features the card whose link or favorite button gets keyboard focus and keeps that element focused 4ms
+     × brings a focused card into view, holds it for a small scroll and releases it on a larger one 6ms
+     × ignores focus that is not :focus-visible 8ms
+     × keeps the first card featured, but points and keyboard focus feature another card 3ms
+     × ignores a mouse pointer while the page can scroll 5ms
+     × moves the closing and the opening card on one clock when the visitor scrolls 9ms
+     × starts a switch during a movement from what is drawn 9ms
+     × keeps the choice to settled sizes while a card is moving 12ms
+     × changes at once with reduced motion 7ms
+     × changes at once when the keyboard focuses a card 7ms
+     × changes at once for another list 36ms
+     × closes the card that is drawn large when two switches come before one drawing 16ms
+     × does not end a movement when the one before it reports its end late 15ms
+     × forgets a movement that a search overtook before it was drawn 8ms
+     × ends every movement when the visitor asks for reduced motion 9ms
+     × ends every movement when another width changes the featured card 9ms
+     × leaves no blank room when a moving card leaves the list 12ms
+     × goes on taking turns when a card is a fraction of a pixel wide 8ms
+     × keeps the size a card settles at in whole pixels, as the browser reports it 13ms
+     × ends a movement at another width, and does not start the old one again 8ms
+     × ends every movement when the keyboard focuses the card that is opening 3ms
+     × hides the summary of a closing card from a screen reader, and draws nothing again 8ms
+TestTimeoutError: Test timed out in 5000ms.
+Error: places-list ScrollView was not rendered
+ Test Files  1 failed | 337 passed (338)
+      Tests  28 failed | 6243 passed (6271)
+   Duration  1149.07s (tests 86%, import 10%, environment 3%, transform 2%)
+check.sh exit: 1
+wall seconds: 1357
 
 16. Screenshots
 --------------
