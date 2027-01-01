@@ -1022,9 +1022,11 @@ was not rendered" and one 5 s timeout; board #380). They were seen on this
 laptop only: CI's Workspace checks on main at the same commit passed that file
 (29 tests) and the whole suite, "338 passed (338)" files and "6271 passed (6271)"
 tests (https://github.com/luandro/guia-la/actions/runs/53153625610/job/164598200576).
-Why the file fails on the laptop is not established. The four cloudflare.test.ts
-failures seen on earlier main are not present here. This local run is not green
-and is not claimed as a pass:
+The likely cause is load on the laptop: later on 2027-01-01, at a load average of
+45 on 8 cores, the file alone failed the same way with the 5 s test timeout
+("28 failed | 1 passed (29)") and, with --testTimeout=60000 on the command line,
+gave "29 passed (29)". The four cloudflare.test.ts failures seen on earlier main
+are not present here. This local run is not green and is not claimed as a pass:
 check-docs: OK
 check-legacy: OK
 test-hooks: OK
