@@ -791,7 +791,9 @@ describe("weather on the home page", () => {
     expect(credit.parentElement).toBe(pill.parentElement);
     expect(follows(pill, credit)).toBe(true);
     expect(credit.getAttribute("href")).toBe(data.source.url);
-    expect(credit.textContent).toBe(
+    // Short beside the name; whole for a screen reader.
+    expect(credit.textContent).toBe(data.source.name);
+    expect(credit.getAttribute("aria-label")).toBe(
       t("weather.source", { source: data.source.name }),
     );
     expect(Number.parseFloat(credit.style.minHeight)).toBeGreaterThanOrEqual(
