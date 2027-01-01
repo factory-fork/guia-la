@@ -6,7 +6,8 @@ import {
   parseCheckedContent,
 } from "../../packages/contracts/src/checked-content";
 import { MAX_PLACE_PHOTOS } from "../../packages/core/src/index";
-import { contentFromSheet } from "./sheet-content";
+import { UNREADABLE, contentFromSheet } from "./sheet-content";
+import type { PhotoReader } from "./sheet-content";
 import { MAX_PHOTO_BYTES } from "./site-content";
 import type { Sheet, Workbook } from "./xlsx";
 
@@ -489,6 +490,23 @@ describe("places", () => {
     ]);
   });
 
+  it.each(["Tips", "How to get there"])(
+    'leaves out "%s" that holds only a character that shows nothing, with a note, so a launch still takes the file',
+    (heading) => {
+      // A zero-width space: trim() keeps it, and a launch refuses it as blank.
+      const { file, notes } = read({
+        Places: table(TIPS, place({ [heading]: "\u200b" })),
+      });
+      expect(file.places[0]).not.toHaveProperty(
+        heading === "Tips" ? "tips" : "howToGetThere",
+      );
+      expect(notes).toEqual([
+        `Places row 4, Praia de exemplo: "${heading}" is left out: it holds only characters that show nothing`,
+      ]);
+      expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
+    },
+  );
+
   it('leave out a Ready place with an error in its "Tips" cell, naming the column and the error', () => {
     const { file, left } = read({
       Places: table(TIPS, place({ Tips: "#REF!" })),
@@ -499,13 +517,19 @@ describe("places", () => {
     ]);
   });
 
-  it("read no Tips, and no note, from a tab that has no such column", () => {
-    // What sits under a heading the tab doesn't have is never looked at.
+  it("reads no Tips from a tab that has no such column, and says nothing of their text", () => {
+    // What sits under a heading the tab doesn't have is never looked at. Here
+    // that is a column with no heading at all, which is named for that alone.
     const { file, left, notes } = read({
       Places: table(PLACE_HEADINGS, place({ Tips: "Leve água, a confirmar" })),
     });
     expect(file.places[0]).not.toHaveProperty("tips");
-    expect([left, notes]).toEqual([[], []]);
+    expect(left).toEqual([]);
+    expect(notes).toEqual([
+      "Places: the column Tips has no heading in row 1, so nothing in it is used. Write its heading there",
+    ]);
+    // Their text isn't repeated, and nothing is said of its not being checked.
+    expect(notes.join()).not.toMatch(/Leve água|checked yet/);
   });
 
   it("name each row they leave out, with the reason", () => {
@@ -2106,10 +2130,9 @@ describe("photos", () => {
       "praia-de-exemplo.jpg": beach,
     });
     expect(file.places[0]?.photos).toEqual([loaded]);
-    // The owner's file is copied under the clean name, never moved.
-    expect(copies).toEqual([
-      { from: "praia-de-exemplo.jpg", file: "praia-de-exemplo-1.jpg" },
-    ]);
+    // The bytes that were checked are what is written under the clean name,
+    // never a file read again: the owner's file may have changed by then.
+    expect(copies).toEqual([{ file: "praia-de-exemplo-1.jpg", bytes: beach }]);
     expect([left, notes]).toEqual([[], []]);
     expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
   });
@@ -2492,8 +2515,8 @@ describe("photos", () => {
       "praia-de-exemplo-3.jpg",
     ]);
     expect(first.copies).toEqual([
-      { from: "praia.jpg", file: "praia-de-exemplo-2.jpg" },
-      { from: "outra.jpg", file: "praia-de-exemplo-3.jpg" },
+      { file: "praia-de-exemplo-2.jpg", bytes: beach },
+      { file: "praia-de-exemplo-3.jpg", bytes: second },
     ]);
     // With the copies in the folder and nothing else changed, the file is the
     // same and there is nothing to copy.
@@ -2511,7 +2534,7 @@ describe("photos", () => {
       "praia-de-exemplo-3.jpg",
     ]);
     expect(newer.copies).toEqual([
-      { from: "praia.jpg", file: "praia-de-exemplo-4.jpg" },
+      { file: "praia-de-exemplo-4.jpg", bytes: jpeg(1024, 768) },
     ]);
   });
 
@@ -3454,4 +3477,227 @@ describe("what the third review of the extras found", () => {
       });
     },
   );
+});
+
+describe("what the fourth review of the extras found", () => {
+  const placeAt = "Places row 4, Praia de exemplo: ";
+  const boatAt = "Boats row 4, Belém (exemplo): ";
+  const at = "Photos row 4, Praia de exemplo: ";
+  const photo = (cells: Record<string, string> = {}) => ({
+    Place: "Praia de exemplo",
+    Status: "Ready",
+    "File name": "praia.jpg",
+    "What it shows": "A praia",
+    "Author's credit": "Fotógrafa de exemplo",
+    "Permission on": "2026-12-19",
+    "No recognizable person": "1",
+    ...cells,
+  });
+  const beach = jpeg(640, 480);
+  /** The place and its Ready photo, read with `found` in place of the photos folder. It holds the photo, and nothing else, unless a test says otherwise. */
+  const load = (
+    cells: Record<string, string> = {},
+    found: PhotoReader = (name) => (name === "praia.jpg" ? beach : undefined),
+  ) =>
+    contentFromSheet(
+      workbook({
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, photo(cells)),
+      }),
+      TODAY,
+      found,
+    );
+  const OPENED =
+    "can't be opened, so the photo stays out. Check that this computer can read the file";
+  /** What the file says of the place's first photo; undefined when the photo stays out. */
+  const firstPhoto = (content: unknown): Record<string, unknown> | undefined =>
+    (
+      (content as File).places[0]?.photos as
+        Record<string, unknown>[] | undefined
+    )?.[0];
+
+  it("leaves out a photo whose file is there but can't be opened, with the reason", () => {
+    const { content, left, copies } = load({}, () => UNREADABLE);
+    expect((content as File).places[0]).not.toHaveProperty("photos");
+    expect(copies).toEqual([]);
+    expect(left).toEqual([`${at}its file "praia.jpg" ${OPENED}`]);
+  });
+
+  it("names no number of a file that can't be opened", () => {
+    // The name a phone gives its files holds a number.
+    const { left } = load(
+      { "File name": "IMG_20261220_101010.jpg" },
+      () => UNREADABLE,
+    );
+    expect(left).toEqual([`${at}the file its "File name" names ${OPENED}`]);
+    expect(left.join()).not.toMatch(/20261220|101010|a number/);
+  });
+
+  it("gives a photo the next number when a file that can't be opened holds the clean name", () => {
+    // What is under that name may be anything, so the name is taken.
+    const { content, copies } = load({}, (name) =>
+      name === "praia.jpg"
+        ? beach
+        : name === "praia-de-exemplo-1.jpg"
+          ? UNREADABLE
+          : undefined,
+    );
+    expect(firstPhoto(content)).toMatchObject({
+      file: "praia-de-exemplo-2.jpg",
+    });
+    expect(copies).toEqual([{ file: "praia-de-exemplo-2.jpg", bytes: beach }]);
+  });
+
+  // What else a "License" or an "Author's credit" says when it says nothing.
+  const SAYS_NOTHING = [
+    "–",
+    "—",
+    "N/D",
+    "ND",
+    "Nenhum",
+    "nenhuma",
+    "sem licença",
+    "Não informado",
+  ];
+  it.each(
+    ["License", "Author's credit"].flatMap((heading) =>
+      SAYS_NOTHING.map((said) => [heading, said] as const),
+    ),
+  )(
+    'takes a "%s" of "%s" as nothing said, so as not checked',
+    (heading, said) => {
+      const { content, left } = load({ [heading]: said });
+      expect((content as File).places[0]).not.toHaveProperty("photos");
+      expect(left).toEqual([
+        `${at}its "${heading}" isn't checked yet, so the photo stays out`,
+      ]);
+    },
+  );
+
+  it.each([
+    ["License", "CC BY-ND 4.0"],
+    ["License", "Sem licença comercial, CC BY-NC 4.0"],
+    ["Author's credit", "Estúdio Não Informado"],
+  ])(
+    'publishes a "%s" of "%s": a word that says nothing is only part of the cell',
+    (heading, said) => {
+      const { content } = load({ [heading]: said });
+      expect(firstPhoto(content)).toMatchObject({
+        [heading === "License" ? "license" : "credit"]: said,
+      });
+    },
+  );
+
+  it.each([
+    [
+      "https://telegram.me/+5591000000001",
+      '"Page or map link" holds a number that visitors will see, so check that its owner agreed',
+    ],
+    [
+      "https://www.telegram.me/usuario_de_exemplo",
+      '"Page or map link" opens WhatsApp or Telegram, which may show someone\'s number, so check that its owner agreed',
+    ],
+  ])("takes the link %s as one to a chat", (link, said) => {
+    const { notes } = read({
+      Places: table(PLACE_HEADINGS, place({ "Page or map link": link })),
+      Boats: table(BOAT_HEADINGS, boat({ "Page or map link": link })),
+    });
+    expect(notes).toEqual([`${placeAt}${said}`, `${boatAt}${said}`]);
+    // A photo's link to a chat never reaches the file.
+    expect(load({ "Page link": link }).notes).toEqual([
+      `${at}its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file`,
+    ]);
+  });
+
+  it.each([
+    "https://a:b@example.org/foto",
+    "https://alguem@example.org/foto",
+    "http://a:b@example.org/foto",
+  ])(
+    'leaves out the "Page link" %s, which holds a user name or a password, without repeating it',
+    (link) => {
+      const { content, notes } = load({ "Page link": link });
+      // The photo stays; only its link is left out.
+      expect(firstPhoto(content)).toMatchObject({
+        file: "praia-de-exemplo-1.jpg",
+      });
+      expect(firstPhoto(content)).not.toHaveProperty("sourceUrl");
+      expect(notes).toEqual([
+        `${at}its "Page link" holds a user name or a password, so the photo has no link in the file. Write the link without them`,
+      ]);
+      expect(notes.join()).not.toMatch(/a:b|alguem/);
+    },
+  );
+
+  it.each([
+    "https://commons.wikimedia.org/w/index.php?curid=12345678",
+    // The "@" is in the path, not a user name.
+    "https://www.flickr.com/photos/12345678@N02/50123456789/",
+  ])(
+    'keeps the "Page link" %s, and says that visitors will see its number',
+    (link) => {
+      const { content, notes } = load({ "Page link": link });
+      expect(firstPhoto(content)).toMatchObject({ sourceUrl: link });
+      expect(notes).toEqual([
+        `${at}its "Page link" holds a number that visitors will see, so check that its owner agreed`,
+      ]);
+    },
+  );
+
+  it.each([
+    // Fewer than six digits in all.
+    "https://commons.wikimedia.org/wiki/File:Praia_de_exemplo_-_2026.jpg",
+    "https://www.flickr.com/photos/alguem_de_exemplo/",
+    "https://example.org/foto",
+  ])('says nothing of the "Page link" %s', (link) => {
+    const { content, notes } = load({ "Page link": link });
+    expect(firstPhoto(content)).toMatchObject({ sourceUrl: link });
+    expect(notes).toEqual([]);
+  });
+
+  const untitled = (tab: string, letter: string) =>
+    `${tab}: the column ${letter} has no heading in row 1, so nothing in it is used. Write its heading there`;
+  const aboutAColumn = (notes: string[]) =>
+    notes.filter((line) => line.includes("column"));
+
+  it("names, by its letter, a column with no heading in row 1 that a Ready row fills", () => {
+    const { notes } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        // A cell with nothing but spaces is empty.
+        place({ L: " ", M: "Leve água." }),
+        place({ Name: "Outra praia", Status: "Draft", Z: "x" }),
+      ),
+      // From left to right: Z comes before AA.
+      Boats: table(BOAT_HEADINGS, boat({ AA: "14", Z: "x" })),
+    });
+    expect(aboutAColumn(notes)).toEqual([
+      untitled("Places", "M"),
+      untitled("Boats", "Z"),
+      untitled("Boats", "AA"),
+    ]);
+  });
+
+  it("says nothing of a column of today's tabs, Status and the rest, when each has its heading", () => {
+    const { notes } = read({
+      Places: table([...PLACE_HEADINGS, "Tips"], place({ Tips: "Leve água." })),
+      Boats: table(
+        EXTRAS,
+        boat({
+          "Weekday price": "14",
+          "Boat kind": "rápido",
+          "Crossing minutes": "45",
+        }),
+      ),
+      "Moto-taxi": table(SERVICE_HEADINGS, driver()),
+      Photos: table(
+        MORE_PHOTOS,
+        photo({
+          License: "CC BY 4.0",
+          "Page link": "https://example.org/foto",
+        }),
+      ),
+    });
+    expect(aboutAColumn(notes)).toEqual([]);
+  });
 });

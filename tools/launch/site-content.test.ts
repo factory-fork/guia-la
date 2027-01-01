@@ -406,6 +406,41 @@ describe("imageSize", () => {
     expect(imageSize(image())).toBeUndefined();
   });
 
+  // The bytes that say the size are all there, but the part that declares them
+  // isn't: the file ends inside it, so it was cut short.
+  it.each([
+    [
+      "a JPEG cut inside its frame part, after its size",
+      () => jpegStart(640, 480).subarray(0, 29),
+    ],
+    [
+      "a JPEG cut one byte before the end of its frame part",
+      () => jpegStart(640, 480).subarray(0, 38),
+    ],
+    [
+      "a PNG cut after its size, inside its header part",
+      () => pngStart(800, 600).subarray(0, 24),
+    ],
+    [
+      "a PNG cut before the check sum of its header part",
+      () => pngStart(800, 600).subarray(0, 29),
+    ],
+    [
+      "a PNG cut one byte before the end of that check sum",
+      () => pngStart(800, 600).subarray(0, 32),
+    ],
+    [
+      "a WebP that keeps every colour, cut inside its header",
+      () => webpLossless(1234, 777).subarray(0, 24),
+    ],
+    [
+      "a WebP with a longer header, cut inside it",
+      () => webpExtended(1920, 1081).subarray(0, 29),
+    ],
+  ])("reads no size from %s: its part isn't whole", (_what, image) => {
+    expect(imageSize(image())).toBeUndefined();
+  });
+
   it("reads no further than the file goes, whatever is cut off", () => {
     for (const image of [
       jpegStart(640, 480),

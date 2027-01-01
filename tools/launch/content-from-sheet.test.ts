@@ -668,6 +668,175 @@ globalThis.Date = class extends Real {
       { file: "praia-de-exemplo-2.jpg" },
     ]);
   });
+
+  /**
+   * A stand-in for what happens to files while the command runs, in a file it
+   * loads first. `change` replaces functions of node:fs; the command, loaded
+   * after, gets them in place of the real ones.
+   */
+  const fileSystem = (change: string) => {
+    const path = join(scratch, "arquivos.mjs");
+    writeFileSync(
+      path,
+      `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const real = { ...fs };
+${change}
+syncBuiltinESMExports();`,
+    );
+    return path;
+  };
+  /** For a stand-in: `denied` fails a call as the system does for a file this user may not touch. */
+  const DENIED = `
+    const denied = (call, path) => {
+      throw Object.assign(
+        new Error("EACCES: permission denied, " + call + " '" + path + "'"),
+        { code: "EACCES" },
+      );
+    };`;
+
+  it("writes the photo it checked, not what its file holds by the time it is copied", () => {
+    mkdirSync(out("trocado/photos"), { recursive: true });
+    writeFileSync(out("trocado/photos/praia-de-exemplo.jpg"), beach);
+    // Right after the command reads the photo, another program saves over its file.
+    const savedOver = fileSystem(`
+      let once = false;
+      fs.readFileSync = (path, options) => {
+        const got = real.readFileSync(path, options);
+        if (!once && String(path).endsWith("/photos/praia-de-exemplo.jpg")) {
+          once = true;
+          real.writeFileSync(path, "saved over while the command ran");
+        }
+        return got;
+      };`);
+    const { code } = run(
+      [withPhoto(), "--out", "trocado/launch.json"],
+      [savedOver],
+    );
+    expect(code).toBe(0);
+    expect(
+      readFileSync(out("trocado/photos/praia-de-exemplo-1.jpg")).equals(beach),
+    ).toBe(true);
+  });
+
+  /** What the content file of an earlier run says: no photo yet. */
+  const EARLIER = JSON.stringify({
+    destination: "cotijuba",
+    places: [],
+    boats: [],
+    services: [],
+  });
+
+  /**
+   * Run the command over a photo that can't be written into the folder
+   * photos, with `change` as what goes wrong with the files while it runs. It
+   * stops before it touches the content file: the one an earlier run wrote is
+   * still there, kept nothing beside it, and the command failed.
+   */
+  function stopsBeforeWriting(folder: string, change: string) {
+    mkdirSync(out(`parado-${folder}/photos`), { recursive: true });
+    writeFileSync(out(`parado-${folder}/photos/praia-de-exemplo.jpg`), beach);
+    writeFileSync(out(`parado-${folder}/launch.json`), EARLIER);
+    const done = run(
+      [withPhoto(), "--out", `parado-${folder}/launch.json`],
+      [fileSystem(change)],
+    );
+    expect(done.code).toBe(1);
+    expect(readFileSync(out(`parado-${folder}/launch.json`), "utf8")).toBe(
+      EARLIER,
+    );
+    expect(kept(`parado-${folder}`)).toEqual([]);
+    return done;
+  }
+
+  it("stops with one line, and leaves the content file as it was, when the folder photos can't be written to", () => {
+    const { said } = stopsBeforeWriting(
+      "negado",
+      // Either way the command writes a photo there is refused.
+      `${DENIED}
+      const inPhotos = (path) => String(path).includes("/photos/");
+      fs.writeFileSync = (path, ...rest) =>
+        inPhotos(path)
+          ? denied("open", path)
+          : real.writeFileSync(path, ...rest);
+      fs.copyFileSync = (from, to, ...rest) =>
+        inPhotos(to) ? denied("open", to) : real.copyFileSync(from, to, ...rest);`,
+    );
+    expect(said.trim()).toBe(
+      "the photo parado-negado/photos/praia-de-exemplo-1.jpg couldn't be written (EACCES). The content file is left as it was: fix that and run the command again",
+    );
+    expect(readdirSync(out("parado-negado/photos"))).toEqual([
+      "praia-de-exemplo.jpg",
+    ]);
+  });
+
+  it("never writes over a file that takes the clean name while it runs, and leaves the content file as it was", () => {
+    // No file has the clean name when the command looks, and one does as it writes.
+    const { said } = stopsBeforeWriting(
+      "ocupado",
+      `
+      fs.lstatSync = (path, ...rest) => {
+        const got = real.lstatSync(path, ...rest);
+        if (got === undefined && String(path).endsWith("/praia-de-exemplo-1.jpg")) {
+          real.writeFileSync(path, "written while this command ran");
+        }
+        return got;
+      };`,
+    );
+    expect(said.trim()).toBe(
+      "parado-ocupado/photos/praia-de-exemplo-1.jpg was written while this command ran. Run the command again",
+    );
+    // The file is still the one the other program wrote.
+    expect(
+      readFileSync(out("parado-ocupado/photos/praia-de-exemplo-1.jpg"), "utf8"),
+    ).toBe("written while this command ran");
+  });
+
+  it.each([
+    // The command looks a file up before it reads it; either can be refused.
+    [
+      "look up",
+      `
+      fs.lstatSync = (path, ...rest) => {
+        if (String(path).includes("/photos/")) denied("lstat", path);
+        return real.lstatSync(path, ...rest);
+      };`,
+    ],
+    [
+      "read",
+      `
+      fs.readFileSync = (path, options) => {
+        if (!String(path).includes("/photos/")) {
+          return real.readFileSync(path, options);
+        }
+        denied("open", path);
+      };`,
+    ],
+  ])(
+    "leaves out a photo whose file the command may not %s, and never shows the file's name",
+    (_, change) => {
+      mkdirSync(out("fechado/photos"), { recursive: true });
+      // The name a phone gives its files holds a number.
+      writeFileSync(out("fechado/photos/IMG_20261220_101010.jpg"), beach);
+      const { code, said } = run(
+        [
+          withPhoto(photoNamed("IMG_20261220_101010.jpg")),
+          "--out",
+          "fechado/launch.json",
+        ],
+        // The stand-in fails as the system does for a file this user may not touch.
+        [fileSystem(`${DENIED}${change}`)],
+      );
+      expect(said).toContain(
+        '- Photos row 4, Praia de exemplo: the file its "File name" names can\'t be opened, so the photo stays out. Check that this computer can read the file\n',
+      );
+      expect(said).not.toMatch(/20261220|101010|    at /);
+      expect(code).toBe(0);
+      expect(written("fechado/launch.json").places[0]).not.toHaveProperty(
+        "photos",
+      );
+    },
+  );
 });
 
 describe("pnpm launch:content with a Google Sheets link", () => {
