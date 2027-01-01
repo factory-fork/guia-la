@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { destinationDefinitions } from "@guia-la/core/identity";
 import {
+  LAYOUT,
   MIN_HIT_TARGET,
   onBarRing,
   PageColumn,
@@ -78,6 +79,8 @@ export function SiteHeader() {
           flexDirection: "row",
           alignItems: "center",
           gap: tokens.spacing.sm,
+          // A tablet's app has no stylesheet to widen it.
+          ...(isWide && { maxWidth: LAYOUT.content }),
         }}
       >
         <Link href={`/${locale}` as Href} asChild>

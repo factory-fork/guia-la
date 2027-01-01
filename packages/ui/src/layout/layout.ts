@@ -54,11 +54,12 @@ const placesCss = () => [
     LAYOUT.medium,
     `html [data-card="list"], html [data-card="foot"] { width: 100%; max-width: ${LAYOUT.text}px; align-self: center; }
 html [data-card="list"] > [role="button"] { align-self: flex-start; }
-html [data-map="drawing"] { border-radius: 28px; overflow: hidden; }
+html [data-map="drawing"] > img { border-radius: 28px; }
 html [data-wrap="kinds"] > div { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; width: 100%; min-width: 0; }
 html [data-wrap="kinds"] [role="radiogroup"] { max-width: 100%; flex-wrap: wrap !important; }
 html [data-map="page"] > div, html [data-map="list"] > div { width: 100%; max-width: ${LAYOUT.content}px; align-self: center; }
 html [data-map="page"] [role="region"]:not(canvas) { margin: 0 16px 16px; border-radius: 28px; overflow: hidden; }
+html [data-map="page"] .maplibregl-ctrl-bottom-right { right: 20px; }
 html [data-map="card"] > * { max-width: ${LAYOUT.text}px; }`,
   ),
   `@media screen and (min-width: ${LAYOUT.medium}px) and (prefers-reduced-motion: no-preference) {
@@ -70,7 +71,7 @@ html [data-map="pin"] { transition: transform 200ms; }
     LAYOUT.wide,
     `html [data-card="page"]:has(> [data-map="aside"]) { display: grid; grid-template-columns: minmax(0, ${LAYOUT.text}px) minmax(0, 1fr); column-gap: ${LAYOUT.gap}px; }
 html [data-card="page"] > * { grid-column: 1 / -1; min-width: 0; }
-html [data-card="page"]:has(> [data-map="aside"]) > [data-card="list"], html [data-card="page"]:has(> [data-map="aside"]) > [data-card="foot"] { grid-column: 1; }
+html [data-card="page"]:has(> [data-map="aside"]) > [data-card="list"], html [data-card="page"]:has(> [data-map="aside"]) > [data-card="foot"] { grid-column: 1; align-self: start; }
 html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }
 html [data-map="list"] > div:has([data-map="still"]) { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); grid-auto-flow: row dense; }
 html [data-map="list"] > div:has([data-map="still"]) > * { grid-column: 1 / -1; min-width: 0; }
@@ -78,20 +79,27 @@ html [data-map="list"] > div > [data-map="still"]:not(:last-child) { grid-column
 html [data-map="list"] > div:has([data-map="still"]) > :last-child { grid-column: 1; }`,
   ),
   // The map follows the list in lower windows than other sticky columns do:
-  // it gets as narrow as it needs to be seen whole.
+  // it gets as narrow as it needs to be seen whole, under the page's header
+  // and with its credit.
   `@media screen and (min-width: ${LAYOUT.wide}px) and (min-height: 480px) {
-html [data-card="page"] > [data-map="aside"] { position: sticky; top: 16px; width: 100%; max-width: calc((100vh - 48px) * ${MAP_RATIO} + 16px); }
+html [data-card="page"] > [data-map="aside"] { position: sticky; top: 16px; width: 100%; max-width: calc((100vh - 108px) * ${MAP_RATIO} + 16px); }
 }`,
 ];
 
-const rings = ({ focus, onBar }: RingColors) =>
-  `html :focus-visible { outline: 3px solid ${focus}; outline-offset: 2px; }
+/**
+ * Two tones, the other scheme's under this one's: a page can be painted light
+ * while the system is dark, and one of the two shows on either.
+ */
+const rings = ({ focus, onBar }: RingColors, under: string) =>
+  `html :focus-visible { outline: 3px solid ${focus}; outline-offset: 2px; box-shadow: 0 0 0 2px ${under}; }
 html [data-ring="bar"] :focus-visible { outline-color: ${onBar}; }
 html [data-ring="bar"] [data-ring="page"] :focus-visible { outline-color: ${focus}; }
 html [data-ring="inside"]:focus-visible { outline-offset: -5px; border-radius: 28px; }
 html [data-ring="card"], html [data-ring="card"] > * { scroll-margin: 16px; }
-html [data-ring="card"] > :focus-visible { outline: none; }
-html [data-ring="card"]:has(> :focus-visible) { outline: 3px solid ${focus}; outline-offset: 2px; }`;
+@supports selector(:has(*)) {
+html [data-ring="card"] > :focus-visible { outline: none; box-shadow: none; }
+html [data-ring="card"]:has(> :focus-visible) { outline: 3px solid ${focus}; outline-offset: 2px; box-shadow: 0 0 0 2px ${under}; }
+}`;
 
 /** Side by side, for either of the two ranges. */
 const columns = (name: string) =>
@@ -108,8 +116,8 @@ const loneSticky = (width: string) =>
 
 export function layoutCss(colors: LayoutColors): string {
   return [
-    rings(colors.light),
-    `@media (prefers-color-scheme: dark) {\n${rings(colors.dark)}\n}`,
+    rings(colors.light, colors.dark.focus),
+    `@media (prefers-color-scheme: dark) {\n${rings(colors.dark, colors.light.focus)}\n}`,
     `@media (hover: hover) {
 html [data-hover] { cursor: pointer; }
 html [data-hover="card"]:hover { filter: brightness(0.93); }

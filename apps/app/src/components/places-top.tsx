@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { CategoryId, DestinationData, Locale } from "@guia-la/core";
 import {
   Heading,
+  hoverFeedback,
   MIN_HIT_TARGET,
   placesMarks,
   Text,
@@ -210,6 +211,7 @@ export function KindChips({
     >
       {onToggleSaved ? (
         <Pressable
+          {...hoverFeedback("card")}
           testID="filter-favorites"
           accessibilityRole="button"
           accessibilityState={toggleAccessibilityState(Platform.OS, saved)}
@@ -249,6 +251,7 @@ export function KindChips({
             return (
               <Pressable
                 key={id ?? "all"}
+                {...hoverFeedback("card")}
                 testID={`kind-${id ?? "all"}`}
                 role="radio"
                 aria-checked={on}

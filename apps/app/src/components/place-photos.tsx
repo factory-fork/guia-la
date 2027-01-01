@@ -17,6 +17,7 @@ import {
   hoverFeedback,
   insetRing,
   marks,
+  onBarRing,
 } from "@guia-la/ui";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -330,9 +331,10 @@ export function PlacePhotos({
             role="dialog"
             aria-modal
             aria-label={t("places.photoDialog")}
-            {...(Platform.OS === "web"
-              ? ({ dataSet: { animationType } } as object)
-              : {})}
+            {...marks(
+              onBarRing,
+              Platform.OS === "web" ? { dataSet: { animationType } } : {},
+            )}
             style={{
               flex: 1,
               minHeight: 0,
