@@ -474,6 +474,57 @@ test("moto-taxi: one driver's card fills its column", async ({ page }) => {
   expect(card.width).toBeGreaterThan(600);
 });
 
+test("home: the forecast card cuts no temperature off", async ({ page }) => {
+  await serve(page);
+  for (const [width, height] of [
+    [1000, 768],
+    [1024, 768],
+    [1100, 900],
+    [1152, 1366],
+    [1440, 900],
+  ] as const) {
+    await open(page, HOME, width, height);
+    const card = page.getByTestId("weather-card");
+    await expect(card).toBeVisible(SLOW);
+    const cut = await card.evaluate((node) =>
+      [...node.querySelectorAll("*")]
+        .filter((part) => part.scrollWidth > part.clientWidth + 1)
+        .filter((part) => getComputedStyle(part).textOverflow === "ellipsis")
+        .map((part) => part.textContent),
+    );
+    expect(cut, `${width} x ${height}`).toEqual([]);
+  }
+});
+
+test("a card that leaves the list takes its pin's light with it", async ({
+  page,
+}) => {
+  await open(page, LIST);
+  const dot = page.getByTestId("dot-praia-do-vento-leste");
+  await expect(dot).toHaveAttribute("href", /./);
+  const size = async () => (await box(dot.locator("> *"))).width;
+  const plain = await size();
+  await page.getByTestId("favorite-praia-do-vento-leste").click();
+  await page.getByTestId("filter-favorites").click();
+  // Off the list with the mouse and the focus on it.
+  await page.getByTestId("favorite-praia-do-vento-leste").click();
+  await expect(dot).toHaveCount(0);
+  await page.getByTestId("filter-favorites").click();
+  await page.mouse.move(0, 0);
+  await expect(dot).toBeVisible();
+  await expect.poll(size).toBe(plain);
+});
+
+test("moto-taxi: the one driver of a kind fills the column too", async ({
+  page,
+}) => {
+  await serve(page, { drivers: drivers.slice(0, 2) });
+  await open(page, "/en/widgets/local-services");
+  await page.getByTestId("tab-moto").click();
+  const card = page.getByTestId(`local-service-${drivers[0]!.slug}`);
+  await expect.poll(async () => (await box(card)).width).toBeGreaterThan(600);
+});
+
 test("a place's card answers a mouse", async ({ page }) => {
   await open(page, LIST);
   await answers(page, page.getByTestId("place-praia-do-vento-leste"), "card");
