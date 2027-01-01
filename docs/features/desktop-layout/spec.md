@@ -6,14 +6,14 @@
   - Page content at most 1200 px, running text at most 640 px.
   - Home from 768: drawing left; next boats, river strip and weather right.
     All are visible at 1440 x 900 without scrolling. Kinds in a wrapping grid
-    and starter places in a grid below. The forecast's place beside the river
-    is there from the first paint, so the river does not change width when the
-    forecast arrives or fails.
+    and starter places in a grid below. The forecast stands under the
+    river, so the river has one width before, with and without a forecast.
   - Boats from 1024: the drawing and the next departure left, the timetables
     right. Tides from 1024: the drawing and the next tide left, the curve or
     table and the weather right. Weather from 1024: the sky left, the rest
     right. Moto-taxi from 768: the drawing left, the filter and the text
-    right, and the drivers in a grid below. Its drawing has no phone lip from
+    right, and the drivers in a grid below; one or two drivers stand right
+    too. Its drawing has no phone lip from
     768.
   - A place's page from 1024: pictures left, staying in view while the text
     scrolls when the window fits them; everything else right.

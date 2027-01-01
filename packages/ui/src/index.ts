@@ -182,4 +182,5 @@ export {
   WrapGrid,
   WrapRow,
   WrapStrip,
+  cardRing,
 } from "./layout/components";

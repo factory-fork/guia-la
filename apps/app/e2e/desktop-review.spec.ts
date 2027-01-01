@@ -338,7 +338,10 @@ for (const [width, height] of [
 
 test("a card that loses focus lets go of its pin", async ({ page }) => {
   await open(page, LIST);
-  const pin = page.getByTestId("dot-praia-do-vento-leste").locator("> *");
+  const dot = page.getByTestId("dot-praia-do-vento-leste");
+  // It becomes a link once the code runs: before that no card answers.
+  await expect(dot).toHaveAttribute("href", /./);
+  const pin = dot.locator("> *");
   const size = async () => (await box(pin)).width;
   const plain = await size();
   await page.getByTestId("favorite-praia-do-vento-leste").focus();
@@ -357,11 +360,13 @@ test("the map stays whole beside the list in a low window", async ({
   page,
 }) => {
   await open(page, LIST, 1440, 590);
-  const list = page.getByTestId("places-list");
-  await list.evaluate((node) => node.scrollTo(0, 700));
   const map = page.getByTestId("still-map");
-  await expect.poll(async () => Math.round((await box(map)).y)).toBe(16);
+  const before = (await box(map)).y;
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 700);
+  await expect.poll(async () => (await box(map)).y).toBeLessThan(before - 200);
   const { y, height } = await box(map);
+  expect(y).toBeGreaterThanOrEqual(52);
   expect(y + height).toBeLessThanOrEqual(590);
 });
 

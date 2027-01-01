@@ -371,6 +371,9 @@ function openQuietly(open: (href: string) => unknown, href: string) {
   }
 }
 
+/** At most this many drivers stand beside the page's drawing. */
+const FEW = 2;
+
 /**
  * The moto-taxi drivers (08-5, D-31): editorial entries only, no login and no
  * sign-up anywhere (D-13b). Every state is explicit: loading is a skeleton, a
@@ -510,6 +513,28 @@ export function LocalServicesScreen({
       {cards}
     </WrapGrid>
   );
+  const drivers = (
+    <>
+      {kinds.length > 1 ? (
+        <TabPanel id={panel} selected={open}>
+          {grid}
+        </TabPanel>
+      ) : (
+        grid
+      )}
+      {join}
+      <Text
+        variant="caption"
+        {...textWidth}
+        style={{ color: colors.textMuted }}
+      >
+        {t(key("joinNote"))}
+      </Text>
+    </>
+  );
+  // So few that they fit beside the drawing, which would have nothing there
+  // but a line of text.
+  const few = services.length <= FEW;
   return (
     // A long directory scrolls on native; a plain View would clip it.
     <ScrollView testID="local-services-directory">
@@ -520,35 +545,25 @@ export function LocalServicesScreen({
               gap: spacing.md,
               paddingHorizontal: spacing.lg,
               paddingTop: spacing.lg,
+              paddingBottom: few ? spacing.lg : 0,
             }}
           >
             {choose}
+            {few ? drivers : null}
           </View>,
         )}
-        <View
-          style={{
-            gap: spacing.md,
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.md,
-            paddingBottom: spacing.lg,
-          }}
-        >
-          {kinds.length > 1 ? (
-            <TabPanel id={panel} selected={open}>
-              {grid}
-            </TabPanel>
-          ) : (
-            grid
-          )}
-          {join}
-          <Text
-            variant="caption"
-            {...textWidth}
-            style={{ color: colors.textMuted }}
+        {few ? null : (
+          <View
+            style={{
+              gap: spacing.md,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.md,
+              paddingBottom: spacing.lg,
+            }}
           >
-            {t(key("joinNote"))}
-          </Text>
-        </View>
+            {drivers}
+          </View>
+        )}
       </PageColumn>
     </ScrollView>
   );

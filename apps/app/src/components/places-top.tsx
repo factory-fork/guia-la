@@ -158,6 +158,9 @@ export function toggleAccessibilityState(
   return platform === "web" ? undefined : { selected: active };
 }
 
+/** What a focus ring needs around a chip. */
+const RING_ROOM = 6;
+
 /** The kinds that have a place, one tap each, all of them, and favorites. */
 export function KindChips({
   categories,
@@ -196,10 +199,12 @@ export function KindChips({
       horizontal
       keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
+      // The room above is for the focus ring, which the scroller would cut off.
+      style={{ flexGrow: 0, marginTop: -RING_ROOM }}
       contentContainerStyle={{
         gap: spacing.sm,
         paddingHorizontal: spacing.lg,
+        paddingTop: RING_ROOM,
         paddingBottom: spacing.md,
       }}
     >

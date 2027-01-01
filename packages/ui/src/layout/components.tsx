@@ -204,6 +204,12 @@ export const onPageRing = data({ ring: "page" });
 /** Spread on a Pressable in a scroller, which would cut off an outside ring. */
 export const insetRing = data({ ring: "inside" });
 
+/**
+ * Spread on a card that cuts off what sticks out of it: it draws the ring of
+ * the link that fills it.
+ */
+export const cardRing = data({ ring: "card" });
+
 /** Spread on a view whose pictures get round corners from `medium`. */
 export const roundedPictures = data({ pictures: "round" });
 

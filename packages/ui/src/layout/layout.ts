@@ -21,6 +21,8 @@ export const LAYOUT = {
 
 /** What a window keeps above and below a drawing that must fit in it. */
 const FIT_ROOM = 116;
+/** The width over the height of the destinations' drawn maps. */
+const MAP_RATIO = 0.73;
 /** A drawing that fits a very low window is never narrower than this. */
 const FIT_LEAST = 360;
 
@@ -72,16 +74,24 @@ html [data-card="page"]:has(> [data-map="aside"]) > [data-card="list"], html [da
 html [data-card="page"] > [data-map="aside"] { display: flex !important; grid-column: 2; align-self: start; padding-right: 16px; }
 html [data-map="list"] > div:has([data-map="still"]) { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 440px); grid-auto-flow: row dense; }
 html [data-map="list"] > div:has([data-map="still"]) > * { grid-column: 1 / -1; min-width: 0; }
-html [data-map="list"] > div > [data-map="still"]:not(:last-child) { grid-column: 2; align-self: start; position: sticky; top: 16px; }
+html [data-map="list"] > div > [data-map="still"]:not(:last-child) { grid-column: 2; align-self: start; position: sticky; top: 16px; width: calc(100% - 16px) !important; }
 html [data-map="list"] > div:has([data-map="still"]) > :last-child { grid-column: 1; }`,
   ),
+  // The map follows the list in lower windows than other sticky columns do:
+  // it gets as narrow as it needs to be seen whole.
+  `@media screen and (min-width: ${LAYOUT.wide}px) and (min-height: 480px) {
+html [data-card="page"] > [data-map="aside"] { position: sticky; top: 16px; width: 100%; max-width: calc((100vh - 48px) * ${MAP_RATIO} + 16px); }
+}`,
 ];
 
 const rings = ({ focus, onBar }: RingColors) =>
   `html :focus-visible { outline: 3px solid ${focus}; outline-offset: 2px; }
 html [data-ring="bar"] :focus-visible { outline-color: ${onBar}; }
 html [data-ring="bar"] [data-ring="page"] :focus-visible { outline-color: ${focus}; }
-html [data-ring="inside"]:focus-visible { outline-offset: -5px; border-radius: 28px; }`;
+html [data-ring="inside"]:focus-visible { outline-offset: -5px; border-radius: 28px; }
+html [data-ring="card"], html [data-ring="card"] > * { scroll-margin: 16px; }
+html [data-ring="card"] > :focus-visible { outline: none; }
+html [data-ring="card"]:has(> :focus-visible) { outline: 3px solid ${focus}; outline-offset: 2px; }`;
 
 /** Side by side, for either of the two ranges. */
 const columns = (name: string) =>

@@ -286,6 +286,11 @@ function Places({
                     setPointed(place.slug);
                     card.onFocus?.(event);
                   }}
+                  onBlur={() =>
+                    setPointed((slug) =>
+                      slug === place.slug ? undefined : slug,
+                    )
+                  }
                   saved={isFavorite(place.id)}
                   onToggleFavorite={() => toggleFavorite(place.id)}
                 />

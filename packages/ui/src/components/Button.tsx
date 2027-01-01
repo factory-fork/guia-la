@@ -58,7 +58,7 @@ export function Button({
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
-      {...hoverFeedback("card")}
+      {...(inert ? {} : hoverFeedback("card"))}
       style={({ pressed }) => [
         styles.base,
         {

@@ -2,7 +2,7 @@ import { Link, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Heading, Text, useTheme, hoverFeedback } from "@guia-la/ui";
+import { Heading, Text, useTheme, hoverFeedback, WrapRow } from "@guia-la/ui";
 
 import { Picture } from "@/components/picture";
 import { WeatherSource } from "@/components/weather-source";
@@ -81,152 +81,158 @@ export function WeatherCard({
         borderRadius: tokens.radius.xl,
       }}
     >
-      <Heading level={2} size={3}>
-        {t("weather.cardTitle")}
-      </Heading>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-        }}
-      >
-        <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-          <Text variant="display">{temp}</Text>
+      <WrapRow min={200} style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
+          <Heading level={2} size={3}>
+            {t("weather.cardTitle")}
+          </Heading>
           <View
             style={{
               flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "baseline",
-              columnGap: spacing.sm,
-            }}
-          >
-            <Text variant="label">{feels}</Text>
-            {conditionText ? (
-              <Text
-                variant="bodySmall"
-                style={{ color: tokens.colors.textMuted }}
-              >
-                {conditionText}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        <Picture
-          source={WEATHER_DRAWINGS[pictureOf(hour.code, hour.is_day)]}
-          alt=""
-          style={{ width: 72, height: 72 }}
-        />
-      </View>
-      {rainLine ? <Text variant="label">{rainLine}</Text> : null}
-      <View
-        testID="weather-hours-grid"
-        style={{ flexDirection: "row", width: "100%" }}
-      >
-        {hours.map((item, index) => (
-          <View
-            key={item.at}
-            testID={`weather-hour-${index}`}
-            role="img"
-            accessible
-            accessibilityLabel={[
-              hourLabel(item.at),
-              `${rounded(item.temp_c)}°`,
-              t("weather.rain.chanceOf", { chance: item.rain_chance }),
-            ].join(", ")}
-            style={{
-              flexGrow: 1,
-              flexShrink: 1,
-              flexBasis: 0,
-              minWidth: 0,
               alignItems: "center",
-              gap: spacing.xs,
+              gap: spacing.sm,
             }}
           >
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: tokens.colors.textMuted }}
-            >
-              {hourLabel(item.at)}
-            </Text>
-            <Picture
-              source={WEATHER_DRAWINGS[pictureOf(item.code, item.is_day)]}
-              alt=""
-              style={{ width: 24, height: 24 }}
-            />
-            <Text variant="label" numberOfLines={1}>
-              {`${rounded(item.temp_c)}°`}
-            </Text>
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: tokens.colors.primary }}
-            >
-              {`${item.rain_chance}%`}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <View
-        testID="weather-days"
-        style={{
-          flexDirection: "row",
-          gap: spacing.xs,
-          padding: spacing.sm,
-          backgroundColor: tokens.colors.surface,
-          borderRadius: tokens.radius.lg,
-        }}
-      >
-        {days.map((day, index) => (
-          <View
-            key={day.date}
-            testID={`weather-day-${index}`}
-            style={{
-              flexGrow: 1,
-              flexShrink: 1,
-              flexBasis: 0,
-              minWidth: 0,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.xs,
-            }}
-          >
-            <Picture
-              source={WEATHER_DRAWINGS[pictureOf(day.code, true)]}
-              alt=""
-              style={{ width: 22, height: 22 }}
-            />
-            <View style={{ flexShrink: 1, minWidth: 0 }}>
-              <Text
-                variant="caption"
-                numberOfLines={1}
-                style={{ color: tokens.colors.textMuted }}
-              >
-                {dayName(locale, timezone, day.date)}
-              </Text>
+            <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+              <Text variant="display">{temp}</Text>
               <View
                 style={{
                   flexDirection: "row",
+                  flexWrap: "wrap",
                   alignItems: "baseline",
+                  columnGap: spacing.sm,
+                }}
+              >
+                <Text variant="label">{feels}</Text>
+                {conditionText ? (
+                  <Text
+                    variant="bodySmall"
+                    style={{ color: tokens.colors.textMuted }}
+                  >
+                    {conditionText}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <Picture
+              source={WEATHER_DRAWINGS[pictureOf(hour.code, hour.is_day)]}
+              alt=""
+              style={{ width: 72, height: 72 }}
+            />
+          </View>
+          {rainLine ? <Text variant="label">{rainLine}</Text> : null}
+        </View>
+        <View style={{ gap: spacing.md }}>
+          <View
+            testID="weather-hours-grid"
+            style={{ flexDirection: "row", width: "100%" }}
+          >
+            {hours.map((item, index) => (
+              <View
+                key={item.at}
+                testID={`weather-hour-${index}`}
+                role="img"
+                accessible
+                accessibilityLabel={[
+                  hourLabel(item.at),
+                  `${rounded(item.temp_c)}°`,
+                  t("weather.rain.chanceOf", { chance: item.rain_chance }),
+                ].join(", ")}
+                style={{
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: 0,
+                  minWidth: 0,
+                  alignItems: "center",
                   gap: spacing.xs,
                 }}
               >
-                <Text variant="label" numberOfLines={1}>
-                  {`${rounded(day.high_c)}°`}
-                </Text>
                 <Text
                   variant="caption"
                   numberOfLines={1}
                   style={{ color: tokens.colors.textMuted }}
                 >
-                  {`${rounded(day.low_c)}°`}
+                  {hourLabel(item.at)}
+                </Text>
+                <Picture
+                  source={WEATHER_DRAWINGS[pictureOf(item.code, item.is_day)]}
+                  alt=""
+                  style={{ width: 24, height: 24 }}
+                />
+                <Text variant="label" numberOfLines={1}>
+                  {`${rounded(item.temp_c)}°`}
+                </Text>
+                <Text
+                  variant="caption"
+                  numberOfLines={1}
+                  style={{ color: tokens.colors.primary }}
+                >
+                  {`${item.rain_chance}%`}
                 </Text>
               </View>
-            </View>
+            ))}
           </View>
-        ))}
-      </View>
+          <View
+            testID="weather-days"
+            style={{
+              flexDirection: "row",
+              gap: spacing.xs,
+              padding: spacing.sm,
+              backgroundColor: tokens.colors.surface,
+              borderRadius: tokens.radius.lg,
+            }}
+          >
+            {days.map((day, index) => (
+              <View
+                key={day.date}
+                testID={`weather-day-${index}`}
+                style={{
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: 0,
+                  minWidth: 0,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.xs,
+                }}
+              >
+                <Picture
+                  source={WEATHER_DRAWINGS[pictureOf(day.code, true)]}
+                  alt=""
+                  style={{ width: 22, height: 22 }}
+                />
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text
+                    variant="caption"
+                    numberOfLines={1}
+                    style={{ color: tokens.colors.textMuted }}
+                  >
+                    {dayName(locale, timezone, day.date)}
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "baseline",
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <Text variant="label" numberOfLines={1}>
+                      {`${rounded(day.high_c)}°`}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      numberOfLines={1}
+                      style={{ color: tokens.colors.textMuted }}
+                    >
+                      {`${rounded(day.low_c)}°`}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      </WrapRow>
       <Text variant="bodySmall">{wind}</Text>
       <Link href={`/${locale}/weather` as Href} asChild>
         <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>

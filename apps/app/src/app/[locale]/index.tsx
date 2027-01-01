@@ -94,6 +94,8 @@ type Params = Record<string, string | string[]>;
 
 const CARD = { width: 232, height: 172 };
 const CARDS = 6;
+/** What a focus ring needs around a card. */
+const RING_ROOM = 6;
 /** The API's most: enough for the rest of a day both ways. */
 const DEPARTURES = 20;
 
@@ -219,7 +221,9 @@ function Guide({
           ) : null}
           {river || ready ? (
             <Column>
-              <WrapRow min={270}>
+              {/* Too wide for two in this column: the forecast goes under the
+                  river, and leaves no gap when there is none. */}
+              <WrapRow min={400}>
                 {river ? (
                   <River
                     name={destination.name}
@@ -236,8 +240,7 @@ function Guide({
                     now={ready.now}
                   />
                 ) : forecastPlace ? (
-                  // The forecast's place beside the river, so that the river
-                  // keeps its width. On a phone it has no height.
+                  // The forecast's place under the river. It has no height.
                   <View testID="weather-slot" />
                 ) : null}
               </WrapRow>
@@ -573,9 +576,12 @@ function Starters({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          // The room is for the focus ring, which the scroller would cut off.
+          style={{ marginVertical: -RING_ROOM }}
           contentContainerStyle={{
             gap: spacing.md,
             paddingHorizontal: spacing.lg,
+            paddingVertical: RING_ROOM,
           }}
         >
           {shown.map((place) => {

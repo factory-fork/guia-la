@@ -202,6 +202,8 @@ test("a pointed card's pin is lit as well as the featured one", async ({
   await open(page, LIST, 1440);
   const first = await featured(page);
   await expect.poll(() => litPins(page)).toEqual([first]);
+  // The dots become links once the code runs: before that no card answers.
+  await expect(page.getByTestId(`dot-${first}`)).toHaveAttribute("href", /./);
   await page.getByTestId("place-praia-do-vento-leste").hover();
   await expect
     .poll(async () => (await litPins(page)).sort())

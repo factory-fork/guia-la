@@ -39,6 +39,10 @@
 - **Tests that prove it:** `apps/app/e2e/desktop-review.spec.ts`,
   `packages/ui/src/layout/layout.test.tsx`,
   `apps/app/src/components/place-photos.dom.test.tsx`.
+- The last review: whole focus rings on cards and chips, a pin that goes out
+  with the focus, a map that fits low windows, a mouse's answer on a place's
+  card and none on a button that waits, no gap on home without a forecast, and
+  one or two drivers beside the drawing.
 - **Left out:** both navigations in the exported page. It needs
   `apps/app/src/components/site-header.dom.test.tsx` to change.
 

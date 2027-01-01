@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, View, type ViewProps } from "react-native";
 
 import { resolveContent, type Locale, type Place } from "@guia-la/core";
-import { Heading, Text, useTheme } from "@guia-la/ui";
+import { cardRing, Heading, hoverFeedback, Text, useTheme } from "@guia-la/ui";
 
 import { FavoriteButton } from "@/components/favorite-button";
 import {
@@ -40,6 +40,7 @@ export function PlaceCard({
   onToggleFavorite,
   onLayout,
   onFocus,
+  onBlur,
   onPointerEnter,
   onPointerMove,
   onPointerLeave,
@@ -48,7 +49,12 @@ export function PlaceCard({
   width,
 }: Pick<
   ViewProps,
-  "onLayout" | "onFocus" | "onPointerEnter" | "onPointerMove" | "onPointerLeave"
+  | "onLayout"
+  | "onFocus"
+  | "onBlur"
+  | "onPointerEnter"
+  | "onPointerMove"
+  | "onPointerLeave"
 > & {
   place: Place;
   defaultLocale: Locale;
@@ -90,8 +96,10 @@ export function PlaceCard({
   return (
     <View
       ref={card}
+      {...cardRing}
       onLayout={onLayout}
       onFocus={onFocus}
+      onBlur={onBlur}
       onPointerEnter={onPointerEnter}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
@@ -105,6 +113,7 @@ export function PlaceCard({
       <Link href={`/${locale}/places/${place.slug}` as Href} asChild>
         <Pressable
           testID={`place-${place.slug}`}
+          {...hoverFeedback("card")}
           // On web the name is the text itself (WCAG 2.5.3); native reads
           // everything the card shows from one label.
           accessibilityLabel={placeRowLinkAccessibilityLabel(Platform.OS, {
