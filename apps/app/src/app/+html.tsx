@@ -5,6 +5,7 @@ import {
 import type { ReactNode } from "react";
 
 import { destinationDefinitions } from "@guia-la/core/identity";
+import { layoutCss } from "@guia-la/ui";
 import { themePresets } from "@guia-la/ui/theme/presets";
 
 import { currentFixtureDestinationKey } from "@/data/destination";
@@ -73,6 +74,9 @@ export default function RootHtml({ children, pathname = "/" }: RootHtmlProps) {
               '@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}',
           }}
         />
+        {/* The wide layout is CSS, so the exported page has it before the
+            code runs (issue #286). */}
+        <style dangerouslySetInnerHTML={{ __html: layoutCss(colors) }} />
         {headNodes}
       </head>
       <body {...bodyAttributes}>

@@ -1,0 +1,106 @@
+# Evidence: boat-prices (#274)
+
+Pull request #288, branch boat-prices. Head when these runs were made:
+776a2004ef56f163d0aa12e7842d2780cf8d9e4c on 2026-12-31. The red run alone
+was made on the tree of 9ed5c049d5cd5d4ab1bdde2435e354b67e473783.
+Node v24.22.2, pnpm 12.10.1, vitest 5.1.1, Playwright 1.65.1.
+
+## 1. RED: the corrected test before the fix (9ed5c049)
+
+9ed5c049 adds apps/app/src/hooks/boat-recovery.dom.test.tsx and nothing
+else. It has no use-price-recovery.ts: that file first appears in the next
+commit, e93f9a8f. The test is the same file at 9ed5c049 and at 776a2004
+(`git diff 9ed5c049 776a2004 -- apps/app/src/hooks/boat-recovery.dom.test.tsx`
+prints nothing). This ran on the tree of 9ed5c049 (`git archive 9ed5c049`)
+with the node_modules installed in the worktree.
+
+$ node_modules/.bin/vitest run apps/app/src/hooks/boat-recovery.dom.test.tsx
+
+Exit code 1.
+
+ RUN  v5.1.1 /tmp/bp-replay/red
+
+ ❯ |app| apps/app/src/hooks/boat-recovery.dom.test.tsx (2 tests | 2 failed) 64ms
+   × recovers prices after an online 503 saved-timetable fallback without navigation 53ms
+   × recovers prices after an online slow saved-timetable fallback without navigation 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |app| apps/app/src/hooks/boat-recovery.dom.test.tsx > recovers prices after an online 503 saved-timetable fallback without navigation
+ FAIL  |app| apps/app/src/hooks/boat-recovery.dom.test.tsx > recovers prices after an online slow saved-timetable fallback without navigation
+AssertionError: expected '{"data_available":true,"timezone":"Am…' to contain '"weekday":222'
+
+Expected: ""weekday":222"
+Received: "{"data_available":true,"timezone":"America/Belem","local_date":"2026-12-24","route":{"route_id":"r-0123456789abcdef","route_from":"Synthetic Pier A","route_to":"Synthetic Pier B"},"schedules":[{"schedule_id":"synthetic","operator":"Synthetic Ferry","days":["thu"],"departures":["14:00"],"valid_from":"2026-01-01","valid_until":"2027-01-01","validity":"current","exceptions":[],"source":"Synthetic","source_url":"https://example.test","checked_at":"2026-12-01T12:00:00.000Z","license":"CC0-1.0"}],"days":[{"local_date":"2026-12-24","weekday":"thu","day":"today","exception":false,"departures":[]}],"fareDeadline":0}"
+
+ ❯ apps/app/src/hooks/boat-recovery.dom.test.tsx:202:40
+    200|     expect(calls).toBeGreaterThan(2);
+    201|     expect(view.container.textContent).toContain("14:00");
+    202|     expect(view.container.textContent).toContain('"weekday":222');
+       |                                        ^
+    203|     view.unmount();
+    204|   },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  16:45:57
+   Duration  1.61s (transform 37%, import 33%, environment 24%, tests 4%, setup 1%, worker 1%)
+
+Both cases fail at their last assertion only. After the server is back and
+the page has asked more than twice, the screen still holds the saved answer:
+the timetable (14:00) with no fares and "fareDeadline":0. The new price,
+"weekday":222, never arrives.
+
+## 2. GREEN: the same test at the end of the branch (776a2004)
+
+$ node_modules/.bin/vitest run apps/app/src/hooks/boat-recovery.dom.test.tsx
+
+Exit code 0.
+
+ RUN  v5.1.1 /home/floresta/src/guia-la/.worktrees/boat-prices
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:46:04
+   Duration  1.14s (import 45%, environment 35%, transform 12%, tests 6%, setup 1%, worker 1%)
+
+The replay runs recorded earlier the same day (replay-red-run.txt and
+replay-green-run.txt) show the same two results: 2 failed, then 2 passed.
+
+## 3. Chromium: the offline spec on a fresh export (776a2004)
+
+apps/app/dist was removed first, so the export is this head's alone.
+First and last lines of the export (the lines between are page sizes):
+
+$ pnpm export:web
+
+$ pnpm compose --profile cotijuba-web && pnpm map:assets && APP_ENV=development APP_VARIANT=cotijuba-web pnpm --dir apps/app exec expo export -p web && APP_VARIANT=cotijuba-web pnpm offline:build
+Exported: dist
+$ node tools/offline/build-manifest.mjs && node tools/offline/build-sw.mjs
+manifest: OK, cotijuba (Cotijuba, start /pt-BR, theme #0B4A55)
+offline: OK, version daa6b00159f9: 65 app files, 108 pages, 2 map files, 0 photos
+
+Exit code 0.
+
+$ pnpm e2e boat-prices-offline.spec.ts --project=chromium-offline
+
+$ node tools/ci-e2e/run-e2e.mjs boat-prices-offline.spec.ts --project=chromium-offline
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium-offline] › apps/app/e2e/boat-prices-offline.spec.ts:407:3 › an online 503 at expiry replays the saved timetable, then shows the new price without navigation or reconnect (29.0s)
+  ✓  2 [chromium-offline] › apps/app/e2e/boat-prices-offline.spec.ts:407:3 › an online stall at expiry replays the saved timetable, then shows the new price without navigation or reconnect (29.2s)
+
+  2 passed (1.0m)
+
+Exit code 0.
+
+The HTML report of that run (test-report/playwright) names one project,
+chromium-offline, with total 2, expected 2, flaky 0 and skipped 0. Each case
+has one result, passed, with no retry:
+- an online 503 at expiry replays the saved timetable, then shows the new price without navigation or reconnect (line 407): passed, 29.0 s
+- an online stall at expiry replays the saved timetable, then shows the new price without navigation or reconnect (line 407): passed, 29.2 s

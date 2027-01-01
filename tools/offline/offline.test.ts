@@ -781,6 +781,11 @@ describe("what may be stored (legacy #65)", () => {
         days: [{ departures: [{ local_time: "10:00" }] }],
       },
     });
+    const savedResponse = await worker.request(url);
+    expect(savedResponse?.headers.get("X-Guia-Saved-Route")).toBe("1");
+    net.online = true;
+    const liveResponse = await worker.request(url);
+    expect(liveResponse?.headers.get("X-Guia-Saved-Route")).toBeNull();
   });
 
   it("keeps a public answer, asked for without credentials", async () => {
@@ -943,5 +948,98 @@ describe("a detailed timetable, whose prices end with their day", () => {
     // After launch:back the previous release's worker reads the same cache.
     const old = previous(net, stores);
     expect(await (await old.request(url))!.json()).toEqual(saved);
+  });
+});
+
+describe("a tides answer, asked for with details", () => {
+  const tides = "/v1/destinations/cotijuba/tides";
+  const detailed = tides + "?details=1";
+
+  it("keeps each address as its own entry, so an old page never reads the new body", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    net.answers.set(new URL(detailed, ORIGIN).href, () =>
+      Response.json({ data: { day: 1, next_day_tide: { at: "x" } } }),
+    );
+    await worker.request(tides);
+    await worker.request(detailed);
+    net.online = false;
+    expect(await (await worker.request(tides))!.json()).toEqual({
+      data: { day: 1 },
+    });
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { day: 1, next_day_tide: { at: "x" } },
+    });
+  });
+
+  const made = (day: number, more = {}) => ({
+    data: { day, ...more },
+    meta: { generated_at: `2027-01-0${day}T12:00:00.000Z` },
+  });
+
+  it("opens the newest answer when an old tab read the tides last", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(detailed, ORIGIN).href, () =>
+      Response.json(made(1, { next_day_tide: { at: "x" } })),
+    );
+    await worker.request(detailed);
+    // The next day, only a tab of the previous release is online.
+    net.answers.set(new URL(tides, ORIGIN).href, () => Response.json(made(2)));
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual(made(2));
+  });
+
+  it("opens the newest answer when the previous release's worker saved it", async () => {
+    const { net, stores, worker } = await installed();
+    const first = made(1, { next_day_tide: { at: "x" } });
+    net.answers.set(new URL(detailed, ORIGIN).href, () => Response.json(first));
+    await worker.request(detailed);
+    // After a rollback the previous worker writes to the same cache, and
+    // leaves the detailed answer it does not know about.
+    const [data] = [...stores.values()].filter((store) =>
+      store.entries.has(new URL(detailed, ORIGIN).href),
+    );
+    await data!.put(tides, Response.json(made(2)));
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual(made(2));
+    // The detailed answer opens again once it is the newest.
+    await data!.put(detailed, Response.json({ ...first, meta: made(3).meta }));
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      ...first,
+      meta: made(3).meta,
+    });
+  });
+
+  it("keeps the saved answer when the phone has no room for the newer one", async () => {
+    const { net, stores, worker } = await installed();
+    const first = { data: { day: 1, next_day_tide: { at: "x" } } };
+    net.answers.set(new URL(detailed, ORIGIN).href, () => Response.json(first));
+    await worker.request(detailed);
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    for (const store of stores.values()) {
+      store.put = async () => {
+        throw new DOMException("no room", "QuotaExceededError");
+      };
+    }
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual(first);
+  });
+
+  it("opens the answer the previous release saved when the detailed one is not saved", async () => {
+    const { net, worker } = await installed();
+    net.answers.set(new URL(tides, ORIGIN).href, () =>
+      Response.json({ data: { day: 1 } }),
+    );
+    await worker.request(tides);
+    net.online = false;
+    expect(await (await worker.request(detailed))!.json()).toEqual({
+      data: { day: 1 },
+    });
   });
 });

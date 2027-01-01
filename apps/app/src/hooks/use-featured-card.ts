@@ -17,12 +17,29 @@ import {
   leastRange,
   pickFeatured,
 } from "@/lib/featured-card";
+import type { Drawn } from "@/lib/card-movement";
+import type { CardMove } from "@/hooks/use-card-movement";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 /** Px the visitor scrolls on before a card opened by keyboard is let go. */
 const RELEASE = 96;
 
 /** Part of the scroll range that can hold a card, however short the page. */
 const RELEASE_SHARE = 1 / 4;
+
+/**
+ * Why the featured card changed. One the visitor makes by scrolling
+ * moves (issue #284). The rest change at once: the keyboard needs the final
+ * size to scroll to, a mouse points on pages that fit and must not start to
+ * scroll halfway, and another list or width is a new page.
+ */
+type Cause = "scroll" | "layout";
+
+/** A movement asked of one card of one list. */
+type Offer = CardMove & { key: string };
+
+/** Only a browser can move a card. */
+const CAN_MOVE = Platform.OS === "web";
 
 /** The scroll container as last reported; `content` is the drawn height. */
 type Metrics = { y: number; viewport: number; width: number; content: number };
@@ -44,6 +61,11 @@ const hasTouch = () =>
  * Which place of the list is large (issue #259): the first one, then the one
  * the visitor scrolls to, points at or reaches by keyboard. Measures the page
  * for `pickFeatured`; see docs/features/feature-on-scroll/plan.md.
+ *
+ * A change made by scrolling asks the two cards to move from one
+ * layout to the other (issue #284, use-card-movement.ts). The rest change at
+ * once. A card in movement reports no size, so the choice only ever sees
+ * settled sizes.
  */
 export function useFeaturedCard(ids: readonly string[], gap: number) {
   const key = ids.join("\n");
@@ -84,6 +106,11 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   /**
    * Compact heights by place, right for one width of the cards. They outlive a
    * list: a card that stays keeps its size and is not reported again.
+   *
+   * All of them are in whole px, as the browser reports a card in a layout
+   * event, and so is the width they are kept for. A rect can be a fraction of
+   * a pixel: a size of that kind makes every other one look out of date here,
+   * and the cards that were not reported again are never known again.
    */
   const compact = useRef({ width: 0, heights: new Map<string, number>() });
   /**
@@ -104,11 +131,70 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   const held = useRef<Hold | null>(null);
   /** The last input was a press, not a key. */
   const pressed = useRef(false);
+  /**
+   * Cards still moving, by place, with the height each settles at. A size
+   * drawn halfway does not count, and the column is read as if they stood
+   * still, so neither can move a border under the visitor.
+   */
+  const moving = useRef(
+    new Map<string, { node: HTMLElement; height: number }>(),
+  );
+  /** How each card is drawn now, by index. A card tells it after every commit. */
+  const readers = useRef<Record<number, () => Drawn | null>>({});
+  /** The movements asked of the cards, by index, until each one is still. */
+  const [moves, setMoves] = useState<Record<number, Offer>>({});
+  /** Ends every movement at once: each card shows where React put it. */
+  const endMoves = () =>
+    setMoves((now) => (Object.keys(now).length === 0 ? now : {}));
+  /** Width of the scroll box as last reported; another one ends a movement. */
+  const [width, setWidth] = useState(0);
+  /** Reduced motion as last drawn; the handlers read it between renders. */
+  const lessMotion = useRef(false);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    lessMotion.current = reduced;
+  }, [reduced]);
+  // Dropped here like the choice: one asked of another list, and not drawn
+  // yet, would play when that list comes back. Reduced motion ends them all.
+  const asks = Object.values(moves);
+  if (asks.length > 0 && (reduced || asks.some((ask) => ask.key !== key))) {
+    setMoves({});
+  }
 
-  const columnHeight = () =>
-    column.current?.getBoundingClientRect().height ?? 0;
+  /** Height of the column with every card at the size it settles at. */
+  const columnHeight = () => {
+    let height = column.current?.getBoundingClientRect().height ?? 0;
+    for (const { node, height: settles } of moving.current.values()) {
+      height += settles - node.getBoundingClientRect().height;
+    }
+    // The rects are fractions of a pixel and a settled size is whole px, so
+    // the sum can be half a pixel short for each moving card: two at a slow
+    // switch, more when switches follow each other fast. Rounding it up gives
+    // back at most one pixel of that.
+    return moving.current.size > 0 ? Math.ceil(height) : height;
+  };
 
-  function feature(index: number) {
+  /**
+   * Keeps the compact height of a card, right for one width of the cards.
+   * `large` is the place that is large now: a card reports its height when
+   * it is still, or with the size it settles at when it starts to move.
+   */
+  function compactSize(
+    id: string,
+    own: number,
+    height: number,
+    large: string | undefined,
+  ) {
+    if (id === large) return;
+    // All compact cards share one width, and another one wraps their texts.
+    if (own !== compact.current.width) {
+      compact.current = { width: own, heights: new Map() };
+      estimate.current = null;
+    }
+    compact.current.heights.set(id, height);
+  }
+
+  function feature(index: number, cause: Cause = "layout") {
     if (index === latest.current) return;
     latest.current = index;
     const height = columnHeight();
@@ -119,6 +205,60 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       index,
       height: Math.max(was.height, height),
     }));
+    // The movements asked for so far belong to the choice before this one.
+    if (cause === "layout" || !CAN_MOVE || lessMotion.current) {
+      endMoves();
+      return;
+    }
+    // Every card starts from what is drawn now, halfway or not. A third card
+    // that is still closing starts again with the two of this switch: on a
+    // clock of its own the room of the three together would not stay the same.
+    // The card to close is the large one on the screen: two switches can come
+    // before one drawing, and the choice between them was never drawn.
+    const cards = new Set([
+      ...[...moving.current.keys()].map((id) => shown.indexOf(id)),
+      large === undefined ? -1 : shown.indexOf(large),
+      index,
+    ]);
+    cards.delete(-1);
+    const drawnNow = [...cards].map(
+      (at) => [at, readers.current[at]?.() ?? null] as const,
+    );
+    const offered = shown[index];
+    /** One card's part of the movement, from where it is drawn. */
+    const offer = (at: number, first: Drawn): Offer => {
+      const id = shown[at] ?? "";
+      const move: Offer = {
+        key: list,
+        first,
+        settled: (node, own, height) => {
+          moving.current.set(id, { node, height });
+          // This runs in a layout effect of a card, before the page has
+          // noted its new large card, so it is named here.
+          compactSize(id, own, height, offered);
+        },
+        done: () => {
+          moving.current.delete(id);
+          setMoves((now) => {
+            if (now[at] !== move) return now;
+            const rest = { ...now };
+            delete rest[at];
+            return rest;
+          });
+        },
+      };
+      return move;
+    };
+    const next: Record<number, Offer> = {};
+    for (const [at, first] of drawnNow) {
+      // One card that cannot be read makes the whole switch instant.
+      if (!first) {
+        endMoves();
+        return;
+      }
+      next[at] = offer(at, first);
+    }
+    setMoves(next);
   }
 
   /** Tops of the cards as if all were compact, once all others are measured. */
@@ -138,7 +278,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
   }
 
   /** Safe to call at any time: the same sizes and offset give the same card. */
-  function choose() {
+  function choose(cause: Cause = "layout") {
     const { y, viewport, content } = metrics.current;
     if (viewport === 0 || content === 0) return;
     const tops = topsNow();
@@ -154,10 +294,15 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       held.current = null;
     }
     const current = latest.current;
-    feature(pickFeatured({ tops, scrollY: y, viewport, range, current }));
+    const index = pickFeatured({ tops, scrollY: y, viewport, range, current });
+    // Where the cards have less room to take turns than on a touchscreen, one
+    // movement would run into the next, and cards that move under a resting
+    // mouse would change what it points at. There the change stays instant.
+    const hasRoom = range >= leastRange(drawn.current.ids.length) - 1;
+    feature(index, hasRoom ? cause : "layout");
   }
 
-  function measured(next: Partial<Metrics>) {
+  function measured(next: Partial<Metrics>, cause: Cause = "layout") {
     metrics.current = { ...metrics.current, ...next };
     const { y, viewport, width, content } = metrics.current;
     if (viewport === 0 || content === 0) return;
@@ -165,7 +310,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const same = y > 0 && seen.viewport === viewport && seen.width === width;
     const range = Math.min(same ? seen.range : Infinity, content - viewport);
     smallest.current = { viewport, width, range };
-    choose();
+    choose(cause);
   }
 
   useLayoutEffect(() => {
@@ -201,16 +346,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const { y, width, height } = nativeEvent.layout;
     // A screen behind another one can be measured as nothing.
     if (width === 0) return;
-    const { ids: shown, large } = drawn.current;
-    if (id === shown[0]) firstCardTop.current = y;
-    if (id !== large) {
-      // All compact cards share one width, and another one wraps their texts.
-      if (width !== compact.current.width) {
-        compact.current = { width, heights: new Map() };
-        estimate.current = null;
-      }
-      compact.current.heights.set(id, height);
-    }
+    if (id === drawn.current.ids[0]) firstCardTop.current = y;
+    // A card in movement reports how far it is, not how big it is.
+    if (moving.current.has(id)) return;
+    compactSize(id, width, height, drawn.current.large);
     choose();
   }
 
@@ -228,6 +367,10 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
     const card = event.currentTarget as unknown as HTMLElement;
     const hold: Hold = { y: undefined };
     held.current = hold;
+    // One frame from now the page scrolls to the card at the size it settles
+    // at. So every movement ends first, also when the focus keeps the same
+    // card and the choice below changes nothing.
+    endMoves();
     feature(index);
     // By the next frame the card is open and the browser has scrolled to it.
     requestAnimationFrame(() => {
@@ -267,11 +410,14 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
       // Without it react-native-web reports only the start and the end.
       scrollEventThrottle: 16,
       onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        measured({
-          y: nativeEvent.contentOffset.y,
-          viewport: nativeEvent.layoutMeasurement.height,
-          content: nativeEvent.contentSize.height,
-        });
+        measured(
+          {
+            y: nativeEvent.contentOffset.y,
+            viewport: nativeEvent.layoutMeasurement.height,
+            content: nativeEvent.contentSize.height,
+          },
+          "scroll",
+        );
       },
       onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
         const { width, height } = nativeEvent.layout;
@@ -280,6 +426,7 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
         // Another width gives the texts, and so the page, another height.
         if (width !== metrics.current.width) {
           setChoice((was) => ({ ...was, height: 0 }));
+          setWidth(width);
         }
         measured({ viewport: height, width });
       },
@@ -295,12 +442,21 @@ export function useFeaturedCard(ids: readonly string[], gap: number) {
         choose();
       },
     },
-    cardProps: (index: number) => ({
-      large: index === featured,
-      onLayout: (event: LayoutChangeEvent) =>
-        onCardLayout(ids[index] ?? "", event),
-      onFocus: (event: FocusEvent) => onCardFocus(index, event),
-      onPointerEnter: (event: PointerEvent) => onCardPointerEnter(index, event),
-    }),
+    cardProps: (index: number) => {
+      const asked = moves[index];
+      return {
+        large: index === featured,
+        /** Set while the card is to move to the layout it was just given. */
+        move: asked?.key === key ? asked : undefined,
+        width,
+        register: (read: () => Drawn | null) =>
+          void (readers.current[index] = read),
+        onLayout: (event: LayoutChangeEvent) =>
+          onCardLayout(ids[index] ?? "", event),
+        onFocus: (event: FocusEvent) => onCardFocus(index, event),
+        onPointerEnter: (event: PointerEvent) =>
+          onCardPointerEnter(index, event),
+      };
+    },
   };
 }

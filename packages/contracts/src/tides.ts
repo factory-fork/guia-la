@@ -7,11 +7,23 @@ import { tideTableSchema } from "./tide-tables";
 export const tideParamsSchema = z.strictObject({ slug: slugSchema });
 
 /**
- * No query keys at all: the local day always comes from the server clock and
- * the destination's zone, so there is nothing to ask for (an unknown key,
- * including `day` or `at`, is a 400).
+ * Opt-in for fields the previous release's strict schema would reject, as on
+ * the boat route: details=1, or nothing. Any other value is a 400.
  */
-export const tideQuerySchema = z.strictObject({});
+export const tideDetailsQuery = z
+  .literal("1")
+  .meta({
+    description:
+      "Send 1 to include the next day's first tide. Omit for the original v1 response.",
+  })
+  .optional();
+
+/**
+ * The local day always comes from the server clock and the destination's
+ * zone, so there is nothing else to ask for (an unknown key, including `day`
+ * or `at`, is a 400).
+ */
+export const tideQuerySchema = z.strictObject({ details: tideDetailsQuery });
 
 export const tidePointSchema = z.strictObject({
   /** The absolute instant of the point (UTC). */
@@ -48,6 +60,11 @@ export const tideDataSchema = z.discriminatedUnion("data_available", [
      * are then the only heights known: nothing may be drawn between them.
      */
     table: tideTableSchema.optional(),
+    /**
+     * The first tide of the following local day, when the same published
+     * table covers that day. Absent on old answers and on a table's last day.
+     */
+    next_day_tide: tidePointSchema.optional(),
     /** Only points inside the local day, ascending. */
     points: z.array(tidePointSchema).min(1),
   }),

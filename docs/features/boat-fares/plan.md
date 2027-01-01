@@ -40,3 +40,23 @@ After review (PR #242 fix round), main's place details took migration 0005. The 
 The worker of the previous release can still be in charge of a page that runs this app. It kept a detailed route answer and replayed it offline with prices whose day had passed, and `timeFares` started their deadline anew. The API now answers details=1 as no-store, which that worker and the browser keep nowhere. This worker keeps the timetable itself, without its prices, in the same cache: it still opens offline, and nothing the older worker can replay carries a price. Under the older worker an offline page has no saved detailed timetable, so `readBoatRoute` asks once more without details when there is no answer at all (status 0): that worker finds the route the previous release saved under the address without the key, which carries no prices. That answer is due at once (`fareDeadline: 0`), so the open page asks again after 15 seconds and a short loss of network does not leave it without prices. This worker's saved copy has no prices either and looks like a live answer, so `useBoatRead` also reads again when the connection returns. tools/offline/fixtures/previous-sw.js holds that worker's source (main at 67965cdd, byte for byte) for the tests, and apps/api/test/priced-boat.test-helper.ts hands them the API's own priced answer. `cache()` in apps/api/src/middleware/cache.ts takes a `noStore` predicate for this.
 
 The weekday rate is named by its days in pt-BR, nl and fr ("Segunda a sexta", "Maandag tot en met vrijdag", "Du lundi au vendredi"): it covers Monday to Friday, a listed holiday aside, and is no working-days rate. en, es and de already named the days.
+
+## Saved route identification (#274)
+
+Mark only sanitized route replays in tools/offline/sw.js; propagate the validated success marker through packages/api-client/src/client.ts and apps/app/src/data/api.ts. Keep the cache contents, network responses, timeout selection and other resources unchanged. Reader and worker tests cover the marker, unpriced live answers and stripping cached prices; run `node_modules/.bin/vitest run tools/offline/offline.test.ts apps/app/src/data/api.test.ts packages/api-client/src/client.test.ts`. Also exercise slow and 503 fallbacks, legacy entries and late writes without allowing prices into saved responses. The marker initiates the existing deadline mechanism; bounded retries are a separate task.
+
+Baseline on committed tests: 2 failed, 112 passed (missing replay header and missing immediate fare deadline). After implementation: 3 test files passed, 114 tests passed.
+
+## Open-route retry follow-up (#274)
+
+`apps/app/src/hooks/use-price-recovery.ts` makes every automatic read of `useBoatRead`: at the deadline, on the return of the connection, and after 15, 30, 60 and 120 seconds while a saved or expired answer is on the screen. Then it stops until the connection returns or a priced answer expires. This replaces the 15 second read of a saved answer and the endless `useMoreBoats` interval inside `useBoatRead`; the hosts keep their own `useMoreBoats` for a timetable that ran out, and a read they start moves the next retry back.
+
+One timer serves an episode, keyed by the input. A page that is hidden or offline asks nothing: a read that fell due then is made once on the return, and the budget is never started over. Prices still go at their deadline on a hidden page.
+
+Reconnects follow the same growing delays, even when nothing is stale: with no saved answer and refreshes that fail, the first return reads at once and later ones share one read after 30, 60 and then every 120 seconds.
+
+`boat-retry.dom.test.tsx` covers this, with the 503 and slow cases through the real `tools/offline/sw.js`, client and reader.
+
+Red, with the hook as committed before this change: `boat-recovery.dom.test.tsx` 2 failed (the timetable is shown, the new price never comes), `boat-retry.dom.test.tsx` 9 failed, 5 passed. Green, with it: 2 and 14 passed.
+
+The corrected `boat-recovery.dom.test.tsx`, run on the tree of 5d2850eb (before the recovery hook), fails in both the 503 and the slow case at its last assertion only: the timetable is shown without fares and `"weekday":222` never comes. The reconnect test in `boat-retry.dom.test.tsx` failed in both cases before the shared delay (one read for each reconnect) and passes with it.

@@ -3,7 +3,7 @@ import { Pressable } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Place } from "@guia-la/core";
-import { Text, useTheme } from "@guia-la/ui";
+import { Text, useTheme, hoverFeedback } from "@guia-la/ui";
 
 import { linkTargetStyle } from "@/lib/link-target-style";
 
@@ -16,7 +16,7 @@ export function PlaceSource({ place }: { place: Place }) {
   if (sourceUrl === undefined || license === undefined) return null;
   return (
     <Link href={sourceUrl as Href} asChild>
-      <Pressable style={linkTargetStyle(tokens)}>
+      <Pressable {...hoverFeedback("link")} style={linkTargetStyle(tokens)}>
         <Text variant="caption" style={{ color: tokens.colors.primary }}>
           {t("places.source", { source, license })}
         </Text>

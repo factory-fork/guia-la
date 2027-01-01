@@ -151,3 +151,36 @@ export {
   type ThemeContextValue,
   type ThemeProviderProps,
 } from "./theme/ThemeProvider";
+
+// Shared widths and the wide layout (issue #286)
+export {
+  LAYOUT,
+  layoutCss,
+  type LayoutColors,
+  type RingColors,
+} from "./layout/layout";
+export {
+  Column,
+  Columns,
+  FitColumn,
+  GridRow,
+  headerColumn,
+  heroMark,
+  hoverFeedback,
+  inset,
+  insetRing,
+  marks,
+  onBarRing,
+  onPageRing,
+  padTop,
+  PageColumn,
+  PhoneOnly,
+  placesMarks,
+  roundedPictures,
+  roundedWide,
+  textWidth,
+  WrapGrid,
+  WrapRow,
+  WrapStrip,
+  cardRing,
+} from "./layout/components";

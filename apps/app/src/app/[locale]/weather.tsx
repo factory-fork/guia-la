@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
 import type { Locale } from "@guia-la/core";
-import { useTheme } from "@guia-la/ui";
+import { Column, Columns, inset, PageColumn, useTheme } from "@guia-la/ui";
 
 import { NotFoundView } from "@/components/not-found-view";
 import { Screen } from "@/components/screen";
@@ -41,9 +41,6 @@ import { daysAhead, today } from "@/lib/weather-view";
  */
 
 type Params = Record<string, string | string[]>;
-
-/** The drawings are made for a phone; a computer gets the same column. */
-const COLUMN = 480;
 
 export function generateStaticParams(): Params[] {
   return LOCALES.map((locale) => ({ locale }));
@@ -111,72 +108,83 @@ function WeatherContent() {
   return (
     <Screen>
       <ScrollView testID="weather">
-        <View style={{ width: "100%", maxWidth: COLUMN, alignSelf: "center" }}>
-          <WeatherSky
-            locale={locale}
-            title={t("weather.title")}
-            back={t("common.back")}
-            picture={ready && pictureOf(ready.hour.code, ready.hour.is_day)}
-            rain={
-              ready && rain ? (
-                <WeatherRain
-                  rain={rain}
-                  now={ready.now}
-                  timeZone={timeZone}
-                  t={t}
-                />
-              ) : null
-            }
-          >
-            {ready ? <WeatherNow hour={ready.hour} day={day} t={t} /> : null}
-            {weather.status === "loading" ? (
-              <WeatherWaiting label={t("weather.loading")} />
-            ) : null}
-            {weather.status === "unavailable" ? (
-              <WeatherMissing
-                message={t("weather.unavailable")}
-                retryLabel={t("weather.retry")}
-                onRetry={weather.retry}
-              />
-            ) : null}
-          </WeatherSky>
-          {ready ? (
-            // Its own background: the exported page is light, and keeps that
-            // under what is added later on a phone set to dark.
-            <View
-              style={{
-                gap: spacing.xl,
-                padding: spacing.lg,
-                backgroundColor: tokens.colors.background,
-              }}
-            >
-              <WeatherHours
-                hour={ready.hour}
-                hours={ready.data.hours}
-                now={ready.now}
-                timeZone={timeZone}
+        <PageColumn>
+          {/* One column on a phone. On a computer the sky and now stand left
+              of the rest. Without a forecast the sky stands alone, in the
+              middle. */}
+          <Columns from="wide" {...inset}>
+            <Column sticky>
+              <WeatherSky
                 locale={locale}
-                t={t}
-              />
-              <WeatherTiles hour={ready.hour} locale={locale} t={t} />
-              {day ? (
-                <WeatherSun
-                  day={day}
-                  now={ready.now}
-                  timeZone={timeZone}
-                  locale={locale}
-                  t={t}
-                />
-              ) : null}
-              <WeatherDays
-                days={daysAhead(ready.data.days, ready.now, timeZone)}
-                locale={locale}
-                t={t}
-              />
-              <WeatherSource weather={ready.data} />
-            </View>
-          ) : null}
-        </View>
+                title={t("weather.title")}
+                back={t("common.back")}
+                picture={ready && pictureOf(ready.hour.code, ready.hour.is_day)}
+                rain={
+                  ready && rain ? (
+                    <WeatherRain
+                      rain={rain}
+                      now={ready.now}
+                      timeZone={timeZone}
+                      t={t}
+                    />
+                  ) : null
+                }
+              >
+                {ready ? (
+                  <WeatherNow hour={ready.hour} day={day} t={t} />
+                ) : null}
+                {weather.status === "loading" ? (
+                  <WeatherWaiting label={t("weather.loading")} />
+                ) : null}
+                {weather.status === "unavailable" ? (
+                  <WeatherMissing
+                    message={t("weather.unavailable")}
+                    retryLabel={t("weather.retry")}
+                    onRetry={weather.retry}
+                  />
+                ) : null}
+              </WeatherSky>
+            </Column>
+            {ready ? (
+              // Its own background: the exported page keeps its own colors under
+              // what is added later.
+              <Column>
+                <View
+                  style={{
+                    gap: spacing.xl,
+                    padding: spacing.lg,
+                    backgroundColor: tokens.colors.background,
+                  }}
+                >
+                  <WeatherHours
+                    hour={ready.hour}
+                    hours={ready.data.hours}
+                    now={ready.now}
+                    timeZone={timeZone}
+                    locale={locale}
+                    t={t}
+                  />
+                  <WeatherTiles hour={ready.hour} locale={locale} t={t} />
+                  {day ? (
+                    <WeatherSun
+                      day={day}
+                      now={ready.now}
+                      timeZone={timeZone}
+                      locale={locale}
+                      t={t}
+                    />
+                  ) : null}
+                  <WeatherDays
+                    days={daysAhead(ready.data.days, ready.now, timeZone)}
+                    locale={locale}
+                    t={t}
+                  />
+                  <WeatherSource weather={ready.data} />
+                </View>
+              </Column>
+            ) : null}
+          </Columns>
+        </PageColumn>
       </ScrollView>
     </Screen>
   );

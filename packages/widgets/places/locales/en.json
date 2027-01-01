@@ -21,7 +21,14 @@
       "saving": "Saving… {{percent}}%",
       "saved": "Saved for offline on {{date}}",
       "saveAgain": "Save again",
-      "saveError": "Not everything was saved. Check your connection and try again."
+      "saveError": "Not everything was saved. Check your connection and try again.",
+      "whereIAm": "Where I am",
+      "whereIAmLocating": "Finding you…",
+      "whereIAmRefused": "Location is turned off for this site. You can still use the map.",
+      "whereIAmNotFound": "I couldn't find where you are. Try again.",
+      "whereIAmFound": "Your position is marked on the map.",
+      "whereIAmOutside": "You are outside this map. The places are still listed from the nearest.",
+      "youAreHere": "You are here"
     }
   }
 }

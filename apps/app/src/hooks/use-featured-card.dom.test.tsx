@@ -18,6 +18,22 @@ const WIDTH = 390;
 /** Of a compact card; the large one is 16 px wider. */
 const CARD_WIDTH = 342;
 
+/**
+ * What a card gets from the hook for the movement of a switch (issue #284):
+ * where it was drawn when the choice changed, and a way to say when it is
+ * still and what size it settled at.
+ */
+type Movement = {
+  move?:
+    | {
+        settled: (node: HTMLElement, width: number, height: number) => void;
+        done: () => void;
+      }
+    | undefined;
+  /** A card tells how it is drawn now; one that is gone answers null. */
+  register?: ((read: () => unknown) => void) | undefined;
+};
+
 /** `measured: false` leaves out the first sizes of the cards. */
 function setup(
   ids: string[],
@@ -60,6 +76,7 @@ function setup(
   };
   return {
     featured: () => hook.featured,
+    props: (index: number) => hook.cardProps(index) as unknown as Movement,
     minHeight: () => hook.scrollProps.contentContainerStyle.minHeight,
     grow: (content: number) => {
       column = content;
@@ -417,6 +434,64 @@ describe("useFeaturedCard", () => {
     expect(page.featured()).toBe(2);
     page.scroll(0, VIEWPORT + 40);
     expect(page.featured()).toBe(0);
+    page.unmount();
+  });
+
+  /**
+   * A card of the list that can say how it is drawn (issue #284). The hook
+   * alone draws nothing, so the card answers with any box.
+   */
+  function drawn(page: ReturnType<typeof setup>) {
+    const read = () => ({ card: { left: 0, top: 0, width: 342, height: 100 } });
+    for (const index of [0, 1, 2, 3]) page.props(index).register?.(read);
+  }
+
+  it("keeps the page at the height it settles at while cards are moving", () => {
+    const page = setup(["a", "b", "c", "d"]);
+    drawn(page);
+    page.grow(1200);
+    page.scroll(0, 1200);
+    page.scroll(260, 1200);
+    expect(page.featured()).toBe(1);
+    expect(page.minHeight()).toBe(1200);
+    // The two cards settle at 96 and 300 px. Halfway they are drawn at 150
+    // and 100, and the page around them at 1248 px.
+    const node = (height: number) =>
+      ({ getBoundingClientRect: () => ({ height }) }) as unknown as HTMLElement;
+    page.props(0).move?.settled(node(150), 342, 96);
+    page.props(1).move?.settled(node(100), 358, 300);
+    page.grow(1248);
+    page.scroll(400, 1248);
+    expect(page.featured()).toBe(3);
+    // 1248 px as drawn, with the 54 the first card still gives and the 200
+    // the second one still takes.
+    expect(page.minHeight()).toBe(1394);
+    page.unmount();
+  });
+
+  it("counts a card's size again only once it is still", () => {
+    const page = setup(["a", "b", "c", "d"]);
+    drawn(page);
+    page.scroll(260, VIEWPORT + 2000);
+    expect(page.featured()).toBe(1);
+    page.scroll(380, VIEWPORT + 2000);
+    expect(page.featured()).toBe(2);
+    page.props(1).move?.settled(
+      {
+        getBoundingClientRect: () => ({ height: 170 }),
+      } as unknown as HTMLElement,
+      342,
+      96,
+    );
+    // Halfway, the second card is still 170 px tall. That is not its size.
+    page.layoutCard(1, { height: 170 });
+    page.scroll(380, VIEWPORT + 2000);
+    expect(page.featured()).toBe(2);
+    // Once it is still, the browser's size counts.
+    page.props(1).move?.done();
+    page.layoutCard(1, { height: 170 });
+    page.scroll(380, VIEWPORT + 2000);
+    expect(page.featured()).toBe(1);
     page.unmount();
   });
 });

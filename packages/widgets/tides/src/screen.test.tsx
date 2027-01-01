@@ -25,6 +25,7 @@ import {
   noSeries,
   providerFailed,
   tableDay,
+  tableDayWithNextDay,
 } from "./fixtures";
 
 const LOCALES = ["en", "pt-BR", "es", "fr", "nl", "de"];
@@ -66,6 +67,14 @@ const textOf = (container: HTMLElement) =>
 const bars = (container: HTMLElement) =>
   container.querySelectorAll('[data-testid="tide-bar"]');
 
+/** Every item of the table's list, the now line included, in order. */
+const rows = (container: HTMLElement) => [
+  ...container.querySelectorAll('[role="listitem"]'),
+];
+
+const nowLine = (container: HTMLElement) =>
+  container.querySelector('[data-testid="tide-now"]');
+
 /** Lets pending promises and the effects they trigger settle. */
 const settle = async () => {
   await act(async () => {
@@ -89,6 +98,16 @@ describe("tides widget consumer", () => {
       expect(key.startsWith("widgets.tides.")).toBe(true);
       for (const locale of LOCALES) {
         const value = lookup(catalog(locale), key);
+        expect(value, `${locale}: ${key}`).toEqual(expect.any(String));
+        expect((value as string).trim()).not.toBe("");
+      }
+    }
+  });
+
+  it("has the now line's words in all six locales", () => {
+    for (const locale of LOCALES) {
+      for (const key of ["nowRising", "nowFalling", "nowOnly"]) {
+        const value = lookup(catalog(locale), `widgets.tides.next.${key}`);
         expect(value, `${locale}: ${key}`).toEqual(expect.any(String));
         expect((value as string).trim()).not.toBe("");
       }
@@ -213,10 +232,290 @@ describe("tides screen with data", () => {
       await settle();
       const band = view.container.querySelector('[data-testid="next-tide"]');
       expect(band?.textContent).toBe(
-        "widgets.tides.next.rising14:35widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
+        "widgets.tides.next.rising14:35widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=2;minutes=35), widgets.tides.height(height=3.20)",
       );
       const row = view.container.querySelector('[data-testid="next-tide-row"]');
       expect(row?.textContent).toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("puts the now line before the first tide still ahead", async () => {
+    // 00:30 in Belém, before the 02:10 high.
+    vi.setSystemTime(new Date("2027-01-14T03:30:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const items = rows(view.container);
+      expect(items[0]?.getAttribute("data-testid")).toBe("tide-now");
+      expect(items[0]?.textContent).toBe("00:30 widgets.tides.next.nowRising");
+      expect(items[1]?.textContent).toContain("02:10");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows midnight as 00:00, not 24:00", async () => {
+    // The start of the table's day, in Belém.
+    vi.setSystemTime(new Date("2027-01-14T03:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "00:00 widgets.tides.next.nowRising",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("puts the now line between two tides, rising to the next high", async () => {
+    // 12:00 in Belém: after the 08:20 low, before the 14:35 high.
+    vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const items = rows(view.container);
+      expect(items[2]?.getAttribute("data-testid")).toBe("tide-now");
+      expect(items[2]?.textContent).toBe("12:00 widgets.tides.next.nowRising");
+      expect(items[3]?.textContent).toContain("14:35");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("says the water falls between a high and the next low", async () => {
+    // 15:00 in Belém: after the 14:35 high, before the 20:50 low.
+    vi.setSystemTime(new Date("2027-01-14T18:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "15:00 widgets.tides.next.nowFalling",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the last tide follows tomorrow's turn", async () => {
+    // 22:00 in Belém, after the day's last low; tomorrow starts with a high.
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDayWithNextDay, Date.now());
+    try {
+      await settle();
+      const items = rows(view.container);
+      expect(items.at(-1)?.getAttribute("data-testid")).toBe("tide-now");
+      expect(items.at(-1)?.textContent).toBe(
+        "22:00 widgets.tides.next.nowRising",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the last tide with nothing ahead follows the opposite of the last turn", async () => {
+    // 22:00 after the last low: the water rises.
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "22:00 widgets.tides.next.nowRising",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after a day that ends high with nothing ahead says the water falls", async () => {
+    // The 14:35 high is made the day's last tide.
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    if (!day.data.data_available) throw new Error("fixture is available");
+    const endsHigh = {
+      ...day,
+      data: { ...day.data, points: day.data.points.slice(0, 3) },
+    } as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => endsHigh, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "22:00 widgets.tides.next.nowFalling",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("says only now when the table leaves out the tide between today and tomorrow", async () => {
+    // The day ends low and tomorrow's first tide is a low too: a high that the
+    // table doesn't have lies between them, so the direction isn't known.
+    const lowTomorrow = {
+      ...tableDayWithNextDay,
+      data: {
+        ...(tableDayWithNextDay as Extract<ApiResult<TideData>, { ok: true }>)
+          .data,
+        next_day_tide: {
+          at: "2027-01-15T05:10:00.000Z",
+          local_time: "02:10",
+          height_m: 0.4,
+          turn: "low",
+        },
+      },
+    } as unknown as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => lowTomorrow, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "22:00 widgets.tides.next.nowOnly",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("says only now between two tides of the same turn", async () => {
+    // The 08:20 low is left out: a high at 02:10, and the next one at 14:35.
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    if (!day.data.data_available) throw new Error("fixture is available");
+    const gap = {
+      ...day,
+      data: {
+        ...day.data,
+        points: day.data.points.filter((p) => p.local_time !== "08:20"),
+      },
+    } as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-14T06:00:00Z"));
+    const view = render(async () => gap, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "03:00 widgets.tides.next.nowOnly",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows only now when the next turn is unknown", async () => {
+    // 12:00: the 14:35 tide's turn is not known.
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    if (!day.data.data_available) throw new Error("fixture is available");
+    const noTurn = {
+      ...tableDay,
+      data: {
+        ...day.data,
+        points: day.data.points.map((point) =>
+          point.local_time === "14:35"
+            ? {
+                at: point.at,
+                local_time: point.local_time,
+                height_m: point.height_m,
+              }
+            : point,
+        ),
+      },
+    } as unknown as ApiResult<TideData>;
+    vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));
+    const view = render(async () => noTurn, Date.now());
+    try {
+      await settle();
+      const line = nowLine(view.container);
+      expect(line?.textContent).toBe("12:00 widgets.tides.next.nowOnly");
+      expect(line?.textContent).not.toContain("nowRising");
+      expect(line?.textContent).not.toContain("nowFalling");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("draws no now line in the table of another day", async () => {
+    const day = tableDay as Extract<ApiResult<TideData>, { ok: true }>;
+    // A clock that is a day behind, then one that is a day ahead, in Belém.
+    for (const at of ["2027-01-14T02:59:00Z", "2027-01-15T03:00:00Z"]) {
+      const view = render(
+        async () =>
+          ({
+            ...day,
+            meta: { ...day.meta, valid_until: "2027-01-16T03:00:00.000Z" },
+          }) as ApiResult<TideData>,
+        Date.parse(at),
+      );
+      try {
+        await settle();
+        expect(textOf(view.container)).toContain("14:35");
+        expect(nowLine(view.container)).toBeNull();
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  it("draws no now line while the time is unknown", async () => {
+    const view = render(async () => tableDay, null);
+    try {
+      await settle();
+      expect(nowLine(view.container)).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("at the exact minute of a tide puts the now line after it, with the following turn", async () => {
+    // 14:35 in Belém, exactly the high: the water falls from here.
+    vi.setSystemTime(new Date("2027-01-14T17:35:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const items = rows(view.container);
+      expect(items[2]?.textContent).toContain("14:35");
+      expect(items[3]?.getAttribute("data-testid")).toBe("tide-now");
+      expect(items[3]?.textContent).toBe("14:35 widgets.tides.next.nowFalling");
+      expect(items[4]?.textContent).toContain("20:50");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows the now time in the destination's zone, not the phone's", async () => {
+    // The phone's clock says 15:00 UTC; in Belém it is 12:00.
+    vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));
+    const view = render(async () => tableDay, Date.now());
+    try {
+      await settle();
+      const text = nowLine(view.container)?.textContent ?? "";
+      expect(text).toContain("12:00");
+      expect(text).not.toContain("15:00");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("moves the now line as now changes", async () => {
+    // 12:00 in Belém, then 15:00: the line passes the 14:35 high.
+    vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));
+    const load = async (): Promise<ApiResult<TideData>> => tableDay;
+    const view = render(load, Date.now());
+    try {
+      await settle();
+      expect(nowLine(view.container)?.textContent).toBe(
+        "12:00 widgets.tides.next.nowRising",
+      );
+      const later = Date.parse("2027-01-14T18:00:00Z");
+      view.rerender(
+        <TidesScreen t={t} load={load} locale="en-US" now={later} />,
+      );
+      const items = rows(view.container);
+      const index = items.findIndex(
+        (item) => item.getAttribute("data-testid") === "tide-now",
+      );
+      expect(items[index]?.textContent).toBe(
+        "15:00 widgets.tides.next.nowFalling",
+      );
+      expect(items[index - 1]?.textContent).toContain("14:35");
     } finally {
       view.unmount();
     }
@@ -233,6 +532,49 @@ describe("tides screen with data", () => {
       expect(
         view.container.querySelector('[data-testid="next-tide-row"]'),
       ).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("after the day's last tide counts down to tomorrow's first tide", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const view = render(async () => tableDayWithNextDay, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.high, widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+      );
+      expect(textOf(view.container)).not.toContain(
+        "widgets.tides.next.lastTide",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leaves tomorrow's countdown line unchanged when its turn is null", async () => {
+    vi.setSystemTime(new Date("2027-01-15T01:00:00Z"));
+    const noTurn = {
+      ...tableDayWithNextDay,
+      data: {
+        ...(tableDayWithNextDay as Extract<ApiResult<TideData>, { ok: true }>)
+          .data,
+        next_day_tide: {
+          at: "2027-01-15T05:10:00.000Z",
+          local_time: "02:10",
+          height_m: 3.4,
+        },
+      },
+    } as unknown as ApiResult<TideData>;
+    const view = render(async () => noTurn, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toBe(
+        "widgets.tides.next.tomorrow02:10widgets.tides.tableStation(station=Fixture Point)widgets.tides.next.hours(hours=4;minutes=10), widgets.tides.height(height=3.40)",
+      );
     } finally {
       view.unmount();
     }
@@ -367,6 +709,32 @@ describe("tides screen with data", () => {
       const text = textOf(view.container);
       expect(text).toContain("widgets.tides.unavailable.expired");
       expect(text).not.toContain("Fixture Point");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("drops tomorrow's tide band at midnight, when the host's time passes the table's day", async () => {
+    // 23:59 in Belém: the day's tides are gone and only tomorrow's remains.
+    vi.setSystemTime(new Date("2027-01-15T02:59:00Z"));
+    const load = async (): Promise<ApiResult<TideData>> => tableDayWithNextDay;
+    const view = render(load, Date.now());
+    try {
+      await settle();
+      const band = view.container.querySelector('[data-testid="next-tide"]');
+      expect(band?.textContent).toContain("widgets.tides.next.tomorrow");
+      // Midnight, as the host reports it: the answer's day is over.
+      const midnight = Date.parse("2027-01-15T03:00:00Z");
+      vi.setSystemTime(new Date(midnight));
+      view.rerender(
+        <TidesScreen t={t} load={load} locale="en-US" now={midnight} />,
+      );
+      const text = textOf(view.container);
+      expect(
+        view.container.querySelector('[data-testid="next-tide"]'),
+      ).toBeNull();
+      expect(text).not.toContain("widgets.tides.next.tomorrow");
+      expect(text).toContain("widgets.tides.unavailable.expired");
     } finally {
       view.unmount();
     }

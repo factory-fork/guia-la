@@ -21,7 +21,14 @@
       "saving": "Enregistrement… {{percent}} %",
       "saved": "Enregistré pour le hors-ligne le {{date}}",
       "saveAgain": "Enregistrer à nouveau",
-      "saveError": "Tout n'a pas été enregistré. Vérifiez votre connexion et réessayez."
+      "saveError": "Tout n'a pas été enregistré. Vérifiez votre connexion et réessayez.",
+      "whereIAm": "Où je suis",
+      "whereIAmLocating": "Je vous cherche…",
+      "whereIAmRefused": "La localisation est désactivée pour ce site. Vous pouvez quand même utiliser la carte.",
+      "whereIAmNotFound": "Je n'ai pas trouvé où vous êtes. Réessayez.",
+      "whereIAmFound": "Votre position est indiquée sur la carte.",
+      "whereIAmOutside": "Vous êtes en dehors de cette carte. Les lieux restent listés du plus proche au plus loin.",
+      "youAreHere": "Vous êtes ici"
     }
   }
 }

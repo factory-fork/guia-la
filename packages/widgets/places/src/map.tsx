@@ -6,8 +6,14 @@ import {
   type MapMarker,
   type MapViewProps,
 } from "@guia-la/map";
-import { Button, Heading, Text, useTheme } from "@guia-la/ui";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Button, Heading, placesMarks, Text, useTheme } from "@guia-la/ui";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 
 import { loadMap } from "./load-map";
@@ -29,6 +35,16 @@ const FOCUS_ZOOM = 15;
 /** How long the map's code may take, and then the first of the map. */
 const PATIENCE_MS = 8_000;
 
+/** What the map needs to show and ask for the visitor's position. */
+export interface WhereIAm {
+  /** Only true on a device that can ask; the host decides after mount. */
+  canLocate: boolean;
+  status: "idle" | "locating" | "refused" | "unavailable";
+  position?: LatLng;
+  /** One press. Resolves to whether that press found the visitor. */
+  locate: () => Promise<boolean>;
+}
+
 export interface PlacesMapProps {
   places: readonly MapPlace[];
   center: LatLng;
@@ -42,6 +58,18 @@ export interface PlacesMapProps {
   focus?: string;
   /** A drawn map of the same places, for when the street map can't be. */
   drawing?: ReactNode;
+  /** The shared visitor position, when the host has one to offer. */
+  whereIAm?: WhereIAm;
+}
+
+/** Whether a point lies inside the map's bounds (edges count as inside). */
+function within(bounds: BBox, { lat, lng }: LatLng): boolean {
+  return (
+    lat >= bounds.south &&
+    lat <= bounds.north &&
+    lng >= bounds.west &&
+    lng <= bounds.east
+  );
 }
 
 /** Hands the place to the visitor's own maps app; nothing is sent before. */
@@ -75,6 +103,7 @@ export function PlacesMap({
   header,
   focus,
   drawing,
+  whereIAm,
 }: PlacesMapProps) {
   const { tokens } = useTheme();
   const [selected, setSelected] = useState<string>();
@@ -116,6 +145,60 @@ export function PlacesMap({
     if (focus !== undefined) setSelected(focus);
   }, [focus]);
   const focused = places.find(({ slug }) => slug === focus);
+  // A position outside the map is kept (the list still uses it) but not
+  // marked, and the map does not move there.
+  const outside =
+    whereIAm?.position !== undefined && !within(bounds, whereIAm.position);
+  // Only a press made on this page moves the map, once, even when the
+  // coordinates did not change. A position known when it opens, or found for
+  // another page, is a mark.
+  const [moves, setMoves] = useState(0);
+  // The list that takes a lost map's place keeps its own order.
+  const gaveUp = noMap || lost || (blank && Boolean(drawing));
+  // When a map goes away the moves it received are made: the next one repeats
+  // none, but makes those answered while no map was shown.
+  const shown = loaded && !gaveUp;
+  const made = useRef(0);
+  useEffect(() => {
+    if (shown) made.current = moves;
+  }, [shown, moves]);
+  useEffect(() => {
+    if (!shown) return;
+    return () => {
+      const done = made.current;
+      made.current = 0;
+      setMoves((n) => n - done);
+    };
+  }, [shown]);
+  // Empty while it looks, so the same answer twice is announced twice.
+  const whereMessage =
+    whereIAm?.status === "refused"
+      ? t("widgets.places.whereIAmRefused")
+      : whereIAm?.status === "unavailable"
+        ? t("widgets.places.whereIAmNotFound")
+        : whereIAm?.position &&
+            whereIAm.status !== "locating" &&
+            // Without a map there is no mark to speak of.
+            (outside ? !gaveUp : shown)
+          ? t(
+              outside
+                ? "widgets.places.whereIAmOutside"
+                : "widgets.places.whereIAmFound",
+            )
+          : "";
+
+  // Under the button, and in the list that takes a lost map's place: the
+  // answer to a press may come after the map gave up.
+  const whereResult = (
+    <Text
+      testID="where-i-am-message"
+      variant="bodySmall"
+      accessibilityLiveRegion="polite"
+      style={{ color: tokens.colors.textMuted }}
+    >
+      {whereMessage}
+    </Text>
+  );
 
   const place = places.find(({ slug }) => slug === selected);
   const actions = (target: MapPlace) => (
@@ -136,9 +219,10 @@ export function PlacesMap({
     </View>
   );
 
-  if (noMap || lost || (blank && drawing)) {
+  if (gaveUp) {
     return (
       <ScrollView
+        {...placesMarks.mapList}
         testID="places-map-list"
         // The header may hold a search field: its keyboard must not eat a tap.
         keyboardShouldPersistTaps="handled"
@@ -154,6 +238,7 @@ export function PlacesMap({
                   : "widgets.places.mapNotLoaded",
             )}
           </Text>
+          {whereIAm?.canLocate ? whereResult : null}
           {noMap ? null : (
             <Button
               variant="secondary"
@@ -185,11 +270,37 @@ export function PlacesMap({
   return (
     // A chosen place's card may need more room than a small phone has left.
     <ScrollView
+      {...placesMarks.mapPage}
       testID="places-map"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ flexGrow: 1 }}
     >
       {header}
+      {whereIAm?.canLocate ? (
+        <View
+          style={{
+            gap: tokens.spacing.sm,
+            paddingHorizontal: tokens.spacing.lg,
+            paddingBottom: tokens.spacing.sm,
+          }}
+        >
+          <Button
+            testID="where-i-am"
+            label={t(
+              whereIAm.status === "locating"
+                ? "widgets.places.whereIAmLocating"
+                : "widgets.places.whereIAm",
+            )}
+            loading={whereIAm.status === "locating"}
+            onPress={() => {
+              void whereIAm.locate().then((found) => {
+                if (found) setMoves((n) => n + 1);
+              });
+            }}
+          />
+          {whereResult}
+        </View>
+      ) : null}
       <View
         style={{
           paddingHorizontal: tokens.spacing.lg,
@@ -237,6 +348,9 @@ export function PlacesMap({
                   : {}),
               }))}
               selectedId={selected}
+              visitor={outside ? undefined : whereIAm?.position}
+              visitorLabel={t("widgets.places.youAreHere")}
+              move={moves}
               onMarkerPress={setSelected}
               onTilesUnavailable={() => setTilesDown(true)}
               onMapDrawn={() => {
@@ -251,6 +365,7 @@ export function PlacesMap({
       </View>
       {place ? (
         <View
+          {...placesMarks.mapCard}
           testID="places-map-card"
           accessibilityLiveRegion="polite"
           style={{

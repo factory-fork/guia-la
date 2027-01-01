@@ -31,9 +31,13 @@ export const BACKEND_DOWN_BUDGET_MS = 5_000;
  * runs that have no API. The first hour is 31 degrees, and three hours of sure
  * rain put the widest numbers side by side.
  */
-export async function serveWeather(page: Page, temp = 31): Promise<void> {
+export async function serveWeather(
+  page: Page,
+  temp = 31,
+  at?: number,
+): Promise<void> {
   await page.context().route("**/v1/destinations/*/weather", (route) => {
-    const now = Date.now();
+    const now = at ?? Date.now();
     const HOUR = 3_600_000;
     const iso = (ms: number) => new Date(ms).toISOString();
     // Belem is UTC-3 all year.

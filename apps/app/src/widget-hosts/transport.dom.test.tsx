@@ -74,6 +74,7 @@ vi.mock("@/data/api", () => ({
 vi.mock("expo-router", async () => {
   const react = await import("react");
   return {
+    useIsFocused: () => true,
     Link: ({
       href,
       children,

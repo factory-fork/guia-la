@@ -5,9 +5,12 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { CategoryId, DestinationData, Locale } from "@guia-la/core";
 import {
   Heading,
+  hoverFeedback,
   MIN_HIT_TARGET,
+  placesMarks,
   Text,
   TextInput,
+  textWidth,
   useTheme,
 } from "@guia-la/ui";
 
@@ -61,6 +64,7 @@ export function PlacesTop({
         <LanguageLink locale={locale} variant="link" />
       </View>
       <View
+        {...textWidth}
         role="navigation"
         aria-label={t("places.views")}
         style={{
@@ -77,6 +81,7 @@ export function PlacesTop({
             <Link key={id} href={`/${locale}${path}${query}` as Href} asChild>
               <Pressable
                 testID={`${id}-link`}
+                {...hoverFeedback("card")}
                 aria-current={on ? "page" : undefined}
                 accessibilityState={{ selected: on }}
                 style={{
@@ -155,6 +160,9 @@ export function toggleAccessibilityState(
   return platform === "web" ? undefined : { selected: active };
 }
 
+/** What a focus ring needs around a chip. */
+const RING_ROOM = 6;
+
 /** The kinds that have a place, one tap each, all of them, and favorites. */
 export function KindChips({
   categories,
@@ -189,18 +197,22 @@ export function KindChips({
       : t("places.favorites");
   return (
     <ScrollView
+      {...placesMarks.kinds}
       horizontal
       keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
+      // The room above is for the focus ring, which the scroller would cut off.
+      style={{ flexGrow: 0, marginTop: -RING_ROOM }}
       contentContainerStyle={{
         gap: spacing.sm,
         paddingHorizontal: spacing.lg,
+        paddingTop: RING_ROOM,
         paddingBottom: spacing.md,
       }}
     >
       {onToggleSaved ? (
         <Pressable
+          {...hoverFeedback("card")}
           testID="filter-favorites"
           accessibilityRole="button"
           accessibilityState={toggleAccessibilityState(Platform.OS, saved)}
@@ -240,6 +252,7 @@ export function KindChips({
             return (
               <Pressable
                 key={id ?? "all"}
+                {...hoverFeedback("card")}
                 testID={`kind-${id ?? "all"}`}
                 role="radio"
                 aria-checked={on}
