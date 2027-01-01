@@ -11,6 +11,8 @@ import {
   WrapGrid,
   WrapStrip,
 } from "./components";
+import { Button } from "../components/Button";
+import { ThemeProvider } from "../theme/ThemeProvider";
 import { LAYOUT, layoutCss } from "./layout";
 
 /**
@@ -133,6 +135,20 @@ describe("layout components", () => {
     expect(html(createElement(FitColumn, { ratio: 0.5 }))).toMatch(
       /--fit-ratio:\s*0\.5(?!px)/,
     );
+  });
+
+  it("answers a mouse on a button only while it can be pressed", () => {
+    const button = (props: object) =>
+      html(
+        createElement(
+          ThemeProvider,
+          null,
+          createElement(Button, { label: "Go", ...props }),
+        ),
+      );
+    expect(button({})).toContain('data-hover="card"');
+    expect(button({ disabled: true })).not.toContain("data-hover");
+    expect(button({ loading: true })).not.toContain("data-hover");
   });
 
   it("keeps a caller's own marks beside its own", () => {

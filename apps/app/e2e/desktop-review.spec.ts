@@ -6,7 +6,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { copy, logPageOnFailure } from "./support";
-import { serve } from "./widget-data";
+import { drivers, serve } from "./widget-data";
 
 test.afterEach(logPageOnFailure);
 
@@ -15,6 +15,7 @@ test.setTimeout(90_000);
 const SLOW = { timeout: 20_000 };
 
 const HOME = "/en";
+const LIST = "/en/places";
 const PLACE = "/en/places/praia-da-ponta-norte";
 const WEATHER_ROUTE = "**/v1/destinations/*/weather";
 
@@ -274,3 +275,127 @@ test("home at 1440 px: 16 px between places across, 24 down", async ({
   const end = Math.max(...top.map((card) => card.bottom));
   expect(Math.round(below!.y - end)).toBe(24);
 });
+
+/**
+ * How many pixels of the focus ring something cuts off. The ring is drawn by
+ * the focused link or by the card around it.
+ */
+async function cutRing(page: Page, found: Locator) {
+  await found.scrollIntoViewIfNeeded();
+  await page.keyboard.press("Tab");
+  await found.focus();
+  // A card that grows has settled.
+  await page.waitForTimeout(600);
+  return found.evaluate((node) => {
+    let drawn: Element | null = node;
+    while (drawn && getComputedStyle(drawn).outlineStyle !== "solid")
+      drawn = drawn.parentElement;
+    if (!drawn) return Infinity;
+    const style = getComputedStyle(drawn);
+    const out =
+      parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const at = drawn.getBoundingClientRect();
+    let cut = 0;
+    for (let up = drawn.parentElement; up; up = up.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(up);
+      const edge = up.getBoundingClientRect();
+      if (overflowX !== "visible")
+        cut = Math.max(
+          cut,
+          edge.left - at.left + out,
+          at.right + out - edge.right,
+        );
+      if (overflowY !== "visible")
+        cut = Math.max(
+          cut,
+          edge.top - at.top + out,
+          at.bottom + out - edge.bottom,
+        );
+    }
+    return Math.round(cut);
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`nothing cuts off a focus ring at ${width} px`, async ({ page }) => {
+    await serve(page);
+    await open(page, LIST, width, height);
+    for (const id of [
+      "filter-favorites",
+      "kind-all",
+      "place-praia-do-vento-leste",
+    ]) {
+      expect(await cutRing(page, page.getByTestId(id)), id).toBe(0);
+    }
+    await open(page, HOME, width, height);
+    const starter = page.locator('[data-testid^="starter-"]').first();
+    expect(await cutRing(page, starter), "starter").toBe(0);
+  });
+}
+
+test("a card that loses focus lets go of its pin", async ({ page }) => {
+  await open(page, LIST);
+  const pin = page.getByTestId("dot-praia-do-vento-leste").locator("> *");
+  const size = async () => (await box(pin)).width;
+  const plain = await size();
+  await page.getByTestId("favorite-praia-do-vento-leste").focus();
+  await expect.poll(size).toBeGreaterThan(plain);
+  await page.getByTestId("places-search").focus();
+  await page.getByTestId("places-list").evaluate((list) => list.scrollTo(0, 0));
+  await expect.poll(size).toBe(plain);
+});
+
+test("a place's card answers a mouse", async ({ page }) => {
+  await open(page, LIST);
+  await answers(page, page.getByTestId("place-praia-do-vento-leste"), "card");
+});
+
+test("the map stays whole beside the list in a low window", async ({
+  page,
+}) => {
+  await open(page, LIST, 1440, 590);
+  const list = page.getByTestId("places-list");
+  await list.evaluate((node) => node.scrollTo(0, 700));
+  const map = page.getByTestId("still-map");
+  await expect.poll(async () => Math.round((await box(map)).y)).toBe(16);
+  const { y, height } = await box(map);
+  expect(y + height).toBeLessThanOrEqual(590);
+});
+
+test("a street map that fails keeps its drawing on the page", async ({
+  page,
+}) => {
+  await page.route(/openfreemap/, (route) => route.abort());
+  await open(page, "/en/widgets/places");
+  const failed = page.getByTestId("places-map-list");
+  await expect(failed).toBeVisible(SLOW);
+  const drawing = await box(failed.getByTestId("still-map"));
+  expect(drawing.x + drawing.width).toBeLessThanOrEqual(1304);
+});
+
+test("home: with no forecast to wait for, the river takes its place", async ({
+  page,
+}) => {
+  await serve(page, { noForecast: true });
+  await open(page, HOME);
+  await expect(page.getByTestId("next-boats")).toBeVisible(SLOW);
+  await expect
+    .poll(async () => (await box(page.getByTestId("river"))).width)
+    .toBeGreaterThan(500);
+});
+
+for (const count of [1, 2]) {
+  test(`moto-taxi: ${count} of them beside the drawing`, async ({ page }) => {
+    await serve(page, { drivers: drivers.slice(0, count) });
+    await open(page, "/en/widgets/local-services");
+    const hero = await box(page.getByTestId("page-hero"));
+    const last = await box(
+      page.getByTestId(`local-service-${drivers[count - 1]!.slug}`),
+    );
+    expect(last.x).toBeGreaterThan(hero.x + hero.width);
+    expect(last.y).toBeLessThan(hero.y + hero.height);
+  });
+}

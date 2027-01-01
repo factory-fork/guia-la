@@ -195,7 +195,15 @@ const field = (value: string) => ({
   fallback: false,
   machineTranslated: false,
 });
-const drivers: LocalServiceData[] = ["a", "b", "c", "d", "e"].map(
+const noForecast: WeatherData = {
+  data_available: false,
+  reason: "no_forecast",
+  timezone: "America/Belem",
+  local_date: local(NOW).slice(0, 10),
+  last_good_fetch_at: null,
+};
+
+export const drivers: LocalServiceData[] = ["a", "b", "c", "d", "e"].map(
   (letter, index) => ({
     id: `fx-svc-${letter}`,
     slug: `condutor-${letter}`,
@@ -227,6 +235,8 @@ export interface Answers {
   /** Every read but the server's time fails. */
   down?: boolean;
   drivers?: LocalServiceData[];
+  /** The API has no forecast, as where its weather is switched off. */
+  noForecast?: boolean;
 }
 
 /** Answer the whole API, at NOW. */
@@ -257,7 +267,8 @@ export async function serve(page: Page, answers: Answers = {}): Promise<void> {
     if (path.endsWith("/boats/schedules")) return reply(boatSchedules);
     if (path.includes("/boats/routes/")) return reply(boatRoute);
     if (path.endsWith("/tides")) return reply(answers.tides ?? tideTable);
-    if (path.endsWith("/weather")) return reply(forecast);
+    if (path.endsWith("/weather"))
+      return reply(answers.noForecast ? noForecast : forecast);
     if (path.endsWith("/services")) return reply(answers.drivers ?? drivers);
     return route.fulfill({ status: 404, body: "" });
   });
