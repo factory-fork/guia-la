@@ -1276,6 +1276,8 @@ describe("the movement from one featured card to the next", () => {
       await act(async () => {
         page.scrollState.scrollTop = 260;
         page.scrollNode.dispatchEvent(new Event("scroll"));
+        // Past the time in which a second scroll event would be left out.
+        vi.advanceTimersByTime(200);
         Object.getOwnPropertyDescriptor(
           HTMLInputElement.prototype,
           "value",
