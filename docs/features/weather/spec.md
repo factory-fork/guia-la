@@ -10,9 +10,10 @@
      configuration enables Open-Meteo for the test and live sites; a site asks
      for and shows live weather only after it is launched and the first hourly
      run stores a forecast.
-  2. **Licence and credit.** Open-Meteo API data are CC BY 4.0. Both places
-     show a visible link to Open-Meteo beside the weather, link the CC BY 4.0
-     licence, and say that the guide rounds the numbers. Underlying model
+  2. **Licence and credit.** Open-Meteo API data are CC BY 4.0. The
+     temperature on the home map, the home card and the weather page each show
+     a visible link to Open-Meteo beside the weather. The card and the page
+     also link the CC BY 4.0 licence and say that the guide rounds the numbers. Underlying model
      licences are separate: today the default answer at -1.26, -48.56 equals
      `ecmwf_ifs` in all 168 hours for every variable except UV, which equals
      `gfs_seamless`; it differs from `ukmo_seamless`. So today the sources are

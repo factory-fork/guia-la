@@ -180,7 +180,8 @@ function Guide({
           zIndex: 1,
         }),
         flexDirection: "row",
-        alignItems: "center",
+        // The credit under the temperature doesn't move the name.
+        alignItems: ready ? "flex-start" : "center",
         justifyContent: "space-between",
         gap: spacing.sm,
         padding: spacing.lg,
@@ -195,7 +196,29 @@ function Guide({
       >
         {destination.name}
       </Heading>
-      {ready ? <WeatherPill locale={locale} hour={ready.hour} /> : null}
+      {ready ? (
+        <View style={{ alignItems: "flex-end" }}>
+          <WeatherPill locale={locale} hour={ready.hour} />
+          {/* Open-Meteo asks for a link next to any place that shows its data. */}
+          <Link href={ready.data.source.url as Href} asChild>
+            <Pressable
+              testID="weather-pill-source"
+              {...hoverFeedback("link")}
+              style={linkTargetStyle(tokens)}
+            >
+              <Text
+                variant="caption"
+                style={{
+                  color: map ? tokens.colors.bar : tokens.colors.primary,
+                  textDecorationLine: "underline",
+                }}
+              >
+                {t("weather.source", { source: ready.data.source.name })}
+              </Text>
+            </Pressable>
+          </Link>
+        </View>
+      ) : null}
       <LanguageLink locale={locale} variant="link" />
     </View>
   );
