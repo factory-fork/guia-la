@@ -1233,7 +1233,7 @@ describe("boats", () => {
       ["14,5", 1450],
       // What a number cell holds.
       ["14.5", 1450],
-      ["R$ 0,07", 7],
+      ["R$ 1,07", 107],
     ])(
       'reads "%s" as %s centavos, with who confirmed it, when and until when',
       (written, centavos) => {
@@ -4065,4 +4065,263 @@ describe("a payment that isn't there yet", () => {
       expect(notes.join()).toContain('"How to pay" says what there isn\'t');
     },
   );
+});
+
+describe("a place's or a boat's link that holds a login", () => {
+  const LINK = { "Page or map link": "https://a:b@example.org/x" };
+  const WHY =
+    'its "Page or map link" holds a user name or a password. Write the link without them';
+
+  it("keeps the place out", () => {
+    const { file, left } = read({ Places: table(PLACE_HEADINGS, place(LINK)) });
+    expect(file.places).toEqual([]);
+    expect(left).toEqual([`Places row 4, Praia de exemplo: ${WHY}`]);
+  });
+
+  it("keeps the boat out", () => {
+    const { file, left } = read({ Boats: table(BOAT_HEADINGS, boat(LINK)) });
+    expect(file.boats).toEqual([]);
+    expect(left).toEqual([`Boats row 4, Belém (exemplo): ${WHY}`]);
+  });
+});
+
+describe("what the sixth review of the extras found", () => {
+  const placeAt = "Places row 4, Praia de exemplo: ";
+  const boatAt = "Boats row 4, Belém (exemplo): ";
+  const photoAt = "Photos row 4, Praia de exemplo: ";
+  const TIPS = [...PLACE_HEADINGS, "Tips"];
+  const said = (cells: Record<string, string>) =>
+    read({ Places: table(TIPS, place(cells)) });
+  const photo = (cells: Record<string, string> = {}) => ({
+    Place: "Praia de exemplo",
+    Status: "Ready",
+    "File name": "a.png",
+    "What it shows": "A praia",
+    "Author's credit": "Fotógrafa de exemplo",
+    "Permission on": "2026-12-19",
+    "No recognizable person": "1",
+    ...cells,
+  });
+  const load = (
+    cells: Record<string, string> = {},
+    photos: Parameters<typeof read>[2] = { "a.png": png(1, 1) },
+  ) =>
+    read(
+      {
+        Places: table(PLACE_HEADINGS, place()),
+        Photos: table(MORE_PHOTOS, photo(cells)),
+      },
+      TODAY,
+      photos,
+    );
+
+  it.each([
+    "Ligue ９１ ９８８１２-３４５６",
+    "Ligue 91 98-88-1234",
+    "Ligue (91) 9 8812/3456",
+    "Ligue 91 98812, 3456",
+    "Ligue R$ 91 98812-3456",
+  ])('leaves out "Tips" with a phone number written as "%s"', (text) => {
+    const { file, notes } = said({ Tips: text });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect(notes).toEqual([
+      `${placeAt}"Tips" is left out: it holds what looks like a phone number. Write it without the number`,
+    ]);
+  });
+
+  it.each([
+    "Aberto das 08.00 - 18.00",
+    "Das 08:00 às 18:00, R$ 14,00",
+    "Das 8h30 às 17h30, R$ 1.200,50 por 12 pessoas",
+    "Desde 05/03/2025, saídas 08:00, 10:00, 11:30",
+  ])('keeps "Tips" with times, dates and prices: "%s"', (text) => {
+    expect(said({ Tips: text }).file.places[0]).toHaveProperty("tips");
+  });
+
+  it('notes a number written in full-width digits in "How to get there"', () => {
+    const { notes } = said({ "How to get there": "Ramal ９１００００" });
+    expect(notes).toEqual([
+      `${placeAt}"How to get there" holds a number that visitors will see, so check that its owner agreed`,
+    ]);
+  });
+
+  const LOGINS = [
+    "https:///a:b@example.org/x",
+    "https:\\\\a:b@example.org",
+    "https:/a:b@example.org",
+  ];
+
+  it.each(LOGINS)('leaves out "Tips" with the login in "%s"', (link) => {
+    const { file, notes } = said({ Tips: `Veja ${link} antes.` });
+    expect(file.places[0]).not.toHaveProperty("tips");
+    expect(notes.join()).toContain("a link with a user name or a password");
+  });
+
+  it.each(LOGINS)('gives a photo no link for "%s"', (link) => {
+    const { file, notes } = load({ "Page link": link });
+    expect(JSON.stringify(file)).not.toContain("a:b@");
+    expect(notes).toEqual([
+      `${photoAt}its "Page link" holds a user name or a password, so the photo has no link in the file. Write the link without them`,
+    ]);
+  });
+
+  it('keeps a link with an "@" in its path', () => {
+    const link = "https://www.example.org/@fulana";
+    expect(said({ Tips: link }).file.places[0]).toHaveProperty("tips");
+    expect(JSON.stringify(load({ "Page link": link }).file)).toContain(link);
+  });
+
+  const CHATS = [
+    "https://wa.link/abcdef",
+    "tg://resolve?domain=fulana",
+    "whatsapp://send?text=oi",
+    "TG:resolve",
+  ];
+
+  it.each([...CHATS, "WA.LINK/abcdef"])(
+    'leaves out "Tips" with the chat link "%s"',
+    (link) => {
+      const { file, notes } = said({ Tips: `Fale (${link}).` });
+      expect(file.places[0]).not.toHaveProperty("tips");
+      expect(notes.join()).toContain("a link to WhatsApp or Telegram");
+    },
+  );
+
+  it.each(CHATS)('gives a photo no link for the chat link "%s"', (link) => {
+    const { file, notes } = load({ "Page link": link });
+    expect(JSON.stringify(file)).not.toContain('sourceUrl":"' + link);
+    expect(notes).toEqual([
+      `${photoAt}its "Page link" opens WhatsApp or Telegram, so the photo has no link in the file`,
+    ]);
+  });
+
+  it('keeps "Tips" that only name WhatsApp', () => {
+    const { file } = said({ Tips: "Pelo WhatsApp: pergunte no cais." });
+    expect(file.places[0]).toHaveProperty("tips");
+  });
+
+  /** One part of a PNG: how much it holds, its four letters, that and a check. */
+  const part = (type: string, held: string) =>
+    Buffer.concat([
+      size(held.length, 4, "be"),
+      Buffer.from(type + held, "latin1"),
+      Buffer.alloc(4),
+    ]);
+  /** A whole PNG with this part before its end. */
+  const pngWith = (type: string, held: string) => {
+    const whole = png(1, 1);
+    return Buffer.concat([
+      whole.subarray(0, -12),
+      part(type, held),
+      whole.subarray(-12),
+    ]);
+  };
+
+  it.each([
+    ["tEXt", "Comment\0Praia"],
+    ["tEXt", "SoftwareX\0Praia"],
+    ["zTXt", "Software\0\0x"],
+    ["iTXt", "Description\0\0\0\0\0x"],
+    ["tIME", "1234567"],
+  ])("keeps out a PNG with a %s part holding %j", (type, held) => {
+    const { file, left, copies } = load({}, { "a.png": pngWith(type, held) });
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(copies).toEqual([]);
+    expect(left).toEqual([
+      `${photoAt}its file "a.png" still holds camera data, which can say where and when it was taken, so the photo stays out. Save a copy without it`,
+    ]);
+  });
+
+  it("takes a PNG whose only text names its software", () => {
+    const image = pngWith("tEXt", "Software\0Editor de exemplo");
+    expect(load({}, { "a.png": image }).file.places[0]).toHaveProperty(
+      "photos",
+    );
+  });
+
+  const boatWith = (heading: string, value: string, kind: Kind) =>
+    read({
+      Boats: typed(table(EXTRAS, boat({ [heading]: value })), {
+        [at4(EXTRAS, heading)]: kind,
+      }),
+    });
+
+  it.each([
+    ["0.5", "number"],
+    ["R$ 0,99", "text"],
+  ] as const)('takes no fare under R$ 1,00 from "%s"', (value, kind) => {
+    const { file, notes } = boatWith("Weekday price", value, kind);
+    expect(file.boats[0]).not.toHaveProperty("fares");
+    expect(notes).toEqual([
+      `${boatAt}"Weekday price" is left out: it is under R$ 1,00, which no fare is. A time or percentage cell holds such a number. Write it like "R$ 14,00", "14,00" or 14.5`,
+    ]);
+  });
+
+  it("takes a fare of R$ 1,00", () => {
+    const { file } = boatWith("Weekday price", "1", "number");
+    expect(file.boats[0]).toHaveProperty("fares");
+  });
+
+  it('reads the number 0 in "Departure times" as midnight', () => {
+    const { file, notes } = boatWith("Departure times", "0", "number");
+    expect(file.boats[0]?.departures).toEqual(["00:00"]);
+    expect(notes).toEqual([`${boatAt}"Departure times" is read as 00:00`]);
+  });
+
+  it('reads no time from the typed text "0"', () => {
+    expect(boatWith("Departure times", "0", "text").file.boats).toEqual([]);
+  });
+
+  it.each(["N/A", "-", "TODO"])('uses no text from "%s"', (text) => {
+    for (const heading of ["Tips", "How to get there"]) {
+      const { file, notes } = said({ [heading]: text });
+      expect(file.places[0]).not.toHaveProperty(
+        heading === "Tips" ? "tips" : "howToGetThere",
+      );
+      expect(notes).toEqual([
+        `${placeAt}"${heading}" is left out: it is not checked yet`,
+      ]);
+    }
+    const { file, left } = load({ "What it shows": text });
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(left).toEqual([
+      `${photoAt}its "What it shows" isn't checked yet, so the photo stays out`,
+    ]);
+  });
+
+  it.each(["cartao quebrado", "Pix, menos cartão"])(
+    'takes no payment from "%s"',
+    (written) => {
+      const { file, notes } = read({
+        Boats: table(EXTRAS, boat({ "How to pay": written })),
+      });
+      expect(file.boats[0]).not.toHaveProperty("payments");
+      expect(notes.join()).toContain('"How to pay" says what there isn\'t');
+    },
+  );
+
+  /** A folder where this photo opens, and nothing else does. */
+  const closed = (also: Record<string, undefined> = {}) => {
+    let reads = 0;
+    return (name: string) => {
+      // Ends the test where the command would never end.
+      if (++reads > 1000) throw new Error("still looking for a name");
+      if (name === "a.png") return png(1, 1);
+      return name in also ? also[name] : (UNREADABLE as unknown as Buffer);
+    };
+  };
+
+  it("stops when no name in the folder photos can be read", () => {
+    expect(() => load({}, closed())).toThrow(
+      "the folder photos can't be read: 100 names in a row couldn't be opened",
+    );
+  });
+
+  it("still passes over one name that can't be read", () => {
+    const { copies } = load(
+      {},
+      closed({ "praia-de-exemplo-2.png": undefined }),
+    );
+    expect(copies.map(({ file }) => file)).toEqual(["praia-de-exemplo-2.png"]);
+  });
 });

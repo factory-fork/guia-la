@@ -937,3 +937,39 @@ describe("pnpm launch:content with a Google Sheets link", () => {
     expect(existsSync(out("nao-e-link/x.json"))).toBe(false);
   });
 });
+
+describe("pnpm launch:content with an --out that is no regular file", () => {
+  const stops = (path: string) =>
+    `${path} is a link or isn't a regular file, so nothing was read or written. Name a file with --out, and run the command again`;
+
+  it("stops on a link, and leaves what it leads to as it was", () => {
+    mkdirSync(out("ligado"), { recursive: true });
+    writeFileSync(out("ligado/outro.json"), "as it was");
+    symlinkSync(out("ligado/outro.json"), out("ligado/launch.json"));
+    // A spreadsheet that isn't there: the command stops before it looks.
+    const { code, said } = run(["nada.xlsx", "--out", "ligado/launch.json"]);
+    expect(said.trim()).toBe(stops("ligado/launch.json"));
+    expect(code).toBe(1);
+    expect(readFileSync(out("ligado/outro.json"), "utf8")).toBe("as it was");
+    expect(readdirSync(out("ligado")).sort()).toEqual([
+      "launch.json",
+      "outro.json",
+    ]);
+  });
+
+  it("stops on a link that leads nowhere", () => {
+    mkdirSync(out("solto"), { recursive: true });
+    symlinkSync(out("solto/nada.json"), out("solto/launch.json"));
+    const { code, said } = run([planilha(), "--out", "solto/launch.json"]);
+    expect(said.trim()).toBe(stops("solto/launch.json"));
+    expect(code).toBe(1);
+    expect(existsSync(out("solto/nada.json"))).toBe(false);
+  });
+
+  it("stops on a folder", () => {
+    mkdirSync(out("pasta/launch.json"), { recursive: true });
+    const { code, said } = run(["nada.xlsx", "--out", "pasta/launch.json"]);
+    expect(said.trim()).toBe(stops("pasta/launch.json"));
+    expect(code).toBe(1);
+  });
+});
