@@ -172,8 +172,8 @@
   change at once ends every movement. So does the keyboard, before the
   page scrolls to the card, also when the focused card stays the featured
   one: the page then sees the card at the size it settles at. Another list
-  or width stops every movement, also one that was asked for and not drawn
-  yet, and so does turning reduced motion on. A move is played once. When the width
+  stops every movement, also one that was asked for and not drawn yet, and so
+  does turning reduced motion on. Another width stops the movements that play. A move is played once. When the width
   changes mid-movement, the card reports the size it has now instead of
   playing the old move again: its report at the new width came while it
   still counted as moving, and nothing reports it again.

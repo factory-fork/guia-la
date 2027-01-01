@@ -321,8 +321,9 @@ function Places({
                 places={shown.map(({ place }) => place)}
                 defaultLocale={destination.defaultLocale}
                 eager={false}
-                // Beside the list from `wide` on; until then only a picture,
-                // so no page holds a second set of links to every place.
+                // Beside the list from `wide` on; until then only a picture.
+                // `repeated` keeps the second set of links to every place out
+                // of the Tab order and away from screen readers.
                 linked={pageWidth >= LAYOUT.wide}
                 repeated
                 lit={[shown[featured]?.place.slug, pointed, focused]}

@@ -265,7 +265,9 @@ export async function serve(page: Page, answers: Answers = {}): Promise<void> {
     if (answers.down) return route.fulfill({ status: 500, body: "" });
     if (path.endsWith("/boats/next")) return reply(boatsNext);
     if (path.endsWith("/boats/schedules")) return reply(boatSchedules);
-    if (path.includes("/boats/routes/")) return reply(boatRoute);
+    const asked = [AB, BA].find((route) => path.endsWith(`/${route.route_id}`));
+    if (asked && path.includes("/boats/routes/"))
+      return reply({ ...boatRoute, route: asked });
     if (path.endsWith("/tides")) return reply(answers.tides ?? tideTable);
     if (path.endsWith("/weather"))
       return reply(answers.noForecast ? noForecast : forecast);
