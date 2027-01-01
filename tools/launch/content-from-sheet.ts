@@ -10,7 +10,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  statSync,
+  lstatSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -133,13 +133,20 @@ async function main(args: string[]): Promise<void> {
     ? resolve(where, values.out)
     : join(import.meta.dirname, "content", "launch.json");
   // The owner's photos are beside the content file, in a folder named photos.
-  // Only a file the Photos tab names is read, and only a file is a photo.
+  // Only a file the Photos tab names is read, and only a regular file is a
+  // photo: a link could lead anywhere out of the folder.
   const photosDir = join(dirname(out), "photos");
   const readPhoto: PhotoReader = (name) => {
     const path = join(photosDir, name);
-    return statSync(path, { throwIfNoEntry: false })?.isFile()
-      ? readFileSync(path)
-      : undefined;
+    let found;
+    try {
+      found = lstatSync(path, { throwIfNoEntry: false });
+    } catch (error) {
+      // No file can have a name this long.
+      if ((error as NodeJS.ErrnoException).code !== "ENAMETOOLONG") throw error;
+    }
+    if (!found) return undefined;
+    return found.isFile() ? readFileSync(path) : null;
   };
   const { content, left, notes, copies } = contentFromSheet(
     read(await load(source, where)),

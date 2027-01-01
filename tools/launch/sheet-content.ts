@@ -37,10 +37,11 @@ export interface FromSheet {
 
 /**
  * The folder `photos` beside the content file, as the owner's command reads
- * it: the bytes of the photo with this file name, or undefined when no file
- * has it. The spreadsheet alone names what is read; nothing else is looked at.
+ * it: the bytes of the photo with this file name, undefined when nothing has
+ * that name, or null when what has it isn't a file, such as a link. The
+ * spreadsheet alone names what is read; nothing else is looked at.
  */
-export type PhotoReader = (name: string) => Buffer | undefined;
+export type PhotoReader = (name: string) => Buffer | null | undefined;
 
 /** Two headings are the same when they differ only in case or in the kind of apostrophe. */
 const key = (text: string) => text.trim().toLowerCase().replaceAll("’", "'");
@@ -159,6 +160,8 @@ interface Tab {
   name: string;
   /** The headings by which the columns are found: the ones this command reads. */
   headings: string[];
+  /** The headings of row 1 that this command doesn't know and a Ready row fills. */
+  unknown: string[];
   /** The letter of the column whose row 1 says this. */
   column(heading: string): string;
   /** The rows from 2 on. Rows 2 and 3 hold the hint and the example; the data starts at 4. */
@@ -190,8 +193,24 @@ function tab(
       throw new Error(`the ${name} tab has no column headed "${heading}"`);
     }
   }
+  const rows = [...sheet].filter(([number]) => number >= 2);
+  // Notes is on the tabs on purpose, and never read.
+  const known = [...headings, ...later, "Notes"].map(key);
+  const filled = rows.filter(
+    ([number, row]) =>
+      number >= 4 && row[columns.get(key("Status")) ?? ""] === "Ready",
+  );
+  const unknown = Object.entries(sheet.get(1) ?? {})
+    .filter(
+      ([letter, text]) =>
+        text.trim() !== "" &&
+        !known.includes(key(text)) &&
+        filled.some(([, row]) => (row[letter] ?? "").trim() !== ""),
+    )
+    .map(([, text]) => text.trim());
   return {
     name,
+    unknown,
     // Of a column added later, this command reads what is there: an error in
     // it keeps its row out, like in any other column it reads.
     headings: [
@@ -199,7 +218,7 @@ function tab(
       ...later.filter((heading) => columns.has(key(heading))),
     ],
     column: (heading) => columns.get(key(heading)) ?? "",
-    rows: [...sheet].filter(([number]) => number >= 2),
+    rows,
   };
 }
 
@@ -208,6 +227,13 @@ interface Lists {
   left: [number, string][];
   notes: string[];
 }
+
+/** What says that a column is filled and not read, such as one with a mistyped heading. */
+const unknownNotes = ({ name, unknown }: Tab) =>
+  unknown.map(
+    (heading) =>
+      `${name}: the column headed "${shown(heading)}" isn't one this command reads, so nothing in it is used. Check the heading`,
+  );
 
 /** A tab's lines in the order of its rows. */
 function lines({ left }: Lists): string[] {
@@ -509,6 +535,9 @@ function places(
     const first = taken.get(slug);
     if (slug === "") {
       return left("its name has no letter or digit, so it has no slug");
+    }
+    if (!checkedPlaceSchema.shape.slug.safeParse(slug).success) {
+      return left("its name is too long for the site. Use a shorter one");
     }
     if (first !== undefined) {
       return left(`its slug is the same as row ${first}'s, which is kept`);
@@ -825,6 +854,16 @@ const FARES = [
   ["Holiday price", "holiday"],
 ] as const;
 
+/** The most a fare can be, in reais: more than this is a wrong cell, such as a date's number. */
+const MAX_FARE_REAIS = 500;
+
+/** A fare in centavos as the owner reads it: "R$ 1.400,00". */
+const fareInReais = (centavos: number) =>
+  `R$ ${(centavos / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
 /**
  * One fare in centavos, as its cell writes it: "R$ 14,00", "14,00", "14" or
  * the 14.5 of a number cell. Anything else, such as a second amount, a word
@@ -1094,6 +1133,7 @@ function extras(
   }
   // Only the prices that are filled in go in: the site shows no price that isn't.
   const rates: Record<string, number> = {};
+  const read: string[] = [];
   for (const [heading, name] of FARES) {
     const price = get(heading).trim();
     const amount = unconfirmed(price) ? undefined : fare(price);
@@ -1102,14 +1142,35 @@ function extras(
       note(
         `"${heading}" is left out: it isn't one amount above zero. Write it like "R$ 14,00", "14,00" or 14.5`,
       );
-    } else if (amount !== undefined) rates[name] = amount;
+    } else if (amount !== undefined && amount > MAX_FARE_REAIS * 100) {
+      // Six digits or more may be someone's number, so those aren't repeated.
+      const reais = String(Math.floor(amount / 100));
+      const said = shown(reais) === reais ? fareInReais(amount) : shown(reais);
+      note(
+        `"${heading}" is left out: ${said} is more than ${fareInReais(MAX_FARE_REAIS * 100)}, the most a fare can be`,
+      );
+    } else if (amount !== undefined) {
+      rates[name] = amount;
+      read.push(`"${heading}" is read as ${fareInReais(amount)}`);
+    }
   }
-  if (Object.keys(rates).length > 0) {
+  const priced = Object.keys(rates).length > 0;
+  // With no price in the file, what is said of the holidays has nothing to do.
+  const unused = () => {
+    if (get("Holidays").trim() !== "" || listed === "1") {
+      note(
+        '"Holidays" and "All holidays listed" aren\'t used, because the file has no price for this boat',
+      );
+    }
+  };
+  if (!priced) unused();
+  if (priced) {
     // The contract refuses a fare that runs out before the day it was checked.
     if (validUntil < checkedAt) {
       note(
         `its prices are left out: its Valid until (${validUntil}) is before its Checked on (${checkedAt})`,
       );
+      unused();
       return details;
     }
     const fares: Record<string, unknown> = {
@@ -1119,6 +1180,8 @@ function extras(
       validUntil,
     };
     const { list, problem } = holidays(get("Holidays"), validFrom, validUntil);
+    // A price can be wrong and still read, so the owner sees how each was taken.
+    note(read.join("; "));
     if (problem) note(problem);
     else if (list.length > 0) {
       fares.holidayDates = list;
@@ -1133,10 +1196,12 @@ function extras(
     }
     // The contract has the last word on what a launch takes.
     if (faresSchema.safeParse(fares).success) details.fares = fares;
-    else
+    else {
       note(
         "its prices are left out: the site can't take them as they're written",
       );
+      unused();
+    }
   }
   return details;
 }
@@ -1450,12 +1515,15 @@ const RESERVED = "Direitos reservados";
 const IMAGE = /^.+\.(jpe?g|png|webp)$/i;
 
 /**
- * Why a photo's "What it shows" or "Author's credit" can't be shown, or ""
- * when it can. Visitors read both, so each keeps the rules of "Who confirmed it".
+ * Why a photo's "What it shows", "Author's credit" or "License" can't be
+ * shown, or "" when it can. Visitors read all three, so each keeps the rules of
+ * "Who confirmed it", and a "?" in one says it isn't checked.
  */
 function textProblem(heading: string, text: string): string {
   if (isBlank(text)) return `"${heading}" is empty, so the photo stays out`;
-  if (unconfirmed(text)) return uncheckedCell(heading, "its", "photo");
+  if (unconfirmed(text) || text.includes("?")) {
+    return uncheckedCell(heading, "its", "photo");
+  }
   return shown(text) !== text
     ? `"${heading}" holds a number, so the photo stays out`
     : "";
@@ -1479,8 +1547,7 @@ function cleanName(
   for (let n = 1; ; n++) {
     const file = `${slug}-${n}.${extension}`;
     const there = read(file);
-    if (there !== undefined && there.equals(bytes))
-      return { file, copy: false };
+    if (there?.equals(bytes)) return { file, copy: false };
     if (there === undefined && !taken.has(file)) {
       taken.add(file);
       return { file, copy: true };
@@ -1507,8 +1574,10 @@ function photoRows(
 ): void {
   // The clean names given in this run: their copies come only once the whole spreadsheet is read.
   const taken = new Set<string>();
+  // The photos loaded for each place, each with its row: one place shows none twice.
+  const loaded = new Map<Place, { number: number; bytes: Buffer }[]>();
   for (const row of ready(tab, "Place", lists)) {
-    const { get, name, left: out, note } = row;
+    const { get, name, number, left: out, note } = row;
     const permissionOn = date(get("Permission on"));
     if (get("No recognizable person").trim() !== "1") {
       out('"No recognizable person" isn\'t ticked, so the photo stays out');
@@ -1537,10 +1606,13 @@ function photoRows(
     }
     const shows = get("What it shows").trim();
     const credit = get("Author's credit").trim();
+    const license = get("License").trim();
     const texts: [string, string][] = [
       ["What it shows", shows],
       ["Author's credit", credit],
     ];
+    // An empty one means the rights are reserved. A filled one is never replaced by that.
+    if (license !== "") texts.push(["License", license]);
     const unsaid = texts
       .map(([heading, text]) => textProblem(heading, text))
       .find((why) => why !== "");
@@ -1572,6 +1644,12 @@ function photoRows(
     // The clean name's ending is in lower case, whatever the owner wrote.
     const extension = group(image, 1).toLowerCase();
     const bytes = read(fileName);
+    if (bytes === null) {
+      out(
+        `"${shown(fileName)}" in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there`,
+      );
+      continue;
+    }
     if (!bytes) {
       out(
         `there's no file named "${shown(fileName)}" in the folder photos beside the content file, so the photo stays out. Put it there`,
@@ -1596,8 +1674,23 @@ function photoRows(
       );
       continue;
     }
+    // By content, so the same picture under another name is the same photo too.
+    // Without this, the second copy would take a number of its own on the first
+    // run and the first one's on the next.
+    const same = loaded.get(place)?.find((photo) => photo.bytes.equals(bytes));
+    if (same) {
+      out(`it is the same photo as row ${same.number}'s, so it stays out`);
+      continue;
+    }
+    loaded.set(place, [...(loaded.get(place) ?? []), { number, bytes }]);
     const link = get("Page link").trim();
-    if (link !== "" && !isWebLink(link)) {
+    // A link to a chat holds someone's number, so it never reaches the file.
+    const chat = WHATSAPP.test(link);
+    if (chat) {
+      note(
+        'its "Page link" is a link to a WhatsApp chat, so the photo has no link in the file',
+      );
+    } else if (link !== "" && !isWebLink(link)) {
       note(
         `its "Page link" "${shown(link)}" isn't an http or https link, so the photo has no link in the file`,
       );
@@ -1611,9 +1704,9 @@ function photoRows(
         height: size.height,
         alt: { "pt-BR": shows },
         credit,
-        license: get("License").trim() || RESERVED,
+        license: license || RESERVED,
         // A link that isn't one is left out: the photo then has none.
-        ...(link !== "" && isWebLink(link) ? { sourceUrl: link } : {}),
+        ...(!chat && isWebLink(link) ? { sourceUrl: link } : {}),
         checkedAt: permissionOn,
         permissionOn,
       },
@@ -1660,31 +1753,24 @@ export function contentFromSheet(
   const serviceOut: Lists = { left: [], notes: [] };
   const photoOut: Lists = { left: [], notes: [] };
   const kept = new Map<string, Place>();
-  const placeList = places(
-    tab(workbook, "Places", PLACE_HEADINGS, ["Tips"]),
-    placeOut,
-    kept,
-    today,
-  );
-  const boatList = boats(
-    tab(workbook, "Boats", BOAT_HEADINGS, LATER_BOAT_HEADINGS),
-    boatOut,
-    today,
-  );
-  const serviceList = services(
-    tab(workbook, "Moto-taxi", SERVICE_HEADINGS),
-    serviceOut,
-    today,
-  );
+  const placeTab = tab(workbook, "Places", PLACE_HEADINGS, ["Tips"]);
+  placeOut.notes.push(...unknownNotes(placeTab));
+  const placeList = places(placeTab, placeOut, kept, today);
+  const boatTab = tab(workbook, "Boats", BOAT_HEADINGS, LATER_BOAT_HEADINGS);
+  boatOut.notes.push(...unknownNotes(boatTab));
+  const boatList = boats(boatTab, boatOut, today);
+  const serviceTab = tab(workbook, "Moto-taxi", SERVICE_HEADINGS);
+  serviceOut.notes.push(...unknownNotes(serviceTab));
+  const serviceList = services(serviceTab, serviceOut, today);
   const copies: FromSheet["copies"] = [];
-  photoRows(
-    tab(workbook, "Photos", PHOTO_HEADINGS, LATER_PHOTO_HEADINGS),
-    kept,
-    photoOut,
-    today,
-    readPhoto,
-    copies,
+  const photoTab = tab(
+    workbook,
+    "Photos",
+    PHOTO_HEADINGS,
+    LATER_PHOTO_HEADINGS,
   );
+  photoOut.notes.push(...unknownNotes(photoTab));
+  photoRows(photoTab, kept, photoOut, today, readPhoto, copies);
 
   return {
     content: {

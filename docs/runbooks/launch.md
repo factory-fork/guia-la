@@ -130,7 +130,7 @@ Look at the site with your content on your own computer first, at `http://127.0.
 
 ### Columns to add to the spreadsheet
 
-Every tab works as it is. When you need more, add a column with exactly the heading below, wherever you like on the tab. An empty cell is skipped. A cell that can't be read is left out with a note under "Look at these", and never guessed.
+Every tab works as it is. When you need more, add a column with exactly the heading below, wherever you like on the tab. An empty cell is skipped. A cell that can't be read is left out with a note under "Look at these", and never guessed. A cell with a spreadsheet error, such as `#N/A`, is different: it keeps its whole row out, in an added column too. A heading the command doesn't know, such as a mistyped one, is named under "Look at these" when a `Ready` row has something in that column.
 
 Places:
 
@@ -152,7 +152,7 @@ Boats:
 | `Crossing minutes` | `45` | `crossingMinutes` |
 | `How to pay` | `Dinheiro e Pix` | `payments` |
 
-- Write one amount in each price cell: `R$ 14,00`, `14,00`, `14` or a number such as 14.5. Two amounts, words or zero are left out with a note, and the boat stays. With no price there is no `fares`. The fares take `source` from "Who confirmed it", `checkedAt` from "Checked on" and `validUntil` from "Valid until".
+- Write one amount in each price cell: `R$ 14,00`, `14,00`, `14` or a number such as 14.5. Two amounts, words, zero or more than R$ 500 are left out with a note, and the boat stays. The command notes how it read each price it takes, such as `R$ 14,00`: check those. With no price there is no `fares`, and a note says so when "Holidays" or "All holidays listed" is filled. The fares take `source` from "Who confirmed it", `checkedAt` from "Checked on" and `validUntil` from "Valid until".
 - Separate the days of `Holidays` with `;`, `,` or a new line. Write each as `25 Dec`, `25 Dec 2026`, `2026-12-25`, or in a date cell. A day without its year takes the year that falls inside the timetable. If one can't be read, they are all left out with a note.
 - Tick `All holidays listed` with `1` only when `Holidays` holds every holiday from "Valid from" to "Valid until". The site prices every sailing only with a holiday in `Holidays` and that tick. Until then it shows the price list, with a price only on the days listed as holidays, and the command says so.
 - `Boat kind` is `regular` or `fast` (`normal` and `rápido` work too). `Crossing minutes` is a whole number above zero. `How to pay` is read as it is for a driver.
@@ -168,7 +168,8 @@ Photos:
 | `Page link` | `https://example.org/foto` | `sourceUrl` |
 
 - Put each photo's file in the folder `photos` beside the content file (`tools/launch/content/photos/` unless you name another file) and write only its file name in `File name`. It must be a JPEG, PNG or WebP; its width and height are read from the file.
-- "What it shows" and "Author's credit" are needed, and visitors read them. `License` may stay empty, which means `Direitos reservados`. `Page link` may stay empty too; a link that isn't http or https is left out with a note.
+- "What it shows" and "Author's credit" are needed, and visitors read them. `License` may stay empty, which means `Direitos reservados`; a `License` that is filled in is published as written, so one with a "?", "a confirmar" or a phone number keeps the photo out. A "?" in "What it shows" or "Author's credit" does the same. `Page link` may stay empty too; a link that isn't http or https, or that opens a WhatsApp chat, is left out with a note.
+- A place shows each photo once: a later row with the same picture, even under another file name, is left out. The file in `photos` must be a file itself, not a link or shortcut to one.
 - The first photo of a place is copied as `<place slug>-1`, the second as `-2`, and a place shows two at most. The command never replaces or removes a file in that folder, so when you change a photo's file its copy takes the next number.
 
 ### Boat details
