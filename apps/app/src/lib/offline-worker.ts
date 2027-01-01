@@ -221,9 +221,9 @@ async function keepAnswers(locale: Locale): Promise<void> {
   const api = await import("@/data/api");
   if (!api.hasApi()) return;
   const answers = await Promise.allSettled([
-    api.readBoatSchedules(),
+    inTime(api.readBoatSchedules()),
     inTime(api.readTides({ saved: false })),
-    api.listLocalServices(locale),
+    inTime(api.listLocalServices(locale)),
   ]);
   // Without a signal just now: the next screen tries again.
   const failed = (result: PromiseSettledResult<unknown>) =>

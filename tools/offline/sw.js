@@ -284,12 +284,13 @@ function withTimeout(promise, ms) {
 
 /**
  * The network's answer, or the saved one when the signal is missing, too slow
- * or the server is down. With nothing saved it waits for the network.
+ * or the server is down. With nothing saved it waits for the network, and with
+ * `patient` also when it is slow.
  */
-async function freshOr(saved, network) {
+async function freshOr(saved, network, patient = false) {
   if (!saved) return network;
   try {
-    const response = await withTimeout(network, SLOW_MS);
+    const response = await (patient ? network : withTimeout(network, SLOW_MS));
     return response.status >= 500 ? saved : response;
   } catch {
     return saved;
@@ -350,6 +351,20 @@ async function madeAt(response) {
   }
 }
 
+/**
+ * Whether a saved answer is past its time. The worker only has the phone's
+ * clock; when that is wrong, the page still finds the saved tides by the
+ * API's time (readTides in apps/app/src/data/api.ts).
+ */
+async function hasExpired(response) {
+  try {
+    const { meta } = await response.clone().json();
+    return Date.parse(meta.valid_until) <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 async function data(url) {
   const cache = await caches.open(DATA);
   const boatRoute = url.pathname.includes("/boats/routes/");
@@ -359,7 +374,8 @@ async function data(url) {
   // body. Only the boats' price rules below treat it specially.
   const detailed = url.search === "?details=1";
   const detailedRoute = boatRoute && detailed;
-  const detailedTide = url.pathname.endsWith("/tides") && detailed;
+  const tide = url.pathname.endsWith("/tides");
+  const detailedTide = tide && detailed;
   const network = fetch(url.href, {
     ...(boatTimetable && { cache: "no-store" }),
     credentials: "omit",
@@ -389,7 +405,9 @@ async function data(url) {
       saved = plain;
     }
   }
-  const response = await freshOr(saved, network);
+  // Yesterday's tides can't be shown, so they never end the wait for today's.
+  const patient = tide && Boolean(saved) && (await hasExpired(saved));
+  const response = await freshOr(saved, network, patient);
   // A saved timetable is useful without a connection, but we cannot
   // establish the age of its prices. This covers an entry kept by an
   // earlier version of this worker or by the previous release.

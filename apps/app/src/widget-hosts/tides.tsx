@@ -9,7 +9,7 @@ import { Column, Columns, inset, PageColumn, useTheme } from "@guia-la/ui";
 
 import { PageHero } from "@/components/page-hero";
 import { Screen } from "@/components/screen";
-import { hasApi, readTides } from "@/data/api";
+import { countedTime, hasApi, readTides } from "@/data/api";
 import { getJourneyDataset } from "@/data/destination";
 import { PAGE_DRAWINGS } from "@/data/destination-art";
 import { useServerClock } from "@/hooks/use-server-clock";
@@ -119,7 +119,9 @@ function HostBody({ locale, t, widget }: TidesHostProps) {
             t={t}
             load={readTides}
             locale={locale}
-            now={now}
+            // Until the API answers here, the time it said on an earlier
+            // screen counts: the saved tides were chosen by it.
+            now={now ?? countedTime()}
             header={header}
             weather={weather}
           />
