@@ -61,7 +61,10 @@ const PAGES = {
 type Name = keyof typeof PAGES;
 const NAMES = Object.keys(PAGES) as Name[];
 
-/** At 390 x 844, [x, y, width, height], measured before the wide layout. */
+/**
+ * At 390 x 844, [x, y, width, height], measured before the wide layout. The
+ * tides row was measured again on main with its "now" line (#278, #292).
+ */
 const PHONE: Record<Name, Record<string, number[]>> = {
   boats: {
     "page-hero": [0, 52, 390, 296],
@@ -73,7 +76,7 @@ const PHONE: Record<Name, Record<string, number[]>> = {
   tides: {
     "page-hero": [0, 52, 390, 296],
     "next-tide": [0, 348, 390, 162],
-    "next-tide-row": [16, 680, 358, 52],
+    "next-tide-row": [16, 723, 358, 52],
   },
   weather: {
     "weather-sky": [0, 52, 390, 196],
