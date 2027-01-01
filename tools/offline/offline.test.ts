@@ -128,6 +128,10 @@ function start(net: Net, stores: Map<string, FakeCache>) {
     setTimeout: (...args: Parameters<typeof setTimeout>) =>
       globalThis.setTimeout(...args),
     clearTimeout: (id: NodeJS.Timeout) => globalThis.clearTimeout(id),
+    // The worker's own clock is the test's, faked or not.
+    get Date() {
+      return globalThis.Date;
+    },
   });
   const lifecycle = async (name: string, extra: object = {}) => {
     let work: Promise<unknown> = Promise.resolve();
@@ -1029,6 +1033,73 @@ describe("a tides answer, asked for with details", () => {
     await worker.request(tides);
     net.online = false;
     expect(await (await worker.request(detailed))!.json()).toEqual(first);
+  });
+
+  describe("on a slow connection", () => {
+    /** Yesterday's tides or today's, by the end of the day they are for. */
+    const until = (day: string) => ({
+      data: { day },
+      meta: {
+        generated_at: "2027-01-01T12:00:00.000Z",
+        valid_until: `${day}T03:00:00.000Z`,
+      },
+    });
+    const url = new URL(detailed, ORIGIN).href;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date("2027-01-02T10:00:00.000Z") });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    async function withSaved(answer: object) {
+      const { net, worker } = await installed();
+      net.answers.set(url, () => Response.json(answer));
+      await worker.request(detailed);
+      return { net, worker };
+    }
+
+    it("waits for today's tides when the saved ones have expired", async () => {
+      const { net, worker } = await withSaved(until("2027-01-02"));
+      const online = net.fetch;
+      net.fetch = async (input, init) => {
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        return online(input, init);
+      };
+      net.answers.set(url, () => Response.json(until("2027-01-03")));
+      const response = worker.request(detailed);
+      await vi.advanceTimersByTimeAsync(4500);
+      expect(await (await response)!.json()).toEqual(until("2027-01-03"));
+    });
+
+    it("opens the expired ones when the connection fails after all", async () => {
+      const { net, worker } = await withSaved(until("2027-01-02"));
+      net.fetch = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        throw new TypeError("offline");
+      };
+      let answered = false;
+      const response = worker.request(detailed);
+      void response.then(() => (answered = true));
+      await vi.advanceTimersByTimeAsync(4400);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await (await response)!.json()).toEqual(until("2027-01-02"));
+    });
+
+    it("opens the expired ones when the server is down", async () => {
+      const { net, worker } = await withSaved(until("2027-01-02"));
+      net.answers.set(url, () => new Response("down", { status: 503 }));
+      const response = await worker.request(detailed);
+      expect(await response!.json()).toEqual(until("2027-01-02"));
+    });
+
+    it("still opens saved tides that are valid after four seconds", async () => {
+      const { net, worker } = await withSaved(until("2027-01-03"));
+      net.stuck = true;
+      const response = worker.request(detailed);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await (await response)!.json()).toEqual(until("2027-01-03"));
+    });
   });
 
   it("opens the answer the previous release saved when the detailed one is not saved", async () => {

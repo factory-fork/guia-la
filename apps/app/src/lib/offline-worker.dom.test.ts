@@ -85,6 +85,32 @@ it("asks again on a later screen when the tides never answer", async () => {
   }
 });
 
+it.each([
+  ["boats", read.readBoatSchedules],
+  ["services", read.listLocalServices],
+])(
+  "asks again on a later screen when the %s never answer",
+  async (_name, reader) => {
+    worker.controller = {};
+    const { keepPagesOffline } = await import("./offline-worker");
+    vi.useFakeTimers();
+    try {
+      reader.mockReturnValueOnce(new Promise<never[]>(() => {}));
+      keepPagesOffline("en");
+      await vi.advanceTimersByTimeAsync(10_000);
+      keepPagesOffline("en");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(read.readTides).toHaveBeenCalledTimes(2);
+      // The second time all three answered.
+      keepPagesOffline("en");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(read.readTides).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 it("asks once for each language, however many screens are opened", async () => {
   worker.controller = {};
   await keep("en");
