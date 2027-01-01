@@ -375,7 +375,9 @@ for (const name of NAMES) {
     const middle = found.x + found.width / 2;
     if (name === "weather") {
       // Nothing to put beside it: the sky is in the middle of the window.
-      await expect(page.getByRole("button")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Tentar novamente" }),
+      ).toBeVisible();
       expect(Math.abs(middle - 720)).toBeLessThan(24);
     } else {
       expect(middle).toBeGreaterThan(720);
