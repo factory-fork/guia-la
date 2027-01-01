@@ -35,6 +35,7 @@ export function StillMap({
   eager = true,
   lit,
   linked = true,
+  repeated = false,
 }: {
   map: DrawnMap;
   /** The destination's name. */
@@ -47,6 +48,11 @@ export function StillMap({
   lit?: readonly (string | undefined)[];
   /** Off while the dots are only a picture beside a list of the places. */
   linked?: boolean;
+  /**
+   * On where a list on the same page already links to every place: the dots
+   * then answer a mouse and a finger, and nobody tabs to or hears them twice.
+   */
+  repeated?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { tokens } = useTheme();
@@ -120,6 +126,7 @@ export function StillMap({
             >
               <Pressable
                 testID={`dot-${place.slug}`}
+                {...(repeated ? { "aria-hidden": true, tabIndex: -1 } : {})}
                 accessibilityLabel={
                   resolveContent(place, locale, defaultLocale).name
                 }

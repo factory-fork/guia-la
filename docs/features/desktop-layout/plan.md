@@ -62,6 +62,7 @@
 - **Risks:**
   - The map beside the list is a CSS grid on the page's box, not `Columns`:
     the list measures that box through its own parent.
-  - The dots are links only from 1024 px, once the page runs, so no page holds
-    a second set of links to every place.
+  - The dots are links only from 1024 px, once the page runs, and then only for
+    a mouse or a finger: the cards already link to every place, so the dots
+    stay out of the Tab order and are hidden from screen readers.
   - Rejected for now: the grid of equal cards (see `spec.md`).

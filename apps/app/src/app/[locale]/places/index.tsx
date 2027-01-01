@@ -324,6 +324,7 @@ function Places({
                 // Beside the list from `wide` on; until then only a picture,
                 // so no page holds a second set of links to every place.
                 linked={pageWidth >= LAYOUT.wide}
+                repeated
                 lit={[shown[featured]?.place.slug, pointed, focused]}
               />
             </Column>
