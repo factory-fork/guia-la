@@ -179,6 +179,7 @@ export {
   roundedPictures,
   roundedWide,
   textWidth,
+  unsteady,
   WrapGrid,
   WrapRow,
   WrapStrip,

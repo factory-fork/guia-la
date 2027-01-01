@@ -24,6 +24,7 @@ import {
   PageColumn,
   PhoneOnly,
   Text,
+  unsteady,
   useTheme,
   WrapGrid,
   WrapRow,
@@ -207,7 +208,9 @@ function Guide({
     <ScrollView testID="home">
       <PageColumn>
         {map ? null : title}
-        <Columns {...inset}>
+        {/* All of it: the browser would hold on to a box around the river too,
+            and that one's top stays where it is when the river grows. */}
+        <Columns {...marks(inset, unsteady)}>
           {map ? (
             <FitColumn ratio={map.ratio}>
               {title}

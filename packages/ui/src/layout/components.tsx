@@ -222,6 +222,13 @@ export const headerColumn = data({ header: "true" });
 /** Spread on a band that stands beside a card, so both start at one height. */
 export const padTop = data({ pad: "top" });
 
+/**
+ * Spread on a part whose inside moves when its answer comes. The browser keeps
+ * the page in place by one thing in view; were that in here, the rest of the
+ * page would move with it, under a visitor's finger (issue #287).
+ */
+export const unsteady = data({ steady: "false" });
+
 /** Several marks on one view: a second dataSet would replace the first. */
 export const marks = (...all: object[]) =>
   data(
