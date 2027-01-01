@@ -1191,6 +1191,8 @@ describe("boats", () => {
       checkedAt: "2026-12-20",
       validUntil: "2027-03-31",
     });
+    /** How a "Weekday price" of "14" is noted. */
+    const READ_14 = `${at}"Weekday price" is read as R$ 14,00`;
     const NO_SAILING_PRICE =
       'the site shows its price list, but no price on each sailing, until "Holidays" is filled in and "All holidays listed" is ticked';
 
@@ -1262,6 +1264,7 @@ describe("boats", () => {
         expect(left).toEqual([]);
         expect(notes).toEqual([
           `${at}"Weekday price" is left out: it isn't one amount above zero. Write it like "R$ 14,00", "14,00" or 14.5`,
+          `${at}"Saturday price" is read as R$ 15,00`,
         ]);
         expect(notes.join()).not.toContain("00000");
       },
@@ -1283,6 +1286,8 @@ describe("boats", () => {
         expect(file.boats[0]).not.toHaveProperty("fares");
         expect(notes).toEqual([
           `${at}"Weekday price" is left out: it is not checked yet`,
+          // The holidays and the tick are filled, with no price to use them.
+          `${at}"Holidays" and "All holidays listed" aren't used, because the file has no price for this boat`,
         ]);
       },
     );
@@ -1353,7 +1358,11 @@ describe("boats", () => {
           fares({ weekday: 1400, holiday: 2000 }),
         );
         expect(left).toEqual([]);
-        expect(notes).toEqual([`${at}${reason}`, `${at}${NO_SAILING_PRICE}`]);
+        expect(notes).toEqual([
+          `${at}"Weekday price" is read as R$ 14,00; "Holiday price" is read as R$ 20,00`,
+          `${at}${reason}`,
+          `${at}${NO_SAILING_PRICE}`,
+        ]);
         expect(notes.join()).not.toContain("00000");
       },
     );
@@ -1375,6 +1384,7 @@ describe("boats", () => {
         validUntil: "2027-12-31",
       });
       expect(notes).toEqual([
+        READ_14,
         `${at}its holiday "25 Dec" is in two years from 2026-12-01 to 2027-12-31. Write the year, as "25 Dec 2027"`,
         `${at}${NO_SAILING_PRICE}`,
       ]);
@@ -1418,6 +1428,7 @@ describe("boats", () => {
       expect(file.boats[0]?.fares).not.toHaveProperty("holidayCoverage");
       expect(notes).toEqual([
         `${at}"All holidays listed" says "yes": tick it with 1 or leave it empty`,
+        READ_14,
         `${at}${NO_SAILING_PRICE}`,
       ]);
     });
@@ -1432,19 +1443,23 @@ describe("boats", () => {
           Holidays: "25 Dec",
           "All holidays listed": "1",
         }),
-      ).toEqual([]);
+      ).toEqual([READ_14]);
       // No holidays, no tick, or neither.
       expect(notes({ "Weekday price": "14" })).toEqual([
+        READ_14,
         `${at}${NO_SAILING_PRICE}`,
       ]);
       expect(notes({ "Weekday price": "14", Holidays: "25 Dec" })).toEqual([
+        READ_14,
         `${at}${NO_SAILING_PRICE}`,
       ]);
       expect(
         notes({ "Weekday price": "14", "All holidays listed": "1" }),
-      ).toEqual([`${at}${NO_SAILING_PRICE}`]);
-      // Without a price there is no price list, so there is nothing to say.
-      expect(notes({ Holidays: "25 Dec" })).toEqual([]);
+      ).toEqual([READ_14, `${at}${NO_SAILING_PRICE}`]);
+      // Without a price there is no price list: only that the holidays aren't used.
+      expect(notes({ Holidays: "25 Dec" })).toEqual([
+        `${at}"Holidays" and "All holidays listed" aren't used, because the file has no price for this boat`,
+      ]);
     });
 
     it("leaves the prices out when the timetable ends before the day it was checked", () => {
@@ -1626,7 +1641,10 @@ describe("boats", () => {
       });
       // As for a driver, the note says what "How to pay" was read as.
       expect(left).toEqual([]);
-      expect(notes).toEqual([`${at}"How to pay" is read as: cash, pix`]);
+      expect(notes).toEqual([
+        `${at}"How to pay" is read as: cash, pix`,
+        `${at}"Weekday price" is read as R$ 14,00; "Saturday price" is read as R$ 15,00; "Sunday price" is read as R$ 16,50; "Holiday price" is read as R$ 20,00`,
+      ]);
       expect(parseCheckedContent(file, "pt-BR")).toMatchObject({ ok: true });
     });
   });
@@ -3018,5 +3036,226 @@ describe("a day after today", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("what the review of the extras found", () => {
+  const at = "Photos row 4, Praia de exemplo: ";
+  const boatAt = "Boats row 4, Belém (exemplo): ";
+  const photo = (cells: Record<string, string> = {}) => ({
+    Place: "Praia de exemplo",
+    Status: "Ready",
+    "File name": "praia.jpg",
+    "What it shows": "A praia",
+    "Author's credit": "Fotógrafa de exemplo",
+    "Permission on": "2026-12-19",
+    "No recognizable person": "1",
+    ...cells,
+  });
+  const beach = jpeg(640, 480);
+  const sheet = (...rows: Record<string, string>[]) => ({
+    Places: table(PLACE_HEADINGS, place()),
+    Photos: table(MORE_PHOTOS, ...rows),
+  });
+  const load = (...rows: Record<string, string>[]) =>
+    read(sheet(...rows), TODAY, { "praia.jpg": beach });
+
+  it.each([
+    ["CC BY?", `its "License" isn't checked yet, so the photo stays out`],
+    ["a confirmar", `its "License" isn't checked yet, so the photo stays out`],
+    ["?", `its "License" isn't checked yet, so the photo stays out`],
+    // No real line has this number: none starts with 0 after its area code.
+    [
+      "CC BY, ligue 91 00000-0001",
+      '"License" holds a number, so the photo stays out',
+    ],
+  ])('leaves out a photo whose License is "%s"', (license, why) => {
+    const { file, left } = load(photo({ License: license }));
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(left).toEqual([`${at}${why}`]);
+  });
+
+  it.each(["CC BY 4.0", "CC BY-SA 4.0"])(
+    'publishes the License "%s"',
+    (said) => {
+      const { file, left } = load(photo({ License: said }));
+      expect(file.places[0]?.photos).toMatchObject([{ license: said }]);
+      expect(left).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["Author's credit", "Quem tirou?"],
+    ["What it shows", "A praia do trapiche?"],
+  ])('leaves out a photo with a "?" in "%s"', (heading, text) => {
+    const { file, left } = load(photo({ [heading]: text }));
+    expect(file.places[0]).not.toHaveProperty("photos");
+    expect(left).toEqual([
+      `${at}its "${heading}" isn't checked yet, so the photo stays out`,
+    ]);
+  });
+
+  it.each([
+    ["the same file name", "praia.jpg"],
+    ["another name with the same bytes", "copia.jpg"],
+  ])("leaves out the same photo given twice: %s", (_, second) => {
+    const rows = [
+      photo(),
+      photo({ "File name": second, "What it shows": "De novo" }),
+    ];
+    const files = { "praia.jpg": beach, "copia.jpg": jpeg(640, 480) };
+    const first = read(sheet(...rows), TODAY, files);
+    expect(first.file.places[0]?.photos).toMatchObject([
+      { file: "praia-de-exemplo-1.jpg", alt: { "pt-BR": "A praia" } },
+    ]);
+    expect(first.left).toEqual([
+      "Photos row 5, Praia de exemplo: it is the same photo as row 4's, so it stays out",
+    ]);
+    const again = read(sheet(...rows), TODAY, {
+      ...files,
+      "praia-de-exemplo-1.jpg": beach,
+    });
+    expect(again.file).toEqual(first.file);
+    expect(again.left).toEqual(first.left);
+    expect(again.copies).toEqual([]);
+  });
+
+  it.each([
+    "https://wa.me/5591000000001",
+    "https://api.whatsapp.com/send?phone=5591000000001",
+  ])('leaves out the "Page link" %s with a note', (link) => {
+    const { file, notes } = load(photo({ "Page link": link }));
+    expect(file.places[0]?.photos).toHaveLength(1);
+    expect(file.places[0]?.photos).not.toMatchObject([{ sourceUrl: link }]);
+    expect(notes).toEqual([
+      `${at}its "Page link" is a link to a WhatsApp chat, so the photo has no link in the file`,
+    ]);
+  });
+
+  const boats = (cells: Record<string, string>) =>
+    read({ Boats: table(EXTRAS, boat(cells)) });
+  const UNUSED = `${boatAt}"Holidays" and "All holidays listed" aren't used, because the file has no price for this boat`;
+
+  it.each<[string, Record<string, string>]>([
+    ["holidays", { Holidays: "25 Dec" }],
+    ["the tick", { "All holidays listed": "1" }],
+    [
+      "holidays and a price that can't be read",
+      {
+        Holidays: "25 Dec",
+        "Weekday price": "grátis",
+      },
+    ],
+    [
+      "holidays and prices checked after they run out",
+      {
+        Holidays: "25 Dec",
+        "Weekday price": "14",
+        "Valid from": "2026-01-01",
+        "Valid until": "2026-12-01",
+      },
+    ],
+  ])("says so when %s can't be used without a price", (_, cells) => {
+    expect(boats(cells).notes).toContain(UNUSED);
+  });
+
+  it("says nothing about holidays a boat doesn't have", () => {
+    expect(boats({ "All holidays listed": "0" }).notes).toEqual([]);
+  });
+
+  it("notes how every price it takes was read, in one line with two decimals", () => {
+    const { notes } = boats({
+      "Weekday price": "14",
+      "Saturday price": "14.5",
+      "Sunday price": "R$ 500,00",
+      Holidays: "25 Dec",
+      "All holidays listed": "1",
+    });
+    expect(notes).toEqual([
+      `${boatAt}"Weekday price" is read as R$ 14,00; "Saturday price" is read as R$ 14,50; "Sunday price" is read as R$ 500,00`,
+    ]);
+  });
+
+  it.each([
+    // What a date cell holds.
+    ["46156", "R$ 46.156,00"],
+    ["1400", "R$ 1.400,00"],
+    ["500,01", "R$ 500,01"],
+    // Six digits or more may be someone's number, so it isn't repeated.
+    ["1234567", "a number"],
+  ])('leaves out a price of "%s", more than a fare can be', (written, said) => {
+    const { file, notes } = boats({ "Weekday price": written });
+    expect(file.boats[0]).not.toHaveProperty("fares");
+    expect(notes).toEqual([
+      `${boatAt}"Weekday price" is left out: ${said} is more than R$ 500,00, the most a fare can be`,
+    ]);
+  });
+
+  it("leaves out a place whose slug is longer than the site takes", () => {
+    const fits = "a".repeat(100);
+    const long = "b".repeat(101);
+    const { file, left } = read({
+      Places: table(
+        PLACE_HEADINGS,
+        place({ Name: fits }),
+        place({ Name: long }),
+      ),
+    });
+    expect(file.places.map((row) => row.slug)).toEqual([fits]);
+    expect(left).toEqual([
+      `Places row 5, ${long}: its name is too long for the site. Use a shorter one`,
+    ]);
+  });
+
+  const unknown = (tab: string, heading: string) =>
+    `${tab}: the column headed "${heading}" isn't one this command reads, so nothing in it is used. Check the heading`;
+
+  it("names each heading it doesn't know that a Ready row fills, on every tab", () => {
+    const { notes } = read(
+      {
+        Places: table([...PLACE_HEADINGS, "Tip"], place({ Tip: "Leve água." })),
+        Boats: table(
+          [...BOAT_HEADINGS, "Weekday prices", "Boat type"],
+          boat({ "Weekday prices": "14", "Boat type": "rápido" }),
+          boat({ "Weekday prices": "15", To: "Outro (exemplo)" }),
+        ),
+        "Moto-taxi": table([...SERVICE_HEADINGS, "Apelido"], {
+          Status: "Ready",
+          Apelido: "Exemplo",
+        }),
+        Photos: table([...PHOTO_HEADINGS, "Ligue 91 00000-0001"], {
+          Status: "Ready",
+          "Ligue 91 00000-0001": "x",
+        }),
+      },
+      TODAY,
+    );
+    expect(notes.filter((line) => line.includes("column headed"))).toEqual([
+      unknown("Places", "Tip"),
+      unknown("Boats", "Weekday prices"),
+      unknown("Boats", "Boat type"),
+      unknown("Moto-taxi", "Apelido"),
+      unknown("Photos", "a number"),
+    ]);
+  });
+
+  it("says nothing of a known heading, or of one no Ready row fills", () => {
+    const { notes } = read({
+      Places: table(
+        [...PLACE_HEADINGS, "Extra"],
+        place({ Notes: "Uma nota." }),
+        place({ Name: "Outra", Status: "Draft", Extra: "x" }),
+      ),
+      Boats: table([...BOAT_HEADINGS, "Notes"], boat({ Notes: "x" })),
+      "Moto-taxi": table([...SERVICE_HEADINGS, "Notes"], {
+        Status: "Ready",
+        Notes: "x",
+      }),
+      Photos: table([...PHOTO_HEADINGS, "Notes"], {
+        Status: "Ready",
+        Notes: "x",
+      }),
+    });
+    expect(notes).toEqual([]);
   });
 });

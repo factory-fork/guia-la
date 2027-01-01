@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -598,6 +599,73 @@ globalThis.Date = class extends Real {
     expect(readdirSync(out("recusa-foto/photos")).sort()).toEqual([
       "praia-de-exemplo-1.jpg",
       "praia-de-exemplo.jpg",
+    ]);
+  });
+
+  /** A Photos tab with one Ready photo, from the file with this name. */
+  const photoNamed = (name: string) => ({
+    Photos: [
+      row(
+        1,
+        letters(
+          "Place|Status|File name|What it shows|Author's credit|Permission on|No recognizable person",
+        ),
+      ),
+      row(4, {
+        A: "Praia de exemplo",
+        B: "Ready",
+        C: name,
+        D: "A praia",
+        E: "Fotógrafa de exemplo",
+        F: "2026-12-19",
+        G: "1",
+      }),
+    ],
+  });
+
+  it("takes a file name too long for any file as a file that isn't there", () => {
+    const name = `${"a".repeat(300)}.jpg`;
+    // With no folder, the system stops at the folder, before it sees the name.
+    mkdirSync(out("longo/photos"), { recursive: true });
+    const { code, said } = run([
+      withPhoto(photoNamed(name)),
+      "--out",
+      "longo/launch.json",
+    ]);
+    expect(code).toBe(0);
+    expect(said).toContain(`there's no file named "${name}" in the folder`);
+    expect(written("longo/launch.json").places[0]).not.toHaveProperty("photos");
+  });
+
+  it("reads no photo through a link that leads out of the folder", () => {
+    mkdirSync(out("atalho/photos"), { recursive: true });
+    writeFileSync(out("atalho/fora.jpg"), beach);
+    symlinkSync(
+      out("atalho/fora.jpg"),
+      out("atalho/photos/praia-de-exemplo.jpg"),
+    );
+    const { code, said } = run([withPhoto(), "--out", "atalho/launch.json"]);
+    expect(code).toBe(0);
+    expect(said).toContain(
+      '- Photos row 4, Praia de exemplo: "praia-de-exemplo.jpg" in the folder photos is a link or a folder, not a file, so the photo stays out. Put a copy of the photo there',
+    );
+    expect(written("atalho/launch.json").places[0]).not.toHaveProperty(
+      "photos",
+    );
+    expect(readdirSync(out("atalho/photos"))).toEqual(["praia-de-exemplo.jpg"]);
+  });
+
+  it("takes the next number when a link holds the clean name", () => {
+    mkdirSync(out("ocupado/photos"), { recursive: true });
+    writeFileSync(out("ocupado/photos/praia-de-exemplo.jpg"), beach);
+    symlinkSync(
+      out("ocupado/nada.jpg"),
+      out("ocupado/photos/praia-de-exemplo-1.jpg"),
+    );
+    const { code } = run([withPhoto(), "--out", "ocupado/launch.json"]);
+    expect(code).toBe(0);
+    expect(written("ocupado/launch.json").places[0].photos).toMatchObject([
+      { file: "praia-de-exemplo-2.jpg" },
     ]);
   });
 });
