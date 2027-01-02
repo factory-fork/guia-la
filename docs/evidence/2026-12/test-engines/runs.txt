@@ -1014,7 +1014,7 @@ failed twice (vitest-main.log), same filter:
       Tests  4 failed | 5 passed (9)
    Duration  117.41s (tests 97%, transform 1%, environment 1%, import 1%)
 
-./scripts/check.sh on current main at 6cefbd66 (worktree
+./scripts/check.sh on main at 6cefbd66 (worktree
 .worktrees/test-engines-final-check, Node 24, 2027-01-01; check-final-on-main.log).
 Same filter. Every gate before the unit tests is OK; the 28 failures are all in
 apps/app/src/components/featured-card.dom.test.tsx (27 "places-list ScrollView
@@ -1023,12 +1023,13 @@ laptop only: CI's Workspace checks on main at the same commit passed that file
 (29 tests) and the whole suite, "338 passed (338)" files and "6271 passed (6271)"
 tests (https://github.com/luandro/guia-la/actions/runs/53153625610/job/164598200576).
 The likely cause is load on the laptop: later on 2027-01-01, at a load average of
-45 on 8 cores, the file alone failed the same way with the 5 s test timeout
+45 on 8 cores, the file alone gave 28 failures again with the 5 s test timeout
 ("28 failed | 1 passed (29)") and, with --testTimeout=60000 on the command line,
 gave "29 passed (29)". The four cloudflare.test.ts failures seen on earlier main
 are not present here. This local run is not green and is not claimed as a pass:
 check-docs: OK
 check-legacy: OK
+OK: 12 file(s) validated (11 phase page(s)), no problems.
 test-hooks: OK
 All matched files use Prettier code style!
 packages/core typecheck: Done
@@ -1050,6 +1051,7 @@ packages/widgets/tides typecheck: Done
 packages/widgets/transport typecheck: Done
 apps/api typecheck: Done
 apps/app typecheck: Done
+i18n:check OK — 6 locales x 208 keys (reference: en)
 brand-colors: OK — no color literals outside token files (150 files scanned)
 migration-guard: OK (8 file(s))
 quarantine-check: OK
